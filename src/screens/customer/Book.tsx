@@ -184,7 +184,27 @@ export default function Book() {
     : !date ? "Pick a date"
     : !timeSet ? "Pick a start time"
     : "Pick how long";
-  const missingShort = propMissing ? "Property" : recurInvalid ? "Repeat days" : !date ? "Date" : !timeSet ? "Time" : "Duration";
+
+  // Dock shows while scrolling down, hides while scrolling up so the form reads clean;
+  // always shown at the page end, on short pages and the moment every step is done.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    const sc = dockRef.current?.closest(".screen") as HTMLElement | null;
+    if (!sc) return;
+    let last = sc.scrollTop;
+    const onScroll = () => {
+      const y = sc.scrollTop;
+      if (y + sc.clientHeight >= sc.scrollHeight - 48) setDock(true);
+      else if (y > last + 6) setDock(true);
+      else if (y < last - 6) setDock(false);
+      last = y;
+    };
+    if (sc.scrollHeight <= sc.clientHeight + 48) setDock(true);
+    sc.addEventListener("scroll", onScroll, { passive: true });
+    return () => sc.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => { if (canSubmit && hasProperty) setDock(true); }, [canSubmit, hasProperty]);
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const [flash, setFlash] = useState(-1);
   function goToMissing() {
@@ -416,9 +436,9 @@ export default function Book() {
         </div>
       )}
 
-      <div className="booksum">
+      <div ref={dockRef} className={"booksum" + (dock ? "" : " booksum--hide")} aria-hidden={!dock}>
         <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
-          <Mascot mood={buddyMood} size={38} shadow={false} look={doneCount <= 1 ? { x: 0.6, y: -1 } : undefined} />
+          <Mascot mood={buddyMood} size={46} shadow={false} look={doneCount <= 1 ? { x: -0.6, y: 1 } : undefined} />
         </span>
         <div className="booksum__info">
           <span className="booksum__line">{buddyLine}</span>
@@ -432,12 +452,12 @@ export default function Book() {
           )}
         </div>
         {canSubmit ? (
-          <button className="btn booksum__go" onClick={findCleaners}>
-            {hasProperty ? "See cleaners" : "Browse"} <ArrowRight size={15} />
+          <button className="btn booksum__go" onClick={findCleaners} tabIndex={dock ? 0 : -1}>
+            {hasProperty ? "See available cleaners" : "Browse cleaners & rates"} <ArrowRight size={17} />
           </button>
         ) : (
-          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing} aria-label={missingLabel}>
-            <span className="booksum__n">{current + 1}</span>{missingShort}
+          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing} tabIndex={dock ? 0 : -1}>
+            <span className="booksum__n">{current + 1}</span>Next: {missingLabel.toLowerCase()}
           </button>
         )}
       </div>

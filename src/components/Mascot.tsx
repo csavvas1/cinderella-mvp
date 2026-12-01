@@ -10,35 +10,6 @@ const SCRUB_LIGHT = "#2bb3a8";
 const SCRUB_DARK = "#0a5e5d";
 const INK = "#0f1b24";
 const CHEEK = "#f28c6b";
-const PAD = "#2a8a3e";
-const PAD_DARK = "#1b672b";
-const PAD_LIGHT = "#5cbc6a";
-
-const PAD_PATH = "M21 50 C20 37 27 28.5 38 29.5 C47 30.3 51 25 61 25 C71 25 75 30 85 28.2 C95 26.8 100.5 35 99.5 49 C99.3 53 98 55.5 95.5 56.3 C87 58.8 79 54.6 68 56.2 C56 58 46 54.4 35 56.2 C28 57.2 23.5 56.8 22 54 C21.3 52.8 21 51.5 21 50 Z";
-
-// Deterministic tiny curls so the pad reads as scouring fibre, not a smooth hat.
-const hash = (i: number) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-function fibres(seed: number, step: number, len: number) {
-  const rows: [number, number, number][] = [[33.5, 29, 92], [38.5, 25, 96], [43.5, 24, 97], [48.5, 24, 97], [52.5, 27, 93]];
-  let d = "", i = seed;
-  for (const [y0, x0, x1] of rows) {
-    for (let x = x0 + hash(i++) * step; x < x1; x += step * (0.75 + hash(i++) * 0.5)) {
-      const y = y0 + (hash(i++) - 0.5) * 3.2;
-      const t = hash(i++) * Math.PI * 2;
-      const dx = Math.cos(t) * len, dy = Math.sin(t) * len, s = hash(i++) > 0.5 ? 1 : -1;
-      d += `M${x.toFixed(1)} ${y.toFixed(1)}q${(dx / 2 - dy * 0.6 * s).toFixed(1)} ${(dy / 2 + dx * 0.6 * s).toFixed(1)} ${dx.toFixed(1)} ${dy.toFixed(1)}`;
-    }
-  }
-  return d;
-}
-const PAD_FIBRE = fibres(1, 4.6, 3);
-const PAD_FIBRE_LIGHT = fibres(500, 7.5, 2.4);
-
-const PORES: [number, number, number][] = [
-  [30, 64, 3.4], [27, 80, 2.2], [33, 93, 3], [46, 99, 1.9], [58, 97, 2.4], [72, 99, 1.7],
-  [86, 93, 3.4], [93, 79, 2.2], [90, 64, 2.8], [96, 91, 1.4], [26, 70, 1.3], [40, 90, 1.4],
-  [79, 89, 1.5], [95, 70, 1.2], [37, 70, 1.1], [83, 70, 1.1],
-];
 
 type Look = { x: number; y: number };
 const CENTER: Look = { x: 0, y: 0 };
@@ -134,16 +105,18 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
         <svg {...LAYER}>
           <path d="M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z" fill={BODY} />
           <path d="M98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C31 104 24.5 100 22.5 93 C30 97 40 98 52 98 L78 98 C88 98 93 93 93 84 L93 48 Z" fill={BODY_SHADE} opacity="0.7" />
-          {PORES.map(([cx, cy, r], i) => (
-            <g key={i}>
-              <circle cx={cx} cy={cy} r={r} fill={PORE} />
-              <path d={`M${cx - r * 0.7} ${cy + r * 0.45} A${r} ${r} 0 0 0 ${cx + r * 0.7} ${cy + r * 0.45}`} stroke={BODY} strokeWidth={Math.max(0.8, r * 0.45)} strokeLinecap="round" fill="none" opacity="0.9" />
-            </g>
-          ))}
-          <path d={PAD_PATH} fill={PAD} />
-          <path d={PAD_FIBRE} stroke={PAD_DARK} strokeWidth="1.1" strokeLinecap="round" fill="none" opacity="0.55" />
-          <path d={PAD_FIBRE_LIGHT} stroke={PAD_LIGHT} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.45" />
-          <path d={PAD_PATH} fill="none" stroke={PAD_DARK} strokeWidth="1.4" opacity="0.5" />
+          <g fill={PORE} opacity="0.6">
+            <circle cx="32" cy="62" r="3" /><circle cx="88" cy="60" r="2.5" />
+            <circle cx="34" cy="90" r="2.4" /><circle cx="84" cy="92" r="3" />
+            <circle cx="61" cy="97" r="1.8" /><circle cx="91" cy="77" r="1.7" />
+            <circle cx="28.5" cy="77" r="1.6" /><circle cx="44" cy="96" r="1.4" />
+          </g>
+          <path d="M24 46 C24 34 32 27 44 27 L76 27 C88 27 96 34 96 46 L96 52 C78 57 42 57 24 52 Z" fill={SCRUB} />
+          <path d="M30 34 C34 30 39 29.5 45 29.5 L75 29.5 C81 29.5 86 30 90 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
+            <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" />
+            <path d="M70 45 l3 -3" /><path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
+          </g>
           <ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
           <ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
           <Mouth mood={mood} />
