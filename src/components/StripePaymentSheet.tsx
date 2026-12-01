@@ -71,10 +71,10 @@ export default function StripePaymentSheet({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 17 }}>Add a payment method</b>
+          <b style={{ fontSize: 18 }}>Add a payment method</b>
           <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
-        <p className="sub" style={{ marginTop: 0, fontSize: 12.5 }}>
+        <p className="sub" style={{ marginTop: 0, fontSize: 12 }}>
           €14.99/mo per connected property. Cancel anytime.
         </p>
         {!PK && <div className="note amber">Payments not configured.</div>}

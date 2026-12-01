@@ -16,7 +16,7 @@ import type { PropertyAddress } from "../../types";
 // Account via handlers.
 
 // stable accent per property for the monogram fallback tile
-const TILE_COLORS = ["#ff5a5f", "#003b95", "#0ea5e9", "#f59e0b", "#8b5cf6", "#10b981"];
+const TILE_COLORS = ["#0e7c7b", "#c2462b", "#d99a1e", "#3d5a6c", "#2bb3a8", "#7a8b94"];
 function tileColor(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
@@ -52,7 +52,7 @@ export default function Listings({
           <button className="iconbtn" onClick={onClose} aria-label="Back">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <b style={{ fontSize: 17 }}>Linked properties</b>
+          <b style={{ fontSize: 18 }}>Linked properties</b>
           <span style={{ width: 34 }} />
         </div>
 
@@ -120,7 +120,7 @@ export default function Listings({
 
                     <div className="label" style={{ marginTop: 10 }}>Priority cleaners</div>
                     <p className="tiny muted" style={{ marginTop: 0, marginBottom: 6 }}>
-                      When a guest checks out, we book the first one who's free — top of the list first.
+                      When a guest checks out, we book the first one who's free, top of the list first.
                     </p>
                     {(a.dispatchCleanerIds ?? []).map((id, idx) => (
                       <div key={id} className="dispatch__cl">

@@ -135,6 +135,7 @@ export default function Account() {
   const [removeProp, setRemoveProp] = useState<PropertyAddress | null>(null);
   const [revokingUid, setRevokingUid] = useState<string | null>(null); // partner being removed
   const [confirmRevoke, setConfirmRevoke] = useState<{ addressId: string; userId: string; name: string } | null>(null);
+  const [revokeErr, setRevokeErr] = useState<string | null>(null);
   const [showExp, setShowExp] = useState(false);
   const _pm = prevMonthDefaults();
   const [expMonth, setExpMonth] = useState(_pm.month);
@@ -647,7 +648,7 @@ const [addrFocus, setAddrFocus] = useState(false);
             {(pin || mapCenter) && (
               <>
                 <div className="label" style={{ marginTop: 12 }}>Pin the exact spot</div>
-                <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>Drag the marker to the precise entrance — this is what the cleaner sees.</p>
+                <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>Drag the marker to the precise entrance, this is what the cleaner sees.</p>
                 <MapPicker value={pin} center={mapCenter} onChange={setPin} />
               </>
             )}
@@ -724,7 +725,7 @@ const [addrFocus, setAddrFocus] = useState(false);
         <div className="modal__backdrop" onClick={() => setShareProp(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="between" style={{ marginBottom: 8 }}>
-              <b style={{ fontSize: 17 }}>Share this property</b>
+              <b style={{ fontSize: 18 }}>Share this property</b>
               <button className="iconbtn" onClick={() => setShareProp(null)} aria-label="Close"><X size={16} /></button>
             </div>
             <p className="sub" style={{ marginTop: 0 }}>
@@ -752,7 +753,7 @@ const [addrFocus, setAddrFocus] = useState(false);
         return (
           <div className="modal__backdrop" onClick={() => setRemoveProp(null)}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 17 }}>Remove property?</b></div>
+              <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>Remove property?</b></div>
               <p className="sub" style={{ textAlign: "center" }}>Remove <b>{removeProp.nickname}</b> from your saved properties? This can't be undone.</p>
               {affected > 0 && (
                 <div className="note amber" style={{ marginTop: 4 }}>
@@ -772,12 +773,13 @@ const [addrFocus, setAddrFocus] = useState(false);
 
       {/* CONFIRM REVOKE — owner removing a partner's access */}
       {confirmRevoke && (
-        <div className="modal__backdrop center" onClick={() => setConfirmRevoke(null)}>
+        <div className="modal__backdrop center" onClick={() => { setConfirmRevoke(null); setRevokeErr(null); }}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 17 }}>Remove access?</b></div>
+            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>Remove access?</b></div>
             <p className="sub" style={{ textAlign: "center" }}>
               <b>{confirmRevoke.name}</b> will lose access to this property and its cleaning schedule. You can re-share the invite link anytime.
             </p>
+            {revokeErr && <div role="alert" style={{ textAlign: "center", marginTop: 8, color: "var(--red)", fontSize: 14, fontWeight: 600 }}>{revokeErr}</div>}
             <div style={{ height: 12 }} />
             <button className="btn danger"
               disabled={revokingUid === confirmRevoke.userId}
@@ -786,13 +788,14 @@ const [addrFocus, setAddrFocus] = useState(false);
                 setRevokingUid(target.userId);
                 const res = await revokePropertyMember(target.addressId, target.userId);
                 setRevokingUid(null);
+                if (res.error) { setRevokeErr(res.error); return; }
+                setRevokeErr(null);
                 setConfirmRevoke(null);
-                if (res.error) alert(res.error);
               }}>
               {revokingUid === confirmRevoke.userId ? "Removing…" : `Remove ${confirmRevoke.name}`}
             </button>
             <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setConfirmRevoke(null)}>Cancel</button>
+            <button className="btn secondary" onClick={() => { setConfirmRevoke(null); setRevokeErr(null); }}>Cancel</button>
           </div>
         </div>
       )}
@@ -1090,7 +1093,7 @@ const [addrFocus, setAddrFocus] = useState(false);
             <div className="actfeat"><div><b>Work when you want</b><div className="tiny muted">Set your days, hours and breaks.</div></div></div>
             <div className="actfeat"><div><b>Set your own rate</b><div className="tiny muted">Weekday and weekend prices, your call.</div></div></div>
             <div className="actfeat"><div><b>Get paid weekly</b><div className="tiny muted">Earnings transfer straight to your bank.</div></div></div>
-            <div className="actfeat"><div><b>Earn more by referring</b><div className="tiny muted">Invite cleaners you trust — when they have a good month, you both get a bonus, every month.</div></div></div>
+            <div className="actfeat"><div><b>Earn more by referring</b><div className="tiny muted">Invite cleaners you trust, when they have a good month, you both get a bonus, every month.</div></div></div>
             <div className="actfeat"><div><b>Quick verification</b><div className="tiny muted">EU citizens verified instantly. Others upload a work permit.</div></div></div>
             <div className="note" style={{ marginTop: 14 }}>You'll join as an <b>independent, self-employed</b> service provider. You're responsible for your own income tax and social insurance.</div>
             <div style={{ height: 14 }} />
@@ -1110,13 +1113,13 @@ const [addrFocus, setAddrFocus] = useState(false);
       {showReferHint && (
         <div className="modal__backdrop" onClick={() => setShowReferHint(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>You're a cleaner now 🎉</b></div>
+            <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>You're a cleaner now</b></div>
             <p className="sub" style={{ textAlign: "center" }}>One more way to earn: invite other cleaners you trust.</p>
             <div className="referhero" style={{ marginTop: 6 }}>
               <div className="referhero__title">Refer &amp; earn more</div>
               <p className="referhero__sub">
                 When a cleaner you invited has a good month, you <b>both</b> get a bonus on top of
-                your pay — and it repeats every month they keep it up.
+                your pay, and it repeats every month they keep it up.
               </p>
             </div>
             <div style={{ height: 14 }} />
@@ -1134,7 +1137,7 @@ const [addrFocus, setAddrFocus] = useState(false);
           title="Cleaner (Service Provider) Agreement"
           intro="You're joining as an independent, self-employed provider. Please read and accept before activating."
           docIds={CLEANER_DOC_IDS}
-          confirmLabel="I agree — activate cleaner mode"
+          confirmLabel="I agree, activate cleaner mode"
           onCancel={() => setShowCleanerConsent(false)}
           onConfirm={() => {
             recordConsent(CLEANER_DOC_IDS);
@@ -1149,8 +1152,8 @@ const [addrFocus, setAddrFocus] = useState(false);
       {showOff && (
         <div className="modal__backdrop" onClick={() => setShowOff(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 17 }}>Deactivate cleaner mode?</b></div>
-            <p className="sub" style={{ textAlign: "center" }}>You'll stop receiving jobs and return to the customer app. <b>Any pending offers and accepted jobs will be cancelled.</b> Your rate, schedule and reviews are kept — reactivate anytime.</p>
+            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>Deactivate cleaner mode?</b></div>
+            <p className="sub" style={{ textAlign: "center" }}>You'll stop receiving jobs and return to the customer app. <b>Any pending offers and accepted jobs will be cancelled.</b> Your rate, schedule and reviews are kept, reactivate anytime.</p>
             <div style={{ height: 8 }} />
             <button className="btn danger" onClick={() => { deactivateAgent(); setShowOff(false); }}>Deactivate</button>
             <div style={{ height: 8 }} />
@@ -1373,7 +1376,7 @@ const [addrFocus, setAddrFocus] = useState(false);
               <div style={{ textAlign: "center", padding: "16px 0 6px" }}>
                 <div className="reviewspin" />
                 <b style={{ display: "block", marginTop: 14, fontSize: 16 }}>Submitted for review</b>
-                <p className="sub" style={{ marginTop: 4, maxWidth: 280, margin: "4px auto 0" }}>We're checking your document. This usually takes up to 24 hours — you'll be notified once approved.</p>
+                <p className="sub" style={{ marginTop: 4, maxWidth: 280, margin: "4px auto 0" }}>We're checking your document. This usually takes up to 24 hours, you'll be notified once approved.</p>
                 <div style={{ height: 16 }} />
                 <button className="btn secondary" onClick={() => setShowVerify(false)}>Close</button>
               </div>
@@ -1388,7 +1391,7 @@ const [addrFocus, setAddrFocus] = useState(false);
                         : <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--muted)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5" /></svg>}
                     </div>
                     <div className="grow">
-                      <b style={{ fontSize: 13.5 }}>Your face photo</b>
+                      <b style={{ fontSize: 14 }}>Your face photo</b>
                       <div className="tiny muted" style={{ marginTop: 2 }}>Shown to customers browsing cleaners.</div>
                     </div>
                     <button className="btn sm secondary" onClick={() => photoInput.current?.click()}>{agentProfile.photoUrl ? "Change" : "Add photo"}</button>
@@ -1417,7 +1420,7 @@ const [addrFocus, setAddrFocus] = useState(false);
                   }} />
                 <div className="vdoc">
                   <div className="between">
-                    <b style={{ fontSize: 13.5 }}>{docType === "passport" ? "Passport photo page" : "ID card (front & back)"}</b>
+                    <b style={{ fontSize: 14 }}>{docType === "passport" ? "Passport photo page" : "ID card (front & back)"}</b>
                     {idUp && <span className="statuspill statuspill--ok">Added</span>}
                   </div>
                   <div className="row" style={{ gap: 8, marginTop: 12 }}>

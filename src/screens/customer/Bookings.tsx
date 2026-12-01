@@ -12,6 +12,7 @@ import Dropdown from "../../components/Dropdown";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import LinkedCalendar from "../../components/LinkedCalendar";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
+import Mascot from "../../components/Mascot";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
 
@@ -27,7 +28,7 @@ const fmtDayShort = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
 
 // distinct colors assigned per connected listing (stable by connect order)
-const LISTING_COLORS = ["#ff5a5f", "#003b95", "#0ea5e9", "#f59e0b", "#8b5cf6", "#10b981"];
+const LISTING_COLORS = ["#0e7c7b", "#c2462b", "#d99a1e", "#3d5a6c", "#2bb3a8", "#7a8b94"];
 
 type PropertySummary = {
   addrId?: string; color: string; nick: string; platforms: ListingPlatform[];
@@ -479,7 +480,7 @@ function CancelledTicketModal({ booking, onClose, onRebook, onRemove }: {
     <Modal title="Cancelled booking" onClose={onClose}>
       <div className="card" style={{ borderLeft: "3px solid var(--red)", marginBottom: 12 }}>
         <div className="between">
-          <b style={{ fontSize: 15 }}>{b.cleanerName}</b>
+          <b style={{ fontSize: 16 }}>{b.cleanerName}</b>
           <span className="badge red">{label}</span>
         </div>
         <div className="tiny muted" style={{ marginTop: 4 }}>{b.addressNickname}</div>
@@ -513,7 +514,7 @@ function SeriesModal({ sample, onClose, onSave, onCancelSeries }: {
   const [duration, setDuration] = useState(sample.durationHours);
   const [confirmCancel, setConfirmCancel] = useState(false);
   return (
-    <Modal onClose={onClose} title={`${sample.cleanerName} — recurring`}>
+    <Modal onClose={onClose} title={`${sample.cleanerName}, recurring`}>
       <div className="tiny muted" style={{ marginBottom: 4 }}>{sample.addressNickname}</div>
       <div className="tiny muted" style={{ marginBottom: 12 }}>
         {sample.recurrence === "biweekly" ? "Every 2 weeks" : "Weekly"} · {(sample.recurDays || []).join(", ")} · applies to all upcoming cleans
@@ -929,13 +930,13 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 /* ---- Apple Calendar pill helpers ---- */
 const DOT_COLOR: Record<string, string> = {
-  up: "#4f46e5",
+  up: "#0e7c7b",
   wait: "#d97706",
   done: "#16a34a",
   cancelled: "#dc2626",
 };
 function pillStyle(statuses: string[]): React.CSSProperties {
-  const colors = statuses.map((s) => DOT_COLOR[s] ?? "#4f46e5");
+  const colors = statuses.map((s) => DOT_COLOR[s] ?? "#0e7c7b");
   if (colors.length === 1) return { background: colors[0] };
   const step = 100 / colors.length;
   const stops = colors.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`);
@@ -1073,13 +1074,9 @@ function CalendarView({
 
           {selBookings.length === 0 && (
             <div className="emptyday">
-              <div className="emptyday__ic">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4.5" width="18" height="16" rx="3" /><path d="M8 2.5v4M16 2.5v4M3 9h18" />
-                </svg>
-              </div>
+              <Mascot mood="idle" size={64} style={{ marginBottom: 12 }} />
               <b style={{ fontSize: 14 }}>Nothing booked</b>
-              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12.5 }}>This day is free. Book a cleaner whenever you're ready.</p>
+              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>This day is free. Book a cleaner whenever you're ready.</p>
               <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>Book a cleaner</button>
             </div>
           )}
@@ -1239,7 +1236,7 @@ function ManualStayModal({
       <div className="modal" onClick={(e) => e.stopPropagation()}
         style={{ borderRadius: 18, maxHeight: "none", width: "calc(100% - 32px)", maxWidth: 420 }}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 17 }}>{initial ? "Edit booking" : "Add a booking"}</b>
+          <b style={{ fontSize: 18 }}>{initial ? "Edit booking" : "Add a booking"}</b>
           <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 

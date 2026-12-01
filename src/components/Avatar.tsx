@@ -22,7 +22,7 @@ export default function Avatar({
   }
   const initial = (name || "?").trim().charAt(0).toUpperCase();
   return (
-    <span className={className} style={{ background: "linear-gradient(135deg, var(--indigo), #8b5cf6)", color: "#fff", fontWeight: 900 }}>
+    <span className={className} style={{ background: "var(--indigo)", color: "#fff", fontWeight: 900 }}>
       {initial}
     </span>
   );

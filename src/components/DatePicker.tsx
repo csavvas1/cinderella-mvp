@@ -44,8 +44,8 @@ export default function DatePicker({
         <span className="fieldbox__ic">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="3" /><path d="M8 2.5v4M16 2.5v4M3 9h18" /></svg>
         </span>
-        <span style={{ flex: 1, textAlign: "left", fontSize: 15, fontWeight: 600, padding: "11px 0", color: value ? "var(--text)" : "var(--muted)" }}>{display}</span>
-        <span style={{ color: "var(--muted)", fontSize: 11 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ flex: 1, textAlign: "left", fontSize: 16, fontWeight: 600, padding: "11px 0", color: value ? "var(--text)" : "var(--muted)" }}>{display}</span>
+        <span style={{ color: "var(--muted)", fontSize: 12 }}>{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (

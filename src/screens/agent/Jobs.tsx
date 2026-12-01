@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
+import Mascot from "../../components/Mascot";
 
 function addHours(time: string, h: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -78,12 +79,8 @@ export default function Jobs() {
 
       {days.length === 0 && (
         <div className="emptyjobs">
-          <div className="emptyjobs__ic">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="6.5" width="18" height="13" rx="2.5" /><path d="M8 6.5V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1.5M3 11h18" />
-            </svg>
-          </div>
-          <b style={{ fontSize: 15 }}>No jobs yet</b>
+          <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
+          <b style={{ fontSize: 16 }}>No jobs yet</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>New booking requests near you will appear here. Keep your schedule and rate up to date to get matched.</p>
         </div>
       )}

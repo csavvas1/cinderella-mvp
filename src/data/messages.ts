@@ -6,11 +6,11 @@ const D = 24 * H;
 const now = Date.now();
 
 export const SEED_THREADS: ChatThread[] = [
-  { id: "t1", kind: "guest", guest: "Amelia Walker",  property: "Riverside Retreat", reservationId: "r9", platform: "booking", subject: "Day of Arrival — Welcome Email",  dateRange: "18 Jul - 24 Jul", lastAt: now - 2 * H,  unread: true  },
-  { id: "t2", kind: "guest", guest: "Harry Thompson", property: "Seaside Apartment", platform: "airbnb",  subject: "Day of Arrival — Welcome Email",  dateRange: "25 Jul - 30 Jul", lastAt: now - 1 * D,  unread: false },
+  { id: "t1", kind: "guest", guest: "Amelia Walker",  property: "Riverside Retreat", reservationId: "r9", platform: "booking", subject: "Day of Arrival: Welcome Email",  dateRange: "18 Jul - 24 Jul", lastAt: now - 2 * H,  unread: true  },
+  { id: "t2", kind: "guest", guest: "Harry Thompson", property: "Seaside Apartment", platform: "airbnb",  subject: "Day of Arrival: Welcome Email",  dateRange: "25 Jul - 30 Jul", lastAt: now - 1 * D,  unread: false },
   { id: "t3", kind: "guest", guest: "Amelia Walker",  property: "Riverside Retreat", platform: "booking", subject: "Payment Reminder",                 dateRange: "17 Jul - 22 Jul", lastAt: now - 2 * D,  unread: false },
-  { id: "t4", kind: "guest", guest: "George Clarke",  property: "City Studio",       reservationId: "r6", platform: "expedia", subject: "Check-out — Thanks for Staying",  dateRange: "22 Jun - 25 Jun", lastAt: now - 6 * D,  unread: false },
-  { id: "t5", kind: "guest", guest: "Isla Robinson",  property: "Marina Loft",       platform: "vrbo",    subject: "Check-out — Thanks for Staying",  dateRange: "20 Jun - 21 Jun", lastAt: now - 7 * D,  unread: false },
+  { id: "t4", kind: "guest", guest: "George Clarke",  property: "City Studio",       reservationId: "r6", platform: "expedia", subject: "Check-out · Thanks for Staying",  dateRange: "22 Jun - 25 Jun", lastAt: now - 6 * D,  unread: false },
+  { id: "t5", kind: "guest", guest: "Isla Robinson",  property: "Marina Loft",       platform: "vrbo",    subject: "Check-out · Thanks for Staying",  dateRange: "20 Jun - 21 Jun", lastAt: now - 7 * D,  unread: false },
   // a cleaner<->customer thread (always available to normal users too)
   { id: "tc1", kind: "cleaner", guest: "Maria (cleaner)", cleanerId: "c1", property: "Seaside Apartment", platform: "other", subject: "About your cleaning", dateRange: "", lastAt: now - 4 * H, unread: false },
 ];
@@ -19,8 +19,8 @@ export const SEED_THREADS: ChatThread[] = [
 export const SEED_MESSAGES: ChatMessage[] = [
   { id: "m1", threadId: "t1", from: "host",  title: "Booking Confirmation", body: "Hi Amelia,\n\nThanks for booking Riverside Retreat Lisbon with WorldNest. Your reservation is confirmed for 18–24 July. We can't wait to host you!\n\nWarm regards,\nThe WorldNest Team", at: now - 5 * D, channel: "email", automated: true },
   { id: "m2", threadId: "t1", from: "guest", body: "Hi! Is there a coffee machine in the apartment? I'm a bit fussy about my morning coffee ☕", at: now - 3 * D, channel: "email" },
-  { id: "m3", threadId: "t1", from: "host",  body: "Hi Amelia,\n\nYes — there's a Nespresso in the kitchen and a starter pack of original capsules in the top drawer. Feel free to use it as much as you'd like.\n\nWarm regards,\nThe WorldNest Team", at: now - 3 * D + 2 * 60_000, channel: "email", aiReply: true },
-  { id: "m4", threadId: "t1", from: "host",  title: "Pre-Arrival — 2 Days Before Arrival", body: "Hi Amelia,\n\nYour stay at Riverside Retreat Lisbon begins in 2 days. A quick note to help you prepare: check-in is from 15:00, and the door code will be sent on the morning of arrival.", at: now - 2 * H, channel: "email", automated: true },
+  { id: "m3", threadId: "t1", from: "host",  body: "Hi Amelia,\n\nYes, there's a Nespresso in the kitchen and a starter pack of original capsules in the top drawer. Feel free to use it as much as you'd like.\n\nWarm regards,\nThe WorldNest Team", at: now - 3 * D + 2 * 60_000, channel: "email", aiReply: true },
+  { id: "m4", threadId: "t1", from: "host",  title: "Pre-Arrival · 2 Days Before Arrival", body: "Hi Amelia,\n\nYour stay at Riverside Retreat Lisbon begins in 2 days. A quick note to help you prepare: check-in is from 15:00, and the door code will be sent on the morning of arrival.", at: now - 2 * H, channel: "email", automated: true },
 ];
 
 // cleaner thread starter message
@@ -31,14 +31,14 @@ SEED_MESSAGES.push(
 // A couple of canned quick-replies for the composer mock.
 export const QUICK_REPLIES = [
   "Hi! Check-in is from 15:00 and the door code will be sent on your arrival morning.",
-  "Thanks so much for staying with us — we'd love a review if you enjoyed your stay!",
+  "Thanks so much for staying with us, we'd love a review if you enjoyed your stay!",
   "The Wi-Fi name is WorldNest_Guest and the password is on the fridge.",
 ];
 
 // Default auto-message template sent when a booking is created. Placeholders:
 // {guest} {property} {date} {cleaner} are substituted at send time.
 export const DEFAULT_AUTO_TEMPLATE =
-  "Hi {guest},\n\nYour booking at {property} on {date} is confirmed. {cleaner} will take care of everything — reach out any time if you need something.\n\nWarm regards,\nThe Cinderella Team";
+  "Hi {guest},\n\nYour booking at {property} on {date} is confirmed. {cleaner} will take care of everything, reach out any time if you need something.\n\nWarm regards,\nThe Cinderella Team";
 
 export function renderTemplate(tpl: string, vars: Record<string, string>): string {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);

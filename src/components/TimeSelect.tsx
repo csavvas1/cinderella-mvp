@@ -33,8 +33,8 @@ export default function TimeSelect({
         <span className="fieldbox__ic">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
         </span>
-        <span style={{ flex: 1, textAlign: "left", fontSize: 15, fontWeight: 600, padding: "11px 0", color: empty ? "var(--muted)" : "var(--text)" }}>{empty ? "Select time" : value}</span>
-        <span style={{ color: "var(--muted)", fontSize: 11 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ flex: 1, textAlign: "left", fontSize: 16, fontWeight: 600, padding: "11px 0", color: empty ? "var(--muted)" : "var(--text)" }}>{empty ? "Select time" : value}</span>
+        <span style={{ color: "var(--muted)", fontSize: 12 }}>{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (

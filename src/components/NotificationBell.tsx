@@ -96,7 +96,7 @@ export default function NotificationBell() {
           </div>
           {notifications.length === 0 ? (
             <div className="notifpop__empty">
-              <b style={{ fontSize: 13 }}>You're all caught up</b>
+              <b style={{ fontSize: 14 }}>You're all caught up</b>
               <div className="tiny muted" style={{ marginTop: 2 }}>New activity will show up here.</div>
             </div>
           ) : (

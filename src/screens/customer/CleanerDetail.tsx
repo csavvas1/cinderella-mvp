@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Star, Check, Circle, Heart } from "lucide-react";
+import { X, Star, Check, Circle, Heart, Euro, AlertCircle, Undo2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled } from "../../data/platform";
@@ -193,7 +193,7 @@ export default function CleanerDetail() {
       heading: anyAuto ? "Your cleaning is confirmed" : "Booking request received",
       greeting: `Hi ${userName || "there"},`,
       intro: anyAuto
-        ? `Great news — ${cleaner!.name} is booked to clean ${where}. Here are the details:`
+        ? `Great news: ${cleaner!.name} is booked to clean ${where}. Here are the details:`
         : `Thanks for your request. We've sent it to ${cleaner!.name} and you'll be notified as soon as they respond. Here are the details:`,
       rows: custRows,
       cta: { label: "View booking", url: `${origin}/bookings` },
@@ -218,16 +218,16 @@ export default function CleanerDetail() {
         { label: "When", value: whenRange },
         ...(n > 1 ? [{ label: "Occurrences", value: `${n} cleanings (${recurrence})` }] : []),
         { label: "You'll earn", value: `€${agentPay.toFixed(2)}${n > 1 ? " total" : ""}` },
-        { label: "Status", value: anyAuto ? "Confirmed — on your schedule" : "Awaiting your response" },
+        { label: "Status", value: anyAuto ? "Confirmed, on your schedule" : "Awaiting your response" },
       ];
       void sendEmailToUser(cleaner!.id, first.id, {
         subject: anyAuto ? "New cleaning job added" : "New booking request",
         heading: anyAuto ? "You have a new cleaning job" : "New booking request",
         greeting: `Hi ${cleaner!.name},`,
-        intro: `${userName || "A customer"} ${anyAuto ? "booked you" : "requested you"} for ${n > 1 ? `${n} cleanings` : "a cleaning"}.${anyAuto ? " It's on your schedule — see the details below." : " Please review and accept or decline in the app."}`,
+        intro: `${userName || "A customer"} ${anyAuto ? "booked you" : "requested you"} for ${n > 1 ? `${n} cleanings` : "a cleaning"}.${anyAuto ? " It's on your schedule, see the details below." : " Please review and accept or decline in the app."}`,
         rows: agentRows,
         cta: { label: anyAuto ? "View job" : "Review request", url: `${origin}/jobs` },
-        note: anyAuto ? "Please arrive on time. You can view directions and contact details in the app." : "Respond promptly — requests expire if not accepted in time.",
+        note: anyAuto ? "Please arrive on time. You can view directions and contact details in the app." : "Respond promptly, requests expire if not accepted in time.",
       });
     }
     // booking placed — drop the in-progress form so a later Book starts fresh
@@ -260,7 +260,7 @@ export default function CleanerDetail() {
         <Avatar photoUrl={cleaner.photoUrl} emoji={cleaner.photo} name={cleaner.name} className="avatar lg" />
         <div className="grow">
           <div className="between">
-            <div style={{ fontWeight: 900, fontSize: 19 }}>{cleaner.name}</div>
+            <div style={{ fontWeight: 900, fontSize: 18 }}>{cleaner.name}</div>
             <button className={"heart" + (favourites.includes(cleaner.id) ? " on" : "")} style={{ fontSize: 22 }}
               onClick={() => toggleFavourite(cleaner.id)}>{favourites.includes(cleaner.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
           </div>
@@ -351,21 +351,21 @@ export default function CleanerDetail() {
             ) : (
               <div className="infoline">
                 <span className="infoline__ic wait"><Circle size={16} /></span>
-                <span>Needs {cleaner.name.split(" ")[0]}'s approval — you'll be notified</span>
+                <span>Needs {cleaner.name.split(" ")[0]}'s approval, you'll be notified</span>
               </div>
             )}
             <div className="infoline">
-              <span className="infoline__ic">€</span>
+              <span className="infoline__ic"><Euro size={16} /></span>
               <span>Charged on the day, after the clean is done</span>
             </div>
             {urgent && (
               <div className="infoline">
-                <span className="infoline__ic wait">!</span>
+                <span className="infoline__ic wait"><AlertCircle size={16} /></span>
                 <span>Urgent booking · +20% applied</span>
               </div>
             )}
             <div className="infoline">
-              <span className="infoline__ic">↩</span>
+              <span className="infoline__ic"><Undo2 size={16} /></span>
               <span>Free cancellation up to 24h before · later cancels may incur a fee</span>
             </div>
           </div>
@@ -378,7 +378,7 @@ export default function CleanerDetail() {
       ) : (
         <>
           <div className="note amber" style={{ marginTop: 12 }}>
-            Add a property to book — your cleaner needs to know where to go.
+            Add a property to book, your cleaner needs to know where to go.
           </div>
           <div style={{ height: 14 }} />
           <button className="btn" onClick={openAccount}>Add a property</button>
@@ -404,7 +404,7 @@ export default function CleanerDetail() {
               <span>Don't show this again</span>
             </button>
             <button className="btn" onClick={() => { if (dontShow) dismissSupplyWarning(); setSupplyWarn(false); confirm(); }}>
-              I understand — continue
+              I understand, continue
             </button>
             <div style={{ height: 8 }} />
             <button className="btn secondary" onClick={() => setSupplyWarn(false)}>Go back</button>

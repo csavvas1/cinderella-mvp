@@ -28,7 +28,7 @@ export default function ConsentGate({
           <b style={{ fontSize: 16 }}>{title}</b>
           <button className="iconbtn" onClick={onCancel} aria-label="Close"><X size={16} /></button>
         </div>
-        <p className="sub" style={{ marginTop: 0, fontSize: 13 }}>{intro}</p>
+        <p className="sub" style={{ marginTop: 0, fontSize: 14 }}>{intro}</p>
 
         <div className="card" style={{ padding: 0, overflow: "hidden", marginTop: 4 }}>
           {docIds.map((id, i) => {

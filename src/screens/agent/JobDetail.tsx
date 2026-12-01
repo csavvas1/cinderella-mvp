@@ -98,11 +98,11 @@ export default function JobDetail() {
         return (
           <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
             <span className={"badge " + (lowRated ? "amber" : "")}>
-              {label}{lowRated ? " — review before accepting" : ""}
+              {label}{lowRated ? ", review before accepting" : ""}
             </span>
             {cancels > 0 && (
               <span className={"badge " + (oftenCancels ? "red" : "")}>
-                {cancels} cancellation{cancels === 1 ? "" : "s"}{oftenCancels ? " — cancels often" : ""}
+                {cancels} cancellation{cancels === 1 ? "" : "s"}{oftenCancels ? ", cancels often" : ""}
               </span>
             )}
           </div>
@@ -174,7 +174,7 @@ export default function JobDetail() {
         <div className="modal__backdrop" onClick={() => setShowCancel(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: "center", marginBottom: 6 }}>
-              <b style={{ fontSize: 17 }}>Cancel this job?</b>
+              <b style={{ fontSize: 18 }}>Cancel this job?</b>
             </div>
             <p className="sub" style={{ textAlign: "center" }}>
               The customer will be notified that you can no longer clean <b>{j.address}</b> on {j.date} at {j.time}. Frequent cancellations can affect your standing.

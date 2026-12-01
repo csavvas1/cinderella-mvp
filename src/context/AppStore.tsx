@@ -840,7 +840,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         b.dispatchedJobId = "PENDING_OWNER"; changed = true;
         alerts.push({
           audience: "customer", kind: "booking_new",
-          title: "Pick a cleaner", body: `No favourite is free for ${prop.nickname} — checkout ${res.date}. Tap to pick.`,
+          title: "Pick a cleaner", body: `No favourite is free for ${prop.nickname}, checkout ${res.date}. Tap to pick.`,
         });
       }
     });
@@ -2304,7 +2304,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           void sendEmailToSelf({
             subject: "Your cleaning is confirmed",
             heading: "Your cleaning is confirmed",
-            intro: `${who} accepted your cleaning. You're all set — here are the details:`,
+            intro: `${who} accepted your cleaning. You're all set, here are the details:`,
             rows: bkRows,
             cta: { label: "View booking", url: `${origin}/bookings` },
           });
@@ -2312,7 +2312,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           void sendEmailToSelf({
             subject: "Your cleaning was cancelled",
             heading: "Your cleaning was cancelled",
-            intro: `${who} had to cancel your cleaning. No charge was made — you can book another cleaner anytime.`,
+            intro: `${who} had to cancel your cleaning. No charge was made, you can book another cleaner anytime.`,
             rows: bkRows,
             cta: { label: "Book another cleaner", url: `${origin}/book` },
           });
@@ -2320,7 +2320,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           void sendEmailToSelf({
             subject: "Your booking request was declined",
             heading: "Booking request declined",
-            intro: `${who} can't take your cleaning this time. No charge was made — plenty of other cleaners are available.`,
+            intro: `${who} can't take your cleaning this time. No charge was made, plenty of other cleaners are available.`,
             rows: bkRows,
             cta: { label: "Find another cleaner", url: `${origin}/book` },
           });

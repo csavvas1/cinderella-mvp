@@ -18,7 +18,7 @@ export default function Calendar() {
 
 // Map job status to CSS color value for the Apple-style pill indicator
 const DOT_COLOR: Record<string, string> = {
-  up: "#4f46e5",    // indigo  — approved/accepted
+  up: "#0e7c7b",    // teal - approved/accepted
   wait: "#d97706",  // amber   — pending
   done: "#16a34a",  // green   — completed
   cancelled: "#dc2626", // red — cancelled
@@ -26,7 +26,7 @@ const DOT_COLOR: Record<string, string> = {
 
 // Build inline background style for 1/2/3-segment pill (Apple Calendar style)
 function pillStyle(statuses: string[]): React.CSSProperties {
-  const colors = statuses.map((s) => DOT_COLOR[s] ?? "#4f46e5");
+  const colors = statuses.map((s) => DOT_COLOR[s] ?? "#0e7c7b");
   if (colors.length === 1) return { background: colors[0] };
   const step = 100 / colors.length;
   const stops = colors.map((c, i) => {
@@ -204,7 +204,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
             const warn = prev ? turnaroundWarn(prev, j) : null;
             return (
               <div key={j.id}>
-                {warn && <div className="turnwarn">Tight turnaround — {warn}</div>}
+                {warn && <div className="turnwarn">Tight turnaround: {warn}</div>}
                 <div className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
                   <div className="between">
                     <b style={{ fontSize: 14 }}>{j.time} – {addHours(j.time, j.durationHours)}</b>

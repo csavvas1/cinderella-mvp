@@ -27,7 +27,7 @@ export default function AllReviews() {
           ? <img src={photo} alt="" className="avatar" style={{ objectFit: "cover" }} />
           : <div className="avatar">{(name || "C").trim().charAt(0).toUpperCase()}</div>}
         <div>
-          <div style={{ fontWeight: 900, fontSize: 17 }}>{name}</div>
+          <div style={{ fontWeight: 900, fontSize: 18 }}>{name}</div>
           <div className="row" style={{ gap: 8, marginTop: 2 }}>
             <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {avg.toFixed(1)}</span>
             <span className="tiny muted">· {count} review{count === 1 ? "" : "s"}</span>

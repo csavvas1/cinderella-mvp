@@ -303,7 +303,7 @@ export default function Book() {
       )}
       {hasProperty && !incomplete && !userPhone.trim() && (
         <div className="note amber" style={{ marginTop: 10 }}>
-          Add your phone number before booking — <button className="linklike" style={{ padding: 0 }} onClick={openAccount}>add it now</button>.
+          Add your phone number before booking: <button className="linklike" style={{ padding: 0 }} onClick={openAccount}>add it now</button>.
         </div>
       )}
     </div>

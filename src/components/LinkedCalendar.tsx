@@ -181,7 +181,7 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
             <button className="iconbtn" onClick={() => setSel(null)} aria-label="Close"><X size={16} /></button>
           </div>
           {sel.propertyPhoto && <img className="rescard__photo" src={sel.propertyPhoto} alt={sel.property} loading="lazy" />}
-          <b style={{ fontSize: 17, display: "block", marginTop: 12 }}>{sel.property}</b>
+          <b style={{ fontSize: 18, display: "block", marginTop: 12 }}>{sel.property}</b>
           <div className="tiny muted" style={{ marginBottom: 12 }}>Guest: {sel.guest}</div>
           <div className="rescard__rows">
             <div className="between"><span className="muted">Channel</span><span className="row" style={{ gap: 6 }}><PlatformIcon platform={sel.platform} size={16} />{platformName(sel.platform)}</span></div>

@@ -13,7 +13,7 @@ export default function InfoTitle({ title, info }: { title: string; info: ReactN
         <div className="modal__backdrop center" onClick={() => setOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="between" style={{ marginBottom: 10 }}>
-              <b style={{ fontSize: 15 }}>{title}</b>
+              <b style={{ fontSize: 16 }}>{title}</b>
               <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
             </div>
             <div className="sub" style={{ margin: 0 }}>{info}</div>

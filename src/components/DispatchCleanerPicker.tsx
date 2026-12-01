@@ -93,7 +93,7 @@ export default function DispatchCleanerPicker({
 
         {ranked.length === 0 ? (
           <div className="empty" style={{ padding: "32px 16px" }}>
-            {sort === "favourites" ? "No favourites yet. Tap the heart on any cleaner to save them." : "No cleaners in your area yet — we're onboarding more."}
+            {sort === "favourites" ? "No favourites yet. Tap the heart on any cleaner to save them." : "No cleaners in your area yet, we're onboarding more."}
           </div>
         ) : (
           ranked.map((c) => {

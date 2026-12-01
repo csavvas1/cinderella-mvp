@@ -128,7 +128,7 @@ export default function Referrals() {
         <div className="referhero__title">Refer &amp; earn more</div>
         <p className="referhero__sub">
           Invite cleaners you trust. When someone you invited has a good month, you
-          <b> both</b> get a bonus on top of your normal pay — every month they keep it up.
+          <b> both</b> get a bonus on top of your normal pay, every month they keep it up.
         </p>
         <button className="btn invitebtn" onClick={share}>
           {copied ? "Link copied ✓" : "Invite a cleaner"}
@@ -222,7 +222,7 @@ export default function Referrals() {
 
             <p className="sub" style={{ marginTop: 0 }}>
               Share your invite link with a cleaner. Once they join and have a good
-              month, you <b>both</b> earn a bonus — and it repeats every month they qualify.
+              month, you <b>both</b> earn a bonus, and it repeats every month they qualify.
             </p>
 
             <div className="subhead" style={{ marginTop: 14 }}>What they need each month</div>
@@ -240,13 +240,13 @@ export default function Referrals() {
               <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Their bonus ({(REFERRAL.refereeShare * 100).toFixed(1)}%)</span><b style={{ color: "var(--green)" }}>€{(2000 * REFERRAL.refereeShare).toFixed(0)}</b></div>
               <div className="divider" />
               <div className="tiny muted">
-                So on a €2,000 month you each get €{(2000 * REFERRAL.referrerShare).toFixed(0)} — for as long as they keep hitting the targets.
+                So on a €2,000 month you each get €{(2000 * REFERRAL.referrerShare).toFixed(0)}, for as long as they keep hitting the targets.
               </div>
             </div>
 
             <div className="note" style={{ marginTop: 14 }}>
               <b>Cancellation policy:</b> keeping commitments matters. More than {REFERRAL.maxCancellations} cancellations
-              in a month means no bonus that month (for you and for them) — so only accept jobs you can keep.
+              in a month means no bonus that month (for you and for them), so only accept jobs you can keep.
             </div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import type { Cleaner } from "../../types";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import Avatar from "../../components/Avatar";
+import Mascot from "../../components/Mascot";
 
 type Sort = "rating" | "price" | "reviews" | "favourites";
 
@@ -224,7 +225,8 @@ export default function CleanerList() {
       </p>
 
       {ranked.length === 0 ? (
-        <div className="empty" style={{ padding: "40px 16px" }}>
+        <div className="empty" style={{ padding: "32px 16px 40px" }}>
+          <Mascot mood="worried" size={80} style={{ display: "block", margin: "0 auto 12px" }} />
           {activeFilters > 0 ? (
             <>
               No cleaners match your filters. Try widening them or picking another time.

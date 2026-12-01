@@ -93,7 +93,7 @@ export default function ConnectChannelSheet({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal tall" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 10 }}>
-          <b style={{ fontSize: 17 }}>Connect your listings</b>
+          <b style={{ fontSize: 18 }}>Connect your listings</b>
           <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 

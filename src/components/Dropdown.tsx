@@ -20,8 +20,8 @@ export default function Dropdown({
     <div className="tpick" ref={ref} style={{ flex: 1 }}>
       <button type="button" className="fieldbox" style={{ width: "100%", cursor: "pointer" }} onClick={() => setOpen((o) => !o)}>
         {icon && <span className="fieldbox__ic">{icon}</span>}
-        <span style={{ flex: 1, textAlign: "left", fontSize: 15, fontWeight: 600, padding: "11px 0" }}>{value}</span>
-        <span style={{ color: "var(--muted)", fontSize: 11 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ flex: 1, textAlign: "left", fontSize: 16, fontWeight: 600, padding: "11px 0" }}>{value}</span>
+        <span style={{ color: "var(--muted)", fontSize: 12 }}>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
         <div className="tpick__pop">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
+import Mascot from "../components/Mascot";
 
 // Detect mobile platform to pick the matching biometric icon.
 function detectPlatform(): "ios" | "android" | "other" {
@@ -216,9 +217,16 @@ export default function Login() {
         padding: "56px 26px 36px",
         // near-black + subtle indigo glow. Kept identical to the boot + launch
         // splash so the wordmark position is continuous across the handoff.
-        background: "radial-gradient(520px 360px at 50% 42%, rgba(99,102,241,0.16), transparent 62%), #0b0b0d",
+        background: "var(--splash-bg)",
       }}
     >
+      <div aria-hidden="true" style={{
+        position: "absolute", left: 0, right: 0, top: "42%",
+        transform: "translateY(calc(-50% - 118px))",
+        display: "flex", justifyContent: "center", pointerEvents: "none",
+      }}>
+        <Mascot mood="wave" size={96} />
+      </div>
       {/* wordmark pinned to the vertical centre — same spot the splash curtain
           uses, so login -> curtain has zero jump */}
       <div
@@ -226,12 +234,15 @@ export default function Login() {
           position: "absolute", left: 0, right: 0, top: "42%",
           transform: "translateY(-50%)",
           textAlign: "center", display: "flex", justifyContent: "center",
+          opacity: (mode === "up" || resetMode) && !showQuick && !authing ? 0 : 1,
+          transition: "opacity .35s ease",
         }}
       >
         <WordmarkGreek height={84} />
       </div>
 
       <div style={{
+        position: "relative", zIndex: 1,
         opacity: authing ? 0 : 1,
         transition: "opacity .35s ease",
         pointerEvents: authing ? "none" : "auto",
@@ -251,10 +262,11 @@ export default function Login() {
         /* ---- forgot password: email a reset link ---- */
         <div>
           <div className="card" style={{ marginBottom: 16 }}>
-            <b style={{ fontSize: 15 }}>Reset your password</b>
+            <b style={{ fontSize: 16 }}>Reset your password</b>
             <p className="sub" style={{ marginTop: 4 }}>Enter your account email and we'll send you a reset link.</p>
             <div style={{ height: 8 }} />
-            <input className="input" placeholder="Email" type="email" autoComplete="email"
+            <label className="flabel" htmlFor="reset-email">Email</label>
+            <input id="reset-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} />
             {err && <div className="loginerr">{err}</div>}
             {resetSent && <div className="refapplied" style={{ marginTop: 10 }}>If that email has an account, a reset link is on its way. Check your inbox.</div>}
@@ -274,17 +286,25 @@ export default function Login() {
             {mode === "up" && (
               <>
                 <div className="row" style={{ gap: 10 }}>
-                  <input className="input grow" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-                  <input className="input grow" placeholder="Surname" value={surname} onChange={(e) => setSurname(e.target.value)} />
+                  <div className="grow">
+                    <label className="flabel" htmlFor="su-name">Name</label>
+                    <input id="su-name" className="input" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+                  </div>
+                  <div className="grow">
+                    <label className="flabel" htmlFor="su-surname">Surname</label>
+                    <input id="su-surname" className="input" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
+                  </div>
                 </div>
                 <div style={{ height: 10 }} />
               </>
             )}
-            <input className="input" placeholder="Email" type="email" autoComplete="email"
+            <label className="flabel" htmlFor="li-email">Email</label>
+            <input id="li-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} />
             <div style={{ height: 10 }} />
+            <label className="flabel" htmlFor="li-pw">Password</label>
             <div className="pwfield">
-              <input className="input" placeholder="Password" type={showPw ? "text" : "password"}
+              <input id="li-pw" className="input" type={showPw ? "text" : "password"}
                 autoComplete={mode === "in" ? "current-password" : "new-password"}
                 value={password} onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && mode === "in") submit(); }} />
@@ -293,11 +313,12 @@ export default function Login() {
             {mode === "up" && (
               <>
                 <div style={{ height: 10 }} />
-                <input className="input" placeholder="Confirm password" type={showPw ? "text" : "password"} autoComplete="new-password"
+                <label className="flabel" htmlFor="su-pw2">Confirm password</label>
+                <input id="su-pw2" className="input" type={showPw ? "text" : "password"} autoComplete="new-password"
                   value={confirm} onChange={(e) => setConfirm(e.target.value)} />
                 {refCode && (
                   <div className="refapplied">
-                    Referral applied — you and your inviter both earn a bonus once you're active.
+                    Referral applied. You and your inviter both earn a bonus once you're active.
                   </div>
                 )}
               </>

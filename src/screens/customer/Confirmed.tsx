@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
+import Mascot from "../../components/Mascot";
 
 export default function Confirmed() {
   const { id } = useParams();
@@ -11,8 +12,9 @@ export default function Confirmed() {
   const awaiting = b?.status === "awaiting";
 
   return (
-    <div className="pad" style={{ textAlign: "center", paddingTop: 50 }}>
-      <h1 className="h1" style={{ marginTop: 8 }}>{awaiting ? "Request sent!" : "You're booked!"}</h1>
+    <div className="pad fadein" style={{ textAlign: "center", paddingTop: 28 }}>
+      <Mascot mood={awaiting ? "idle" : "happy"} size={110} style={{ display: "block", margin: "0 auto" }} />
+      <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? "Request sent" : "You're booked"}</h1>
       {awaiting && (
         <p className="sub">Waiting for {b?.cleanerName} to accept. You'll be notified once confirmed.</p>
       )}

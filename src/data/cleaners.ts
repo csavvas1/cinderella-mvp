@@ -88,7 +88,7 @@ export const CLEANERS: Cleaner[] = [
     extras: ["Ironing", "Deep clean", "Airbnb turnaround"],
     reviews: [
       { id: "r1", author: "Andreas P.", rating: 5, text: "Spotless turnaround between guests. Fast and reliable.", date: "2026-06-02" },
-      { id: "r2", author: "Elena K.", rating: 5, text: "Honestly the best cleaner I have ever booked through any app. She arrived ten minutes early, brought her own eco-friendly supplies, and worked through the whole apartment methodically — kitchen, two bathrooms, bedrooms and the balcony. Every surface was spotless, she even folded the laundry I had left out and lined up the shoes by the door. My Airbnb guests left a five-star cleanliness review the very next day. I have already booked her as my weekly regular and would recommend her to anyone who wants a genuinely thorough, trustworthy clean.", date: "2026-05-21" },
+      { id: "r2", author: "Elena K.", rating: 5, text: "Honestly the best cleaner I have ever booked through any app. She arrived ten minutes early, brought her own eco-friendly supplies, and worked through the whole apartment methodically, kitchen, two bathrooms, bedrooms and the balcony. Every surface was spotless, she even folded the laundry I had left out and lined up the shoes by the door. My Airbnb guests left a five-star cleanliness review the very next day. I have already booked her as my weekly regular and would recommend her to anyone who wants a genuinely thorough, trustworthy clean.", date: "2026-05-21" },
       { id: "r3", author: "Nikos D.", rating: 4, text: "Great job, slightly late but messaged ahead.", date: "2026-05-10" },
     ],
   },
@@ -482,7 +482,7 @@ export function autoAcceptDecision(
   // two-way rating gate: a rated customer below the floor must be manually
   // approved. Unrated customers (no reviews yet) are allowed to auto-book.
   if (customerReviewsCount > 0 && customerRating !== undefined && customerRating < cfg.minAutoAcceptRating) {
-    return { decision: "pending", reason: `Customer rating ${customerRating.toFixed(1)} — needs your approval` };
+    return { decision: "pending", reason: `Customer rating ${customerRating.toFixed(1)}, needs your approval` };
   }
 
   // clash / day-off

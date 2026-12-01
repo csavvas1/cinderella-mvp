@@ -4,7 +4,7 @@ import { APP_NAME } from "../data/brand";
 // `size` controls the glyph; `wordmark` toggles the name beside it.
 export function LogoMark({ size = 24, agent = false }: { size?: number; agent?: boolean }) {
   const a = agent ? "var(--agent)" : "var(--indigo)";
-  const b = agent ? "#38bdf8" : "#8b5cf6";
+  const b = agent ? "#e0663f" : "#2bb3a8";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <defs>

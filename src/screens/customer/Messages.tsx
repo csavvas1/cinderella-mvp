@@ -49,7 +49,7 @@ export default function Messages() {
     <div className="pad">
       <ThreadList onOpen={open} />
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
-          escapes the tab pager / pull-to-refresh height chain — the header pins,
+          escapes the tab pager / pull-to-refresh height chain, the header pins,
           only messages scroll, composer sits at the very bottom. */}
       {openThread && <Thread thread={openThread} onBack={() => setOpenId(null)} />}
     </div>
@@ -199,7 +199,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
       )}
 
       {finished ? (
-        <div className="chatfinished">This booking is finished — messaging is closed.</div>
+        <div className="chatfinished">This booking is finished, messaging is closed.</div>
       ) : (
         <>
           <div className="chatbar chatview__bar">
@@ -230,7 +230,7 @@ function AutomationModal({ onClose }: { onClose: () => void }) {
       <div className="modal__backdrop" onClick={onClose}>
         <div className="modal tall" onClick={(e) => e.stopPropagation()}>
           <div className="between" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 15 }}>Auto message on booking</b>
+            <b style={{ fontSize: 16 }}>Auto message on booking</b>
             <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
           </div>
           <p className="sub" style={{ marginTop: 0 }}>Sent automatically when a booking is created. Use {"{guest}"}, {"{property}"}, {"{date}"}, {"{cleaner}"}.</p>
@@ -250,7 +250,7 @@ function AutomationModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ textAlign: "center", marginBottom: 12 }}><b style={{ fontSize: 15, letterSpacing: 0.5 }}>AUTOMATE MESSAGING</b></div>
+        <div style={{ textAlign: "center", marginBottom: 12 }}><b style={{ fontSize: 16, letterSpacing: 0.5 }}>AUTOMATE MESSAGING</b></div>
         {rows.map(([t, d, fn]) => (
           <button key={t} className="card row between" style={{ width: "100%", marginBottom: 10, cursor: "pointer" }} onClick={fn ?? onClose}>
             <div style={{ textAlign: "left" }}>

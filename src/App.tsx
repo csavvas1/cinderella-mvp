@@ -7,6 +7,7 @@ import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import { LogoMark } from "./components/Logo";
 import WordmarkGreek from "./components/WordmarkGreek";
+import Mascot from "./components/Mascot";
 import { useStore } from "./context/AppStore";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
@@ -98,7 +99,7 @@ function Shell() {
         title: res.error ? "Couldn't add shared property" : "Property shared with you",
         body: res.error
           ? res.error
-          : "You now have access to a property a partner shared — find it under My properties.",
+          : "You now have access to a property a partner shared. Find it under My properties.",
       });
     })();
   }, [joinProperty, notify]);
@@ -254,7 +255,7 @@ function Shell() {
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}>
-          {verifyToast === "ok" ? "Email verified — you're all set." : "That verification link is invalid or expired. Tap Resend."}
+          {verifyToast === "ok" ? "Email verified. You're all set." : "That verification link is invalid or expired. Tap Resend."}
         </div>
       )}
       <div className="screen" ref={screenRef}>
@@ -304,7 +305,7 @@ function Shell() {
       <TabBar />
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
-          route — the page you were on stays mounted behind it. */}
+          route, the page you were on stays mounted behind it. */}
       {(accountOpen || acctClosing || swipeClosing) && (
         <div className={"acctsheet__backdrop" + (acctClosing || swipeClosing ? " closing" : "")} onClick={dismissAccount}>
           <div ref={sheetRef} className={"acctsheet" + (acctClosing ? " closing" : "")} onClick={(e) => e.stopPropagation()}>
@@ -387,17 +388,19 @@ function RecoveryScreen() {
     <div className="screen" style={{ padding: "56px 26px 36px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <div style={{ textAlign: "center", marginBottom: 18 }}>
         <div style={{ display: "flex", justifyContent: "center" }}><LogoMark size={56} /></div>
-        <h1 style={{ fontSize: 24, fontWeight: 900, margin: "12px 0 4px" }}>Set a new password</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 900, margin: "12px 0 4px" }}>Set a new password</h1>
         <p className="sub">Choose a new password for your account.</p>
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
+        <label className="flabel" htmlFor="rc-pw1">New password</label>
         <div className="pwfield">
-          <input className="input" type={show ? "text" : "password"} placeholder="New password" autoComplete="new-password"
+          <input id="rc-pw1" className="input" type={show ? "text" : "password"} autoComplete="new-password"
             value={pw1} onChange={(e) => setPw1(e.target.value)} autoFocus />
           <button type="button" className="pwfield__eye" onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
         </div>
         <div style={{ height: 10 }} />
-        <input className="input" type={show ? "text" : "password"} placeholder="Confirm new password" autoComplete="new-password"
+        <label className="flabel" htmlFor="rc-pw2">Confirm new password</label>
+        <input id="rc-pw2" className="input" type={show ? "text" : "password"} autoComplete="new-password"
           value={pw2} onChange={(e) => setPw2(e.target.value)} />
         {err && <div className="loginerr">{err}</div>}
         {ok && <div className="refapplied" style={{ marginTop: 10 }}>Password updated. Sign in with your new password.</div>}
@@ -469,12 +472,19 @@ function SplashCurtain({ show }: { show: boolean }) {
         padding: "56px 26px 36px",
         // near-black + subtle indigo glow. Matches the login hero exactly so the
         // wordmark position is continuous across the handoff.
-        background: "radial-gradient(520px 360px at 50% 42%, rgba(99,102,241,0.16), transparent 62%), #0b0b0d",
+        background: "var(--splash-bg)",
         transform: down ? "translateY(100%)" : "translateY(0)",
         // only animate the exit slide; entry is instant (no transition)
         transition: down ? "transform .7s cubic-bezier(.5,0,.2,1)" : "none",
       }}
     >
+      <div aria-hidden="true" style={{
+        position: "absolute", left: 0, right: 0, top: "42%",
+        transform: "translateY(calc(-50% - 118px))",
+        display: "flex", justifyContent: "center", pointerEvents: "none",
+      }}>
+        <Mascot mood="scrub" size={96} />
+      </div>
       <div style={{
         position: "absolute", left: 0, right: 0, top: "42%",
         transform: "translateY(-50%)",
