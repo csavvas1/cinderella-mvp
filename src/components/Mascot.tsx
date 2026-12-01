@@ -559,7 +559,7 @@ function PoolScene() {
   );
 }
 
-type PropKind = "calendar" | "chat" | "jobs" | "earn" | "hello";
+type PropKind = "calendar" | "chat" | "jobs" | "earn" | "hello" | "search";
 export type SceneKind = "pool" | PropKind;
 
 const PROP_LOOK: Record<PropKind, Look> = {
@@ -568,6 +568,7 @@ const PROP_LOOK: Record<PropKind, Look> = {
   jobs: { x: -0.9, y: 0.2 },
   earn: { x: -0.9, y: 0 },
   hello: CENTER,
+  search: { x: -0.9, y: -0.3 },
 };
 
 function Bucket() {
@@ -621,6 +622,17 @@ function Props({ kind }: { kind: PropKind }) {
           <i className="scene__coin scene__coin--drop" />
           <svg className="scene__spark" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" fill="#f7c948" />
+          </svg>
+        </span>
+      );
+    case "search":
+      return (
+        <span className="scene__search">
+          <i className="scene__card" /><i className="scene__card" /><i className="scene__card" />
+          <svg className="scene__lens" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="16" cy="16" r="11" fill="rgba(43,179,168,.16)" stroke={SCRUB} strokeWidth="4" />
+            <path d="M10.5 12.5 Q12.5 9.5 16 9.2" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M24.5 24.5 L34 34" stroke={SCRUB_DARK} strokeWidth="5.5" strokeLinecap="round" />
           </svg>
         </span>
       );
@@ -698,6 +710,7 @@ function PropScene({ kind }: { kind: PropKind }) {
         case "jobs": moodFor("scrub", 1600, alive); move(wiggleFrames, 1000, "ease-in-out"); go(); break;
         case "earn": moodFor("happy", 1500, alive); move(hopFrames(22, 360), 1000); later(() => { if (alive()) go(); }, 500); break;
         case "hello": moodFor("wave", 2600, alive); go(); break;
+        case "search": moodFor("happy", 1400, alive); go(); later(() => { if (alive()) move(hopFrames(12, 0), 700); }, 1100); break;
       }
     };
     const habit = () => {
@@ -709,6 +722,7 @@ function PropScene({ kind }: { kind: PropKind }) {
         case "jobs": moodFor("scrub", 1300, alive); move(wiggleFrames, 900, "ease-in-out"); go(); break;
         case "earn": go(); later(() => { if (alive()) { moodFor("happy", 900, alive); move(hopFrames(8, 0), 500); } }, 650); break;
         case "hello": moodFor("wave", 2000, alive); break;
+        case "search": go(); setLook({ x: -1, y: 0.1 }); later(() => { if (alive()) setLook(rest); }, 1500); break;
       }
     };
     const life = attachLife(el, {

@@ -6,7 +6,7 @@ import type { Cleaner } from "../../types";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import Avatar from "../../components/Avatar";
-import Mascot from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 
 type Sort = "rating" | "price" | "reviews" | "favourites";
 
@@ -123,7 +123,7 @@ export default function CleanerList() {
   return (
     <div className="pad">
       <BackButton to="/book" />
-      <h1 className="h1" style={{ marginBottom: 14 }}>Available cleaners</h1>
+      <PageHeader title="Available cleaners" sub="Free at your chosen time" scene="search" />
 
       {/* market snapshot */}
       <div className="mkt">
