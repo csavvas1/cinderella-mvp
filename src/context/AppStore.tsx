@@ -2480,8 +2480,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (biometricEmail === DEMO_EMAIL) { loginDemo(); return {}; }
       if (!biometricEmail) return { error: "No Face ID account on this device." };
       try {
-        const ok = await verifyBiometric(biometricEmail);
-        return ok ? {} : { error: "Face ID verification failed." };
+        const { verified, tokenHash } = await verifyBiometric(biometricEmail);
+        if (!verified) return { error: "Face ID verification failed." };
+        // Lock screen: the session is still persisted, nothing more to do.
+        if (loggedIn) return {};
+        // Signed out: exchange the server's one-time token for a fresh session.
+        if (!tokenHash) return { error: "Face ID verification failed." };
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+        if (error || !data.user) return { error: error?.message ?? "Sign in failed" };
+        await hydrateProfile(data.user.id, data.user.email ?? biometricEmail);
+        return {};
       } catch (err) {
         return { error: (err as Error).message };
       }

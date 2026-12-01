@@ -181,12 +181,17 @@ Deno.serve(async (req) => {
       const expectedChallenge = await takeChallenge(email, "auth");
       if (!expectedChallenge) return json({ error: "challenge expired" }, 400);
 
+      const { data: userRow } = await admin.from("users").select("id").eq("email", email).maybeSingle();
+      if (!userRow) return json({ error: "no such user" }, 404);
+
       const response = body.response as { id?: string };
       const { data: cred } = await admin
         .from("webauthn_credentials").select("*")
         .eq("credential_id", response.id ?? "")
         .maybeSingle();
-      if (!cred) return json({ error: "unknown credential" }, 404);
+      // the credential must belong to THIS email's account, or anyone with their
+      // own passkey could sign a challenge issued for someone else's email
+      if (!cred || cred.user_id !== userRow.id) return json({ error: "unknown credential" }, 404);
 
       const verification = await verifyAuthenticationResponse({
         response: body.response as Parameters<typeof verifyAuthenticationResponse>[0]["response"],
@@ -209,7 +214,13 @@ Deno.serve(async (req) => {
         .update({ counter: verification.authenticationInfo.newCounter, last_used_at: new Date().toISOString() })
         .eq("id", cred.id);
 
-      return json({ verified: true });
+      // Mint a one-time sign-in token (no email is sent) so a signed-out device
+      // gets a real session back; the client redeems it with verifyOtp.
+      const { data: link, error: linkErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      if (linkErr || !link?.properties?.hashed_token) {
+        return json({ error: linkErr?.message ?? "could not create session" }, 500);
+      }
+      return json({ verified: true, token_hash: link.properties.hashed_token });
     }
 
     return json({ error: "unknown action" }, 400);

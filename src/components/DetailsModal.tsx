@@ -44,7 +44,7 @@ export default function DetailsModal({
     setBioGate(true);
     setBioScanning(true);
     try {
-      const ok = await verifyBiometric(email);
+      const ok = (await verifyBiometric(email)).verified;
       setBioScanning(false); setBioGate(false);
       if (ok) setEditing("password");
       else setBioErr("Couldn't verify. Try again.");

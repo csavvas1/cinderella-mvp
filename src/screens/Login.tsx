@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
+import { prefetchBiometricOptions } from "../lib/webauthn";
+
+const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
 
 // Detect mobile platform to pick the matching biometric icon.
 function detectPlatform(): "ios" | "android" | "other" {
@@ -165,6 +168,9 @@ export default function Login() {
   // quick screen only makes sense when Face ID / biometric is set for the last
   // account; otherwise show the normal sign-in form (no lone arrow button).
   const showQuick = bioForLast && !useDifferent && !refCode;
+  useEffect(() => {
+    if (showQuick && biometricEmail && biometricEmail !== DEMO_BIO_EMAIL) prefetchBiometricOptions(biometricEmail);
+  }, [showQuick, biometricEmail]);
 
   async function submit() {
     setErr("");
