@@ -8,6 +8,7 @@
   --agent-soft: #fbe9e4;
   --sun: #ffc94d; /* mascot and celebration only, never body text */
   --sun-soft: #fff4d6;
+  --sun-ring: #f0b232;
 
   --bg-page: #eef3f5;
   --bg: #ffffff;
@@ -41,6 +42,7 @@
 
 :root[data-theme="dark"] {
   --bg-page: #091114;
+  --sun-ring: #ffc94d;
   --bg: #0f191d;
   --card: #152127;
   --surface: #1a282f;
@@ -739,7 +741,7 @@ body {
 .msgrow { display: flex; align-items: flex-end; gap: 6px; }
 .msgrow--me { justify-content: flex-end; }
 .msgrow--them { justify-content: flex-start; }
-.msgrow__av { flex: none; width: 26px; }   /* reserved so stacked bubbles align */
+.msgrow__av { flex: none; width: 28px; line-height: 0; }   /* reserved so stacked bubbles align */
 .msgrow .bubble { max-width: 74%; box-shadow: 0 1px 1px rgba(15,27,36,.04); }
 :root[data-theme="dark"] .bubble.them { background: #262833; }
 
@@ -2055,9 +2057,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .calcell.sel { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 .calcell.sel .calbar { opacity: .9; box-shadow: 0 0 0 1px rgba(255, 255, 255, .55); }
-/* today marker — bold pink number only, no cell fill */
-.calcell.today .calnum { color: #be185d; font-weight: 900; }
-:root[data-theme="dark"] .calcell.today .calnum { color: #f9a8d4; }
+.calcell.today .calnum { font-weight: 900; }
 .calcell.today.sel .calnum { color: #fff; }
 /* past days (customer) — not selectable */
 .calcell.past { opacity: .38; cursor: default; }
@@ -2490,15 +2490,37 @@ input[type="range"]::-webkit-slider-thumb {
 .resheet__msg { flex: none; }
 
 /* --- inbox thread list --- */
+.threadlist { margin: 0 -10px; }
 .threadrow {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  border: 1px solid var(--border); border-radius: 16px; background: var(--card);
-  padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
-  color: var(--text); /* button defaults to black text — force theme ink so the
-                         counterparty name is readable in dark mode too */
+  display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
+  border: 0; border-radius: 18px; background: transparent;
+  padding: 9px 10px; cursor: pointer;
+  color: var(--text); /* button defaults to black text, force theme ink */
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease, transform .12s ease;
 }
-.threadrow__av { flex: none; }
-.threadrow__dot { width: 9px; height: 9px; border-radius: 999px; background: var(--indigo); flex: none; }
+.threadrow:active { background: var(--surface); transform: scale(.985); }
+.threadrow__av { flex: none; position: relative; line-height: 0; }
+.threadrow__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.threadrow__top, .threadrow__bottom { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.threadrow__name {
+  flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.threadrow__time { flex: none; font-size: 12px; color: var(--muted); }
+.threadrow__preview {
+  flex: 1; min-width: 0; font-size: 13.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.threadrow--unread .threadrow__name { font-weight: 800; }
+.threadrow--unread .threadrow__preview { color: var(--text); font-weight: 600; }
+.threadrow--unread .threadrow__time { color: var(--indigo); font-weight: 700; }
+.threadrow__dot { width: 10px; height: 10px; border-radius: 999px; background: var(--indigo); flex: none; }
+.avinit {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border-radius: 50%; color: #fff; font-weight: 700; letter-spacing: 0.3px; line-height: 1;
+  background-image: linear-gradient(160deg, rgba(255,255,255,.18), rgba(0,0,0,.12));
+}
 
 /* --- inbox thread view --- */
 .inboxscroll { max-height: 56vh; overflow-y: auto; padding: 4px 0; }
@@ -2528,7 +2550,6 @@ input[type="range"]::-webkit-slider-thumb {
 .propro__sub { font-size: 12px; opacity: .92; margin: 6px 0 0; line-height: 1.45; }
 
 /* cleaner thread avatar (person glyph) */
-.threadrow__cleaner { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--indigo-soft); color: var(--indigo); flex: none; }
 
 /* toggle + compact manual-add button row (same height) */
 .calbar-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 12px; }
@@ -2591,11 +2612,10 @@ input[type="range"]::-webkit-slider-thumb {
 /* today's date: coloured number, same treatment as the agent calendar
    (.calcell.today .calnum). A booking status mark (up/wait/done/cancelled)
    overrides the colour via its own class below. */
-.calcell.today .calmark { color: #be185d; font-weight: 900; }
-:root[data-theme="dark"] .calcell.today .calmark { color: #f9a8d4; }
+.calcell.today .calmark { font-weight: 900; box-shadow: inset 0 0 0 2px var(--sun-ring); }
 .calcell.today .calmark--up,
 .calcell.today .calmark--wait,
-.calcell.today .calmark--done { color: #fff; }
+.calcell.today .calmark--done { color: #fff; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sun-ring); }
 /* center the mark in the standard square cell */
 .calgrid .calcell { align-items: center; justify-content: center; padding: 2px; }
 /* Pro cells keep number top-left (bars overlay), override the centering above */
@@ -2624,21 +2644,27 @@ input[type="range"]::-webkit-slider-thumb {
 .cdot-pill[data-count="1"] { width: 7px; }
 .cdot-pill[data-count="2"] { width: 16px; }
 .cdot-pill[data-count="3"] { width: 24px; }
-/* today: Apple style — filled indigo disc, white number */
+/* today = sun ring (the mascot's colour reads as "now"); selected = solid teal
+   disc. Two distinct signals so they never compete. */
+.dotcal .calnum { min-width: 30px; height: 30px; transition: background .18s ease, color .18s ease, box-shadow .18s ease; }
 .dotcal .calcell.today .calnum {
-  background: var(--indigo); color: #fff; font-weight: 800;
+  background: rgba(255, 201, 77, .22); color: var(--text); font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--sun-ring);
 }
 /* past days: muted number + dimmed (base .calcell.past opacity). No strike. */
 .dotcal .calcell.past .calnum { color: var(--muted); }
-/* selected: soft indigo wash + border, keeps dots + number readable */
 .dotcal .calcell.sel {
-  background: var(--indigo-soft);                               /* fallback */
-  background: color-mix(in srgb, var(--indigo) 12%, var(--card));
-  border-color: var(--indigo); color: var(--text);
+  background: color-mix(in srgb, var(--indigo) 7%, var(--card));
+  border-color: color-mix(in srgb, var(--indigo) 35%, var(--border));
 }
-.dotcal .calcell.sel .calnum { color: var(--text); }
-.dotcal .calcell.today.sel .calnum { background: var(--indigo); color: #fff; }
-/* past today still shows disc but dimmed via cell opacity */
+.dotcal .calcell.sel .calnum {
+  background: var(--indigo); color: #fff; font-weight: 800;
+  box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--indigo) 70%, transparent);
+}
+.dotcal .calcell.today.sel .calnum {
+  background: var(--indigo); color: #fff;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sun-ring);
+}
 
 /* plan pill next to the email on the profile card */
 .planbadge {

@@ -11,8 +11,24 @@ import type { ChatMessage, ChatThread } from "../../types";
 function timeLabel(at: number) { return new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
 function dayLabel(at: number) { return new Date(at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", year: "numeric" }); }
 
-function ThreadAvatar({ t, size = 30, photo }: { t: ChatThread; size?: number; photo?: string }) {
-  // Prefer the counterparty's real uploaded photo when we have one.
+function listTime(at: number) {
+  const d = new Date(at), now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(d)) / 86400000);
+  if (days <= 0) return timeLabel(at);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+const AV_TINTS = ["#0e7c7b", "#c2462b", "#7a5bd1", "#2a7fd4", "#d48a14", "#3f8f4e"];
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
+function ThreadAvatar({ t, size = 30, photo, name }: { t: ChatThread; size?: number; photo?: string; name?: string }) {
   if (photo) {
     return (
       <img src={photo} alt="" className="threadrow__photo"
@@ -20,9 +36,11 @@ function ThreadAvatar({ t, size = 30, photo }: { t: ChatThread; size?: number; p
     );
   }
   if (t.kind === "cleaner") {
+    const label = name || t.guest || "";
+    const tint = AV_TINTS[[...label].reduce((h, c) => h + c.charCodeAt(0), 0) % AV_TINTS.length];
     return (
-      <span className="threadrow__cleaner" style={{ width: size, height: size }}>
-        <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6} fill="currentColor"><circle cx="12" cy="8" r="4" /><path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5Z" /></svg>
+      <span className="avinit" style={{ width: size, height: size, fontSize: size * 0.38, background: tint }}>
+        {initialsOf(label)}
       </span>
     );
   }
@@ -57,7 +75,19 @@ export default function Messages() {
 }
 
 function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { messageThreads, pro, myUid, nameForUid, photoForUid, jobs } = useStore();
+  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs } = useStore();
+  const lastMsg = useMemo(() => {
+    const m = new Map<string, ChatMessage>();
+    for (const x of messages) { const p = m.get(x.threadId); if (!p || x.at > p.at) m.set(x.threadId, x); }
+    return m;
+  }, [messages]);
+  const previewOf = (t: ChatThread) => {
+    const m = lastMsg.get(t.id);
+    if (!m) return propOf(t) || t.subject || "Say hello";
+    const mine = m.senderUid ? m.senderUid === myUid : m.from === "host";
+    const body = (m.title ? m.title + ": " : "") + m.body.replace(/\s+/g, " ");
+    return (mine ? "You: " : "") + body;
+  };
   const [q, setQ] = useState("");
   const [autoOpen, setAutoOpen] = useState(false);
   // live name for a thread's counterparty (not the frozen guest field)
@@ -93,19 +123,27 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
         <input className="input" placeholder="Search messages" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
       )}
       {list.length === 0 && <div className="note">No messages yet.</div>}
-      {list.map((t) => (
-        <button key={t.id} className="threadrow" onClick={() => onOpen(t.id)}>
-          <span className="threadrow__av"><ThreadAvatar t={t} photo={photoOf(t)} /></span>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <div className="between">
-              <b style={{ fontSize: 14 }}>{nameOf(t)}</b>
-              <span className="tiny muted">{new Date(t.lastAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-            </div>
-            {propOf(t) && <div className="tiny muted" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{propOf(t)}</div>}
-          </div>
-          {t.unread && <span className="threadrow__dot" />}
-        </button>
-      ))}
+      <div className="threadlist">
+        {list.map((t) => {
+          const name = nameOf(t);
+          const at = lastMsg.get(t.id)?.at ?? t.lastAt;
+          return (
+            <button key={t.id} className={"threadrow" + (t.unread ? " threadrow--unread" : "")} onClick={() => onOpen(t.id)}>
+              <span className="threadrow__av"><ThreadAvatar t={t} size={52} photo={photoOf(t)} name={name} /></span>
+              <div className="threadrow__body">
+                <div className="threadrow__top">
+                  <span className="threadrow__name">{name}</span>
+                  <span className="threadrow__time">{listTime(at)}</span>
+                </div>
+                <div className="threadrow__bottom">
+                  <span className="threadrow__preview">{previewOf(t)}</span>
+                  {t.unread && <span className="threadrow__dot" aria-label="Unread" />}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
       {autoOpen && <AutomationModal onClose={() => setAutoOpen(false)} />}
     </>
   );
@@ -156,7 +194,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
         <button className="chathead__back" onClick={onBack} aria-label="Back">
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <span className="chathead__av"><ThreadAvatar t={thread} size={36} photo={otherPhoto} /></span>
+        <span className="chathead__av"><ThreadAvatar t={thread} size={40} photo={otherPhoto} name={displayName} /></span>
         <div className="chathead__meta">
           <b className="chathead__name">{displayName}</b>
           {propertyLine && <div className="chathead__sub">{propertyLine}</div>}
@@ -178,7 +216,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
               <div className={"msgrow " + (mine ? "msgrow--me" : "msgrow--them")}>
                 {!mine && (
                   <span className="msgrow__av">
-                    {lastOfRun ? <ThreadAvatar t={thread} size={26} photo={otherPhoto} /> : null}
+                    {lastOfRun ? <ThreadAvatar t={thread} size={28} photo={otherPhoto} name={displayName} /> : null}
                   </span>
                 )}
                 <div className={"bubble " + (mine ? "me" : "them")}>
