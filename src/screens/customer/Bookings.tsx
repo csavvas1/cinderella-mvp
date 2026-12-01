@@ -12,7 +12,7 @@ import Dropdown from "../../components/Dropdown";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import LinkedCalendar from "../../components/LinkedCalendar";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
-import Mascot from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
 
@@ -207,6 +207,7 @@ export default function Bookings() {
 
   return (
     <div className="pad">
+      <PageHeader title="Calendar" sub="Your cleans and guest stays" scene="calendar" />
       {(manualOpen || editManual) && (
         <ManualStayModal
           addresses={addresses}

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave";
 
@@ -183,23 +182,117 @@ function classify(el: Element): Reaction {
   return "look";
 }
 
-const PAGES: Record<string, string> = {
-  "/book": "scrub", "/bookings": "lazy", "/messages": "chat", "/cleaners": "search",
-  "/agent/jobs": "dash", "/agent/calendar": "hops", "/agent/referrals": "gift",
-};
-function pageKey(path: string) {
-  if (path.startsWith("/cleaner/") || path.startsWith("/agent/job/")) return "inspect";
-  if (path.startsWith("/reviews/")) return "read";
-  if (path.startsWith("/confirmed/")) return "party";
-  return PAGES[path] ?? "lap";
-}
-
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-const SPONGE = 130;      // sponge size in the pool, px
-const SURF = 56;        // water surface, px below the pool's top edge
-const SINK = 70;         // water bodies extend this far below the pool so tilting never shows a gap
+const hopFrames = (h: number, spin = 0): Keyframe[] => [
+  { transform: "translateY(0) scale(1,1) rotate(0deg)" },
+  { transform: "translateY(4px) scale(1.1,.88) rotate(0deg)", offset: 0.14 },
+  { transform: `translateY(${-h}px) scale(.95,1.06) rotate(${spin / 2}deg)`, offset: 0.48, easing: "ease-in" },
+  { transform: `translateY(4px) scale(1.08,.92) rotate(${spin}deg)`, offset: 0.8 },
+  { transform: `translateY(0) scale(1,1) rotate(${spin}deg)` },
+];
+const wiggleFrames: Keyframe[] = [
+  { transform: "rotate(0deg)" }, { transform: "rotate(-12deg)" }, { transform: "rotate(12deg)" },
+  { transform: "rotate(-8deg)" }, { transform: "rotate(8deg)" }, { transform: "rotate(0deg)" },
+];
+const shakeFrames: Keyframe[] = [
+  { transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" },
+  { transform: "translateX(-3px)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" },
+];
+
+type Life = {
+  arrive: () => void;
+  react: (e: ReactEvt) => void;
+  habit: () => void;
+  sleep: () => void;
+  wake: () => void;
+  anyClick?: () => void;
+};
+
+// A scene only plays while it is on screen: entrance when it scrolls/swipes into
+// view, reactions to taps elsewhere on the same page, an idle habit, and a nap.
+function attachLife(el: HTMLElement, h: Life) {
+  const s = { vis: false, active: Date.now(), asleep: false, next: 0 };
+  const poke = () => {
+    s.active = Date.now();
+    s.next = s.active + rand(9000, 14000);
+    if (!s.asleep) return false;
+    s.asleep = false;
+    el.classList.remove("scene--sleep");
+    h.wake();
+    return true;
+  };
+  const io = new IntersectionObserver(([e]) => {
+    const v = e.isIntersecting && e.intersectionRatio >= 0.5;
+    if (v === s.vis) return;
+    s.vis = v;
+    el.classList.toggle("scene--off", !v);
+    if (v) { poke(); h.arrive(); }
+  }, { threshold: [0, 0.5, 1] });
+  io.observe(el);
+  el.classList.add("scene--off");
+
+  const inOverlay = el.closest(OVERLAY);
+  const ours = (t: Element) => {
+    const ov = t.closest(OVERLAY);
+    return inOverlay ? ov === inOverlay : !ov && !document.querySelector(OVERLAY);
+  };
+  const onClick = (e: MouseEvent) => {
+    h.anyClick?.();
+    if (!s.vis) return;
+    const t = e.target as Element | null;
+    if (!t || t.closest(".scene")) return;
+    const hit = t.closest(TAPPABLE);
+    if (!hit || hit.matches(TEXT_FIELD) || !ours(hit)) return;
+    const woke = poke();
+    const r = classify(hit);
+    h.react({ r: woke && r === "look" ? "hop" : r, x: e.clientX, y: e.clientY });
+  };
+  const onBus = (e: ReactEvt) => { if (s.vis) { poke(); h.react(e); } };
+  const tick = window.setInterval(() => {
+    if (!s.vis || document.hidden || s.asleep) return;
+    const now = Date.now();
+    if (now - s.active > SLEEP_AFTER_MS) {
+      s.asleep = true;
+      el.classList.add("scene--sleep");
+      h.sleep();
+      return;
+    }
+    if (now >= s.next) { s.next = now + rand(10000, 16000); h.habit(); }
+  }, 1000);
+
+  document.addEventListener("click", onClick, true);
+  listeners.add(onBus);
+  return {
+    tap: (r: Reaction) => { poke(); h.react({ r }); },
+    dispose: () => {
+      io.disconnect();
+      clearInterval(tick);
+      listeners.delete(onBus);
+      document.removeEventListener("click", onClick, true);
+    },
+  };
+}
+
+function useTimers() {
+  return () => {
+    const timers = new Set<number>();
+    let seq = 0;
+    return {
+      later: (fn: () => void, ms: number) => {
+        const t = window.setTimeout(() => { timers.delete(t); fn(); }, ms);
+        timers.add(t);
+      },
+      begin: () => { const id = ++seq; return () => seq === id; },
+      clear: () => { seq++; timers.forEach(clearTimeout); timers.clear(); },
+    };
+  };
+}
+
+const SPONGE = 76;
+const SURF = 52;
+const SINK = 40;
 const TILT_KEY = "pool-tilt";
 
 function Wave({ cls }: { cls: string }) {
@@ -230,56 +323,51 @@ function Ring({ front }: { front: boolean }) {
   );
 }
 
-// Bottom-of-screen pool: the sponge floats in a ring, waves roll, the water
-// levels against gravity when the phone tilts and the sponge drifts downhill.
-// It hops, splashes, dives and blows bubbles in response to what you do.
-export function SpongePool() {
-  const { pathname } = useLocation();
+// Small pool window: the sponge floats in a ring, waves roll, the water levels
+// against gravity when the phone tilts and the sponge drifts downhill.
+function PoolScene() {
   const root = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const floater = useRef<HTMLDivElement>(null);
   const act = useRef<HTMLDivElement>(null);
   const fx = useRef<HTMLDivElement>(null);
+  const tapRef = useRef<(r: Reaction) => void>(() => {});
   const [mood, setMood] = useState<MascotMood>("idle");
   const [look, setLook] = useState<Look>(CENTER);
-  const api = useRef<{ arrive: (p: string) => void; clickAt: number } | null>(null);
+  const mkTimers = useTimers();
 
   useEffect(() => {
     const el = root.current, b = back.current, f = front.current, fl = floater.current, a = act.current, fxl = fx.current;
     if (!el || !b || !f || !fl || !a || !fxl) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timers = new Set<number>();
-    const later = (fn: () => void, ms: number) => {
-      const t = window.setTimeout(() => { timers.delete(t); fn(); }, ms);
-      timers.add(t);
-    };
-    const s = { active: Date.now(), asleep: false, seq: 0, nextHabit: Date.now() + rand(9000, 14000), page: pageKey(location.pathname) };
+    const { later, begin, clear } = mkTimers();
     const ph = { x: 0, v: 0, ang: 0, target: 0, tilt: false, raf: 0, last: 0 };
 
+    const surfAt = () => {
+      const t = (ph.ang * Math.PI) / 180, S = el.clientHeight - SURF;
+      return (ph.x - S * Math.sin(t)) * Math.tan(t) + S * (1 - Math.cos(t));
+    };
     const apply = () => {
-      const t = (ph.ang * Math.PI) / 180;
-      const S = el.clientHeight - SURF;
-      const y = (ph.x - S * Math.sin(t)) * Math.tan(t) + S * (1 - Math.cos(t));
       const rot = `rotate(${ph.ang.toFixed(2)}deg)`;
       b.style.transform = rot;
       f.style.transform = rot;
-      fl.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(ph.ang * 0.8 + ph.v * 0.025).toFixed(2)}deg)`;
+      fl.style.transform = `translate3d(${ph.x.toFixed(1)}px, ${surfAt().toFixed(1)}px, 0) rotate(${(ph.ang * 0.8 + ph.v * 0.04).toFixed(2)}deg)`;
     };
-    const maxX = () => el.clientWidth / 2 - SPONGE * 0.62;
+    const maxX = () => el.clientWidth / 2 - SPONGE * 0.5;
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - ph.last) / 1000 || 0.016);
       ph.last = now;
       ph.ang += (ph.target - ph.ang) * (1 - Math.exp(-dt * 7));
-      const acc = ph.tilt ? -Math.sin((ph.ang * Math.PI) / 180) * 1400 : -ph.x * 7;
-      ph.v = (ph.v + acc * dt) * Math.exp(-dt * (ph.tilt ? 1.4 : 2.6));
+      const acc = ph.tilt ? -Math.sin((ph.ang * Math.PI) / 180) * 700 : -ph.x * 8;
+      ph.v = (ph.v + acc * dt) * Math.exp(-dt * (ph.tilt ? 1.6 : 2.8));
       ph.x += ph.v * dt;
       const m = maxX();
       if (Math.abs(ph.x) > m) {
         const hit = Math.abs(ph.v);
         ph.x = Math.sign(ph.x) * m;
         ph.v = -ph.v * 0.42;
-        if (hit > 160) splash(Math.min(1, hit / 600), 0.5);
+        if (hit > 90) splash(Math.min(1, hit / 300), 0.5);
       }
       apply();
       const settled = Math.abs(ph.v) < 1.5 && Math.abs(ph.target - ph.ang) < 0.04 && (ph.tilt ? Math.abs(Math.sin((ph.ang * Math.PI) / 180)) < 0.004 || Math.abs(ph.x) >= m - 0.5 : Math.abs(ph.x) < 0.4);
@@ -301,87 +389,59 @@ export function SpongePool() {
       fxl.appendChild(d);
       d.animate(kf, { duration: ms, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" }).onfinish = () => d.remove();
     };
-    const surfaceY = () => {
-      const t = (ph.ang * Math.PI) / 180, S = el.clientHeight - SURF;
-      return SURF + (ph.x - S * Math.sin(t)) * Math.tan(t) + S * (1 - Math.cos(t));
-    };
     function splash(power = 1, spread = 1) {
       if (still) return;
-      const y = surfaceY() + 4;
-      const n = Math.round(6 + power * 8);
+      const y = SURF + surfAt() + 3;
+      const n = Math.round(4 + power * 5);
       for (let i = 0; i < n; i++) {
         const dir = i % 2 ? 1 : -1;
-        const dx = dir * rand(18, 64) * spread * (0.6 + power * 0.5);
-        const h = rand(26, 70) * (0.5 + power * 0.7);
-        const sz = rand(5, 10);
-        spawn("pool__drop", ph.x + dir * rand(14, 34), y, [
+        const dx = dir * rand(10, 34) * spread * (0.6 + power * 0.5);
+        const hh = rand(16, 38) * (0.5 + power * 0.7);
+        spawn("pool__drop", ph.x + dir * rand(8, 20), y, [
           { transform: "translate(0,0) scale(.6)", opacity: 0.95 },
-          { transform: `translate(${dx * 0.55}px, ${-h}px) scale(1)`, opacity: 1, offset: 0.45, easing: "ease-in" },
-          { transform: `translate(${dx}px, ${16}px) scale(.7)`, opacity: 0 },
-        ], rand(620, 900), sz);
+          { transform: `translate(${dx * 0.55}px, ${-hh}px) scale(1)`, opacity: 1, offset: 0.45, easing: "ease-in" },
+          { transform: `translate(${dx}px, 10px) scale(.7)`, opacity: 0 },
+        ], rand(560, 820), rand(3.5, 6.5));
       }
       for (let i = 0; i < 2; i++) {
-        later(() => spawn("pool__ripple", ph.x, surfaceY() + 6, [
+        later(() => spawn("pool__ripple", ph.x, SURF + surfAt() + 4, [
           { transform: "scale(.35)", opacity: 0.9 },
-          { transform: `scale(${2.2 + power})`, opacity: 0 },
-        ], 1000), i * 180);
+          { transform: `scale(${1.8 + power})`, opacity: 0 },
+        ], 900), i * 170);
       }
     }
     const bubbles = (n: number, gap = 140) => {
       if (still) return;
       for (let i = 0; i < n; i++) {
         later(() => {
-          const sz = rand(6, 13);
-          spawn("pool__bub", ph.x + rand(-26, 26), surfaceY() - SPONGE * 0.45, [
+          spawn("pool__bub", ph.x + rand(-16, 16), SURF + surfAt() - SPONGE * 0.4, [
             { transform: "translate(0,0) scale(.5)", opacity: 0 },
-            { transform: `translate(${rand(-8, 8)}px, -18px) scale(1)`, opacity: 0.95, offset: 0.2 },
-            { transform: `translate(${rand(-16, 16)}px, ${-rand(70, 120)}px) scale(1.1)`, opacity: 0 },
-          ], rand(1200, 1800), sz);
+            { transform: `translate(${rand(-5, 5)}px, -10px) scale(1)`, opacity: 0.95, offset: 0.2 },
+            { transform: `translate(${rand(-10, 10)}px, ${-rand(40, 64)}px) scale(1.1)`, opacity: 0 },
+          ], rand(1100, 1600), rand(4, 8));
         }, i * gap);
       }
     };
 
-    const moveAct = (kf: Keyframe[], ms: number, easing = "ease-out") => {
+    const move = (kf: Keyframe[], ms: number, easing = "ease-out") => {
       a.getAnimations().forEach((x) => x.cancel());
-      return a.animate(kf, { duration: ms, easing });
+      a.animate(kf, { duration: ms, easing });
     };
     const jump = (h: number, ms: number, spin = 0, power = 1) => {
-      moveAct([
-        { transform: "translateY(0) scale(1,1) rotate(0deg)" },
-        { transform: "translateY(7px) scale(1.12,.86) rotate(0deg)", offset: 0.14 },
-        { transform: `translateY(${-h}px) scale(.94,1.08) rotate(${spin / 2}deg)`, offset: 0.48, easing: "ease-in" },
-        { transform: `translateY(9px) scale(1.1,.9) rotate(${spin}deg)`, offset: 0.8 },
-        { transform: `translateY(0) scale(1,1) rotate(${spin}deg)` },
-      ], ms);
+      move(hopFrames(h, spin), ms);
       splash(power * 0.35, 0.6);
       later(() => splash(power), ms * 0.78);
     };
     const dive = (ms = 1500) => {
-      moveAct([
-        { transform: "translateY(0)" },
-        { transform: "translateY(38px)", offset: 0.28 },
-        { transform: "translateY(32px)", offset: 0.7 },
-        { transform: "translateY(0)" },
+      move([
+        { transform: "translateY(0)" }, { transform: "translateY(22px)", offset: 0.28 },
+        { transform: "translateY(18px)", offset: 0.7 }, { transform: "translateY(0)" },
       ], ms, "ease-in-out");
-      later(() => bubbles(5, 90), ms * 0.25);
+      later(() => bubbles(4, 90), ms * 0.25);
     };
-    const wiggle = (ms = 900) => moveAct([
-      { transform: "rotate(0deg)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(14deg)" },
-      { transform: "rotate(-10deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(0deg)" },
-    ], ms, "ease-in-out");
-
-    const begin = () => { const id = ++s.seq; return () => s.seq === id; };
     const moodFor = (m: MascotMood, ms: number, alive: () => boolean) => {
       setMood(m);
       later(() => { if (alive()) { setMood("idle"); setLook(CENTER); } }, ms);
-    };
-    const wake = () => {
-      s.active = Date.now();
-      s.nextHabit = s.active + rand(9000, 14000);
-      const woke = s.asleep;
-      s.asleep = false;
-      if (woke) el.classList.remove("pool--sleep");
-      return woke;
     };
     const lookAt = (cx: number, cy: number) => {
       const r = fl.getBoundingClientRect();
@@ -389,91 +449,41 @@ export function SpongePool() {
       return { x: dx / len, y: dy / len };
     };
 
-    const play = ({ r: req, x: cx, y: cy }: ReactEvt) => {
-      const woke = wake();
+    const react = ({ r, x: cx, y: cy }: ReactEvt) => {
       const alive = begin();
-      const r: Reaction = woke && req === "look" ? "hop" : req;
       if (still) { moodFor(r === "worried" ? "worried" : r === "wave" ? "wave" : r === "scrub" ? "scrub" : "happy", 1200, alive); return; }
       switch (r) {
-        case "hop": moodFor("happy", 1400, alive); jump(72, 900); break;
-        case "celebrate": moodFor("happy", 2200, alive); jump(130, 1300, 360, 1.4); later(() => bubbles(6, 80), 1100); break;
-        case "sent": moodFor("happy", 1100, alive); jump(36, 650, 0, 0.6); bubbles(3); break;
-        case "spin": moodFor("happy", 1200, alive); jump(48, 900, 360, 0.8); break;
-        case "nod": moodFor("happy", 800, alive); jump(18, 480, 0, 0.35); break;
+        case "hop": moodFor("happy", 1400, alive); jump(34, 850); break;
+        case "celebrate": moodFor("happy", 2200, alive); jump(60, 1200, 360, 1.4); later(() => bubbles(5, 80), 1000); break;
+        case "sent": moodFor("happy", 1100, alive); jump(18, 620, 0, 0.6); bubbles(3); break;
+        case "spin": moodFor("happy", 1200, alive); jump(26, 850, 360, 0.8); break;
+        case "nod": moodFor("happy", 800, alive); jump(10, 460, 0, 0.35); break;
         case "worried":
           if (cx != null && cy != null) setLook(lookAt(cx, cy));
           moodFor("worried", 1700, alive); dive(1600); break;
         case "wave": moodFor("wave", 1900, alive); bubbles(2); break;
-        case "scrub": moodFor("scrub", 1500, alive); wiggle(1000); bubbles(6, 110); break;
+        case "scrub": moodFor("scrub", 1500, alive); move(wiggleFrames, 1000, "ease-in-out"); bubbles(5, 110); break;
         default:
           if (cx != null && cy != null) setLook(lookAt(cx, cy));
           later(() => { if (alive()) setLook(CENTER); }, 1300);
       }
     };
-
-    // each page has its own entrance
-    const arrive = (page: string) => {
-      wake();
-      el.dataset.page = page;
-      s.page = page;
+    const arrive = () => {
       if (still) return;
       const alive = begin();
-      const seq = (steps: [number, () => void][]) => steps.forEach(([ms, fn]) => later(() => { if (alive()) fn(); }, ms));
-      switch (page) {
-        case "scrub":
-          moodFor("scrub", 1800, alive); push(260); wiggle(1100); bubbles(5, 120);
-          seq([[700, () => push(-320)]]);
-          break;
-        case "lazy":
-          moodFor("sleepy", 2600, alive); push(-150);
-          break;
-        case "chat":
-          setLook({ x: -0.2, y: -1 }); moodFor("happy", 1700, alive); bubbles(9, 120);
-          break;
-        case "search":
-          setLook({ x: -1, y: 0 }); push(-300);
-          seq([[900, () => { setLook({ x: 1, y: 0 }); push(460); }], [1800, () => { setLook(CENTER); setMood("happy"); jump(30, 600, 0, 0.5); }], [2600, () => setMood("idle")]]);
-          break;
-        case "inspect":
-          setLook({ x: 0, y: -1 });
-          seq([[500, () => { setMood("happy"); jump(22, 520, 0, 0.4); }], [1500, () => { setMood("idle"); setLook(CENTER); }]]);
-          break;
-        case "read":
-          setLook({ x: -1, y: -0.4 });
-          seq([[600, () => setLook({ x: 1, y: -0.4 })], [1200, () => setLook({ x: -1, y: -0.2 })], [1800, () => setLook(CENTER)]]);
-          break;
-        case "party":
-          play({ r: "celebrate" });
-          break;
-        case "dash":
-          moodFor("scrub", 1600, alive); push(380);
-          seq([[380, () => push(-620)], [760, () => push(560)], [1140, () => splash(0.6)]]);
-          break;
-        case "hops":
-          setMood("happy");
-          seq([[0, () => jump(34, 520, 0, 0.5)], [560, () => jump(44, 560, 0, 0.6)], [1160, () => jump(58, 620, 0, 0.8)], [1900, () => setMood("idle")]]);
-          break;
-        case "gift":
-          moodFor("happy", 1500, alive); jump(100, 1100, 360, 1.2);
-          seq([[1300, () => setMood("wave")], [2900, () => setMood("idle")]]);
-          break;
-        default:
-          moodFor("happy", 900, alive); jump(26, 560, 0, 0.45);
-      }
+      moodFor("scrub", 1700, alive);
+      push(150);
+      move(wiggleFrames, 1000, "ease-in-out");
+      bubbles(4, 120);
+      later(() => { if (alive()) push(-190); }, 650);
     };
-
-    // and its own idle habit
     const habit = () => {
+      if (still) return;
       const alive = begin();
-      switch (s.page) {
-        case "scrub": moodFor("scrub", 1400, alive); wiggle(900); bubbles(4); break;
-        case "lazy": push(rand(-1, 1) > 0 ? 120 : -120); break;
-        case "chat": setLook({ x: 0, y: -1 }); bubbles(7, 130); later(() => { if (alive()) setLook(CENTER); }, 1200); break;
-        case "search": setLook({ x: -1, y: 0.2 }); later(() => { if (alive()) setLook({ x: 1, y: 0.2 }); }, 900); later(() => { if (alive()) setLook(CENTER); }, 1800); break;
-        case "dash": push(rand(-1, 1) > 0 ? 420 : -420); break;
-        case "hops": case "gift": moodFor("happy", 800, alive); jump(30, 560, 0, 0.45); break;
-        default: bubbles(3); push(rand(-140, 140));
-      }
+      const pick = Math.random();
+      if (pick < 0.34) { moodFor("scrub", 1300, alive); move(wiggleFrames, 900, "ease-in-out"); bubbles(3); }
+      else if (pick < 0.67) push(rand(-1, 1) > 0 ? 160 : -160);
+      else { bubbles(4); jump(14, 520, 0, 0.4); }
     };
 
     const onOrient = (e: DeviceOrientationEvent) => {
@@ -497,96 +507,35 @@ export function SpongePool() {
     };
     if (!perm && !still) window.addEventListener("deviceorientation", onOrient);
 
-    const onClick = (e: MouseEvent) => {
-      askTilt();
-      const t = e.target as Element | null;
-      if (!t) return;
-      if (t.closest(".pool__hit")) return;
-      const hit = t.closest(TAPPABLE);
-      if (!hit || hit.matches(TEXT_FIELD) || hit.closest(OVERLAY)) return;
-      if (api.current) api.current.clickAt = Date.now();
-      play({ r: classify(hit), x: e.clientX, y: e.clientY });
-    };
-    const onFocusIn = (e: FocusEvent) => {
-      const t = e.target;
-      if (!(t instanceof Element) || !t.matches(TEXT_FIELD) || t.closest(OVERLAY)) return;
-      wake();
-      const r = t.getBoundingClientRect();
-      setLook(lookAt(r.left + r.width / 2, r.top + r.height / 2));
-    };
-    const onFocusOut = () => later(() => { if (!document.activeElement?.matches(TEXT_FIELD)) setLook(CENTER); }, 150);
-    let typedAt = 0;
-    const onInput = (e: Event) => {
-      if (!(e.target instanceof Element) || !e.target.matches(TEXT_FIELD)) return;
-      const now = Date.now();
-      s.active = now;
-      if (now - typedAt < 260) return;
-      typedAt = now;
-      bubbles(1);
-    };
-
-    const tick = window.setInterval(() => {
-      if (document.hidden || s.asleep || still || document.querySelector(OVERLAY)) return;
-      const now = Date.now();
-      if (now - s.active > SLEEP_AFTER_MS) {
-        s.asleep = true;
-        begin();
-        el.classList.add("pool--sleep");
-        setMood("sleepy"); setLook(CENTER);
-        return;
-      }
-      if (now >= s.nextHabit) { s.nextHabit = now + rand(10000, 16000); habit(); }
-    }, 1000);
-
+    const life = attachLife(el, {
+      arrive, react, habit, anyClick: askTilt,
+      sleep: () => { begin(); setMood("sleepy"); setLook(CENTER); },
+      wake: () => setMood("idle"),
+    });
+    tapRef.current = (r) => { askTilt(); life.tap(r); };
     const ro = new ResizeObserver(() => { ph.x = clamp(ph.x, -maxX(), maxX()); apply(); });
     ro.observe(el);
-
-    el.dataset.page = s.page;
-    api.current = { arrive, clickAt: 0 };
-    listeners.add(play);
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("focusout", onFocusOut);
-    document.addEventListener("input", onInput, true);
-    (el as HTMLDivElement & { __tap?: () => void }).__tap = () => {
-      askTilt();
-      play({ r: s.asleep ? "hop" : Math.random() < 0.3 ? "celebrate" : "hop" });
-    };
     return () => {
-      s.seq++;
-      listeners.delete(play);
-      document.removeEventListener("click", onClick, true);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
-      document.removeEventListener("input", onInput, true);
+      life.dispose();
       window.removeEventListener("deviceorientation", onOrient);
-      clearInterval(tick);
       cancelAnimationFrame(ph.raf);
-      timers.forEach(clearTimeout);
+      clear();
       ro.disconnect();
-      api.current = null;
     };
-  }, []);
-
-  const firstPath = useRef(true);
-  useEffect(() => {
-    if (firstPath.current) { firstPath.current = false; return; }
-    const p = api.current;
-    if (!p) return;
-    const delay = Math.max(0, p.clickAt + 950 - Date.now());
-    const t = window.setTimeout(() => api.current?.arrive(pageKey(pathname)), delay);
-    return () => clearTimeout(t);
-  }, [pathname]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div ref={root} className="pool" aria-hidden="true" style={{ ["--surf" as string]: `${SURF}px`, ["--sink" as string]: `${SINK}px` }}>
-      <div ref={back} className="pool__layer">
-        <div className="pool__slosh">
-          <Wave cls="pool__wave--back" />
-          <span className="pool__body pool__body--back" />
+    <div ref={root} className="scene scene--pool" aria-hidden="true"
+      style={{ ["--surf" as string]: `${SURF}px`, ["--sink" as string]: `${SINK}px` }}>
+      <div className="pool__tank pool__tank--back">
+        <div ref={back} className="pool__layer">
+          <div className="pool__slosh">
+            <Wave cls="pool__wave--back" />
+            <span className="pool__body pool__body--back" />
+          </div>
         </div>
       </div>
-      <div ref={floater} className="pool__floater" style={{ width: SPONGE, height: SPONGE, marginLeft: -SPONGE / 2, top: SURF - SPONGE * (RING.cy / 120) + 4 }}>
+      <div ref={floater} className="pool__floater" style={{ width: SPONGE, height: SPONGE, marginLeft: -SPONGE / 2, top: SURF - SPONGE * (RING.cy / 120) + 3 }}>
         <div className="pool__bob">
           <div ref={act} className="pool__act">
             <Ring front={false} />
@@ -594,16 +543,209 @@ export function SpongePool() {
             <Ring front />
           </div>
         </div>
-        <button type="button" className="pool__hit" tabIndex={-1} aria-label="Sponge"
-          onClick={() => (root.current as (HTMLDivElement & { __tap?: () => void }) | null)?.__tap?.()} />
+        <button type="button" className="scene__hit" tabIndex={-1} aria-label="Sponge"
+          onClick={() => tapRef.current(Math.random() < 0.3 ? "celebrate" : "hop")} />
       </div>
-      <div ref={front} className="pool__layer pool__layer--front">
-        <div className="pool__slosh">
-          <Wave cls="pool__wave--front" />
-          <span className="pool__body pool__body--front" />
+      <div className="pool__tank">
+        <div ref={front} className="pool__layer pool__layer--front">
+          <div className="pool__slosh">
+            <Wave cls="pool__wave--front" />
+            <span className="pool__body pool__body--front" />
+          </div>
         </div>
       </div>
       <div ref={fx} className="pool__fx" />
+    </div>
+  );
+}
+
+type PropKind = "calendar" | "chat" | "jobs" | "earn" | "hello";
+export type SceneKind = "pool" | PropKind;
+
+const PROP_LOOK: Record<PropKind, Look> = {
+  calendar: { x: -0.9, y: -0.2 },
+  chat: { x: -0.7, y: -0.8 },
+  jobs: { x: -0.9, y: 0.2 },
+  earn: { x: -0.9, y: 0 },
+  hello: CENTER,
+};
+
+function Bucket() {
+  return (
+    <svg className="scene__bucketsvg" viewBox="0 0 60 60" aria-hidden="true">
+      <path d="M12 23 Q30 2 48 23" fill="none" stroke="#8aa3ad" strokeWidth="3" strokeLinecap="round" />
+      <path d="M8 25 H52 L47 54 Q46 57 43 57 H17 Q14 57 13 54 Z" fill={SCRUB} />
+      <path d="M15 31 L18 52" stroke="rgba(255,255,255,.3)" strokeWidth="3" strokeLinecap="round" />
+      <rect x="6" y="23" width="48" height="6" rx="3" fill={SCRUB_LIGHT} />
+      <g fill="#fff" stroke="#cfe9e6" strokeWidth="1">
+        <circle cx="18" cy="22" r="6.5" /><circle cx="28" cy="19" r="8" />
+        <circle cx="39" cy="21" r="7" /><circle cx="47" cy="24" r="4.5" />
+      </g>
+    </svg>
+  );
+}
+
+function Props({ kind }: { kind: PropKind }) {
+  switch (kind) {
+    case "calendar": {
+      const d = new Date();
+      const prev = new Date(d);
+      prev.setDate(d.getDate() - 1);
+      return (
+        <span className="scene__cal">
+          <span className="scene__calhead">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+          <span className="scene__calday">{d.getDate()}</span>
+          <span className="scene__calsheet"><span className="scene__calday">{prev.getDate()}</span></span>
+          <span className="scene__calrings"><i /><i /></span>
+        </span>
+      );
+    }
+    case "chat":
+      return (
+        <>
+          <span className="scene__bubble"><i /><i /><i /></span>
+          <span className="scene__reply" />
+        </>
+      );
+    case "jobs":
+      return (
+        <span className="scene__bucket">
+          <Bucket />
+          <i className="scene__foam" /><i className="scene__foam" /><i className="scene__foam" />
+        </span>
+      );
+    case "earn":
+      return (
+        <span className="scene__coins">
+          <i className="scene__coin" /><i className="scene__coin" /><i className="scene__coin" />
+          <i className="scene__coin scene__coin--drop" />
+          <svg className="scene__spark" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" fill="#f7c948" />
+          </svg>
+        </span>
+      );
+    case "hello":
+      return (
+        <span className="scene__badge">
+          <i className="scene__badgeav" />
+          <i className="scene__badgeln" /><i className="scene__badgeln scene__badgeln--short" />
+        </span>
+      );
+  }
+}
+
+const PROP_SPONGE = 70;
+
+function PropScene({ kind }: { kind: PropKind }) {
+  const root = useRef<HTMLDivElement>(null);
+  const act = useRef<HTMLSpanElement>(null);
+  const tapRef = useRef<(r: Reaction) => void>(() => {});
+  const [mood, setMood] = useState<MascotMood>("idle");
+  const [look, setLook] = useState<Look>(PROP_LOOK[kind]);
+  const mkTimers = useTimers();
+
+  useEffect(() => {
+    const el = root.current, a = act.current;
+    if (!el || !a) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { later, begin, clear } = mkTimers();
+    const rest = PROP_LOOK[kind];
+    const moodFor = (m: MascotMood, ms: number, alive: () => boolean) => {
+      setMood(m);
+      later(() => { if (alive()) { setMood("idle"); setLook(rest); } }, ms);
+    };
+    const move = (kf: Keyframe[], ms: number, easing = "ease-out") => {
+      a.getAnimations().forEach((x) => x.cancel());
+      a.animate(kf, { duration: ms, easing });
+    };
+    const go = () => {
+      el.classList.remove("scene--go");
+      void el.offsetWidth;
+      el.classList.add("scene--go");
+      later(() => el.classList.remove("scene--go"), 1600);
+    };
+    const lookAt = (cx: number, cy: number) => {
+      const r = a.getBoundingClientRect();
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), len = Math.hypot(dx, dy) || 1;
+      return { x: dx / len, y: dy / len };
+    };
+
+    const react = ({ r, x: cx, y: cy }: ReactEvt) => {
+      const alive = begin();
+      if (still) { moodFor(r === "worried" ? "worried" : r === "wave" ? "wave" : "happy", 1200, alive); return; }
+      switch (r) {
+        case "hop": moodFor("happy", 1300, alive); move(hopFrames(16, 0), 780); go(); break;
+        case "celebrate": moodFor("happy", 2000, alive); move(hopFrames(30, 360), 1100); go(); break;
+        case "sent": moodFor("happy", 1000, alive); move(hopFrames(10, 0), 600); go(); break;
+        case "spin": moodFor("happy", 1100, alive); move(hopFrames(14, 360), 850); break;
+        case "nod": moodFor("happy", 700, alive); move(hopFrames(6, 0), 450); break;
+        case "worried":
+          if (cx != null && cy != null) setLook(lookAt(cx, cy));
+          moodFor("worried", 1600, alive); move(shakeFrames, 600, "ease-in-out"); break;
+        case "wave": moodFor("wave", 1800, alive); break;
+        case "scrub": moodFor("scrub", 1400, alive); move(wiggleFrames, 900, "ease-in-out"); break;
+        default:
+          if (cx != null && cy != null) setLook(lookAt(cx, cy));
+          later(() => { if (alive()) setLook(rest); }, 1300);
+      }
+    };
+    const arrive = () => {
+      if (still) return;
+      const alive = begin();
+      switch (kind) {
+        case "calendar": moodFor("happy", 1200, alive); go(); later(() => { if (alive()) move(hopFrames(12, 0), 700); }, 450); break;
+        case "chat": moodFor("happy", 1500, alive); go(); break;
+        case "jobs": moodFor("scrub", 1600, alive); move(wiggleFrames, 1000, "ease-in-out"); go(); break;
+        case "earn": moodFor("happy", 1500, alive); move(hopFrames(22, 360), 1000); later(() => { if (alive()) go(); }, 500); break;
+        case "hello": moodFor("wave", 2600, alive); go(); break;
+      }
+    };
+    const habit = () => {
+      if (still) return;
+      const alive = begin();
+      switch (kind) {
+        case "calendar": go(); later(() => { if (alive()) { moodFor("happy", 900, alive); move(hopFrames(10, 0), 600); } }, 700); break;
+        case "chat": go(); setLook({ x: -0.4, y: -1 }); later(() => { if (alive()) setLook(rest); }, 1400); break;
+        case "jobs": moodFor("scrub", 1300, alive); move(wiggleFrames, 900, "ease-in-out"); go(); break;
+        case "earn": go(); later(() => { if (alive()) { moodFor("happy", 900, alive); move(hopFrames(8, 0), 500); } }, 650); break;
+        case "hello": moodFor("wave", 2000, alive); break;
+      }
+    };
+    const life = attachLife(el, {
+      arrive, react, habit,
+      sleep: () => { begin(); setMood("sleepy"); setLook(CENTER); },
+      wake: () => { setMood("idle"); setLook(rest); },
+    });
+    tapRef.current = life.tap;
+    return () => { life.dispose(); clear(); };
+  }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div ref={root} className={"scene scene--" + kind} aria-hidden="true">
+      <Props kind={kind} />
+      <span ref={act} className="scene__act">
+        <Mascot mood={mood} size={PROP_SPONGE} look={look} />
+      </span>
+      <button type="button" className="scene__hit scene__hit--prop" tabIndex={-1} aria-label="Sponge"
+        onClick={() => tapRef.current(Math.random() < 0.3 ? "celebrate" : "hop")} />
+    </div>
+  );
+}
+
+export function Scene({ kind }: { kind: SceneKind }) {
+  return kind === "pool" ? <PoolScene /> : <PropScene kind={kind} />;
+}
+
+// Page title on the left, the page's own sponge scene on the right. Sits in the
+// page flow, so it scrolls away with content and never covers a control.
+export function PageHeader({ title, sub, scene }: { title: ReactNode; sub?: ReactNode; scene: SceneKind }) {
+  return (
+    <div className="phead">
+      <div className="phead__text">
+        <h1 className="h1">{title}</h1>
+        {sub && <p className="phead__sub">{sub}</p>}
+      </div>
+      <Scene kind={scene} />
     </div>
   );
 }

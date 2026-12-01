@@ -6,6 +6,7 @@ import DetailsModal from "../../components/DetailsModal";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
+import { PageHeader } from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import { APP_NAME } from "../../data/brand";
@@ -383,7 +384,7 @@ const [addrFocus, setAddrFocus] = useState(false);
 
   return (
     <div className="pad">
-      <h1 className="h1">Hi {(agentProfile.displayName || userName || "there").split(" ")[0]}!</h1>
+      <PageHeader title={<>Hi {(agentProfile.displayName || userName || "there").split(" ")[0]}!</>} sub="Profile, payments and settings" scene="hello" />
 
       {/* ===================== PROFILE ===================== */}
       <div className="pcard">

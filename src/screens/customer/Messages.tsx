@@ -4,7 +4,7 @@ import { X, ChevronRight } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
-import { mascotReact } from "../../components/Mascot";
+import { mascotReact, PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
@@ -55,7 +55,7 @@ function otherUid(t: ChatThread, myUid: string | null): string | undefined {
 }
 
 export default function Messages() {
-  const { messageThreads, markThreadRead } = useStore();
+  const { messageThreads, markThreadRead, role } = useStore();
   const loc = useLocation();
   // allow deep-link: /messages?thread=ID
   const initial = new URLSearchParams(loc.search).get("thread");
@@ -66,6 +66,7 @@ export default function Messages() {
 
   return (
     <div className="pad">
+      <PageHeader title="Messages" sub={role === "agent" ? "Chats with your clients" : "Chats with your cleaners and guests"} scene="chat" />
       <ThreadList onOpen={open} />
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
           escapes the tab pager / pull-to-refresh height chain, the header pins,

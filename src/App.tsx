@@ -7,7 +7,7 @@ import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import { LogoMark } from "./components/Logo";
 import WordmarkGreek from "./components/WordmarkGreek";
-import Mascot, { SpongePool } from "./components/Mascot";
+import Mascot from "./components/Mascot";
 import { useStore } from "./context/AppStore";
 import { prefetchBiometricOptions } from "./lib/webauthn";
 
@@ -303,7 +303,6 @@ function Shell() {
           )}
         </PullToRefresh>
       </div>
-      <SpongePool />
       <TabBar />
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a

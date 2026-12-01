@@ -6,6 +6,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import TimeSelect from "../../components/TimeSelect";
 import PropertyPicker from "../../components/PropertyPicker";
 import DatePicker from "../../components/DatePicker";
+import { PageHeader } from "../../components/Mascot";
 import { ArrowRight } from "lucide-react";
 import type { Recurrence } from "../../types";
 
@@ -171,7 +172,7 @@ export default function Book() {
 
   return (
     <div className="pad">
-      <h1 className="h1">Book a cleaner</h1>
+      <PageHeader title="Book a cleaner" sub="Where, when and how long" scene="pool" />
 
       {!hasProperty && (
         <div className="note" style={{ marginTop: 6 }}>

@@ -5,6 +5,7 @@ import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
 import { monthlyPerformance, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
 import { APP_NAME } from "../../data/brand";
 import Dropdown from "../../components/Dropdown";
+import { PageHeader } from "../../components/Mascot";
 import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import type { Referee } from "../../context/AppStore";
@@ -85,7 +86,7 @@ export default function Referrals() {
 
   return (
     <div className="pad">
-      <h1 className="h1">Earnings</h1>
+      <PageHeader title="Earnings" sub="Work pay and referral bonus" scene="earn" />
 
       {/* TOTAL THIS MONTH — work + referral combined. This card is the single
           place the referral money is shown as a figure (no duplicate below). */}

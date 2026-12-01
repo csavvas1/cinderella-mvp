@@ -252,19 +252,39 @@ body {
   100% { transform: translateY(-21.7%); opacity: 0; }
 }
 
-/* ---------- the pool: water along the bottom with the sponge floating in a ring ---------- */
-.pool {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  height: calc(170px + env(safe-area-inset-bottom));
-  z-index: 55; pointer-events: none;
+/* ---------- page header: title left, the page's own sponge scene right ---------- */
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 100px; margin: -4px 0 6px; }
+.phead__text { flex: 1; min-width: 0; }
+.phead .h1 { margin: 0; }
+.phead__sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.scene { position: relative; flex: none; width: 136px; height: 96px; }
+.scene--pool { width: 150px; }
+.scene--off, .scene--off * { animation-play-state: paused !important; }
+.scene__hit {
+  position: absolute; left: 10%; top: 10%; width: 80%; height: 80%;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.phone:has(.chatview) .pool { display: none; }
+.scene__hit--prop { left: auto; right: 0; top: auto; bottom: 0; width: 78px; height: 80px; }
+.scene__act { position: absolute; right: 2px; bottom: 0; width: 70px; height: 70px; transform-origin: 50% 100%; }
+.scene__act .msc { position: absolute; inset: 0; }
+
+/* pool scene: a small tiled pool with the sponge bobbing in its ring */
+.pool__tank { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; pointer-events: none; }
+.pool__tank--back {
+  border: 1px solid var(--border);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 15px, rgba(43, 179, 168, .09) 15px 16px),
+    repeating-linear-gradient(0deg, transparent 0 15px, rgba(43, 179, 168, .09) 15px 16px),
+    color-mix(in srgb, #2bb3a8 7%, var(--card));
+}
 .pool__layer {
   position: absolute; left: -30%; width: 160%;
-  top: calc(var(--surf) - 12px); bottom: calc(-1 * var(--sink));
+  top: calc(var(--surf) - 8px); bottom: calc(-1 * var(--sink));
   transform-origin: 50% calc(100% - var(--sink));
   will-change: transform;
 }
+.pool__layer--front { top: calc(var(--surf) - 2px); }
 .pool__slosh {
   position: absolute; inset: 0;
   transform-origin: 50% calc(100% - var(--sink));
@@ -272,61 +292,156 @@ body {
 }
 .pool__layer--front .pool__slosh { animation-delay: -1.2s; }
 .pool--tilt .pool__slosh { animation: none; }
-.pool__wavewrap { position: absolute; left: 0; right: 0; top: 0; height: 24px; overflow: hidden; }
+.pool__wavewrap { position: absolute; left: 0; right: 0; top: 0; height: 14px; overflow: hidden; }
 .pool__wave { display: block; width: 200%; height: 100%; animation: pool-wave 9s linear infinite; }
 .pool__wave--back { fill: #8fd9d0; }
 .pool__wave--front { fill: rgba(189, 238, 232, .92); animation-duration: 6s; animation-direction: reverse; transform-origin: 0 100%; }
-.pool__body { position: absolute; left: 0; right: 0; top: 23px; bottom: 0; }
+.pool__body { position: absolute; left: 0; right: 0; top: 13px; bottom: 0; }
 .pool__body--back { background: linear-gradient(#8fd9d0, #52bdb1 60%); }
 .pool__body--front { background: linear-gradient(rgba(189, 238, 232, .92), rgba(120, 210, 200, .95) 70%); }
-.pool__layer--front { top: calc(var(--surf) - 4px); }
 :root[data-theme="dark"] .pool__wave--back { fill: #1b6267; }
 :root[data-theme="dark"] .pool__body--back { background: linear-gradient(#1b6267, #0f3a3d 60%); }
 :root[data-theme="dark"] .pool__wave--front { fill: rgba(31, 112, 116, .9); }
 :root[data-theme="dark"] .pool__body--front { background: linear-gradient(rgba(31, 112, 116, .9), rgba(11, 44, 47, .96) 70%); }
 .pool__floater { position: absolute; left: 50%; will-change: transform; }
 .pool__bob { position: absolute; inset: 0; animation: pool-bob 3.2s ease-in-out infinite; }
-.pool[data-page="lazy"] .pool__bob { animation-duration: 5s; }
-.pool[data-page="dash"] .pool__bob { animation-duration: 1.3s; }
-.pool[data-page="hops"] .pool__bob { animation: pool-bounce 1.6s cubic-bezier(.3,.7,.4,1) infinite; }
-.pool[data-page="chat"] .pool__bob { animation-duration: 2.4s; }
-.pool[data-page="read"] .pool__bob, .pool[data-page="inspect"] .pool__bob { animation-duration: 4.2s; }
-.pool--sleep .pool__bob { animation: pool-bob 6s ease-in-out infinite; }
+.scene--sleep .pool__bob { animation-duration: 6s; }
 .pool__act, .pool__ring { position: absolute; inset: 0; }
 .pool__act .msc { position: absolute; inset: 0; }
 .pool__ring { width: 100%; height: 100%; overflow: visible; }
-.pool__hit {
-  position: absolute; left: 10%; top: 20%; width: 80%; height: 70%;
-  pointer-events: auto; background: none; border: 0; padding: 0; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.pool__fx { position: absolute; inset: 0; overflow: visible; }
+.pool__fx { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .pool__drop {
   position: absolute; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff 0 25%, #bdeee8 45%, #6fcfc4);
 }
 .pool__ripple {
-  position: absolute; width: 60px; height: 14px; margin: -7px 0 0 -30px;
-  border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85);
+  position: absolute; width: 44px; height: 10px; margin: -5px 0 0 -22px;
+  border-radius: 50%; border: 1.6px solid rgba(255, 255, 255, .85);
 }
 .pool__bub {
   position: absolute; border-radius: 50%;
   border: 1.4px solid #2bb3a8;
   background: radial-gradient(circle at 32% 30%, #fff 0 22%, rgba(255,255,255,.45) 24%);
 }
-/* keep page content clear of the water */
-.phone:has(.pool) .ptr__content { padding-bottom: 96px; }
 @keyframes pool-slosh { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
 @keyframes pool-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes pool-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
-@keyframes pool-bounce {
-  0%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-14px); }
-  55% { transform: translateY(2px); }
-  70% { transform: translateY(0); }
+@keyframes pool-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
+
+/* calendar scene: a desk calendar whose sheet flips over to today */
+.scene__cal {
+  position: absolute; left: 6px; top: 14px; width: 58px; height: 66px;
+  border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgba(14, 124, 123, .14); perspective: 240px;
 }
+.scene__calhead {
+  display: block; height: 19px; border-radius: 11px 11px 0 0; background: #0e7c7b; color: #fff;
+  font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; text-align: center; line-height: 19px;
+}
+.scene__calday {
+  display: block; text-align: center; font-family: var(--font-display); font-weight: 800;
+  font-size: 26px; line-height: 46px; color: var(--text);
+}
+.scene__calsheet {
+  position: absolute; left: 0; right: 0; top: 19px; bottom: 0; border-radius: 0 0 11px 11px;
+  background: var(--card); transform-origin: 50% 0; opacity: 0; backface-visibility: hidden;
+}
+.scene--go .scene__calsheet { animation: scene-flip 1s cubic-bezier(.5, 0, .3, 1) forwards; }
+.scene__calrings { position: absolute; left: 0; right: 0; top: -5px; display: flex; justify-content: center; gap: 22px; }
+.scene__calrings i { width: 6px; height: 11px; border-radius: 3px; background: #2bb3a8; box-shadow: 0 0 0 2px var(--card); }
+@keyframes scene-flip {
+  0% { transform: rotateX(0); opacity: 1; }
+  30% { transform: rotateX(0); opacity: 1; }
+  100% { transform: rotateX(-105deg); opacity: 0; }
+}
+
+/* chat scene: a typing bubble, a reply pops in */
+.scene__bubble {
+  position: absolute; left: 2px; top: 12px; width: 62px; height: 36px; border-radius: 18px 18px 6px 18px;
+  background: #2bb3a8; display: flex; align-items: center; justify-content: center; gap: 5px;
+  box-shadow: 0 6px 14px rgba(14, 124, 123, .22);
+}
+.scene__bubble i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: scene-dot 1.2s ease-in-out infinite; }
+.scene__bubble i:nth-child(2) { animation-delay: .15s; }
+.scene__bubble i:nth-child(3) { animation-delay: .3s; }
+.scene__reply {
+  position: absolute; left: 14px; top: 56px; width: 40px; height: 22px; border-radius: 12px 12px 12px 4px;
+  background: var(--card); border: 1px solid var(--border); transform: scale(0); transform-origin: 0 100%;
+}
+.scene__reply::before, .scene__reply::after {
+  content: ""; position: absolute; top: 8px; height: 4px; border-radius: 2px; background: var(--border);
+}
+.scene__reply::before { left: 7px; width: 14px; }
+.scene__reply::after { left: 24px; width: 8px; }
+.scene--go .scene__reply { animation: scene-reply 1.6s ease-out forwards; }
+@keyframes scene-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .7; } 30% { transform: translateY(-4px); opacity: 1; } }
+@keyframes scene-reply {
+  0% { transform: scale(0); }
+  22% { transform: scale(1.1); }
+  32%, 82% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* jobs scene: a foamy bucket next to the sponge */
+.scene__bucket { position: absolute; left: 2px; bottom: 2px; width: 62px; height: 62px; transform-origin: 50% 100%; }
+.scene__bucketsvg { width: 100%; height: 100%; display: block; }
+.scene--go .scene__bucket { animation: scene-sway 1.1s ease-in-out; }
+.scene__foam {
+  position: absolute; bottom: 40px; width: 8px; height: 8px; border-radius: 50%;
+  border: 1.4px solid #2bb3a8; background: radial-gradient(circle at 32% 30%, #fff 0 22%, rgba(255,255,255,.5) 24%);
+  opacity: 0; animation: scene-foam 3.2s ease-out infinite;
+}
+.scene__foam:nth-of-type(1) { left: 16px; }
+.scene__foam:nth-of-type(2) { left: 30px; width: 6px; height: 6px; animation-delay: 1.1s; }
+.scene__foam:nth-of-type(3) { left: 42px; width: 9px; height: 9px; animation-delay: 2.1s; }
+@keyframes scene-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+@keyframes scene-foam {
+  0% { transform: translateY(0) scale(.5); opacity: 0; }
+  20% { opacity: .95; }
+  100% { transform: translate(4px, -36px) scale(1.1); opacity: 0; }
+}
+
+/* earnings scene: a coin stack, a new coin drops on */
+.scene__coins { position: absolute; left: 8px; bottom: 6px; width: 54px; height: 76px; }
+.scene__coin {
+  position: absolute; left: 6px; width: 42px; height: 13px; border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 35%, #ffe28a, #f7c948 60%);
+  box-shadow: 0 3px 0 #d9a520, inset 0 0 0 1.5px rgba(217, 165, 32, .55);
+}
+.scene__coin:nth-of-type(1) { bottom: 0; }
+.scene__coin:nth-of-type(2) { bottom: 8px; left: 4px; }
+.scene__coin:nth-of-type(3) { bottom: 16px; left: 7px; }
+.scene__coin--drop { bottom: 24px !important; left: 5px !important; }
+.scene--go .scene__coin--drop { animation: scene-drop .9s cubic-bezier(.4, 0, .6, 1); }
+.scene__spark { position: absolute; left: 38px; top: 4px; width: 14px; height: 14px; animation: scene-twinkle 2.6s ease-in-out infinite; }
+.scene--go .scene__spark { animation: scene-twinkle .7s ease-in-out 2; }
+@keyframes scene-drop {
+  0% { transform: translateY(-52px) rotate(-12deg); opacity: 0; }
+  15% { opacity: 1; }
+  60% { transform: translateY(0) rotate(0); }
+  72% { transform: translateY(-6px); }
+  86%, 100% { transform: translateY(0); }
+}
+@keyframes scene-twinkle { 0%, 100% { transform: scale(.55) rotate(0); opacity: .5; } 50% { transform: scale(1.1) rotate(45deg); opacity: 1; } }
+
+/* account scene: a name badge, the sponge waves */
+.scene__badge {
+  position: absolute; left: 4px; top: 22px; width: 62px; height: 44px; border-radius: 10px;
+  background: var(--card); border: 1px solid var(--border); border-top: 6px solid #2bb3a8;
+  box-shadow: 0 6px 16px rgba(14, 124, 123, .14); transform: rotate(-6deg); transform-origin: 50% 0;
+}
+.scene__badgeav { position: absolute; left: 8px; top: 9px; width: 17px; height: 17px; border-radius: 50%; background: color-mix(in srgb, #2bb3a8 35%, var(--card)); }
+.scene__badgeln { position: absolute; left: 30px; top: 11px; width: 22px; height: 5px; border-radius: 3px; background: var(--border); }
+.scene__badgeln--short { top: 21px; width: 14px; }
+.scene--go .scene__badge { animation: scene-wobble 1.2s ease-in-out; }
+@keyframes scene-wobble {
+  0%, 100% { transform: rotate(-6deg); }
+  25% { transform: rotate(4deg); }
+  50% { transform: rotate(-9deg); }
+  75% { transform: rotate(-3deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .msc *, .pool * { animation: none !important; }
+  .msc *, .scene * { animation: none !important; }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -0.2px; }
 .brand .spark { font-size: 22px; }

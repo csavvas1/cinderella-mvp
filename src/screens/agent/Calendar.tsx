@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
+import { PageHeader } from "../../components/Mascot";
 import type { Job } from "../../types";
 
 export default function Calendar() {
@@ -11,6 +12,7 @@ export default function Calendar() {
     (j.status === "approved" || j.status === "pending" || j.status === "completed"));
   return (
     <div className="pad">
+      <PageHeader title="Calendar" sub="Your cleaning schedule" scene="calendar" />
       <JobCalendar jobs={visible} daySchedule={agentProfile.daySchedule ?? {}} />
     </div>
   );

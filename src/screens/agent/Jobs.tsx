@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
-import Mascot from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 
 function addHours(time: string, h: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -62,7 +62,8 @@ export default function Jobs() {
   }));
 
   return (
-    <div className="pad" style={{ paddingTop: 8 }}>
+    <div className="pad">
+      <PageHeader title="Jobs" sub="Requests and upcoming cleans" scene="jobs" />
       <div className="jobs__summary">
         <span><b style={{ color: "var(--amber)" }}>{nPending}</b> pending</span>
         <span className="dot-sep">·</span>
