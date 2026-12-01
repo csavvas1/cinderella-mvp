@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { estimateCleaningHours } from "../../data/cleaners";
 import { cityFromAddress } from "../../data/addressPresets";
-import TimeSelect from "../../components/TimeSelect";
-import PropertyPicker from "../../components/PropertyPicker";
 import DatePicker from "../../components/DatePicker";
-import { PageHeader } from "../../components/Mascot";
-import { ArrowRight, Check } from "lucide-react";
+import Mascot, { type MascotMood } from "../../components/Mascot";
+import { ArrowRight, Building2, CalendarDays, Check, House, Moon, Plus, Sun, Sunrise } from "lucide-react";
 import type { Recurrence } from "../../types";
 
 function finishTime(time: string, hours: number) {
@@ -19,6 +17,21 @@ function finishTime(time: string, hours: number) {
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const STRIP_DAYS = 21;
+const DURATIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8];
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const toISO = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+const SLOTS: string[] = [];
+for (let m = 6 * 60; m <= 22 * 60; m += 30) SLOTS.push(`${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
+const TIME_GROUPS = [
+  { label: "Morning", Icon: Sunrise, from: "06:00", to: "11:59" },
+  { label: "Afternoon", Icon: Sun, from: "12:00", to: "16:59" },
+  { label: "Evening", Icon: Moon, from: "17:00", to: "23:59" },
+];
+const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
   const { addresses, userPhone, openAccount } = useStore();
@@ -46,6 +59,8 @@ export default function Book() {
   // Pass-through: set when arriving from a guest-checkout turnaround so the
   // resulting booking can be linked back to that guest stay.
   const [externalBookingId, setExternalBookingId] = useState<string | undefined>(undefined);
+  const [tGroup, setTGroup] = useState<number>(() => (saved?.time ? groupOf(saved.time) : 0));
+  const [moreDates, setMoreDates] = useState(false);
 
   // If the customer later ends up with exactly one property, default to it.
   useEffect(() => {
@@ -63,7 +78,7 @@ export default function Book() {
         const p = JSON.parse(raw);
         if (p.addrId) setAddrId(p.addrId);
         if (p.date) setDate(p.date);
-        if (p.time) setTime(p.time);
+        if (p.time) { setTime(p.time); setTGroup(groupOf(p.time)); }
         if (p.duration) setDuration(p.duration);
         setExternalBookingId(p.externalBookingId ?? undefined);
         // carry the "replaces this cancelled booking" id through to CleanerDetail,
@@ -84,19 +99,13 @@ export default function Book() {
 
   // when recurring, keep "first clean on" pinned to a selected weekday
   useEffect(() => {
-    if (recurrence === "none" || days.length === 0) return;
-    const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    if (recurrence === "none" || days.length === 0 || !date) return;
     const d = new Date(date + "T00:00:00");
     if (days.includes(DOW[d.getDay()])) return; // already valid
-    // advance to the next allowed weekday
     for (let i = 0; i < 7; i++) {
       const cand = new Date(d);
       cand.setDate(d.getDate() + i);
-      if (days.includes(DOW[cand.getDay()])) {
-        const iso = `${cand.getFullYear()}-${String(cand.getMonth() + 1).padStart(2, "0")}-${String(cand.getDate()).padStart(2, "0")}`;
-        setDate(iso);
-        return;
-      }
+      if (days.includes(DOW[cand.getDay()])) { setDate(toISO(cand)); return; }
     }
   }, [recurrence, days, date]);
 
@@ -107,21 +116,15 @@ export default function Book() {
   const ends = timeSet && durSet ? finishTime(time, duration) : "";
 
   // For today: earliest bookable slot = now + 1h, rounded up to next 30-min mark.
-  // minTime is the slot BEFORE the first visible one (TimeSelect filters t > min).
-  const todayISO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  // minTime is the slot BEFORE the first bookable one (slots must be > minTime).
+  const todayISO = toISO(new Date());
   const isToday = date === todayISO;
   const minTime = (() => {
     if (!isToday) return undefined;
-    const now = new Date();
-    const plusOneHour = now.getTime() + 60 * 60 * 1000;
-    const d = new Date(plusOneHour);
-    const totalMin = d.getHours() * 60 + d.getMinutes();
-    // round up to next 30-min boundary, then subtract 30 so TimeSelect's t > min shows that slot
-    const rounded = Math.ceil(totalMin / 30) * 30;
-    const cutoff = rounded - 30; // first VISIBLE slot will be `rounded`
-    const h = Math.floor(cutoff / 60) % 24;
-    const m = cutoff % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    const rounded = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 30) * 30;
+    const cutoff = rounded - 30;
+    return `${pad2(Math.floor(cutoff / 60) % 24)}:${pad2(cutoff % 60)}`;
   })();
   // clear selected time when it becomes invalid (date switched to today and time is now in the past)
   useEffect(() => {
@@ -186,6 +189,35 @@ export default function Book() {
     setTimeout(() => setFlash(-1), 900);
   }
 
+  // ---- date strip: the next three weeks, plus "More" for anything later ----
+  const strip = Array.from({ length: STRIP_DAYS }, (_, i) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i);
+    return d;
+  });
+  const stripISO = strip.map(toISO);
+  const offStrip = !!date && !stripISO.includes(date);
+  const dayAllowed = (d: Date) => recurrence === "none" || days.length === 0 || days.includes(DOW[d.getDay()]);
+  const stripRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = stripRef.current;
+    const el = box?.querySelector<HTMLElement>(".bk-day.on");
+    if (box && el) box.scrollLeft = Math.max(0, el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2);
+  }, [date]);
+
+  // ---- time chips: grouped by part of day; past slots hidden when booking today ----
+  const bookable = (t: string) => !minTime || t > minTime;
+  const groupSlots = TIME_GROUPS.map((g) => {
+    const list = SLOTS.filter((t) => t >= g.from && t <= g.to && bookable(t));
+    if (time && groupOf(time) === TIME_GROUPS.indexOf(g) && !list.includes(time) && bookable(time)) list.push(time);
+    return list.sort();
+  });
+  const firstOpen = groupSlots.findIndex((l) => l.length > 0);
+  const gi = groupSlots[tGroup]?.length ? tGroup : Math.max(0, firstOpen);
+
+  // ---- duration chips: fixed set plus the property's suggestion ----
+  const durOptions = Array.from(new Set([...DURATIONS, ...(estimate ? [estimate.suggested] : []), ...(durSet ? [duration] : [])]))
+    .sort((a, b) => a - b);
+
   const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
   const freqSummary = recurrence === "none" ? "One-off"
     : `${recurrence === "weekly" ? "Weekly" : "Every two weeks"} · ${orderedDays.join(", ")}`;
@@ -195,14 +227,43 @@ export default function Book() {
     addr?.nickname,
   ].filter(Boolean).join(" · ");
 
+  const buddyMood: MascotMood = doneCount >= 4 ? "happy" : doneCount >= 2 ? "wave" : "idle";
+  const buddyLine = !hasProperty ? "Browse cleaners while you set up"
+    : doneCount >= 4 ? "All set, let's find your cleaner"
+    : doneCount === 3 ? "One more to go"
+    : doneCount === 2 ? "Halfway there"
+    : "Let's get your home sparkling";
+
   return (
     <div className="pad">
-      <PageHeader title="Book a cleaner" sub="Four quick steps" scene="pool" />
+      <header className="bk-head">
+        <h1 className="h1">Book a cleaner</h1>
+        <p className="phead__sub">Four quick taps</p>
+      </header>
 
       <BookStep n={1} title="Where" hint="Which property needs cleaning?" done={stepDone[0]} summary={addr?.nickname}
         current={current === 0} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
         {hasProperty ? (
-          <PropertyPicker addresses={addresses} value={addrId} onChange={setAddrId} />
+          <div className="bk-props">
+            {addresses.map((a) => {
+              const Icon = a.propertyType === "house" ? House : Building2;
+              const on = a.id === addrId;
+              return (
+                <button key={a.id} type="button" className={"bk-prop" + (on ? " on" : "")} aria-pressed={on} onClick={() => setAddrId(a.id)}>
+                  <span className="bk-prop__ic"><Icon size={18} strokeWidth={1.9} /></span>
+                  <span className="bk-prop__txt">
+                    <b>{a.nickname}</b>
+                    <span>{a.bedrooms} bed · {a.bathrooms} bath</span>
+                  </span>
+                  {on && <span className="bk-prop__tick"><Check size={13} strokeWidth={3} /></span>}
+                </button>
+              );
+            })}
+            <button type="button" className="bk-prop bk-prop--add" onClick={openAccount}>
+              <span className="bk-prop__ic"><Plus size={18} strokeWidth={2} /></span>
+              <span className="bk-prop__txt"><b>Add property</b></span>
+            </button>
+          </div>
         ) : (
           <div className="note">
             Add a property to book a cleaner. You can browse cleaners and rates in the meantime.
@@ -253,35 +314,75 @@ export default function Book() {
       <BookStep n={3} title="When" hint="The day and the time the cleaner arrives" done={stepDone[2]}
         summary={`${recurrence === "none" ? niceDate : `From ${niceDate}`} · ${time}`}
         current={current === 2} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
-        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? "Date" : "First clean on"}</div>
-        {recurrence === "none"
-          ? <DatePicker value={date} onChange={setDate} />
-          : <DatePicker value={date} onChange={setDate} allowedDays={days} />}
-        <div className="bstep__lbl">Start time</div>
-        <TimeSelect value={time} onChange={setTime} min={minTime} />
-      </BookStep>
-
-      <BookStep n={4} title="How long" hint={estimate ? "Suggested from your property size" : "How many hours the clean takes"} done={stepDone[3]}
-        summary={`${duration}h${ends ? ` · ends ${ends}` : ""}`}
-        current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
-        {estimate && (
-          <div className="estcard" style={{ marginTop: 0, marginBottom: 10 }}>
-            <div className="grow">
-              <div className="estcard__top">
-                Suggested: <b>{estimate.min}–{estimate.max} h</b>
-              </div>
-              <div className="tiny muted">
-                {addr!.bedrooms} bed · {addr!.bathrooms} bath · whole home
-              </div>
-            </div>
-            {duration !== estimate.suggested && (
-              <button className="estcard__use" onClick={() => setDuration(estimate.suggested)}>
-                Use {estimate.suggested}h
+        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? "Day" : "First clean on"}</div>
+        <div className="bk-days" ref={stripRef}>
+          {strip.map((d, i) => {
+            const iso = stripISO[i];
+            const ok = dayAllowed(d);
+            const on = iso === date;
+            return (
+              <button key={iso} type="button" disabled={!ok} aria-pressed={on}
+                className={"bk-day" + (on ? " on" : "") + (d.getDay() === 0 || d.getDay() === 6 ? " wknd" : "")}
+                onClick={() => { setDate(iso); setMoreDates(false); }}>
+                <span className="bk-day__wd">{i === 0 ? "Today" : DOW[d.getDay()]}</span>
+                <span className="bk-day__n">{d.getDate()}</span>
+                <span className="bk-day__mo">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
               </button>
-            )}
+            );
+          })}
+          <button type="button" className={"bk-day bk-day--more" + (offStrip || moreDates ? " on" : "")} onClick={() => setMoreDates((v) => !v)}>
+            <CalendarDays size={18} strokeWidth={1.9} />
+            <span className="bk-day__mo">{offStrip ? niceDate.replace(/^\w+ /, "") : "Later"}</span>
+          </button>
+        </div>
+        {moreDates && (
+          <div style={{ marginTop: 8 }}>
+            <DatePicker value={date} onChange={(v) => { setDate(v); setMoreDates(false); }}
+              allowedDays={recurrence === "none" ? undefined : days} />
           </div>
         )}
-        <Stepper value={duration} setValue={setDuration} min={1} max={10} step={0.5} />
+
+        <div className="bstep__lbl">Start time</div>
+        {firstOpen < 0 ? (
+          <div className="note">No start times left today. Pick another day.</div>
+        ) : (
+          <>
+            <div className="bk-tgroups" role="tablist">
+              {TIME_GROUPS.map((g, i) => (
+                <button key={g.label} type="button" role="tab" aria-selected={gi === i} disabled={!groupSlots[i].length}
+                  className={"bk-tgroup" + (gi === i ? " on" : "") + (time && groupOf(time) === i ? " has" : "")}
+                  onClick={() => setTGroup(i)}>
+                  <g.Icon size={15} strokeWidth={2} /> {g.label}
+                </button>
+              ))}
+            </div>
+            <div className="bk-chips bk-chips--4">
+              {groupSlots[gi].map((t) => (
+                <button key={t} type="button" aria-pressed={t === time} className={"bk-chip" + (t === time ? " on" : "")} onClick={() => setTime(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </BookStep>
+
+      <BookStep n={4} title="How long" hint={estimate ? `Suggested ${estimate.min}–${estimate.max}h for ${addr!.bedrooms} bed · ${addr!.bathrooms} bath` : "How many hours the clean takes"} done={stepDone[3]}
+        summary={`${duration}h${ends ? ` · ends ${ends}` : ""}`}
+        current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
+        <div className="bk-chips bk-chips--5">
+          {durOptions.map((h) => {
+            const sug = estimate?.suggested === h;
+            return (
+              <button key={h} type="button" aria-pressed={h === duration}
+                className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
+                onClick={() => setDuration(h)}>
+                {sug && <span className="bk-chip__tag">Best fit</span>}
+                {h}h
+              </button>
+            );
+          })}
+        </div>
         {timeSet && durSet && (
           <div className="timerange">
             <div className="timerange__leg">
@@ -305,14 +406,22 @@ export default function Book() {
       )}
 
       <div className="booksum">
-        {hasProperty && (
-          <div className="booksum__top">
-            <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
-              {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
-            </span>
-            <span className={"booksum__txt" + (barSummary ? "" : " muted")}>{barSummary || `${doneCount} of 4 steps done`}</span>
+        <div className="booksum__top">
+          <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
+            <Mascot mood={buddyMood} size={50} shadow={false} look={doneCount <= 1 ? { x: 0.6, y: -1 } : undefined} />
+          </span>
+          <div className="booksum__info">
+            <span className="booksum__line">{buddyLine}</span>
+            {hasProperty && (
+              <span className="booksum__meta">
+                <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
+                  {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
+                </span>
+                {barSummary && <span className="booksum__txt">{barSummary}</span>}
+              </span>
+            )}
           </div>
-        )}
+        </div>
         {canSubmit ? (
           <button className="btn" onClick={findCleaners}>
             {hasProperty ? "See available cleaners" : "Browse cleaners & rates"} <ArrowRight size={16} style={{ verticalAlign: "-3px" }} />
@@ -343,18 +452,5 @@ function BookStep({ n, title, hint, done, summary, current, flash, innerRef, chi
       </div>
       {children}
     </section>
-  );
-}
-
-function Stepper({
-  value, setValue, min, max, step = 1,
-}: { value: number; setValue: (n: number) => void; min: number; max: number; step?: number; }) {
-  const unset = value <= 0;
-  return (
-    <div className="between card" style={{ padding: 8 }}>
-      <button className="iconbtn" onClick={() => setValue(unset ? min : Math.max(min, +(value - step).toFixed(1)))} disabled={unset}>−</button>
-      <div style={{ fontWeight: 800, fontSize: 18, color: unset ? "var(--muted)" : "inherit" }}>{unset ? "—" : `${value}h`}</div>
-      <button className="iconbtn" onClick={() => setValue(unset ? min : Math.min(max, +(value + step).toFixed(1)))}>+</button>
-    </div>
   );
 }
