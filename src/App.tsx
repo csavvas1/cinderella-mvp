@@ -9,6 +9,7 @@ import { LogoMark } from "./components/Logo";
 import WordmarkGreek from "./components/WordmarkGreek";
 import Mascot from "./components/Mascot";
 import { useStore } from "./context/AppStore";
+import { prefetchBiometricOptions } from "./lib/webauthn";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -347,11 +348,16 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     if (res.error) { setErr(res.error); scanned.current = false; } // allow retry
     else onUnlock();
   }
-  // auto-trigger the real prompt on mount (once)
-  useEffect(() => { scan(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // iOS shows an extra passkey dialog when the prompt fires without a tap, so the
+  // real account waits for one tap (challenge prefetched); the demo unlocks itself.
+  const demo = biometricEmail === "savvas@cinderella.cy";
+  useEffect(() => {
+    if (demo) scan();
+    else if (biometricEmail) prefetchBiometricOptions(biometricEmail);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="lockscreen">
+    <div className="lockscreen" onClick={() => { if (!busy) scan(); }} role="button" aria-label="Unlock with Face ID">
       <div className="bioscan">
         <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8" /><path d="M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8" />
@@ -360,8 +366,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         </svg>
       </div>
       <b style={{ fontSize: 16 }}>{busy ? "Unlocking…" : "Locked"}</b>
-      <p className="sub" style={{ marginTop: 4 }}>{err || "Verifying it's you"}</p>
-      {err && <button className="btn" style={{ marginTop: 16 }} onClick={scan}>Try Face ID again</button>}
+      <p className="sub" style={{ marginTop: 4 }}>{err || (busy ? "Verifying it's you" : "Tap to unlock with Face ID")}</p>
     </div>
   );
 }

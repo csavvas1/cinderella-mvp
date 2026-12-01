@@ -70,26 +70,33 @@ export async function registerBiometric(): Promise<boolean> {
 // Safari inserts an extra "Sign in with passkey?" sheet, so the challenge is
 // fetched ahead of the tap and consumed synchronously.
 const OPTIONS_MAX_AGE_MS = 4 * 60 * 1000; // server challenge TTL is 5 min
-let prefetched: { email: string; at: number; options: Promise<Record<string, unknown>> } | null = null;
+type Prefetch = { email: string; at: number; options: Promise<Record<string, unknown>>; ready?: Record<string, unknown> };
+let prefetched: Prefetch | null = null;
 
 export function prefetchBiometricOptions(email: string) {
   const options = callFn("auth-options", { email });
-  options.catch(() => { if (prefetched?.options === options) prefetched = null; });
-  prefetched = { email, at: Date.now(), options };
+  const entry: Prefetch = { email, at: Date.now(), options };
+  // keep the resolved value so verifyBiometric can reach the prompt without an await
+  options.then((o) => { entry.ready = o; }, () => { if (prefetched === entry) prefetched = null; });
+  prefetched = entry;
 }
 
 export type BiometricResult = { verified: boolean; tokenHash?: string };
+type AuthOptionsJSON = Parameters<typeof startAuthentication>[0]["optionsJSON"];
 
 // Verify the user's biometric for a given email (quick unlock / login). Triggers
 // the real Face ID / Touch ID prompt. On success the server also returns a
 // one-time token that signs a logged-out device back in.
 export async function verifyBiometric(email: string): Promise<BiometricResult> {
-  const fresh = prefetched && prefetched.email === email && Date.now() - prefetched.at < OPTIONS_MAX_AGE_MS;
-  const pending = fresh ? prefetched!.options : callFn("auth-options", { email });
+  const p = prefetched && prefetched.email === email && Date.now() - prefetched.at < OPTIONS_MAX_AGE_MS ? prefetched : null;
   prefetched = null;
   try {
-    const options = await pending;
-    const authResp = await startAuthentication({ optionsJSON: options as unknown as Parameters<typeof startAuthentication>[0]["optionsJSON"] });
+    // Ready options: call the prompt synchronously, still inside the tap. Any
+    // await here (even on a resolved promise) loses the activation on iOS.
+    const authResp = await (p?.ready
+      ? startAuthentication({ optionsJSON: p.ready as unknown as AuthOptionsJSON })
+      : (p?.options ?? callFn("auth-options", { email })).then((o) =>
+          startAuthentication({ optionsJSON: o as unknown as AuthOptionsJSON })));
     const verify = await callFn("auth-verify", { email, response: authResp });
     return { verified: !!verify.verified, tokenHash: verify.token_hash };
   } catch (err) {

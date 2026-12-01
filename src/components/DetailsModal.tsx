@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { isBiometricAvailable, verifyBiometric } from "../lib/webauthn";
+import { isBiometricAvailable, prefetchBiometricOptions, verifyBiometric } from "../lib/webauthn";
 
 type Editing = null | "phone" | "password";
 
@@ -31,7 +31,9 @@ export default function DetailsModal({
   const [bioScanning, setBioScanning] = useState(false);
   const [bioErr, setBioErr] = useState("");
   const [bioAvail, setBioAvail] = useState(false);
-  useEffect(() => { isBiometricAvailable().then(setBioAvail); }, []);
+  useEffect(() => {
+    isBiometricAvailable().then((ok) => { setBioAvail(ok); if (ok && email) prefetchBiometricOptions(email); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Real biometric confirmation before revealing the password-change form. If the
   // device has a platform authenticator, run the actual WebAuthn check; if it
