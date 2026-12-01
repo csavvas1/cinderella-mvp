@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { estimateCleaningHours } from "../../data/cleaners";
@@ -7,7 +7,7 @@ import TimeSelect from "../../components/TimeSelect";
 import PropertyPicker from "../../components/PropertyPicker";
 import DatePicker from "../../components/DatePicker";
 import { PageHeader } from "../../components/Mascot";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import type { Recurrence } from "../../types";
 
 function finishTime(time: string, hours: number) {
@@ -135,7 +135,6 @@ export default function Book() {
     setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
   }
 
-  const recurLabel = recurrence === "weekly" ? "every week" : "every two weeks";
   const orderedDays = WEEKDAYS.filter((d) => days.includes(d));
 
   function findCleaners() {
@@ -166,45 +165,64 @@ export default function Book() {
   // when a customer HAS properties, they must pick one + a date; everyone must
   // pick a time + duration. (No-property users can still browse rates.)
   const propMissing = hasProperty && !addrId;
-  const dateMissing = recurrence === "none" ? !date : recurInvalid;
+  const dateMissing = recurInvalid || !date;
   const incomplete = propMissing || dateMissing || !timeSet || !durSet;
   const canSubmit = hasProperty ? !incomplete : true; // browse-only path always allowed
 
+  const stepDone = [hasProperty && !!addrId, !recurInvalid, !!date && timeSet, durSet];
+  const doneCount = stepDone.filter(Boolean).length;
+  const current = hasProperty ? stepDone.indexOf(false) : -1;
+  const missingLabel = propMissing ? "Pick a property"
+    : recurInvalid ? "Pick the repeat days"
+    : !date ? "Pick a date"
+    : !timeSet ? "Pick a start time"
+    : "Pick how long";
+  const stepRefs = useRef<(HTMLElement | null)[]>([]);
+  const [flash, setFlash] = useState(-1);
+  function goToMissing() {
+    if (current < 0) return;
+    stepRefs.current[current]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlash(current);
+    setTimeout(() => setFlash(-1), 900);
+  }
+
+  const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
+  const freqSummary = recurrence === "none" ? "One-off"
+    : `${recurrence === "weekly" ? "Weekly" : "Every two weeks"} · ${orderedDays.join(", ")}`;
+  const barSummary = [
+    niceDate && (recurrence === "none" ? niceDate : `From ${niceDate}`),
+    timeSet && (durSet ? `${time}–${ends}` : time),
+    addr?.nickname,
+  ].filter(Boolean).join(" · ");
+
   return (
     <div className="pad">
-      <PageHeader title="Book a cleaner" sub="Where, when and how long" scene="pool" />
+      <PageHeader title="Book a cleaner" sub="Four quick steps" scene="pool" />
 
-      {!hasProperty && (
-        <div className="note" style={{ marginTop: 6 }}>
-          Add a property to book a cleaner. You can browse cleaners and rates in the meantime.
-          <div style={{ height: 10 }} />
-          <button className="btn sm" onClick={openAccount}>Go to Account</button>
-        </div>
-      )}
-
-      {hasProperty && (
-        <>
-          <div className="label">Property</div>
+      <BookStep n={1} title="Where" hint="Which property needs cleaning?" done={stepDone[0]} summary={addr?.nickname}
+        current={current === 0} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
+        {hasProperty ? (
           <PropertyPicker addresses={addresses} value={addrId} onChange={setAddrId} />
-        </>
-      )}
+        ) : (
+          <div className="note">
+            Add a property to book a cleaner. You can browse cleaners and rates in the meantime.
+            <div style={{ height: 10 }} />
+            <button className="btn sm" onClick={openAccount}>Go to Account</button>
+          </div>
+        )}
+      </BookStep>
 
-      <div className="label">Booking frequency</div>
-      <div className="seg">
-        <button className={recurrence === "none" ? "active" : ""} onClick={() => setRecurrence("none")}>One-off</button>
-        <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>Weekly</button>
-        <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>Every two weeks</button>
-      </div>
-
-      {recurrence === "none" ? (
-        <>
-          <div className="label">Date</div>
-          <DatePicker value={date} onChange={setDate} />
-        </>
-      ) : (
-        <>
-          <div className="label">Repeats on (pick one or more)</div>
-          <div className="daypick">
+      <BookStep n={2} title="How often" hint="A single clean or a regular routine" done={stepDone[1]} summary={freqSummary}
+        current={current === 1} flash={flash === 1} innerRef={(el) => { stepRefs.current[1] = el; }}>
+        <div className="seg">
+          <button className={recurrence === "none" ? "active" : ""} onClick={() => setRecurrence("none")}>One-off</button>
+          <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>Weekly</button>
+          <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>Every two weeks</button>
+        </div>
+        {recurrence !== "none" && (
+          <>
+            <div className="bstep__lbl">Repeats on (pick one or more)</div>
+            <div className="daypick">
             {WEEKDAYS.map((d) => {
               const weekend = d === "Sat" || d === "Sun";
               return (
@@ -217,97 +235,114 @@ export default function Book() {
                 </button>
               );
             })}
-          </div>
-          <div className="label" style={{ marginTop: 12 }}>First clean on</div>
-          <DatePicker value={date} onChange={setDate} allowedDays={days} />
-
-          <div className="label" style={{ marginTop: 12 }}>Ends</div>
-          <div className="seg">
-            <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>Never</button>
-            <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>On a date</button>
-          </div>
-          {hasEnd && (
-            <div style={{ marginTop: 8 }}>
-              <DatePicker value={endDate || date} onChange={setEndDate} allowedDays={days} openUp />
             </div>
-          )}
-        </>
-      )}
-
-      <div className="row" style={{ gap: 12, marginTop: 6 }}>
-        <div className="grow">
-          <div className="label">Start time</div>
-          <TimeSelect value={time} onChange={setTime} min={minTime} />
-        </div>
-        <div className="grow">
-          <div className="label">Duration</div>
-          <Stepper value={duration} setValue={setDuration} min={1} max={10} step={0.5} />
-        </div>
-      </div>
-
-      {recurInvalid && (
-        <div className="note amber" style={{ marginTop: 12 }}>Pick at least one day for a recurring clean.</div>
-      )}
-
-      {/* cleaning-time estimate — sits next to duration so it guides the choice */}
-      {estimate && (
-        <div className="estcard" style={{ marginTop: 12 }}>
-          <div className="grow">
-            <div className="estcard__top">
-              Suggested duration: <b>{estimate.min}–{estimate.max} h</b>
+            <div className="bstep__lbl">Ends</div>
+            <div className="seg">
+              <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>Never</button>
+              <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>On a date</button>
             </div>
-            <div className="tiny muted">
-              {addr!.bedrooms} bed · {addr!.bathrooms} bath · whole home
+            {hasEnd && (
+              <div style={{ marginTop: 8 }}>
+                <DatePicker value={endDate || date} onChange={setEndDate} allowedDays={days} openUp />
+              </div>
+            )}
+          </>
+        )}
+      </BookStep>
+
+      <BookStep n={3} title="When" hint="The day and the time the cleaner arrives" done={stepDone[2]}
+        summary={`${recurrence === "none" ? niceDate : `From ${niceDate}`} · ${time}`}
+        current={current === 2} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
+        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? "Date" : "First clean on"}</div>
+        {recurrence === "none"
+          ? <DatePicker value={date} onChange={setDate} />
+          : <DatePicker value={date} onChange={setDate} allowedDays={days} />}
+        <div className="bstep__lbl">Start time</div>
+        <TimeSelect value={time} onChange={setTime} min={minTime} />
+      </BookStep>
+
+      <BookStep n={4} title="How long" hint={estimate ? "Suggested from your property size" : "How many hours the clean takes"} done={stepDone[3]}
+        summary={`${duration}h${ends ? ` · ends ${ends}` : ""}`}
+        current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
+        {estimate && (
+          <div className="estcard" style={{ marginTop: 0, marginBottom: 10 }}>
+            <div className="grow">
+              <div className="estcard__top">
+                Suggested: <b>{estimate.min}–{estimate.max} h</b>
+              </div>
+              <div className="tiny muted">
+                {addr!.bedrooms} bed · {addr!.bathrooms} bath · whole home
+              </div>
             </div>
+            {duration !== estimate.suggested && (
+              <button className="estcard__use" onClick={() => setDuration(estimate.suggested)}>
+                Use {estimate.suggested}h
+              </button>
+            )}
           </div>
-          {duration !== estimate.suggested && (
-            <button className="estcard__use" onClick={() => setDuration(estimate.suggested)}>
-              Use {estimate.suggested}h
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* nice start → end range, only once both time + duration are set */}
-      {timeSet && durSet && (
-        <div className="timerange">
-          <div className="timerange__leg">
-            <span className="timerange__lbl">Start</span>
-            <span className="timerange__val">{time}</span>
+        )}
+        <Stepper value={duration} setValue={setDuration} min={1} max={10} step={0.5} />
+        {timeSet && durSet && (
+          <div className="timerange">
+            <div className="timerange__leg">
+              <span className="timerange__lbl">Start</span>
+              <span className="timerange__val">{time}</span>
+            </div>
+            <span className="timerange__arrow"><ArrowRight size={14} /></span>
+            <div className="timerange__leg">
+              <span className="timerange__lbl">End</span>
+              <span className="timerange__val">{ends}</span>
+            </div>
+            <div className="timerange__dur">{duration}h</div>
           </div>
-          <span className="timerange__arrow"><ArrowRight size={14} /></span>
-          <div className="timerange__leg">
-            <span className="timerange__lbl">End</span>
-            <span className="timerange__val">{ends}</span>
-          </div>
-          <div className="timerange__dur">{duration}h</div>
-        </div>
-      )}
+        )}
+      </BookStep>
 
-      {recurrence !== "none" && !recurInvalid && (
-        <div className="summary" style={{ marginTop: 10 }}>
-          <span className="muted tiny">{recurLabel}</span>
-          <span className="summary__days">
-            {orderedDays.map((d) => <span key={d} className="summary__day">{d}</span>)}
-          </span>
-        </div>
-      )}
-
-      <div style={{ height: 18 }} />
-      <button className="btn" onClick={findCleaners} disabled={!canSubmit} style={{ opacity: canSubmit ? 1 : 0.5 }}>
-        {hasProperty ? <>Find cleaners <ArrowRight size={16} style={{ verticalAlign: "-3px" }} /></> : <>Browse cleaners & rates <ArrowRight size={16} style={{ verticalAlign: "-3px" }} /></>}
-      </button>
-      {hasProperty && incomplete && (
-        <p className="tiny muted" style={{ textAlign: "center", marginTop: 8 }}>
-          {propMissing ? "Pick a property" : dateMissing ? "Pick a date" : !timeSet ? "Pick a start time" : "Pick a duration"} to continue
-        </p>
-      )}
       {hasProperty && !incomplete && !userPhone.trim() && (
-        <div className="note amber" style={{ marginTop: 10 }}>
+        <div className="note amber" style={{ marginTop: 12 }}>
           Add your phone number before booking: <button className="linklike" style={{ padding: 0 }} onClick={openAccount}>add it now</button>.
         </div>
       )}
+
+      <div className="booksum">
+        {hasProperty && (
+          <div className="booksum__top">
+            <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
+              {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
+            </span>
+            <span className={"booksum__txt" + (barSummary ? "" : " muted")}>{barSummary || `${doneCount} of 4 steps done`}</span>
+          </div>
+        )}
+        {canSubmit ? (
+          <button className="btn" onClick={findCleaners}>
+            {hasProperty ? "See available cleaners" : "Browse cleaners & rates"} <ArrowRight size={16} style={{ verticalAlign: "-3px" }} />
+          </button>
+        ) : (
+          <button className="btn secondary booksum__todo" onClick={goToMissing}>
+            <span className="booksum__n">{current + 1}</span>{missingLabel}
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+function BookStep({ n, title, hint, done, summary, current, flash, innerRef, children }: {
+  n: number; title: string; hint: string; done: boolean; summary?: string; current: boolean; flash: boolean;
+  innerRef: (el: HTMLElement | null) => void; children: ReactNode;
+}) {
+  return (
+    <section ref={innerRef}
+      className={"bstep" + (done ? " bstep--done" : "") + (current ? " bstep--cur" : "") + (flash ? " bstep--flash" : "")}>
+      <div className="bstep__head">
+        <span className="bstep__num">{done ? <Check size={15} strokeWidth={3} /> : n}</span>
+        <div className="bstep__ttl">
+          <b>{title}</b>
+          <span className={done && summary ? "bstep__sum" : "bstep__hint"}>{done && summary ? summary : hint}</span>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }
 
