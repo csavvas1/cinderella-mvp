@@ -4,6 +4,7 @@ import { X, ChevronRight } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
+import { mascotReact } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
@@ -178,6 +179,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
     if (!body || finished) return;
     addMessage(thread.id, { id: crypto.randomUUID(), threadId: thread.id, from: "host", senderUid: myUid ?? undefined, body, at: Date.now(), channel: thread.kind === "cleaner" ? "airbnb" : "email" });
     setDraft(""); setShowQuick(false);
+    mascotReact("sent");
   }
 
   // "mine" by author uid so both sides see their own on the right (Messenger).
