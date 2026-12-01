@@ -1075,7 +1075,7 @@ function CalendarView({
 
           {selBookings.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="idle" size={64} style={{ marginBottom: 12 }} />
+              <Mascot mood="sleepy" size={64} style={{ marginBottom: 12 }} />
               <b style={{ fontSize: 14 }}>Nothing booked</b>
               <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>This day is free. Book a cleaner whenever you're ready.</p>
               <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>Book a cleaner</button>

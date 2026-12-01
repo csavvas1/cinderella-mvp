@@ -1,7 +1,21 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
+import type { CSSProperties } from "react";
 import Mascot from "../../components/Mascot";
+
+const CONFETTI_COLORS = ["#0e7c7b", "#f5b638", "#e8603c", "#2bb3a8", "#16a34a"];
+const CONFETTI = Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2 + (i % 2 ? 0.2 : -0.1);
+  const dist = 78 + (i % 3) * 18;
+  return {
+    "--dx": `${Math.round(Math.cos(a) * dist)}px`,
+    "--dy": `${Math.round(Math.sin(a) * dist * 0.8 + 18)}px`,
+    "--r": `${(i % 2 ? 1 : -1) * (160 + i * 23)}deg`,
+    background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    animationDelay: `${(i % 4) * 40}ms`,
+  } as CSSProperties;
+});
 
 export default function Confirmed() {
   const { id } = useParams();
@@ -13,7 +27,10 @@ export default function Confirmed() {
 
   return (
     <div className="pad fadein" style={{ textAlign: "center", paddingTop: 28 }}>
-      <Mascot mood={awaiting ? "idle" : "happy"} size={110} style={{ display: "block", margin: "0 auto" }} />
+      <div className="celebrate">
+        {!awaiting && CONFETTI.map((s, i) => <span key={i} className={"celebrate__bit" + (i % 3 === 0 ? " celebrate__bit--dot" : "")} style={s} />)}
+        <Mascot mood={awaiting ? "wave" : "happy"} size={110} />
+      </div>
       <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? "Request sent" : "You're booked"}</h1>
       {awaiting && (
         <p className="sub">Waiting for {b?.cleanerName} to accept. You'll be notified once confirmed.</p>
