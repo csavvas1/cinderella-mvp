@@ -149,7 +149,14 @@ body {
   }
   .phone__notch { display: none; }
 }
-/* Splash/login/lock: the whole page (incl. status-bar + safe areas) goes brand teal. */
+/* On a phone the page behind the app (what iOS shows around the Dynamic Island
+   and in the safe areas) must be the exact colour of the app's top edge, or the
+   status bar reads as a separate strip. */
+@media (max-width: 460px) {
+  :root:not([data-splash]),
+  :root:not([data-splash]) body,
+  :root:not([data-splash]) .stage { background: var(--bg); }
+}
 :root[data-splash],
 :root[data-splash] body { background: #073a3b; }
 @media (max-width: 460px) {
@@ -174,22 +181,152 @@ body {
   }
 }
 .appbar__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.buddy {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%);
-  background: none; border: 0; padding: 0; cursor: pointer; line-height: 0;
-  -webkit-tap-highlight-color: transparent;
+/* ---------- sponge mascot (transform/opacity only: runs on the compositor) ---------- */
+.msc { position: relative; display: inline-block; line-height: 0; vertical-align: middle; }
+.msc__layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.msc__shadow {
+  position: absolute; left: 25%; top: 88.75%; width: 50%; height: 7.5%;
+  border-radius: 50%; background: rgba(7, 20, 24, .16);
+  animation: msc-shadow 2.6s ease-in-out infinite;
 }
-.buddy:focus-visible { outline: 2px solid var(--indigo); outline-offset: 4px; border-radius: 12px; }
-.buddy__wrap { display: inline-block; line-height: 0; }
-/* the sponge swims on this overlay (portaled into .phone): above the header,
-   below tab pills, modals and sheets; never intercepts taps */
-.swimlayer { position: absolute; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
-.phone:has(.chatview) .swimlayer { z-index: 61; }
-.swimmer { position: absolute; left: 0; top: 0; line-height: 0; will-change: transform; }
-.swimbub {
-  position: absolute; left: 0; top: 0; border-radius: 50%;
+.msc__body { position: absolute; inset: 0; transform-origin: 50% 87%; animation: msc-bob 2.6s ease-in-out infinite; }
+.msc--sleepy .msc__body { animation: msc-breathe 3.6s ease-in-out infinite; }
+.msc--happy .msc__body { animation: msc-hop 1.7s cubic-bezier(.3,.7,.4,1) infinite; }
+.msc--scrub .msc__body { animation: msc-scrub .55s ease-in-out infinite; }
+.msc--worried .msc__body { animation: msc-shake 1.6s ease-in-out infinite; }
+.msc--float .msc__body { animation: none; }
+.msc--float.msc--sleepy .msc__body { animation: msc-breathe 3.6s ease-in-out infinite; }
+.msc--float.msc--scrub .msc__body { animation: msc-scrub .55s ease-in-out infinite; }
+.msc--float.msc--worried .msc__body { animation: msc-shake 1.6s ease-in-out infinite; }
+.msc--happy .msc__shadow { animation: msc-shadow-hop 1.7s cubic-bezier(.3,.7,.4,1) infinite; }
+.msc--sleepy .msc__shadow, .msc--scrub .msc__shadow, .msc--worried .msc__shadow { animation: none; }
+.msc__arm { position: absolute; inset: 0; transform-origin: 79.6% 60%; transform: rotate(-28deg); }
+.msc--wave .msc__arm { animation: msc-wave 3.6s ease-in-out infinite; }
+.msc__eyes, .msc__look { position: absolute; inset: 0; }
+.msc__look { transition: transform .25s ease-out; }
+.msc__eyes--blink { transform-origin: 50% 56.7%; animation: msc-blink 4.2s linear infinite; }
+.msc__zz { position: absolute; inset: 0; animation: msc-zz 3s ease-in-out infinite; }
+.msc__bubtrack { position: absolute; inset: 0; opacity: 0; animation: msc-rise 2.8s ease-out infinite; }
+.msc__bubtrack--fast { animation-duration: 1.4s; }
+.msc__bub {
+  position: absolute; border-radius: 50%;
   border: 1.4px solid #2bb3a8;
   background: radial-gradient(circle at 32% 30%, #fff 0 22%, rgba(255,255,255,.45) 24%);
+}
+@keyframes msc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5%); } }
+@keyframes msc-shadow { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.9); } }
+@keyframes msc-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97); } }
+@keyframes msc-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  8% { transform: translateY(0) scale(1.08, .92); }
+  24% { transform: translateY(-13.3%) scale(.96, 1.05); }
+  40% { transform: translateY(0) scale(1.07, .93); }
+  53% { transform: translateY(0) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes msc-shadow-hop { 0%, 8%, 40%, 100% { transform: scaleX(1); opacity: 1; } 24% { transform: scaleX(.7); opacity: .6; } }
+@keyframes msc-scrub {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  25% { transform: rotate(-7deg) translateX(-2.5%); }
+  75% { transform: rotate(7deg) translateX(2.5%); }
+}
+@keyframes msc-shake {
+  0%, 60%, 100% { transform: translateX(0); }
+  10%, 30%, 50% { transform: translateX(-2%); }
+  20%, 40% { transform: translateX(2%); }
+}
+@keyframes msc-wave {
+  0%, 61.1%, 100% { transform: rotate(-28deg); }
+  12.2%, 36.7% { transform: rotate(-150deg); }
+  24.4%, 48.9% { transform: rotate(-118deg); }
+}
+@keyframes msc-blink { 0%, 90%, 98%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.12); } }
+@keyframes msc-zz {
+  0% { transform: translateY(3.3%); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-10%); opacity: 0; }
+}
+@keyframes msc-rise {
+  0% { transform: translateY(5%); opacity: 0; }
+  20% { opacity: .95; }
+  100% { transform: translateY(-21.7%); opacity: 0; }
+}
+
+/* ---------- the pool: water along the bottom with the sponge floating in a ring ---------- */
+.pool {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: calc(170px + env(safe-area-inset-bottom));
+  z-index: 55; pointer-events: none;
+}
+.phone:has(.chatview) .pool { display: none; }
+.pool__layer {
+  position: absolute; left: -30%; width: 160%;
+  top: calc(var(--surf) - 12px); bottom: calc(-1 * var(--sink));
+  transform-origin: 50% calc(100% - var(--sink));
+  will-change: transform;
+}
+.pool__slosh {
+  position: absolute; inset: 0;
+  transform-origin: 50% calc(100% - var(--sink));
+  animation: pool-slosh 7s ease-in-out infinite;
+}
+.pool__layer--front .pool__slosh { animation-delay: -1.2s; }
+.pool--tilt .pool__slosh { animation: none; }
+.pool__wavewrap { position: absolute; left: 0; right: 0; top: 0; height: 24px; overflow: hidden; }
+.pool__wave { display: block; width: 200%; height: 100%; animation: pool-wave 9s linear infinite; }
+.pool__wave--back { fill: #8fd9d0; }
+.pool__wave--front { fill: rgba(189, 238, 232, .92); animation-duration: 6s; animation-direction: reverse; transform-origin: 0 100%; }
+.pool__body { position: absolute; left: 0; right: 0; top: 23px; bottom: 0; }
+.pool__body--back { background: linear-gradient(#8fd9d0, #52bdb1 60%); }
+.pool__body--front { background: linear-gradient(rgba(189, 238, 232, .92), rgba(120, 210, 200, .95) 70%); }
+.pool__layer--front { top: calc(var(--surf) - 4px); }
+:root[data-theme="dark"] .pool__wave--back { fill: #1b6267; }
+:root[data-theme="dark"] .pool__body--back { background: linear-gradient(#1b6267, #0f3a3d 60%); }
+:root[data-theme="dark"] .pool__wave--front { fill: rgba(31, 112, 116, .9); }
+:root[data-theme="dark"] .pool__body--front { background: linear-gradient(rgba(31, 112, 116, .9), rgba(11, 44, 47, .96) 70%); }
+.pool__floater { position: absolute; left: 50%; will-change: transform; }
+.pool__bob { position: absolute; inset: 0; animation: pool-bob 3.2s ease-in-out infinite; }
+.pool[data-page="lazy"] .pool__bob { animation-duration: 5s; }
+.pool[data-page="dash"] .pool__bob { animation-duration: 1.3s; }
+.pool[data-page="hops"] .pool__bob { animation: pool-bounce 1.6s cubic-bezier(.3,.7,.4,1) infinite; }
+.pool[data-page="chat"] .pool__bob { animation-duration: 2.4s; }
+.pool[data-page="read"] .pool__bob, .pool[data-page="inspect"] .pool__bob { animation-duration: 4.2s; }
+.pool--sleep .pool__bob { animation: pool-bob 6s ease-in-out infinite; }
+.pool__act, .pool__ring { position: absolute; inset: 0; }
+.pool__act .msc { position: absolute; inset: 0; }
+.pool__ring { width: 100%; height: 100%; overflow: visible; }
+.pool__hit {
+  position: absolute; left: 10%; top: 20%; width: 80%; height: 70%;
+  pointer-events: auto; background: none; border: 0; padding: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pool__fx { position: absolute; inset: 0; overflow: visible; }
+.pool__drop {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 25%, #bdeee8 45%, #6fcfc4);
+}
+.pool__ripple {
+  position: absolute; width: 60px; height: 14px; margin: -7px 0 0 -30px;
+  border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85);
+}
+.pool__bub {
+  position: absolute; border-radius: 50%;
+  border: 1.4px solid #2bb3a8;
+  background: radial-gradient(circle at 32% 30%, #fff 0 22%, rgba(255,255,255,.45) 24%);
+}
+/* keep page content clear of the water */
+.phone:has(.pool) .ptr__content { padding-bottom: 96px; }
+@keyframes pool-slosh { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes pool-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes pool-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+@keyframes pool-bounce {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-14px); }
+  55% { transform: translateY(2px); }
+  70% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msc *, .pool * { animation: none !important; }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -0.2px; }
 .brand .spark { font-size: 22px; }
