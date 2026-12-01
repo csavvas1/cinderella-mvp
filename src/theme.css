@@ -114,6 +114,7 @@ body {
   /* stop the browser's native pull-to-refresh / chained scroll bounce so custom
      drag gestures (account sheet) don't accidentally reload the page */
   overscroll-behavior-y: contain;
+  overflow-x: hidden;
 }
 .screen::-webkit-scrollbar { width: 0; }
 
@@ -144,7 +145,7 @@ body {
      PWA/standalone lets the whole document rubber-band, which drags the
      "fixed" header down with it. Pinning html/body/stage/phone and giving
      .screen the sole overflow makes the header truly static. */
-  html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
+  html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: pan-x pan-y; }
   .stage { padding: 0; height: 100dvh; overflow: hidden; }
   .phone {
     width: 100vw; height: 100dvh; max-height: 100dvh;
@@ -1997,7 +1998,7 @@ input[type="range"]::-webkit-slider-thumb {
    by the .phone frame, and a tall current page must overflow vertically so
    .screen (the sole scroll container) scrolls it. Height comes from flex so the
    swipe/touch surface always fills the screen, even on short pages. */
-.swipe { width: 100%; min-height: 100%; flex: 1; display: flex; flex-direction: column; }
+.swipe { width: 100%; min-height: 100%; flex: 1; display: flex; flex-direction: column; overflow-x: clip; }
 /* Track height follows the CURRENT page only. Neighbours are taken out of flow
    (see .swipe__page--prev/next) so a tall neighbour (calendar) no longer forces
    a short page (Book) to become scrollable. */
@@ -2013,7 +2014,8 @@ input[type="range"]::-webkit-slider-thumb {
    page vertically. */
 .swipe__page { width: 100%; min-width: 100%; min-height: 100%; flex: 1; position: relative; touch-action: pan-y; }
 /* absolutely-parked neighbours must NOT flex (they're out of flow) — pin height */
-.swipe__page--prev, .swipe__page--next { flex: none; height: 100%; }
+/* overflow:hidden so a tall neighbour's content can't stretch .screen's scroll area */
+.swipe__page--prev, .swipe__page--next { flex: none; height: 100%; overflow: hidden; }
 /* neighbours parked off-screen, out of flow so they don't set the track height */
 .swipe__page--prev { position: absolute; top: 0; right: 100%; }
 .swipe__page--next { position: absolute; top: 0; left: 100%; }

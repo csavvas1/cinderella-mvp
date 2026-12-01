@@ -16,6 +16,11 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// iOS Safari ignores user-scalable=no; block pinch-zoom on the app shell (the map keeps its own pinch).
+const onMap = (t: EventTarget | null) => t instanceof Element && !!t.closest(".leaflet-container");
+document.addEventListener("gesturestart", (e) => { if (!onMap(e.target)) e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && !onMap(e.target)) e.preventDefault(); }, { passive: false });
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>
