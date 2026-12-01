@@ -413,9 +413,16 @@ function RecoveryScreen() {
 }
 
 export default function App() {
-  const { loggedIn, recovering, biometricEnabled, needsCustomerConsent, splashUp } = useStore();
+  const { loggedIn, recovering, biometricEnabled, needsCustomerConsent, splashUp, dark } = useStore();
   // App was closed while signed in + biometric on -> require an auto unlock on reopen.
   const [locked, setLocked] = useState(() => loggedIn && biometricEnabled);
+  const branded = (splashUp || !loggedIn) && !recovering && !(loggedIn && locked);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-splash", branded);
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", branded ? "#073a3b" : dark ? "#0f191d" : "#ffffff");
+  }, [branded, dark]);
   // Password-reset link landing: show the set-new-password screen above everything.
   if (recovering) return <PhoneFrame><RecoveryScreen /></PhoneFrame>;
   if (loggedIn && locked) return <PhoneFrame><LockScreen onUnlock={() => setLocked(false)} /></PhoneFrame>;
