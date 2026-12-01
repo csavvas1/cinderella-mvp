@@ -184,6 +184,7 @@ export default function Book() {
     : !date ? "Pick a date"
     : !timeSet ? "Pick a start time"
     : "Pick how long";
+  const missingShort = propMissing ? "Property" : recurInvalid ? "Repeat days" : !date ? "Date" : !timeSet ? "Time" : "Duration";
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const [flash, setFlash] = useState(-1);
   function goToMissing() {
@@ -416,29 +417,27 @@ export default function Book() {
       )}
 
       <div className="booksum">
-        <div className="booksum__top">
-          <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
-            <Mascot mood={buddyMood} size={50} shadow={false} look={doneCount <= 1 ? { x: 0.6, y: -1 } : undefined} />
-          </span>
-          <div className="booksum__info">
-            <span className="booksum__line">{buddyLine}</span>
-            {hasProperty && (
-              <span className="booksum__meta">
-                <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
-                  {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
-                </span>
-                {barSummary && <span className="booksum__txt">{barSummary}</span>}
+        <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
+          <Mascot mood={buddyMood} size={38} shadow={false} look={doneCount <= 1 ? { x: 0.6, y: -1 } : undefined} />
+        </span>
+        <div className="booksum__info">
+          <span className="booksum__line">{buddyLine}</span>
+          {hasProperty && (
+            <span className="booksum__meta">
+              <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
+                {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
               </span>
-            )}
-          </div>
+              {barSummary && <span className="booksum__txt">{barSummary}</span>}
+            </span>
+          )}
         </div>
         {canSubmit ? (
-          <button className="btn" onClick={findCleaners}>
-            {hasProperty ? "See available cleaners" : "Browse cleaners & rates"} <ArrowRight size={16} style={{ verticalAlign: "-3px" }} />
+          <button className="btn booksum__go" onClick={findCleaners}>
+            {hasProperty ? "See cleaners" : "Browse"} <ArrowRight size={15} />
           </button>
         ) : (
-          <button className="btn secondary booksum__todo" onClick={goToMissing}>
-            <span className="booksum__n">{current + 1}</span>{missingLabel}
+          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing} aria-label={missingLabel}>
+            <span className="booksum__n">{current + 1}</span>{missingShort}
           </button>
         )}
       </div>
