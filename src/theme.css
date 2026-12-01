@@ -1765,25 +1765,31 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-prop--add .bk-prop__ic { background: transparent; border-style: dashed; color: var(--muted); }
 .bk-prop--add .bk-prop__txt b { font-weight: 700; }
 
-.bk-days {
-  display: flex; gap: 7px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
-  margin: 0 -14px; padding: 2px 14px 4px; scroll-padding: 0 14px;
+.bk-cal { margin: 0 -2px; }
+.bk-cal__nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.bk-cal__lbl { font-size: 13.5px; font-weight: 800; }
+.bk-cal__arrow {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--card); color: var(--indigo);
 }
-.bk-days::-webkit-scrollbar { display: none; }
+.bk-cal__arrow:active { transform: scale(.94); }
+.bk-cal__arrow:disabled { opacity: .35; cursor: default; transform: none; }
+.bk-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.bk-cal__wd { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding-bottom: 2px; }
 .bk-day {
-  flex: 0 0 54px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  height: 70px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--card);
-  color: inherit; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, transform .1s;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 46px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--card);
+  color: inherit; font: inherit; cursor: pointer; padding: 0; transition: background .2s, border-color .2s, transform .1s;
 }
-.bk-day:active { transform: scale(.95); }
+.bk-day:active { transform: scale(.94); }
 .bk-day.wknd { background: var(--surface); }
-.bk-day__wd { font-size: 11px; font-weight: 700; color: var(--muted); }
-.bk-day__n { font-family: var(--font-display); font-size: 19px; font-weight: 800; line-height: 1.1; }
-.bk-day__mo { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.bk-day__n { font-family: var(--font-display); font-size: 16px; font-weight: 800; line-height: 1.1; }
+.bk-day__mo { font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.1; min-height: 10px; }
+.bk-day.today { border-color: var(--indigo); }
+.bk-day.today .bk-day__mo { color: var(--indigo); }
 .bk-day.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
-.bk-day.on .bk-day__wd, .bk-day.on .bk-day__mo { color: rgba(255, 255, 255, .82); }
-.bk-day:disabled { opacity: .35; cursor: default; transform: none; }
-.bk-day--more { flex-basis: 62px; gap: 5px; color: var(--indigo); border-style: dashed; }
+.bk-day.on .bk-day__mo { color: rgba(255, 255, 255, .85); }
+.bk-day:disabled { opacity: .3; cursor: default; transform: none; }
 
 .bk-tgroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
 .bk-tgroup {
@@ -1799,7 +1805,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .bk-chips { display: grid; gap: 7px; }
 .bk-chips--4 { grid-template-columns: repeat(4, 1fr); }
-.bk-chips--5 { grid-template-columns: repeat(5, 1fr); }
+.bk-chips--6 { grid-template-columns: repeat(6, 1fr); }
 .bk-chip {
   position: relative; height: 42px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--card);
   color: inherit; font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
@@ -1809,7 +1815,7 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-chip.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 .bk-chip--dur.sug { border-color: var(--indigo); border-style: dashed; }
 .bk-chip--dur.sug.on { border-style: solid; }
-.bk-chips--5 { margin-top: 8px; }
+.bk-chips--6 { margin-top: 8px; }
 .bk-chip__tag {
   position: absolute; top: -8px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   font-size: 9px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase;

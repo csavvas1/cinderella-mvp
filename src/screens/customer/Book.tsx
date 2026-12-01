@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { estimateCleaningHours } from "../../data/cleaners";
 import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
-import { ArrowRight, Building2, CalendarDays, Check, House, Moon, Plus, Sun, Sunrise } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, House, Moon, Plus, Sun, Sunrise } from "lucide-react";
 import type { Recurrence } from "../../types";
 
 function finishTime(time: string, hours: number) {
@@ -18,8 +18,8 @@ function finishTime(time: string, hours: number) {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const STRIP_DAYS = 21;
-const DURATIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8];
+const MAX_PAGE = 12;
+const DURATIONS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const toISO = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -60,7 +60,6 @@ export default function Book() {
   // resulting booking can be linked back to that guest stay.
   const [externalBookingId, setExternalBookingId] = useState<string | undefined>(undefined);
   const [tGroup, setTGroup] = useState<number>(() => (saved?.time ? groupOf(saved.time) : 0));
-  const [moreDates, setMoreDates] = useState(false);
 
   // If the customer later ends up with exactly one property, default to it.
   useEffect(() => {
@@ -189,20 +188,23 @@ export default function Book() {
     setTimeout(() => setFlash(-1), 900);
   }
 
-  // ---- date strip: the next three weeks, plus "More" for anything later ----
-  const strip = Array.from({ length: STRIP_DAYS }, (_, i) => {
-    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i);
+  // ---- date grid: two Mon–Sun weeks per page, arrows page forward/back ----
+  const weekStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+  const pageOf = (iso: string) => Math.max(0, Math.floor((new Date(iso + "T00:00:00").getTime() - weekStart.getTime()) / (14 * 86400000)));
+  const [page, setPage] = useState(() => (saved?.date ? Math.min(MAX_PAGE, pageOf(saved.date)) : 0));
+  useEffect(() => {
+    if (date) setPage(Math.min(MAX_PAGE, pageOf(date)));
+  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gridDays = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(weekStart); d.setDate(weekStart.getDate() + page * 14 + i);
     return d;
   });
-  const stripISO = strip.map(toISO);
-  const offStrip = !!date && !stripISO.includes(date);
+  const gridLabel = (() => {
+    const a = gridDays[0], z = gridDays[13];
+    const f = (d: Date, mo: boolean) => d.toLocaleDateString("en-GB", mo ? { day: "numeric", month: "short" } : { day: "numeric" });
+    return `${f(a, a.getMonth() !== z.getMonth())} – ${f(z, true)}${z.getFullYear() !== new Date().getFullYear() ? ` ${z.getFullYear()}` : ""}`;
+  })();
   const dayAllowed = (d: Date) => recurrence === "none" || days.length === 0 || days.includes(DOW[d.getDay()]);
-  const stripRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const box = stripRef.current;
-    const el = box?.querySelector<HTMLElement>(".bk-day.on");
-    if (box && el) box.scrollLeft = Math.max(0, el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2);
-  }, [date]);
 
   // ---- time chips: grouped by part of day; past slots hidden when booking today ----
   const bookable = (t: string) => !minTime || t > minTime;
@@ -315,32 +317,35 @@ export default function Book() {
         summary={`${recurrence === "none" ? niceDate : `From ${niceDate}`} · ${time}`}
         current={current === 2} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
         <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? "Day" : "First clean on"}</div>
-        <div className="bk-days" ref={stripRef}>
-          {strip.map((d, i) => {
-            const iso = stripISO[i];
-            const ok = dayAllowed(d);
-            const on = iso === date;
-            return (
-              <button key={iso} type="button" disabled={!ok} aria-pressed={on}
-                className={"bk-day" + (on ? " on" : "") + (d.getDay() === 0 || d.getDay() === 6 ? " wknd" : "")}
-                onClick={() => { setDate(iso); setMoreDates(false); }}>
-                <span className="bk-day__wd">{i === 0 ? "Today" : DOW[d.getDay()]}</span>
-                <span className="bk-day__n">{d.getDate()}</span>
-                <span className="bk-day__mo">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
-              </button>
-            );
-          })}
-          <button type="button" className={"bk-day bk-day--more" + (offStrip || moreDates ? " on" : "")} onClick={() => setMoreDates((v) => !v)}>
-            <CalendarDays size={18} strokeWidth={1.9} />
-            <span className="bk-day__mo">{offStrip ? niceDate.replace(/^\w+ /, "") : "Later"}</span>
-          </button>
-        </div>
-        {moreDates && (
-          <div style={{ marginTop: 8 }}>
-            <DatePicker value={date} onChange={(v) => { setDate(v); setMoreDates(false); }}
-              allowedDays={recurrence === "none" ? undefined : days} />
+        <div className="bk-cal">
+          <div className="bk-cal__nav">
+            <button type="button" className="bk-cal__arrow" aria-label="Previous two weeks" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+              <ChevronLeft size={18} strokeWidth={2.2} />
+            </button>
+            <span className="bk-cal__lbl">{page === 0 ? "Next two weeks" : gridLabel}</span>
+            <button type="button" className="bk-cal__arrow" aria-label="Next two weeks" disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
+              <ChevronRight size={18} strokeWidth={2.2} />
+            </button>
           </div>
-        )}
+          <div className="bk-cal__grid">
+            {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{w.slice(0, 2)}</span>)}
+            {gridDays.map((d) => {
+              const iso = toISO(d);
+              const past = iso < todayISO;
+              const on = iso === date;
+              const first = d.getDate() === 1;
+              return (
+                <button key={iso} type="button" disabled={past || !dayAllowed(d)} aria-pressed={on}
+                  aria-label={d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+                  className={"bk-day" + (on ? " on" : "") + (iso === todayISO ? " today" : "") + (d.getDay() === 0 || d.getDay() === 6 ? " wknd" : "")}
+                  onClick={() => setDate(iso)}>
+                  <span className="bk-day__n">{d.getDate()}</span>
+                  <span className="bk-day__mo">{iso === todayISO ? "Today" : first ? d.toLocaleDateString("en-GB", { month: "short" }) : ""}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="bstep__lbl">Start time</div>
         {firstOpen < 0 ? (
@@ -370,7 +375,7 @@ export default function Book() {
       <BookStep n={4} title="How long" hint={estimate ? `Suggested ${estimate.min}–${estimate.max}h for ${addr!.bedrooms} bed · ${addr!.bathrooms} bath` : "How many hours the clean takes"} done={stepDone[3]}
         summary={`${duration}h${ends ? ` · ends ${ends}` : ""}`}
         current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
-        <div className="bk-chips bk-chips--5">
+        <div className="bk-chips bk-chips--6">
           {durOptions.map((h) => {
             const sug = estimate?.suggested === h;
             return (
