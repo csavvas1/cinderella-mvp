@@ -3393,3 +3393,24 @@ input[type="range"]::-webkit-slider-thumb {
     transition-duration: .01ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* ---- property add/edit sheet (shared by Book, CleanerDetail, Account) ---- */
+.propsheet__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.propsheet__head b { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.propsheet__opt { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
+.rooms { border: 1px solid var(--border); border-radius: 14px; background: var(--card); overflow: hidden; }
+.rooms__row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 14px; }
+.rooms__row + .rooms__row { border-top: 1px solid var(--border); }
+.rooms__t { font-size: 14px; font-weight: 600; color: var(--text); }
+.rooms__step { display: flex; align-items: center; gap: 10px; }
+.rooms__btn {
+  width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-page); color: var(--text); display: grid; place-items: center;
+  cursor: pointer; transition: transform .12s ease, opacity .12s ease;
+}
+.rooms__btn:active:not(:disabled) { transform: scale(.92); }
+.rooms__btn:disabled { opacity: .35; cursor: default; }
+.rooms__val { min-width: 22px; text-align: center; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.phonefield { position: relative; }
+.phonefield__ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.phonefield .input { padding-left: 38px; }

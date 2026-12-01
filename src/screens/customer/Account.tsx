@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Check, ArrowRight, Star } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon } from "../../components/PaymentPicker";
@@ -115,12 +116,11 @@ export default function Account() {
   const [editProfile, setEditProfile] = useState(false);
 
   // customer: properties + payment
-  const [showAdd, setShowAdd] = useState(false);
+  const [propSheet, setPropSheet] = useState<{ editing: PropertyAddress | null } | null>(null);
   const [addChoice, setAddChoice] = useState(false);       // manual vs connect chooser
   const [connectNew, setConnectNew] = useState(false);     // connect-accounts view (no property yet)
   const [showListings, setShowListings] = useState(false); // full-screen My Listings view
   const [showReviews, setShowReviews] = useState(false); // full-screen customer reviews of me
-  const [editId, setEditId] = useState<string | null>(null);
   const [showAddCard, setShowAddCard] = useState(false);
   const [cardForm, setCardForm] = useState({ nickname: "", number: "" });
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
@@ -202,17 +202,8 @@ export default function Account() {
   const spentThisMonth = bookings.filter((b) => b.status === "completed").reduce((s, b) => s + b.total, 0);
   const spentCount = bookings.filter((b) => b.status === "completed").length;
 
-  const [form, setForm] = useState<{ nickname: string; address: string; photoUrl: string; propertyType: "apartment" | "house"; apartmentNumber: string; floor: string; bedrooms: number; bathrooms: number; kitchens: number; commonRooms: number }>({ nickname: "", address: "", photoUrl: "", propertyType: "apartment", apartmentNumber: "", floor: "", bedrooms: 1, bathrooms: 1, kitchens: 1, commonRooms: 1 });
-const [addrFocus, setAddrFocus] = useState(false);
   // Connect sheet: which property is being connected (null = closed)
   const [connectProp, setConnectProp] = useState<PropertyAddress | null>(null);
-
-  // live address autocomplete via OpenStreetMap Nominatim (free, no key)
-  const [suggestions, setSuggestions] = useState<{ label: string; lat: number; lng: number }[]>([]);
-  // exact map pin for the property being added/edited, + the searched-address
-  // center used to recentre the map when a suggestion is picked.
-  const [pin, setPin] = useState<{ lat: number; lng: number } | undefined>(undefined);
-  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | undefined>(undefined);
   // share a property with a partner (co-manage). Holds the property being shared.
   const [shareProp, setShareProp] = useState<PropertyAddress | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
@@ -236,81 +227,6 @@ const [addrFocus, setAddrFocus] = useState(false);
     }
     try { await navigator.clipboard?.writeText(url); setShareCopied(true); setTimeout(() => setShareCopied(false), 1500); } catch { /* ignore */ }
   }
-  const [acLoading, setAcLoading] = useState(false);
-  const acSeq = useRef(0);
-  useEffect(() => {
-    const q = form.address.trim();
-    if (q.length < 3) { setSuggestions([]); setAcLoading(false); return; }
-    const seq = ++acSeq.current;
-    setAcLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const r = await fetch(
-          // countrycodes=cy restricts results to Cyprus only (the platform's
-          // service area). addressdetails=1 gives structured parts so we can
-          // build a SHORT, readable label instead of the long full chain.
-          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=cy&q=${encodeURIComponent(q)}`,
-          { headers: { "Accept-Language": "en" } }
-        );
-        const data = await r.json();
-        if (seq !== acSeq.current) return;
-        type NomAddr = { road?: string; house_number?: string; neighbourhood?: string; suburb?: string; village?: string; town?: string; city?: string; municipality?: string };
-        const shortLabel = (a: NomAddr, full: string) => {
-          const street = [a.road, a.house_number].filter(Boolean).join(" ");
-          const area = a.neighbourhood || a.suburb || a.village;
-          const town = a.town || a.city || a.municipality;
-          const parts = [street, area, town].filter(Boolean);
-          // fall back to the first 2 comma-segments of the full name if structured
-          // parts are missing, so a label is always shown.
-          return (parts.length ? parts.join(", ") : full.split(",").slice(0, 2).join(",").trim());
-        };
-        setSuggestions((data as { display_name: string; lat: string; lon: string; address: NomAddr }[])
-          .map((d) => ({ label: shortLabel(d.address, d.display_name), lat: parseFloat(d.lat), lng: parseFloat(d.lon) })));
-      } catch {
-        if (seq === acSeq.current) setSuggestions([]);
-      } finally {
-        if (seq === acSeq.current) setAcLoading(false);
-      }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [form.address]);
-
-  function resetForm() {
-    setForm({ nickname: "", address: "", photoUrl: "", propertyType: "apartment", apartmentNumber: "", floor: "", bedrooms: 1, bathrooms: 1, kitchens: 1, commonRooms: 1 });
-    setPin(undefined); setMapCenter(undefined);
-  }
-
-  function openEditProperty(a: PropertyAddress) {
-    setForm({
-      nickname: a.nickname === a.address ? "" : a.nickname,
-      address: a.address, photoUrl: a.photoUrl ?? "", propertyType: a.propertyType, apartmentNumber: a.apartmentNumber ?? "", floor: a.floor ?? "",
-      bedrooms: a.bedrooms, bathrooms: a.bathrooms, kitchens: a.kitchens, commonRooms: a.commonRooms,
-    });
-    // restore the saved pin (if any) so editing shows the marker in place
-    if (a.lat != null && a.lng != null) { setPin({ lat: a.lat, lng: a.lng }); setMapCenter({ lat: a.lat, lng: a.lng }); }
-    else { setPin(undefined); setMapCenter(undefined); }
-    setEditId(a.id);
-    setShowAdd(true);
-  }
-
-  function saveProperty() {
-    if (!form.address) return;
-    if (form.propertyType === "apartment" && !form.apartmentNumber.trim()) return;
-    const a: PropertyAddress = {
-      id: editId ?? crypto.randomUUID(), ...form,
-      photoUrl: form.photoUrl || undefined,
-      nickname: form.nickname.trim() || form.address.trim(),
-      apartmentNumber: form.propertyType === "apartment" ? form.apartmentNumber.trim() : undefined,
-      floor: form.propertyType === "apartment" ? (form.floor.trim() || undefined) : undefined,
-      lat: pin?.lat,
-      lng: pin?.lng,
-    };
-    if (editId) updateAddress(a); else addAddress(a);
-    // Adding a property is free; channel connection happens from the property card.
-    setShowAdd(false); setEditId(null);
-    resetForm();
-  }
-
   function addCardViaJCC() {
     if (!cardForm.nickname) return;
     const jccToken = "jcc_tok_" + Math.random().toString(36).slice(2, 14);
@@ -470,7 +386,7 @@ const [addrFocus, setAddrFocus] = useState(false);
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
               </button>
             )}
-            <button className="iconbtn" title="Edit property" onClick={() => openEditProperty(a)}>
+            <button className="iconbtn" title="Edit property" onClick={() => setPropSheet({ editing: a })}>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L18.5 9.5a2 2 0 0 0-3-3L5 17v3Z" /><path d="M13.5 6.5l3 3" /></svg>
             </button>
             <button className="iconbtn" title="Remove property" onClick={() => setRemoveProp(a)}>
@@ -529,7 +445,7 @@ const [addrFocus, setAddrFocus] = useState(false);
                 <span className="addchoice__t">Connect accounts</span>
                 <span className="addchoice__s">Import from Airbnb & more</span>
               </button>
-              <button className="addchoice__opt" onClick={() => { setAddChoice(false); setEditId(null); resetForm(); setShowAdd(true); }}>
+              <button className="addchoice__opt" onClick={() => { setAddChoice(false); setPropSheet({ editing: null }); }}>
                 <span className="addchoice__ic">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                 </span>
@@ -609,105 +525,7 @@ const [addrFocus, setAddrFocus] = useState(false);
       })()}
 
 
-      {showAdd && (
-        <div className="modal__backdrop" onClick={() => { setShowAdd(false); setEditId(null); resetForm(); }}>
-          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 12 }}>
-              <b style={{ fontSize: 16 }}>{editId ? "Edit property" : "Add a property"}</b>
-              <button className="iconbtn" onClick={() => { setShowAdd(false); setEditId(null); resetForm(); }} aria-label="Close"><X size={16} /></button>
-            </div>
-            <div className="label">Nickname (optional)</div>
-            <input className="input" value={form.nickname} placeholder="e.g. Seaside Apartment" onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
-            <div className="label">Address</div>
-            <div className="ac">
-              <input className="input" value={form.address} placeholder="Start typing your address…"
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                onFocus={() => setAddrFocus(true)}
-                onBlur={() => setTimeout(() => setAddrFocus(false), 150)} />
-              {addrFocus && (acLoading || suggestions.length > 0) && (
-                <div className="ac__list">
-                  {acLoading && suggestions.length === 0 && (
-                    <div className="ac__item" style={{ color: "var(--muted)" }}><span className="ac__addr">Searching…</span></div>
-                  )}
-                  {suggestions.map((s) => (
-                    <button key={s.label} className="ac__item" onMouseDown={() => {
-                      setForm({ ...form, address: s.label });
-                      setSuggestions([]); setAddrFocus(false);
-                      // drop the pin on the picked address + recentre the map
-                      setPin({ lat: s.lat, lng: s.lng });
-                      setMapCenter({ lat: s.lat, lng: s.lng });
-                    }}>
-                      <span className="ac__addr">{s.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* exact map pin — appears once an address is chosen. Drag it to the
-                precise door so the agent knows exactly where to go. */}
-            {(pin || mapCenter) && (
-              <>
-                <div className="label" style={{ marginTop: 12 }}>Pin the exact spot</div>
-                <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>Drag the marker to the precise entrance, this is what the cleaner sees.</p>
-                <MapPicker value={pin} center={mapCenter} onChange={setPin} />
-              </>
-            )}
-
-            <div className="label" style={{ marginTop: 12 }}>Property type</div>
-            <div className="ptype">
-              {([{ v: "apartment", t: "Apartment" }, { v: "house", t: "House" }] as const).map((o) => (
-                <button key={o.v} type="button" className={"ptype__opt" + (form.propertyType === o.v ? " sel" : "")}
-                  onClick={() => setForm({ ...form, propertyType: o.v })}>
-                  <span className="ptype__ic">
-                    {o.v === "house"
-                      ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11 12 4l8 7" /><path d="M6 10v9h12v-9" /><path d="M10 19v-5h4v5" /></svg>
-                      : <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="3" width="12" height="18" rx="1.5" /><path d="M9.5 7h1M13.5 7h1M9.5 11h1M13.5 11h1M9.5 15h1M13.5 15h1" /></svg>}
-                  </span>
-                  <span className="ptype__t">{o.t}</span>
-                  <span className="ptype__check">{form.propertyType === o.v ? <Check size={16} /> : null}</span>
-                </button>
-              ))}
-            </div>
-
-            {form.propertyType === "apartment" && (
-              <>
-                <div className="row" style={{ gap: 10 }}>
-                  <div className="grow">
-                    <div className="label">Apartment no.</div>
-                    <input className="input" value={form.apartmentNumber} placeholder="e.g. 3B" onChange={(e) => setForm({ ...form, apartmentNumber: e.target.value })} />
-                  </div>
-                  <div className="grow">
-                    <div className="label">Floor</div>
-                    <input className="input" value={form.floor} placeholder="e.g. 2nd" onChange={(e) => setForm({ ...form, floor: e.target.value })} />
-                  </div>
-                </div>
-                <div className="tiny muted" style={{ marginTop: 4 }}>So your cleaner knows exactly which unit to go to.</div>
-              </>
-            )}
-
-            <div className="row wrap" style={{ gap: 10, marginTop: 8 }}>
-              {(["bedrooms", "bathrooms", "kitchens", "commonRooms"] as const).map((k) => (
-                <div key={k} style={{ flex: "1 1 44%" }}>
-                  <div className="label" style={{ margin: "6px 0 4px" }}>{k}</div>
-                  <input className="input" type="number" min={0} value={form[k]} onChange={(e) => setForm({ ...form, [k]: +e.target.value })} />
-                </div>
-              ))}
-            </div>
-
-            <div style={{ height: 14 }} />
-            {(() => {
-              const apt = form.propertyType === "apartment";
-              const blocked = !form.address || (apt && !form.apartmentNumber.trim());
-              return (
-                <button className="btn" disabled={blocked} style={{ opacity: blocked ? 0.5 : 1 }} onClick={saveProperty}>
-                  {editId ? "Save changes" : "Save property"}
-                </button>
-              );
-            })()}
-          </div>
-        </div>
-      )}
+      {propSheet && <PropertySheet editing={propSheet.editing} onClose={() => setPropSheet(null)} />}
 
       {/* CONNECT A CHANNEL — link Airbnb / Booking.com to a property. Behind the
           scenes this syncs the calendar + registers the property with the channel
@@ -1606,4 +1424,193 @@ function RateCard({ title, rate, stats, pos, onChange }: {
       </div>
     </div>
   );
+}
+
+type PropForm = { nickname: string; address: string; photoUrl: string; propertyType: "apartment" | "house"; apartmentNumber: string; floor: string; bedrooms: number; bathrooms: number; kitchens: number; commonRooms: number };
+const EMPTY_PROP: PropForm = { nickname: "", address: "", photoUrl: "", propertyType: "apartment", apartmentNumber: "", floor: "", bedrooms: 1, bathrooms: 1, kitchens: 1, commonRooms: 1 };
+const ROOMS = [
+  { k: "bedrooms", t: "Bedrooms" },
+  { k: "bathrooms", t: "Bathrooms" },
+  { k: "kitchens", t: "Kitchens" },
+  { k: "commonRooms", t: "Living rooms" },
+] as const;
+
+export function PropertySheet({ editing, onClose, onSaved, portal }: {
+  editing: PropertyAddress | null;
+  portal?: boolean;
+  onClose: () => void;
+  onSaved?: (a: PropertyAddress) => void;
+}) {
+  const { addAddress, updateAddress } = useStore();
+  const [form, setForm] = useState<PropForm>(() => editing ? {
+    nickname: editing.nickname === editing.address ? "" : editing.nickname,
+    address: editing.address, photoUrl: editing.photoUrl ?? "", propertyType: editing.propertyType,
+    apartmentNumber: editing.apartmentNumber ?? "", floor: editing.floor ?? "",
+    bedrooms: editing.bedrooms, bathrooms: editing.bathrooms, kitchens: editing.kitchens, commonRooms: editing.commonRooms,
+  } : EMPTY_PROP);
+  const savedPin = editing && editing.lat != null && editing.lng != null ? { lat: editing.lat, lng: editing.lng } : undefined;
+  const [pin, setPin] = useState<{ lat: number; lng: number } | undefined>(savedPin);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | undefined>(savedPin);
+  const [addrFocus, setAddrFocus] = useState(false);
+
+  // live address autocomplete via OpenStreetMap Nominatim, restricted to Cyprus
+  const [suggestions, setSuggestions] = useState<{ label: string; lat: number; lng: number }[]>([]);
+  const [acLoading, setAcLoading] = useState(false);
+  const acSeq = useRef(0);
+  useEffect(() => {
+    const q = form.address.trim();
+    if (q.length < 3) { setSuggestions([]); setAcLoading(false); return; }
+    const seq = ++acSeq.current;
+    setAcLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=cy&q=${encodeURIComponent(q)}`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        const data = await r.json();
+        if (seq !== acSeq.current) return;
+        type NomAddr = { road?: string; house_number?: string; neighbourhood?: string; suburb?: string; village?: string; town?: string; city?: string; municipality?: string };
+        const shortLabel = (a: NomAddr, full: string) => {
+          const street = [a.road, a.house_number].filter(Boolean).join(" ");
+          const parts = [street, a.neighbourhood || a.suburb || a.village, a.town || a.city || a.municipality].filter(Boolean);
+          return parts.length ? parts.join(", ") : full.split(",").slice(0, 2).join(",").trim();
+        };
+        setSuggestions((data as { display_name: string; lat: string; lon: string; address: NomAddr }[])
+          .map((d) => ({ label: shortLabel(d.address, d.display_name), lat: parseFloat(d.lat), lng: parseFloat(d.lon) })));
+      } catch {
+        if (seq === acSeq.current) setSuggestions([]);
+      } finally {
+        if (seq === acSeq.current) setAcLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [form.address]);
+
+  const apt = form.propertyType === "apartment";
+  const blocked = !form.address.trim() || (apt && !form.apartmentNumber.trim());
+
+  function save() {
+    if (blocked) return;
+    const a: PropertyAddress = {
+      ...(editing ?? {}),
+      id: editing?.id ?? crypto.randomUUID(), ...form,
+      photoUrl: form.photoUrl || undefined,
+      nickname: form.nickname.trim() || form.address.trim(),
+      apartmentNumber: apt ? form.apartmentNumber.trim() : undefined,
+      floor: apt ? (form.floor.trim() || undefined) : undefined,
+      lat: pin?.lat,
+      lng: pin?.lng,
+    };
+    if (editing) updateAddress(a); else addAddress(a);
+    onSaved?.(a);
+    onClose();
+  }
+
+  const ui = (
+    <div className="modal__backdrop" onClick={onClose}>
+      <div className="modal tall propsheet" onClick={(e) => e.stopPropagation()}>
+        <div className="propsheet__head">
+          <b>{editing ? "Edit property" : "Add a property"}</b>
+          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+
+        <div className="label">Address</div>
+        <div className="ac">
+          <input className="input" value={form.address} placeholder="Start typing your address" autoComplete="off"
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            onFocus={() => setAddrFocus(true)}
+            onBlur={() => setTimeout(() => setAddrFocus(false), 150)} />
+          {addrFocus && (acLoading || suggestions.length > 0) && (
+            <div className="ac__list">
+              {acLoading && suggestions.length === 0 && (
+                <div className="ac__item" style={{ color: "var(--muted)" }}><span className="ac__addr">Searching…</span></div>
+              )}
+              {suggestions.map((s) => (
+                <button key={s.label} className="ac__item" onMouseDown={() => {
+                  setForm({ ...form, address: s.label });
+                  setSuggestions([]); setAddrFocus(false);
+                  setPin({ lat: s.lat, lng: s.lng });
+                  setMapCenter({ lat: s.lat, lng: s.lng });
+                }}>
+                  <span className="ac__addr">{s.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {(pin || mapCenter) && (
+          <>
+            <div className="label" style={{ marginTop: 12 }}>Pin the exact spot</div>
+            <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>Drag the marker to the entrance. This is what the cleaner sees.</p>
+            <MapPicker value={pin} center={mapCenter} onChange={setPin} />
+          </>
+        )}
+
+        <div className="label" style={{ marginTop: 12 }}>Nickname <span className="propsheet__opt">optional</span></div>
+        <input className="input" value={form.nickname} placeholder="e.g. Seaside Apartment" onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
+
+        <div className="label" style={{ marginTop: 12 }}>Property type</div>
+        <div className="ptype">
+          {([{ v: "apartment", t: "Apartment" }, { v: "house", t: "House" }] as const).map((o) => (
+            <button key={o.v} type="button" className={"ptype__opt" + (form.propertyType === o.v ? " sel" : "")}
+              onClick={() => setForm({ ...form, propertyType: o.v })}>
+              <span className="ptype__ic">
+                {o.v === "house"
+                  ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11 12 4l8 7" /><path d="M6 10v9h12v-9" /><path d="M10 19v-5h4v5" /></svg>
+                  : <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="3" width="12" height="18" rx="1.5" /><path d="M9.5 7h1M13.5 7h1M9.5 11h1M13.5 11h1M9.5 15h1M13.5 15h1" /></svg>}
+              </span>
+              <span className="ptype__t">{o.t}</span>
+              <span className="ptype__check">{form.propertyType === o.v ? <Check size={16} /> : null}</span>
+            </button>
+          ))}
+        </div>
+
+        {apt && (
+          <>
+            <div className="row" style={{ gap: 10 }}>
+              <div className="grow">
+                <div className="label">Apartment no.</div>
+                <input className="input" value={form.apartmentNumber} placeholder="e.g. 3B" onChange={(e) => setForm({ ...form, apartmentNumber: e.target.value })} />
+              </div>
+              <div className="grow">
+                <div className="label">Floor</div>
+                <input className="input" value={form.floor} placeholder="e.g. 2nd" onChange={(e) => setForm({ ...form, floor: e.target.value })} />
+              </div>
+            </div>
+            <div className="tiny muted" style={{ marginTop: 4 }}>So your cleaner knows exactly which unit to go to.</div>
+          </>
+        )}
+
+        <div className="label" style={{ marginTop: 14 }}>Rooms</div>
+        <div className="rooms">
+          {ROOMS.map(({ k, t }) => (
+            <div key={k} className="rooms__row">
+              <span className="rooms__t">{t}</span>
+              <div className="rooms__step">
+                <button type="button" className="rooms__btn" aria-label={`Fewer ${t.toLowerCase()}`} disabled={form[k] <= 0}
+                  onClick={() => setForm({ ...form, [k]: Math.max(0, form[k] - 1) })}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 12h12" /></svg>
+                </button>
+                <span className="rooms__val">{form[k]}</span>
+                <button type="button" className="rooms__btn" aria-label={`More ${t.toLowerCase()}`} disabled={form[k] >= 20}
+                  onClick={() => setForm({ ...form, [k]: Math.min(20, form[k] + 1) })}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ height: 16 }} />
+        <button className="btn" disabled={blocked} onClick={save}>
+          {editing ? "Save changes" : "Save property"}
+        </button>
+      </div>
+    </div>
+  );
+  // tab pages are taller than the viewport, so anchor to the phone frame instead
+  const host = portal ? document.querySelector(".phone") : null;
+  return host ? createPortal(ui, host) : ui;
 }

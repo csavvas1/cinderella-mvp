@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { useStore } from "../../context/AppStore";
 import { estimateCleaningHours } from "../../data/cleaners";
 import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
-import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, House, Moon, Plus, Sun, Sunrise } from "lucide-react";
+import { PropertySheet } from "./Account";
+import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, House, Moon, Phone, Plus, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 
 function finishTime(time: string, hours: number) {
@@ -34,7 +36,10 @@ const TIME_GROUPS = [
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
-  const { addresses, userPhone, openAccount } = useStore();
+  const { addresses, userPhone, setUserPhone } = useStore();
+  const [propOpen, setPropOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState("");
   const nav = useNavigate();
   const location = useLocation();
 
@@ -144,7 +149,7 @@ export default function Book() {
     // reach the customer). But a no-property user is only browsing cleaners +
     // rates, so don't gate the browse path on phone — otherwise "Browse
     // cleaners & rates" just bounces them to Account and never opens the list.
-    if (hasProperty && !userPhone.trim()) { openAccount(); return; }
+    if (hasProperty && !userPhone.trim()) { setPhoneDraft(""); setPhoneOpen(true); return; }
     const draft = {
       addrId,
       addressNickname: addr?.nickname ?? "",
@@ -261,7 +266,7 @@ export default function Book() {
                 </button>
               );
             })}
-            <button type="button" className="bk-prop bk-prop--add" onClick={openAccount}>
+            <button type="button" className="bk-prop bk-prop--add" onClick={() => setPropOpen(true)}>
               <span className="bk-prop__ic"><Plus size={18} strokeWidth={2} /></span>
               <span className="bk-prop__txt"><b>Add property</b></span>
             </button>
@@ -270,7 +275,7 @@ export default function Book() {
           <div className="note">
             Add a property to book a cleaner. You can browse cleaners and rates in the meantime.
             <div style={{ height: 10 }} />
-            <button className="btn sm" onClick={openAccount}>Go to Account</button>
+            <button className="btn sm" onClick={() => setPropOpen(true)}><Plus size={15} style={{ verticalAlign: "-3px" }} /> Add a property</button>
           </div>
         )}
       </BookStep>
@@ -406,7 +411,7 @@ export default function Book() {
 
       {hasProperty && !incomplete && !userPhone.trim() && (
         <div className="note amber" style={{ marginTop: 12 }}>
-          Add your phone number before booking: <button className="linklike" style={{ padding: 0 }} onClick={openAccount}>add it now</button>.
+          Add your phone number before booking: <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneOpen(true); }}>add it now</button>.
         </div>
       )}
 
@@ -437,6 +442,29 @@ export default function Book() {
           </button>
         )}
       </div>
+
+      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => setAddrId(a.id)} />}
+
+      {phoneOpen && createPortal(
+        <div className="modal__backdrop center" onClick={() => setPhoneOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 6 }}>
+              <b style={{ fontSize: 16 }}>Your phone number</b>
+              <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label="Close"><X size={16} /></button>
+            </div>
+            <p className="tiny muted" style={{ margin: "0 0 12px" }}>Your cleaner uses it to reach you on the day.</p>
+            <div className="phonefield">
+              <Phone size={16} className="phonefield__ic" />
+              <input className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus placeholder="+357 99 123456"
+                value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} />
+            </div>
+            <div style={{ height: 14 }} />
+            <button className="btn" disabled={phoneDraft.replace(/D/g, "").length < 8}
+              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>Save</button>
+          </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body,
+      )}
     </div>
   );
 }

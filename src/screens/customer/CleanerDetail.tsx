@@ -8,6 +8,8 @@ import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
 import PaymentPicker from "../../components/PaymentPicker";
 import Avatar from "../../components/Avatar";
+import { PropertySheet } from "./Account";
+import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
 
 // "HH:MM" + minutes -> "HH:MM" (24h, clamped to same day). Used to show a job's
@@ -23,7 +25,7 @@ function addMinutesToTime(hhmm: string, addMins: number): string {
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { addBookings, addJobs, bookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, openAccount, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
+  const { addBookings, addJobs, bookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
   const cleaner = cleaners.find((c) => c.id === id);
   // a real agent's id is a uuid (present in the fetched real list); mocks are c1/c5
   const isRealAgent = !CLEANERS.some((c) => c.id === id);
@@ -35,6 +37,7 @@ export default function CleanerDetail() {
   const [supplyWarn, setSupplyWarn] = useState(false);    // pre-pay supply warning modal
   const [dontShow, setDontShow] = useState(false);        // "don't show again" tick
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [propOpen, setPropOpen] = useState(false);
   const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
 
   if (!cleaner) return <div className="pad">Not found.</div>;
@@ -59,7 +62,7 @@ export default function CleanerDetail() {
 
   async function confirm() {
     // safety: never book without a real saved property
-    if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { openAccount(); return; }
+    if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { setPropOpen(true); return; }
     const time = draft.time || "11:00";
     const seriesId = recurrence !== "none" ? crypto.randomUUID() : undefined;
     const prop = addresses.find((a) => a.id === draft.addrId);
@@ -381,8 +384,14 @@ export default function CleanerDetail() {
             Add a property to book, your cleaner needs to know where to go.
           </div>
           <div style={{ height: 14 }} />
-          <button className="btn" onClick={openAccount}>Add a property</button>
+          <button className="btn" onClick={() => setPropOpen(true)}>Add a property</button>
         </>
+      )}
+
+      {propOpen && (
+        <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => {
+          sessionStorage.setItem("booking-draft", JSON.stringify({ ...draft, addrId: a.id, addressNickname: a.nickname, address: a.address, city: cityFromAddress(a.address) }));
+        }} />
       )}
 
       {supplyWarn && (
