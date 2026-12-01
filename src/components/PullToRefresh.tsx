@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import Mascot, { mascotReact } from "./Mascot";
 
 // Instagram-style pull-to-refresh. Wraps the scrolling content. When the user
 // drags DOWN while the scroll area is already at the very top, we pull the
@@ -89,6 +90,7 @@ export default function PullToRefresh({
       // trigger: hold the content at the spinner rest position, run the refresh,
       // then spring back.
       setSpin(true);
+      mascotReact("scrub");
       setTransform(52, true);
       try { await onRefresh(); } finally {
         setSpin(false);
@@ -105,8 +107,10 @@ export default function PullToRefresh({
     <div className="ptr">
       <div className={"ptr__spinner" + (spin ? " ptr__spinner--active" : "")}
         style={{ opacity: spin ? 1 : indicator }}>
-        <span className={"ptr__ring" + (spin ? " ptr__ring--spin" : "")}
-          style={{ transform: `rotate(${indicator * 270}deg)` }} />
+        {(spin || indicator > 0) && (
+          <Mascot mood={spin ? "scrub" : indicator >= 1 ? "happy" : "idle"} size={34}
+            style={{ transform: `scale(${spin ? 1 : 0.6 + indicator * 0.4}) rotate(${spin ? 0 : (1 - indicator) * -30}deg)` }} />
+        )}
       </div>
       <div ref={contentRef} className="ptr__content"
         onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}>

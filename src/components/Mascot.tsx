@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { motion, useReducedMotion, type Transition } from "motion/react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { motion, useReducedMotion, type TargetAndTransition, type Transition } from "motion/react";
 
 export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave";
 
@@ -32,7 +32,7 @@ function Bubbles({ count, fast, still }: { count: number; fast: boolean; still: 
     <>
       {BUBBLES.slice(0, count).map((b, i) => (
         <motion.g key={i}
-          initial={false}
+          initial={still ? false : { y: 6, opacity: 0, scale: 0.6 }}
           animate={still ? { opacity: 0.8 } : { y: [6, -26], opacity: [0, 0.95, 0], scale: [0.6, 1, 1.1] }}
           transition={still ? undefined : { duration: fast ? 1.4 : 2.8, repeat: Infinity, delay: b.delay, ease: "easeOut" }}>
           <circle cx={b.cx} cy={b.cy} r={b.r} fill="rgba(255,255,255,0.55)" stroke={SCRUB_LIGHT} strokeWidth="1.2" />
@@ -43,7 +43,10 @@ function Bubbles({ count, fast, still }: { count: number; fast: boolean; still: 
   );
 }
 
-function Eyes({ mood, still }: { mood: MascotMood; still: boolean }) {
+type Look = { x: number; y: number };
+const CENTER: Look = { x: 0, y: 0 };
+
+function Eyes({ mood, still, look }: { mood: MascotMood; still: boolean; look: Look }) {
   if (mood === "sleepy") {
     return (
       <g stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none">
@@ -65,10 +68,15 @@ function Eyes({ mood, still }: { mood: MascotMood; still: boolean }) {
       style={{ originY: 0.5 }}
       animate={still ? undefined : { scaleY: [1, 1, 0.12, 1, 1] }}
       transition={still ? undefined : { duration: 4.2, times: [0, 0.9, 0.94, 0.98, 1], repeat: Infinity }}>
-      <ellipse cx="48" cy="68" rx="4.4" ry="5.6" fill={INK} />
-      <ellipse cx="72" cy="68" rx="4.4" ry="5.6" fill={INK} />
-      <circle cx="49.6" cy="65.9" r="1.5" fill="#fff" />
-      <circle cx="73.6" cy="65.9" r="1.5" fill="#fff" />
+      <motion.g
+        initial={false}
+        animate={{ x: look.x * 2.8, y: look.y * 2.2 }}
+        transition={still ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 22 }}>
+        <ellipse cx="48" cy="68" rx="4.4" ry="5.6" fill={INK} />
+        <ellipse cx="72" cy="68" rx="4.4" ry="5.6" fill={INK} />
+        <circle cx="49.6" cy="65.9" r="1.5" fill="#fff" />
+        <circle cx="73.6" cy="65.9" r="1.5" fill="#fff" />
+      </motion.g>
       {mood === "worried" && (
         <g stroke={INK} strokeWidth="2.2" strokeLinecap="round">
           <path d="M42 58 L52 60.5" />
@@ -98,9 +106,10 @@ function Mouth({ mood }: { mood: MascotMood }) {
   }
 }
 
-export default function Mascot({ mood = "idle", size = 96, label, className, style }: {
+export default function Mascot({ mood = "idle", size = 96, look = CENTER, label, className, style }: {
   mood?: MascotMood;
   size?: number;
+  look?: Look;
   label?: string;
   className?: string;
   style?: CSSProperties;
@@ -141,7 +150,7 @@ export default function Mascot({ mood = "idle", size = 96, label, className, sty
         <motion.rect
           x="91" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE}
           style={{ originX: 0.5, originY: 0.1 }}
-          initial={false}
+          initial={{ rotate: -28 }}
           animate={mood === "wave" && !still ? { rotate: [-28, -150, -118, -150, -118, -28] } : { rotate: -28 }}
           transition={mood === "wave" && !still ? { duration: 2.2, repeat: Infinity, repeatDelay: 1.4, ease: "easeInOut" } : { duration: 0.3 }}
         />
@@ -163,7 +172,7 @@ export default function Mascot({ mood = "idle", size = 96, label, className, sty
           <path d="M70 45 l3 -3" /><path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
         </g>
 
-        <Eyes mood={mood} still={still} />
+        <Eyes mood={mood} still={still} look={look} />
         <ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
         <ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
         <Mouth mood={mood} />
@@ -185,5 +194,106 @@ export default function Mascot({ mood = "idle", size = 96, label, className, sty
 
       <Bubbles count={bubbleCount} fast={mood === "scrub"} still={still} />
     </svg>
+  );
+}
+
+export type Reaction = "wave" | "hop" | "worried" | "scrub" | "spin" | "look" | "nod";
+type ReactEvt = { r: Reaction; x?: number; y?: number };
+
+const listeners = new Set<(e: ReactEvt) => void>();
+
+export function mascotReact(r: Reaction, at?: { x: number; y: number }) {
+  listeners.forEach((l) => l({ r, ...at }));
+}
+
+const REACT_MS: Record<Reaction, number> = { wave: 2300, hop: 1500, worried: 1700, scrub: 1500, spin: 1100, look: 1400, nod: 900 };
+const REACT_MOOD: Record<Reaction, MascotMood> = { wave: "wave", hop: "happy", worried: "worried", scrub: "scrub", spin: "happy", look: "idle", nod: "happy" };
+const SLEEP_AFTER_MS = 25000;
+const SELF_CYCLE: Reaction[] = ["hop", "spin", "scrub", "wave"];
+const TAPPABLE = "button, a, [role=button], [role=switch], input, select, textarea, label, .switch";
+const DANGER = /\b(cancel|delete|remove|decline|reject|sign out|log out|disconnect|block|report)\b/i;
+
+function classify(el: Element): Reaction {
+  if (el.closest(".wolt")) return "wave";
+  if (el.closest(".roletoggle")) return "spin";
+  if (el instanceof HTMLInputElement) {
+    if (el.type === "checkbox" || el.type === "radio") return "nod";
+    if (el.type !== "button" && el.type !== "submit") return "look";
+  }
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return "look";
+  if (el.matches("[role=switch], .switch")) return "nod";
+  const text = (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40);
+  if (el.classList.contains("danger") || DANGER.test(text)) return "worried";
+  if (el.classList.contains("btn") && !el.classList.contains("secondary")) return "hop";
+  return "look";
+}
+
+// Header companion: reacts to taps anywhere in the app, glances toward what was
+// tapped, and dozes off when left alone.
+export function MascotBuddy({ size = 40 }: { size?: number }) {
+  const still = !!useReducedMotion();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [act, setAct] = useState<{ r: Reaction | null; n: number; look: Look }>({ r: null, n: 0, look: CENTER });
+  const [sleepy, setSleepy] = useState(false);
+  const selfTaps = useRef({ i: 0, at: 0 });
+
+  useEffect(() => {
+    let endT = 0, sleepT = 0, asleep = false;
+    const armSleep = () => {
+      clearTimeout(sleepT);
+      sleepT = window.setTimeout(() => { asleep = true; setSleepy(true); setAct((s) => ({ ...s, r: null, look: CENTER })); }, SLEEP_AFTER_MS);
+    };
+    const play = ({ r, x, y }: ReactEvt) => {
+      const reaction: Reaction = asleep ? "hop" : r;
+      asleep = false;
+      setSleepy(false);
+      let look = CENTER;
+      const box = ref.current?.getBoundingClientRect();
+      if (box && x != null && y != null) {
+        const dx = x - (box.left + box.width / 2), dy = y - (box.top + box.height / 2);
+        const len = Math.hypot(dx, dy) || 1;
+        look = { x: dx / len, y: dy / len };
+      }
+      setAct((s) => ({ r: reaction, n: s.n + 1, look }));
+      clearTimeout(endT);
+      endT = window.setTimeout(() => setAct((s) => ({ ...s, r: null, look: CENTER })), REACT_MS[reaction]);
+      armSleep();
+    };
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target || ref.current?.contains(target)) return;
+      const el = target.closest(TAPPABLE);
+      if (el) play({ r: classify(el), x: e.clientX, y: e.clientY });
+    };
+    listeners.add(play);
+    document.addEventListener("click", onClick, true);
+    armSleep();
+    return () => {
+      listeners.delete(play);
+      document.removeEventListener("click", onClick, true);
+      clearTimeout(endT); clearTimeout(sleepT);
+    };
+  }, []);
+
+  function onSelf() {
+    const now = Date.now();
+    const s = selfTaps.current;
+    s.i = now - s.at < 1200 ? (s.i + 1) % SELF_CYCLE.length : 0;
+    s.at = now;
+    mascotReact(SELF_CYCLE[s.i]);
+  }
+
+  const { r, n, look } = act;
+  let wrap: { animate: TargetAndTransition; transition: Transition } | null = null;
+  if (!still && r === "spin") wrap = { animate: { rotate: [0, 360], scale: [1, 1.15, 1] }, transition: { duration: 0.8, ease: "easeInOut" } };
+  else if (!still && r === "nod") wrap = { animate: { y: [0, 3, -2, 0] }, transition: { duration: 0.5, ease: "easeOut" } };
+  else if (!still && r === "look") wrap = { animate: { rotate: [0, look.x * 10, look.x * 10, 0] }, transition: { duration: 1.3, times: [0, 0.2, 0.8, 1] } };
+
+  return (
+    <button ref={ref} type="button" className="buddy" aria-label="Sponge" onClick={onSelf}>
+      <motion.span key={n} className="buddy__wrap" {...(wrap ?? {})}>
+        <Mascot mood={sleepy ? "sleepy" : r ? REACT_MOOD[r] : "idle"} size={size} look={look} />
+      </motion.span>
+    </button>
   );
 }

@@ -1,5 +1,6 @@
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
+import { MascotBuddy } from "./Mascot";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentProfile, accountOpen, openAccount, agentBadge, customerBadge } = useStore();
@@ -22,6 +23,7 @@ export default function AppBar() {
             </svg>
           )}
         </button>
+        <MascotBuddy />
         <NotificationBell />
       </div>
       {agentActivated && (

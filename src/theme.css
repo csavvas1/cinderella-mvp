@@ -127,17 +127,10 @@ body {
 /* spinner lives above the content, revealed as it's pulled down */
 .ptr__spinner {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-  z-index: 5; width: 30px; height: 30px;
+  z-index: 5; width: 34px; height: 34px;
   display: grid; place-items: center;
   pointer-events: none; transition: opacity .15s ease;
 }
-.ptr__ring {
-  width: 22px; height: 22px; border-radius: 999px;
-  border: 2.4px solid var(--border);
-  border-top-color: var(--indigo);
-}
-.ptr__ring--spin { animation: ptrspin .7s linear infinite; border-top-color: var(--indigo); }
-@keyframes ptrspin { to { transform: rotate(360deg); } }
 
 /* collapse the frame on real phones */
 @media (max-width: 460px) {
@@ -178,7 +171,14 @@ body {
     padding-bottom: 10px;
   }
 }
-.appbar__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.appbar__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.buddy {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%);
+  background: none; border: 0; padding: 0; cursor: pointer; line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.buddy:focus-visible { outline: 2px solid var(--indigo); outline-offset: 4px; border-radius: 12px; }
+.buddy__wrap { display: inline-block; line-height: 0; }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -0.2px; }
 .brand .spark { font-size: 22px; }
 .brand--agent .dot { color: var(--agent); }
