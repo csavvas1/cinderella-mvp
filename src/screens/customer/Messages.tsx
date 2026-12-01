@@ -24,7 +24,7 @@ function listTime(at: number) {
 const AV_TINTS = ["#0e7c7b", "#c2462b", "#7a5bd1", "#2a7fd4", "#d48a14", "#3f8f4e"];
 
 function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p));
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
