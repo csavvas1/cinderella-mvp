@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { t, LOCALE } from "../lib/i18n";
 
 export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave";
 
@@ -170,6 +171,7 @@ const TAPPABLE = "button, a, [role=button], [role=switch], input, select, textar
 const TEXT_FIELD = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]), textarea";
 const OVERLAY = ".modal__backdrop, .acctsheet__backdrop";
 const DANGER = /\b(cancel|delete|remove|decline|reject|sign out|log out|disconnect|block|report)\b/i;
+const DANGER_EL = /(ακύρωσ|διαγραφ|αφαίρεσ|απόρριψ|αποσύνδεσ|αποκλεισ|αναφορ)/i;
 
 function classify(el: Element): Reaction {
   if (el.closest(".wolt, .tabbar")) return "wave";
@@ -177,7 +179,7 @@ function classify(el: Element): Reaction {
   if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) return "nod";
   if (el.matches("[role=switch], .switch")) return "nod";
   const text = (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40);
-  if (el.classList.contains("danger") || DANGER.test(text)) return "worried";
+  if (el.classList.contains("danger") || DANGER.test(text) || DANGER_EL.test(text)) return "worried";
   if (el.classList.contains("btn") && !el.classList.contains("secondary")) return "hop";
   return "look";
 }
@@ -543,7 +545,7 @@ function PoolScene() {
             <Ring front />
           </div>
         </div>
-        <button type="button" className="scene__hit" tabIndex={-1} aria-label="Sponge"
+        <button type="button" className="scene__hit" tabIndex={-1} aria-label={t("Sponge")}
           onClick={() => tapRef.current(Math.random() < 0.3 ? "celebrate" : "hop")} />
       </div>
       <div className="pool__tank">
@@ -590,13 +592,11 @@ function Props({ kind }: { kind: PropKind }) {
   switch (kind) {
     case "calendar": {
       const d = new Date();
-      const prev = new Date(d);
-      prev.setDate(d.getDate() - 1);
       return (
         <span className="scene__cal">
-          <span className="scene__calhead">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+          <span className="scene__calhead">{d.toLocaleDateString(LOCALE, { month: "short" })}</span>
           <span className="scene__calday">{d.getDate()}</span>
-          <span className="scene__calsheet"><span className="scene__calday">{prev.getDate()}</span></span>
+          <span className="scene__calsheet"><span className="scene__calday">{d.getDate()}</span></span>
           <span className="scene__calrings"><i /><i /></span>
         </span>
       );
@@ -740,7 +740,7 @@ function PropScene({ kind }: { kind: PropKind }) {
       <span ref={act} className="scene__act">
         <Mascot mood={mood} size={PROP_SPONGE} look={look} />
       </span>
-      <button type="button" className="scene__hit scene__hit--prop" tabIndex={-1} aria-label="Sponge"
+      <button type="button" className="scene__hit scene__hit--prop" tabIndex={-1} aria-label={t("Sponge")}
         onClick={() => tapRef.current(Math.random() < 0.3 ? "celebrate" : "hop")} />
     </div>
   );

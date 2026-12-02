@@ -9,6 +9,7 @@ import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
 import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, House, Moon, Phone, Plus, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
+import { t, LOCALE } from "../../lib/i18n";
 
 function finishTime(time: string, hours: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -20,7 +21,11 @@ function finishTime(time: string, hours: number) {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MAX_PAGE = 12;
+// display-only labels; the English codes above stay as the stored values
+const WD_SHORT: Record<string, string> = {
+  Mon: t("Mo"), Tue: t("Tu"), Wed: t("We"), Thu: t("Th"), Fri: t("Fr"), Sat: t("Sa"), Sun: t("Su"),
+};
+const MAX_PAGE = 25;
 const DURATIONS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -29,9 +34,9 @@ const toISO = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(
 const SLOTS: string[] = [];
 for (let m = 6 * 60; m <= 22 * 60; m += 30) SLOTS.push(`${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
 const TIME_GROUPS = [
-  { label: "Morning", Icon: Sunrise, from: "06:00", to: "11:59" },
-  { label: "Afternoon", Icon: Sun, from: "12:00", to: "16:59" },
-  { label: "Evening", Icon: Moon, from: "17:00", to: "23:59" },
+  { label: t("Morning"), Icon: Sunrise, from: "06:00", to: "11:59" },
+  { label: t("Afternoon"), Icon: Sun, from: "12:00", to: "16:59" },
+  { label: t("Evening"), Icon: Moon, from: "17:00", to: "23:59" },
 ];
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
@@ -179,11 +184,11 @@ export default function Book() {
   const stepDone = [hasProperty && !!addrId, !recurInvalid, !!date && timeSet, durSet];
   const doneCount = stepDone.filter(Boolean).length;
   const current = hasProperty ? stepDone.indexOf(false) : -1;
-  const missingLabel = propMissing ? "Pick a property"
-    : recurInvalid ? "Pick the repeat days"
-    : !date ? "Pick a date"
-    : !timeSet ? "Pick a start time"
-    : "Pick how long";
+  const missingLabel = propMissing ? t("Pick a property")
+    : recurInvalid ? t("Pick the repeat days")
+    : !date ? t("Pick a date")
+    : !timeSet ? t("Pick a start time")
+    : t("Pick how long");
 
   // Dock shows while scrolling down, hides while scrolling up so the form reads clean;
   // always shown at the page end, on short pages and the moment every step is done.
@@ -214,21 +219,22 @@ export default function Book() {
     setTimeout(() => setFlash(-1), 900);
   }
 
-  // ---- date grid: two Mon–Sun weeks per page, arrows page forward/back ----
+  // ---- date grid: one Mon–Sun week per page, arrows page forward/back ----
   const weekStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
-  const pageOf = (iso: string) => Math.max(0, Math.floor((new Date(iso + "T00:00:00").getTime() - weekStart.getTime()) / (14 * 86400000)));
+  const pageOf = (iso: string) => Math.max(0, Math.floor((new Date(iso + "T00:00:00").getTime() - weekStart.getTime()) / (7 * 86400000)));
   const [page, setPage] = useState(() => (saved?.date ? Math.min(MAX_PAGE, pageOf(saved.date)) : 0));
   useEffect(() => {
     if (date) setPage(Math.min(MAX_PAGE, pageOf(date)));
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
-  const gridDays = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(weekStart); d.setDate(weekStart.getDate() + page * 14 + i);
+  const gridDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart); d.setDate(weekStart.getDate() + page * 7 + i);
     return d;
   });
   const gridLabel = (() => {
-    const a = gridDays[0], z = gridDays[13];
-    const f = (d: Date, mo: boolean) => d.toLocaleDateString("en-GB", mo ? { day: "numeric", month: "short" } : { day: "numeric" });
-    return `${f(a, a.getMonth() !== z.getMonth())} – ${f(z, true)}${z.getFullYear() !== new Date().getFullYear() ? ` ${z.getFullYear()}` : ""}`;
+    const a = gridDays[0], z = gridDays[6];
+    const yr = z.getFullYear() !== new Date().getFullYear() ? ` ${z.getFullYear()}` : "";
+    if (a.getMonth() === z.getMonth()) return a.toLocaleDateString(LOCALE, { month: "long" }) + yr;
+    return `${a.toLocaleDateString(LOCALE, { month: "short" })} – ${z.toLocaleDateString(LOCALE, { month: "short" })}${yr}`;
   })();
   const dayAllowed = (d: Date) => recurrence === "none" || days.length === 0 || days.includes(DOW[d.getDay()]);
 
@@ -246,30 +252,31 @@ export default function Book() {
   const durOptions = Array.from(new Set([...DURATIONS, ...(estimate ? [estimate.suggested] : []), ...(durSet ? [duration] : [])]))
     .sort((a, b) => a - b);
 
-  const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
-  const freqSummary = recurrence === "none" ? "One-off"
-    : `${recurrence === "weekly" ? "Weekly" : "Every two weeks"} · ${orderedDays.join(", ")}`;
+  const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }) : "";
+  const freqSummary = recurrence === "none" ? t("One-off")
+    : `${recurrence === "weekly" ? t("Weekly") : t("Every two weeks")} · ${orderedDays.map((d) => t(d)).join(", ")}`;
+  const fromDate = t("From {date}", { date: niceDate });
   const barSummary = [
-    niceDate && (recurrence === "none" ? niceDate : `From ${niceDate}`),
+    niceDate && (recurrence === "none" ? niceDate : fromDate),
     timeSet && (durSet ? `${time}–${ends}` : time),
     addr?.nickname,
   ].filter(Boolean).join(" · ");
 
   const buddyMood: MascotMood = doneCount >= 4 ? "happy" : doneCount >= 2 ? "wave" : "idle";
-  const buddyLine = !hasProperty ? "Browse cleaners while you set up"
-    : doneCount >= 4 ? "All set, let's find your cleaner"
-    : doneCount === 3 ? "One more to go"
-    : doneCount === 2 ? "Halfway there"
-    : "Let's get your home sparkling";
+  const buddyLine = !hasProperty ? t("Browse cleaners while you set up")
+    : doneCount >= 4 ? t("All set, let's find your cleaner")
+    : doneCount === 3 ? t("One more to go")
+    : doneCount === 2 ? t("Halfway there")
+    : t("Let's get your home sparkling");
 
   return (
     <div className="pad">
       <header className="bk-head">
-        <h1 className="h1">Book a cleaner</h1>
-        <p className="phead__sub">Four quick taps</p>
+        <h1 className="h1">{t("Book a cleaner")}</h1>
+        <p className="phead__sub">{t("Four quick taps")}</p>
       </header>
 
-      <BookStep n={1} title="Where" hint="Which property needs cleaning?" done={stepDone[0]} summary={addr?.nickname}
+      <BookStep n={1} title={t("Where")} hint={t("Which property needs cleaning?")} done={stepDone[0]} summary={addr?.nickname}
         current={current === 0} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
         {hasProperty ? (
           <div className="bk-props">
@@ -278,39 +285,38 @@ export default function Book() {
               const on = a.id === addrId;
               return (
                 <button key={a.id} type="button" className={"bk-prop" + (on ? " on" : "")} aria-pressed={on} onClick={() => setAddrId(a.id)}>
-                  <span className="bk-prop__ic"><Icon size={18} strokeWidth={1.9} /></span>
+                  <span className="bk-prop__ic"><Icon size={15} strokeWidth={1.9} /></span>
                   <span className="bk-prop__txt">
                     <b>{a.nickname}</b>
-                    <span>{a.bedrooms} bed · {a.bathrooms} bath</span>
+                    <span>{t("{beds} bed · {baths} bath", { beds: a.bedrooms, baths: a.bathrooms })}</span>
                   </span>
-                  {on && <span className="bk-prop__tick"><Check size={13} strokeWidth={3} /></span>}
                 </button>
               );
             })}
             <button type="button" className="bk-prop bk-prop--add" onClick={() => setPropOpen(true)}>
-              <span className="bk-prop__ic"><Plus size={18} strokeWidth={2} /></span>
-              <span className="bk-prop__txt"><b>Add property</b></span>
+              <span className="bk-prop__ic"><Plus size={15} strokeWidth={2} /></span>
+              <span className="bk-prop__txt"><b>{t("Add property")}</b></span>
             </button>
           </div>
         ) : (
           <div className="note">
-            Add a property to book a cleaner. You can browse cleaners and rates in the meantime.
+            {t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}
             <div style={{ height: 10 }} />
-            <button className="btn sm" onClick={() => setPropOpen(true)}><Plus size={15} style={{ verticalAlign: "-3px" }} /> Add a property</button>
+            <button className="btn sm" onClick={() => setPropOpen(true)}><Plus size={15} style={{ verticalAlign: "-3px" }} /> {t("Add a property")}</button>
           </div>
         )}
       </BookStep>
 
-      <BookStep n={2} title="How often" hint="A single clean or a regular routine" done={stepDone[1]} summary={freqSummary}
+      <BookStep n={2} title={t("How often")} hint={t("A single clean or a regular routine")} done={stepDone[1]} summary={freqSummary}
         current={current === 1} flash={flash === 1} innerRef={(el) => { stepRefs.current[1] = el; }}>
         <div className="seg">
-          <button className={recurrence === "none" ? "active" : ""} onClick={() => setRecurrence("none")}>One-off</button>
-          <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>Weekly</button>
-          <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>Every two weeks</button>
+          <button className={recurrence === "none" ? "active" : ""} onClick={() => setRecurrence("none")}>{t("One-off")}</button>
+          <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>{t("Weekly")}</button>
+          <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>{t("Every two weeks")}</button>
         </div>
         {recurrence !== "none" && (
           <>
-            <div className="bstep__lbl">Repeats on (pick one or more)</div>
+            <div className="bstep__lbl">{t("Repeats on (pick one or more)")}</div>
             <div className="daypick">
             {WEEKDAYS.map((d) => {
               const weekend = d === "Sat" || d === "Sun";
@@ -320,15 +326,15 @@ export default function Book() {
                   className={"daypick__chip" + (weekend ? " wknd" : "") + (days.includes(d) ? " active" : "")}
                   onClick={() => toggleDay(d)}
                 >
-                  {d.slice(0, 2)}
+                  {WD_SHORT[d]}
                 </button>
               );
             })}
             </div>
-            <div className="bstep__lbl">Ends</div>
+            <div className="bstep__lbl">{t("Ends")}</div>
             <div className="seg">
-              <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>Never</button>
-              <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>On a date</button>
+              <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>{t("Never")}</button>
+              <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>{t("On a date")}</button>
             </div>
             {hasEnd && (
               <div style={{ marginTop: 8 }}>
@@ -339,22 +345,22 @@ export default function Book() {
         )}
       </BookStep>
 
-      <BookStep n={3} title="When" hint="The day and the time the cleaner arrives" done={stepDone[2]}
-        summary={`${recurrence === "none" ? niceDate : `From ${niceDate}`} · ${time}`}
+      <BookStep n={3} title={t("When")} hint={t("The day and the time the cleaner arrives")} done={stepDone[2]}
+        summary={`${recurrence === "none" ? niceDate : fromDate} · ${time}`}
         current={current === 2} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
-        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? "Day" : "First clean on"}</div>
+        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? t("Day") : t("First clean on")}</div>
         <div className="bk-cal">
           <div className="bk-cal__nav">
-            <button type="button" className="bk-cal__arrow" aria-label="Previous two weeks" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
               <ChevronLeft size={18} strokeWidth={2.2} />
             </button>
-            <span className="bk-cal__lbl">{page === 0 ? "Next two weeks" : gridLabel}</span>
-            <button type="button" className="bk-cal__arrow" aria-label="Next two weeks" disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
+            <span className="bk-cal__lbl">{gridLabel}</span>
+            <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
               <ChevronRight size={18} strokeWidth={2.2} />
             </button>
           </div>
           <div className="bk-cal__grid">
-            {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{w.slice(0, 2)}</span>)}
+            {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{WD_SHORT[w]}</span>)}
             {gridDays.map((d) => {
               const iso = toISO(d);
               const past = iso < todayISO;
@@ -362,20 +368,20 @@ export default function Book() {
               const first = d.getDate() === 1;
               return (
                 <button key={iso} type="button" disabled={past || !dayAllowed(d)} aria-pressed={on}
-                  aria-label={d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+                  aria-label={d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
                   className={"bk-day" + (on ? " on" : "") + (iso === todayISO ? " today" : "") + (d.getDay() === 0 || d.getDay() === 6 ? " wknd" : "")}
                   onClick={() => setDate(iso)}>
                   <span className="bk-day__n">{d.getDate()}</span>
-                  <span className="bk-day__mo">{iso === todayISO ? "Today" : first ? d.toLocaleDateString("en-GB", { month: "short" }) : ""}</span>
+                  <span className="bk-day__mo">{iso === todayISO ? t("Today") : first ? d.toLocaleDateString(LOCALE, { month: "short" }) : ""}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="bstep__lbl">Start time</div>
+        <div className="bstep__lbl">{t("Start time")}</div>
         {firstOpen < 0 ? (
-          <div className="note">No start times left today. Pick another day.</div>
+          <div className="note">{t("No start times left today. Pick another day.")}</div>
         ) : (
           <>
             <div className="bk-tgroups" role="tablist">
@@ -398,8 +404,8 @@ export default function Book() {
         )}
       </BookStep>
 
-      <BookStep n={4} title="How long" hint={estimate ? `Suggested ${estimate.min}–${estimate.max}h for ${addr!.bedrooms} bed · ${addr!.bathrooms} bath` : "How many hours the clean takes"} done={stepDone[3]}
-        summary={`${duration}h${ends ? ` · ends ${ends}` : ""}`}
+      <BookStep n={4} title={t("How long")} hint={estimate ? t("Suggested {min}–{max}h for {beds} bed · {baths} bath", { min: estimate.min, max: estimate.max, beds: addr!.bedrooms, baths: addr!.bathrooms }) : t("How many hours the clean takes")} done={stepDone[3]}
+        summary={ends ? t("{h}h · ends {time}", { h: duration, time: ends }) : t("{h}h", { h: duration })}
         current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
         <div className="bk-chips bk-chips--6">
           {durOptions.map((h) => {
@@ -408,8 +414,8 @@ export default function Book() {
               <button key={h} type="button" aria-pressed={h === duration}
                 className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
                 onClick={() => setDuration(h)}>
-                {sug && <span className="bk-chip__tag">Best fit</span>}
-                {h}h
+                {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
+                {t("{h}h", { h })}
               </button>
             );
           })}
@@ -417,22 +423,22 @@ export default function Book() {
         {timeSet && durSet && (
           <div className="timerange">
             <div className="timerange__leg">
-              <span className="timerange__lbl">Start</span>
+              <span className="timerange__lbl">{t("Start")}</span>
               <span className="timerange__val">{time}</span>
             </div>
             <span className="timerange__arrow"><ArrowRight size={14} /></span>
             <div className="timerange__leg">
-              <span className="timerange__lbl">End</span>
+              <span className="timerange__lbl">{t("End")}</span>
               <span className="timerange__val">{ends}</span>
             </div>
-            <div className="timerange__dur">{duration}h</div>
+            <div className="timerange__dur">{t("{h}h", { h: duration })}</div>
           </div>
         )}
       </BookStep>
 
       {hasProperty && !incomplete && !userPhone.trim() && (
         <div className="note amber" style={{ marginTop: 12 }}>
-          Add your phone number before booking: <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneOpen(true); }}>add it now</button>.
+          {t("Add your phone number before booking:")} <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneOpen(true); }}>{t("add it now")}</button>.
         </div>
       )}
 
@@ -444,7 +450,7 @@ export default function Book() {
           <span className="booksum__line">{buddyLine}</span>
           {hasProperty && (
             <span className="booksum__meta">
-              <span className="booksum__prog" aria-label={`${doneCount} of 4 steps done`}>
+              <span className="booksum__prog" aria-label={t("{n} of 4 steps done", { n: doneCount })}>
                 {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
               </span>
               {barSummary && <span className="booksum__txt">{barSummary}</span>}
@@ -453,11 +459,11 @@ export default function Book() {
         </div>
         {canSubmit ? (
           <button className="btn booksum__go" onClick={findCleaners} tabIndex={dock ? 0 : -1}>
-            {hasProperty ? "See available cleaners" : "Browse cleaners & rates"} <ArrowRight size={17} />
+            {hasProperty ? t("See available cleaners") : t("Browse cleaners & rates")} <ArrowRight size={17} />
           </button>
         ) : (
           <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing} tabIndex={dock ? 0 : -1}>
-            <span className="booksum__n">{current + 1}</span>Next: {missingLabel.toLowerCase()}
+            <span className="booksum__n">{current + 1}</span>{t("Next: {step}", { step: missingLabel.toLowerCase() })}
           </button>
         )}
       </div>
@@ -468,10 +474,10 @@ export default function Book() {
         <div className="modal__backdrop center" onClick={() => setPhoneOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="between" style={{ marginBottom: 6 }}>
-              <b style={{ fontSize: 16 }}>Your phone number</b>
-              <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label="Close"><X size={16} /></button>
+              <b style={{ fontSize: 16 }}>{t("Your phone number")}</b>
+              <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
-            <p className="tiny muted" style={{ margin: "0 0 12px" }}>Your cleaner uses it to reach you on the day.</p>
+            <p className="tiny muted" style={{ margin: "0 0 12px" }}>{t("Your cleaner uses it to reach you on the day.")}</p>
             <div className="phonefield">
               <Phone size={16} className="phonefield__ic" />
               <input className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus placeholder="+357 99 123456"
@@ -479,7 +485,7 @@ export default function Book() {
             </div>
             <div style={{ height: 14 }} />
             <button className="btn" disabled={phoneDraft.replace(/\D/g, "").length < 8}
-              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>Save</button>
+              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>{t("Save")}</button>
           </div>
         </div>,
         document.querySelector(".phone") ?? document.body,
