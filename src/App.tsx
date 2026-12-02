@@ -569,6 +569,7 @@ function SplashCurtain({ show }: { show: boolean }) {
   const [mood, setMood] = useState<"wave" | "scrub">(intro ? "wave" : "scrub");
   useEffect(() => {
     splashIntroPlayed = true;
+    document.getElementById("boot-splash")?.remove();
     if (!intro) return;
     const t = setTimeout(() => setMood("scrub"), 2000);
     return () => clearTimeout(t);
