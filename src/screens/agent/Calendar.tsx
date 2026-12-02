@@ -74,7 +74,6 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
   const now = new Date();
   const y = month.getFullYear();
   const m = month.getMonth();
-  const isCurrentMonth = y === now.getFullYear() && m === now.getMonth();
   const first = new Date(y, m, 1);
   const startDow = (first.getDay() + 6) % 7;
   const daysInMonth = new Date(y, m + 1, 0).getDate();
@@ -122,10 +121,15 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
 
   const workBands = selected ? (daySchedule[dowShort(selected)] ?? []) : [];
 
+  const upcoming = useMemo(() => jobs
+    .filter((j) => j.date >= today && (j.status === "approved" || j.status === "pending"))
+    .sort((a, b) => a.date.localeCompare(b.date) || toMin(a.time) - toMin(b.time))
+    .slice(0, 5), [jobs, today]);
+
   return (
     <div style={{ marginTop: 8 }}>
       <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
         <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
@@ -151,7 +155,8 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
             (selected === date ? " sel" : "");
           return (
             <button key={i} className={cls} disabled={isPast && count === 0}
-              onClick={() => { if (!(isPast && count === 0)) setSelected(date); }}>
+              aria-pressed={selected === date}
+              onClick={() => { if (!(isPast && count === 0)) setSelected(selected === date ? null : date); }}>
               <span className="calnum">{day}</span>
               {dotStatuses.length > 0 && (
                 <span className="caldots" aria-label={`${count} job${count === 1 ? "" : "s"}`}>
@@ -175,6 +180,25 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
           <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> Completed</span>
         </div>
       </div>
+
+      {!selected && (
+        <>
+          <div className="h2">Upcoming</div>
+          {upcoming.length === 0 && <p className="sub">No upcoming jobs. New requests show up on the Jobs tab.</p>}
+          {upcoming.map((j) => (
+            <div key={j.id} className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
+              <div className="between">
+                <b style={{ fontSize: 14 }}>
+                  {new Date(j.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · {j.time} – {addHours(j.time, j.durationHours)}
+                </b>
+                <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? "Pending" : "Accepted"}</span>
+              </div>
+              <div className="tiny muted" style={{ marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{j.customerName} · {j.address}</div>
+              <div className="tiny muted">{j.durationHours}h · €{jobEarn(j).toFixed(0)}</div>
+            </div>
+          ))}
+        </>
+      )}
 
       {selected && (
         <>
@@ -211,7 +235,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
                 <div className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
                   <div className="between">
                     <b style={{ fontSize: 14 }}>{j.time} – {addHours(j.time, j.durationHours)}</b>
-                    <span className={"badge " + (j.status === "pending" ? "amber" : j.status === "completed" ? "green" : "green")}>
+                    <span className={"badge " + (j.status === "pending" ? "amber" : j.status === "completed" ? "green" : "indigo")}>
                       {j.status === "pending" ? "Pending" : j.status === "completed" ? "Completed" : "Accepted"}
                     </span>
                   </div>

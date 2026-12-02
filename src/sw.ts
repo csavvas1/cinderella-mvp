@@ -12,6 +12,19 @@ precacheAndRoute(self.__WB_MANIFEST || []);
 self.skipWaiting();
 clientsClaim();
 
+// Google Fonts: serve from cache (works offline), refresh in the background.
+self.addEventListener("fetch", (event: FetchEvent) => {
+  const host = new URL(event.request.url).hostname;
+  if (event.request.method !== "GET" || (host !== "fonts.googleapis.com" && host !== "fonts.gstatic.com")) return;
+  const update = caches.open("google-fonts").then(async (cache) => {
+    const res = await fetch(event.request);
+    if (res.ok || res.type === "opaque") await cache.put(event.request, res.clone());
+    return res;
+  });
+  event.waitUntil(update.catch(() => undefined));
+  event.respondWith(caches.match(event.request, { cacheName: "google-fonts" }).then((hit) => hit || update));
+});
+
 // ---- Web Push -------------------------------------------------------------
 // A push message carries a JSON payload { title, body, url? }. Show it as a
 // system notification even when the app is closed.

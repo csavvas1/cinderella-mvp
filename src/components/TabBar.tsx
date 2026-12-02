@@ -91,7 +91,7 @@ export default function TabBar() {
   }
   const popCls = (key: string) => (popped === key ? " wolt__pop" : "");
 
-  function CustomerContent() {
+  function customerContent() {
     const calActive = isActive("/bookings");
     const msgActive = isActive("/messages");
     const bookActive = !calActive && !msgActive;
@@ -100,16 +100,16 @@ export default function TabBar() {
     const rel = (i: number) => i - activeIdx;
     return (
       <>
-        <button data-rel={rel(0)} className={"wolt__pill" + (bookActive ? " active" : "") + popCls("c-book")}
+        <button data-rel={rel(0)} aria-current={bookActive ? "page" : undefined} className={"wolt__pill" + (bookActive ? " active" : "") + popCls("c-book")}
           onClick={() => tap("c-book", () => (isActive("/book") ? scrollTop() : nav("/book")))}>
           <span className="ic"><Icon name="search-wolt" filled /></span>
           <span>Search</span>
         </button>
-        <button data-rel={rel(1)} className={"wolt__round wolt__round--badged" + (calActive ? " active" : "") + popCls("c-cal")} onClick={() => tap("c-cal", () => nav("/bookings"))} aria-label="Calendar" title="Calendar">
+        <button data-rel={rel(1)} aria-current={calActive ? "page" : undefined} className={"wolt__round wolt__round--badged" + (calActive ? " active" : "") + popCls("c-cal")} onClick={() => tap("c-cal", () => nav("/bookings"))} aria-label="Calendar" title="Calendar">
           <span className="ic"><Icon name="calendar" filled={false} /></span>
           {customerBadge > 0 && <span className="notifbadge notifbadge--ondark">{customerBadge > 9 ? "9+" : customerBadge}</span>}
         </button>
-        <button data-rel={rel(2)} className={"wolt__round wolt__round--badged" + (msgActive ? " active" : "") + popCls("c-msg")} onClick={() => tap("c-msg", () => nav("/messages"))} aria-label="Messages" title="Messages">
+        <button data-rel={rel(2)} aria-current={msgActive ? "page" : undefined} className={"wolt__round wolt__round--badged" + (msgActive ? " active" : "") + popCls("c-msg")} onClick={() => tap("c-msg", () => nav("/messages"))} aria-label="Messages" title="Messages">
           <span className="ic"><Icon name="messages" filled={false} /></span>
           {unreadMessages > 0 && <span className="notifbadge notifbadge--ondark">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}
         </button>
@@ -117,7 +117,7 @@ export default function TabBar() {
     );
   }
 
-  function AgentContent() {
+  function agentContent() {
     const jobsActive = isActive("/agent/jobs");
     const calActive = isActive("/agent/calendar");
     const msgActive = isActive("/messages");
@@ -128,20 +128,20 @@ export default function TabBar() {
     const rel = (i: number) => i - activeIdx;
     return (
       <>
-        <button data-rel={rel(0)} className={"wolt__pill wolt__pill--agent wolt__pill--badged" + (jobsActive ? " active" : "") + popCls("a-jobs")}
+        <button data-rel={rel(0)} aria-current={jobsActive ? "page" : undefined} className={"wolt__pill wolt__pill--agent wolt__pill--badged" + (jobsActive ? " active" : "") + popCls("a-jobs")}
           onClick={() => tap("a-jobs", () => (jobsActive ? scrollTop() : nav("/agent/jobs")))}>
           <span className="ic"><Icon name="jobs" filled /></span>
           <span>Jobs</span>
           {agentBadge > 0 && <span className="notifbadge notifbadge--ondark">{agentBadge > 9 ? "9+" : agentBadge}</span>}
         </button>
-        <button data-rel={rel(1)} className={"wolt__round" + (calActive ? " active" : "") + popCls("a-cal")} onClick={() => tap("a-cal", () => nav("/agent/calendar"))} aria-label="Calendar" title="Calendar">
+        <button data-rel={rel(1)} aria-current={calActive ? "page" : undefined} className={"wolt__round" + (calActive ? " active" : "") + popCls("a-cal")} onClick={() => tap("a-cal", () => nav("/agent/calendar"))} aria-label="Calendar" title="Calendar">
           <span className="ic"><Icon name="calendar" filled={false} /></span>
         </button>
-        <button data-rel={rel(2)} className={"wolt__round wolt__round--badged" + (msgActive ? " active" : "") + popCls("a-msg")} onClick={() => tap("a-msg", () => nav("/messages"))} aria-label="Messages" title="Messages">
+        <button data-rel={rel(2)} aria-current={msgActive ? "page" : undefined} className={"wolt__round wolt__round--badged" + (msgActive ? " active" : "") + popCls("a-msg")} onClick={() => tap("a-msg", () => nav("/messages"))} aria-label="Messages" title="Messages">
           <span className="ic"><Icon name="messages" filled={false} /></span>
           {unreadMessages > 0 && <span className="notifbadge notifbadge--ondark">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}
         </button>
-        <button data-rel={rel(3)} className={"wolt__round" + (referActive ? " active" : "") + popCls("a-earn")} onClick={() => tap("a-earn", () => nav("/agent/referrals"))} aria-label="Earnings" title="Earnings">
+        <button data-rel={rel(3)} aria-current={referActive ? "page" : undefined} className={"wolt__round" + (referActive ? " active" : "") + popCls("a-earn")} onClick={() => tap("a-earn", () => nav("/agent/referrals"))} aria-label="Earnings" title="Earnings">
           <span className="ic"><Icon name="earn" filled={false} /></span>
         </button>
       </>
@@ -152,8 +152,8 @@ export default function TabBar() {
   const enterAnim = islandAnim ? " woltrise" : "";
 
   return (
-    <div className={"wolt" + enterAnim}>
-      {agent ? <AgentContent /> : <CustomerContent />}
-    </div>
+    <nav className={"wolt" + enterAnim} aria-label="Main">
+      {agent ? agentContent() : customerContent()}
+    </nav>
   );
 }

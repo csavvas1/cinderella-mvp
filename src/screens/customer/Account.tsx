@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Check, ChevronRight, Star, X } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon } from "../../components/PaymentPicker";
 import DetailsModal from "../../components/DetailsModal";
@@ -80,7 +80,7 @@ export default function Account() {
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications,
     verification, submitVerification,
-    reviewsFor, myUid,
+    reviewsFor, myUid, role,
   } = useStore();
 
   const [pushBusy, setPushBusy] = useState(false);
@@ -202,6 +202,7 @@ export default function Account() {
   const [connectProp, setConnectProp] = useState<PropertyAddress | null>(null);
   // share a property with a partner (co-manage). Holds the property being shared.
   const [shareProp, setShareProp] = useState<PropertyAddress | null>(null);
+  const [propMenu, setPropMenu] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   // Build the invite link. A co-worker opening it is sent to login/signup and the
   // property is auto-added to their profile once authenticated (see Login ?join).
@@ -294,56 +295,9 @@ export default function Account() {
   const unlinkedAddresses = addresses.filter((a) => !isLinked(a.id));
   const linkedAddresses = addresses.filter((a) => isLinked(a.id));
 
-  return (
-    <div className="pad">
-      <PageHeader title={<>Hi {(agentProfile.displayName || userName || "there").split(" ")[0]}!</>} sub="Profile, payments and settings" scene="hello" />
-
-      {/* ===================== PROFILE ===================== */}
-      <div className="pcard">
-        <div className="pcard__top">
-          <input ref={photoInput} type="file" accept="image/*" hidden
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
-          <button type="button" className="pcard__avatar"
-            onClick={(e) => { e.stopPropagation(); e.preventDefault(); photoInput.current?.click(); }}
-            title="Change photo">
-            {agentProfile.photoUrl
-              ? <img src={agentProfile.photoUrl} alt="Profile" className="pcard__avatarimg" />
-              : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
-            <span className="pcard__avataredit">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            </span>
-          </button>
-          <div className="pcard__id">
-            <div className="pcard__name">{agentProfile.displayName || userName || "Your account"}</div>
-            {accountNo && <div className="pcard__member">Member #{accountNo}</div>}
-          </div>
-        </div>
-        <div className="pcard__rows" onClick={() => setEditProfile(true)} style={{ cursor: "pointer" }}>
-          <div className="pcard__row">
-            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></svg>
-            <span className="pcard__val">{userEmail}</span>
-            <span className="pcard__chev" style={{ marginLeft: "auto" }}>›</span>
-          </div>
-          <div className="pcard__row">
-            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L20 13l1 4v2a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" /></svg>
-            {userPhone
-              ? <span className="pcard__val">{userPhone}</span>
-              : <span className="pcard__val pcard__val--warn">Add your phone number</span>}
-          </div>
-        </div>
-      </div>
-
-      {editProfile && (
-        <DetailsModal
-          email={userEmail} phone={userPhone}
-          onClose={() => setEditProfile(false)}
-          onSavePhone={setUserPhone}
-          onChangePassword={changePassword}
-        />
-      )}
-
-
+  // On the cleaner side the cleaner section leads; customers see theirs first.
+  const customerSection = (
+    <>
       {/* ===================== CUSTOMER ===================== */}
       <div className="acct-sec">Customer</div>
 
@@ -351,7 +305,7 @@ export default function Account() {
           dedicated view opened by the button below) */}
       <div className="between" style={{ marginTop: 16, marginBottom: 10 }}>
         <div className="label" style={{ margin: 0 }}>My properties</div>
-        <button className="btn sm secondary" onClick={() => setAddChoice(true)}>+ Add</button>
+        <button className="btn sm secondary" onClick={() => setAddChoice(true)}><Plus size={14} style={{ verticalAlign: "-2px" }} /> Add</button>
       </div>
 
       {unlinkedAddresses.map((a) => (
@@ -377,18 +331,26 @@ export default function Account() {
                 <div className="tiny muted" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.address}</div>
               )}
             </div>
-            {!a.isShared && (
-              <button className="iconbtn" title="Share property" onClick={() => { setShareCopied(false); setShareProp(a); }}>
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
-              </button>
-            )}
-            <button className="iconbtn" title="Edit property" onClick={() => setPropSheet({ editing: a })}>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L18.5 9.5a2 2 0 0 0-3-3L5 17v3Z" /><path d="M13.5 6.5l3 3" /></svg>
-            </button>
-            <button className="iconbtn" title="Remove property" onClick={() => setRemoveProp(a)}>
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 11v6M14 11v6" /></svg>
+            <button className="iconbtn" aria-label={`Actions for ${a.nickname}`} aria-expanded={propMenu === a.id}
+              onClick={() => setPropMenu(propMenu === a.id ? null : a.id)}>
+              <MoreHorizontal size={18} />
             </button>
           </div>
+          {propMenu === a.id && (
+            <div className="propactions">
+              {!a.isShared && (
+                <button className="propactions__btn" onClick={() => { setPropMenu(null); setShareCopied(false); setShareProp(a); }}>
+                  <Share2 size={15} /> Share
+                </button>
+              )}
+              <button className="propactions__btn" onClick={() => { setPropMenu(null); setPropSheet({ editing: a }); }}>
+                <Pencil size={15} /> Edit
+              </button>
+              <button className="propactions__btn propactions__btn--danger" onClick={() => { setPropMenu(null); setRemoveProp(a); }}>
+                <Trash2 size={15} /> Remove
+              </button>
+            </div>
+          )}
 
           {/* Access list — owner only. Each partner can be removed (revoke). */}
           {!a.isShared && (a.members?.length ?? 0) > 0 && (
@@ -619,7 +581,7 @@ export default function Account() {
       {monetisationEnabled() && (
       <div className="between" style={{ marginTop: 18 }}>
         <div className="label" style={{ margin: 0 }}>Payment methods</div>
-        <button className="btn sm secondary" onClick={() => setShowAddCard(true)}>+ Add</button>
+        <button className="btn sm secondary" onClick={() => setShowAddCard(true)}><Plus size={14} style={{ verticalAlign: "-2px" }} /> Add</button>
       </div>
       )}
 
@@ -699,9 +661,11 @@ export default function Account() {
           </div>
         </div>
       )}
+    </>
+  );
 
-      {/* Pro lives in the profile box (My details → Plan). No separate section. */}
-
+  const cleanerSection = (
+    <>
       {/* ===================== CLEANER (only when activated) ===================== */}
       {agentActivated && (
         <>
@@ -808,6 +772,62 @@ export default function Account() {
           </div>
         </>
       )}
+    </>
+  );
+
+  return (
+    <div className="pad">
+      <PageHeader title={<>Hi {(agentProfile.displayName || userName || "there").split(" ")[0]}!</>} sub="Profile, payments and settings" scene="hello" />
+
+      {/* ===================== PROFILE ===================== */}
+      <div className="pcard">
+        <div className="pcard__top">
+          <input ref={photoInput} type="file" accept="image/*" hidden
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
+          <button type="button" className="pcard__avatar"
+            onClick={(e) => { e.stopPropagation(); e.preventDefault(); photoInput.current?.click(); }}
+            title="Change photo">
+            {agentProfile.photoUrl
+              ? <img src={agentProfile.photoUrl} alt="Profile" className="pcard__avatarimg" />
+              : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
+            <span className="pcard__avataredit">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+            </span>
+          </button>
+          <div className="pcard__id">
+            <div className="pcard__name">{agentProfile.displayName || userName || "Your account"}</div>
+            {accountNo && <div className="pcard__member">Member #{accountNo}</div>}
+          </div>
+        </div>
+        <div className="pcard__rows" onClick={() => setEditProfile(true)} style={{ cursor: "pointer" }}>
+          <div className="pcard__row">
+            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></svg>
+            <span className="pcard__val">{userEmail}</span>
+            <span className="pcard__chev" style={{ marginLeft: "auto" }}><ChevronRight size={16} /></span>
+          </div>
+          <div className="pcard__row">
+            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L20 13l1 4v2a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" /></svg>
+            {userPhone
+              ? <span className="pcard__val">{userPhone}</span>
+              : <span className="pcard__val pcard__val--warn">Add your phone number</span>}
+          </div>
+        </div>
+      </div>
+
+      {editProfile && (
+        <DetailsModal
+          email={userEmail} phone={userPhone}
+          onClose={() => setEditProfile(false)}
+          onSavePhone={setUserPhone}
+          onChangePassword={changePassword}
+        />
+      )}
+
+
+      {role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
+
+      {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       {/* BECOME A CLEANER — single toggle. Requires a phone first (customers
           must be able to reach the cleaner). */}
@@ -1051,7 +1071,7 @@ export default function Account() {
                 </div>
               );
             })}
-            <button className="addslot" onClick={() => addDaySlot(editDay)}>+ Add another time range</button>
+            <button className="addslot" onClick={() => addDaySlot(editDay)}><Plus size={14} style={{ verticalAlign: "-2px" }} /> Add another time range</button>
             <div style={{ height: 14 }} />
             <button className="btn" onClick={() => setEditDay(null)}>Done</button>
           </div>
