@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, CalendarCheck, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { Activity, CalendarCheck, LayoutDashboard, LogOut, Search as SearchIcon, Users } from "lucide-react";
 import { setOnForbidden, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -10,6 +10,18 @@ import BookingDetail from "./screens/BookingDetail";
 import UsersList from "./screens/Users";
 import UserDetail from "./screens/UserDetail";
 import ActivityFeed from "./screens/Activity";
+import Search from "./screens/Search";
+
+function SearchBox() {
+  const nav = useNavigate();
+  const [q, setQ] = useState("");
+  return (
+    <form className="sbox" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); if (t) nav(`/search?q=${encodeURIComponent(t)}`); }}>
+      <SearchIcon size={15} />
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Account no, email, phone, ID…" />
+    </form>
+  );
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -42,6 +54,7 @@ export default function App() {
     <div className="layout">
       <nav className="side">
         <div className="brand">Cinderella<small>Admin</small></div>
+        <SearchBox />
         <NavLink to="/" end><LayoutDashboard size={17} /> Overview</NavLink>
         <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings</NavLink>
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
@@ -58,6 +71,7 @@ export default function App() {
           <Route path="/users" element={<UsersList />} />
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/activity" element={<ActivityFeed />} />
+          <Route path="/search" element={<Search />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

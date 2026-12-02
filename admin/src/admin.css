@@ -37,12 +37,16 @@ code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; fon
 .side a:hover { background: rgba(255,255,255,.07); }
 .side a.active { background: rgba(255,255,255,.14); color: #fff; font-weight: 700; }
 .side .spacer { flex: 1; }
+.sbox { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.1); border-radius: 8px; padding: 0 8px; margin: 0 2px 10px; }
+.sbox input { background: transparent; border: 0; color: #fff; min-width: 0; width: 100%; padding: 8px 2px; outline: none; }
+.sbox input::placeholder { color: rgba(216,236,234,.6); }
 .side .who { font-size: 11px; opacity: .75; padding: 0 10px 8px; word-break: break-all; }
 .main { flex: 1; padding: 24px 28px 48px; min-width: 0; }
 @media (max-width: 820px) {
   .layout { flex-direction: column; }
   .side { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px; }
   .side .brand { padding: 4px 8px; }
+  .sbox { order: 10; flex-basis: 100%; margin: 6px 0 0; }
   .side .spacer, .side .who { display: none; }
   .main { padding: 16px 12px 40px; }
 }

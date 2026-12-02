@@ -13,7 +13,7 @@ export default function Users() {
     const t = text.trim().toLowerCase();
     return (data?.rows ?? []).filter((u: Row) =>
       (role === "all" || (role === "cleaners" ? u.is_agent : !u.is_agent)) &&
-      (!t || [u.name, u.email, u.phone, u.id].some((v) => String(v ?? "").toLowerCase().includes(t))));
+      (!t || [u.account_no, u.name, u.email, u.phone, u.id].some((v) => String(v ?? "").toLowerCase().includes(t))));
   }, [data, role, text]);
 
   return (
@@ -21,7 +21,7 @@ export default function Users() {
       <h1>Users</h1>
       <Card>
         <div className="row mb">
-          <input type="search" placeholder="Search name, email, phone…" value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="search" placeholder="Account no, name, email, phone…" value={text} onChange={(e) => setText(e.target.value)} />
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="all">All</option>
             <option value="cleaners">Cleaners</option>
@@ -35,7 +35,7 @@ export default function Users() {
             <table>
               <thead>
                 <tr>
-                  <th>Name</th><th>Email</th><th>Phone</th><th>Role</th>
+                  <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th>
                   <th className="num">Bookings</th><th className="num">Jobs</th><th className="num">Properties</th>
                   <th className="num">Push</th><th>ID check</th><th>Joined</th>
                 </tr>
@@ -43,6 +43,7 @@ export default function Users() {
               <tbody>
                 {rows.map((u) => (
                   <tr key={u.id} className="click" onClick={() => nav(`/users/${u.id}`)}>
+                    <td className="num mono">{u.account_no ?? "—"}</td>
                     <td><b>{u.name || "—"}</b></td>
                     <td>{u.email}</td>
                     <td className="nowrap">{u.phone || <span className="muted">—</span>}</td>
@@ -55,7 +56,7 @@ export default function Users() {
                     <td className="nowrap muted small">{fmtTime(u.created_at)}</td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={10} className="muted">No users match.</td></tr>}
+                {!rows.length && <tr><td colSpan={11} className="muted">No users match.</td></tr>}
               </tbody>
             </table>
           </div>

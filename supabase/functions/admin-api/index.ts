@@ -2,7 +2,7 @@
 // admin-api Edge Function — read-only backend for the admin dashboard (admin/).
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 //
-// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit", ...params }
+// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser } from "../_shared/http.ts";
@@ -205,7 +205,7 @@ async function bookingDetail(p: Row) {
 // ---------------------------------------------------------------------------
 async function usersList() {
   const [users, bookings, jobs, subs, verifs, addrs] = await Promise.all([
-    q(admin.from("users").select("id, name, email, phone, is_agent, launch_side, created_at").order("created_at", { ascending: false })),
+    q(admin.from("users").select("id, account_no, name, email, phone, is_agent, launch_side, created_at").order("created_at", { ascending: false })),
     q(admin.from("bookings").select("user_id, status").limit(10000)),
     q(admin.from("jobs").select("cleaner_uid, status").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
@@ -268,6 +268,80 @@ async function auditFeed(p: Row) {
 }
 
 // ---------------------------------------------------------------------------
+// Global search: account no, phone, email, name, any id (full or the 8-char prefix shown in the UI),
+// Stripe refs, referral/share codes, Beds24 booking id, address text.
+type Hit = { kind: string; id: string; label: string; sub?: string; link: string };
+
+function uuidRange(prefix: string): [string, string] | null {
+  const hex = prefix.toLowerCase().replace(/-/g, "");
+  if (hex.length < 4 || hex.length > 32 || !/^[0-9a-f]+$/.test(hex)) return null;
+  const fmt = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  return [fmt(hex.padEnd(32, "0")), fmt(hex.padEnd(32, "f"))];
+}
+
+async function search(p: Row) {
+  const raw = String(p.q ?? "").trim().replace(/^#/, "");
+  const s = cleanSearch(raw);
+  if (!s) return { hits: [] };
+  const like = `%${s}%`;
+  const range = uuidRange(s);
+  const digits = /^\d+$/.test(s) ? s : null;
+  const byRange = (table: string, cols: string, col = "id") =>
+    range ? q(admin.from(table).select(cols).gte(col, range[0]).lte(col, range[1]).limit(20)) : Promise.resolve([]);
+
+  const userCols = "id, name, email, phone, account_no, is_agent";
+  const bookingCols = "id, user_id, date, time, status, total, address_nickname, cleaner_name";
+  const userOrs = [`name.ilike.${like}`, `email.ilike.${like}`, `phone.ilike.${like}`, `referral_code.ilike.${like}`,
+    `stripe_customer_id.ilike.${like}`, `stripe_subscription_id.ilike.${like}`];
+  if (digits && digits.length <= 15) userOrs.push(`account_no.eq.${digits}`);
+
+  const [users, usersById, bookingsById, bookingsBySeries, bookingsByText, jobsById, jobsByPhone, billing, addrs, addrsById, ext] = await Promise.all([
+    q(admin.from("users").select(userCols).or(userOrs.join(",")).limit(20)),
+    byRange("users", userCols),
+    byRange("bookings", bookingCols),
+    byRange("bookings", bookingCols, "series_id"),
+    q(admin.from("bookings").select(bookingCols).or(`address.ilike.${like},address_nickname.ilike.${like},cleaner_name.ilike.${like}`).order("date", { ascending: false }).limit(15)),
+    byRange("jobs", "id, booking_id, cleaner_uid, customer_name, date, time, status"),
+    digits ? q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_name, date, time, status").ilike("customer_phone", like).limit(10)) : Promise.resolve([]),
+    q(admin.from("billing_events").select("id, user_id, kind, amount, stripe_ref, created_at").ilike("stripe_ref", like).limit(20)),
+    q(admin.from("addresses").select("id, user_id, nickname, address").ilike("share_code", like).limit(10)),
+    byRange("addresses", "id, user_id, nickname, address"),
+    digits && digits.length <= 15
+      ? q(admin.from("external_bookings").select("id, user_id, beds24_booking_id").eq("beds24_booking_id", digits).limit(10))
+      : byRange("external_bookings", "id, user_id, beds24_booking_id"),
+  ]) as Row[][];
+
+  const extIds = ext.map((e) => e.id);
+  const extBookings: Row[] = extIds.length ? await q(admin.from("bookings").select("id, external_booking_id").in("external_booking_id", extIds)) : [];
+  const names = await userMap([...bookingsById, ...bookingsBySeries, ...bookingsByText].map((b) => b.user_id)
+    .concat(billing.map((b) => b.user_id), addrs.map((a) => a.user_id), addrsById.map((a) => a.user_id), ext.map((e) => e.user_id)));
+  const who = (uid: string) => names[uid]?.name || names[uid]?.email || uid?.slice(0, 8);
+
+  const hits: Hit[] = [];
+  for (const u of [...users, ...usersById]) {
+    hits.push({ kind: u.is_agent ? "Cleaner" : "Customer", id: u.id, label: u.name || u.email, sub: `#${u.account_no ?? "?"} · ${u.email ?? ""} · ${u.phone ?? ""}`, link: `/users/${u.id}` });
+  }
+  for (const b of [...bookingsById, ...bookingsBySeries, ...bookingsByText]) {
+    hits.push({ kind: "Booking", id: b.id, label: `${b.address_nickname ?? "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`, sub: `${b.status} · €${b.total ?? 0} · ${who(b.user_id)} → ${b.cleaner_name ?? "?"}`, link: `/bookings/${b.id}` });
+  }
+  for (const j of [...jobsById, ...jobsByPhone]) {
+    hits.push({ kind: "Job", id: j.id, label: `${j.customer_name ?? "Job"} · ${j.date} ${String(j.time ?? "").slice(0, 5)}`, sub: j.status, link: j.booking_id ? `/bookings/${j.booking_id}` : `/users/${j.cleaner_uid}` });
+  }
+  for (const e of billing) {
+    hits.push({ kind: "Payment", id: e.id, label: `${e.kind} · €${e.amount ?? 0}`, sub: `${e.stripe_ref} · ${who(e.user_id)}`, link: `/users/${e.user_id}` });
+  }
+  for (const a of [...addrs, ...addrsById]) {
+    hits.push({ kind: "Property", id: a.id, label: a.nickname || a.address, sub: `${a.address} · ${who(a.user_id)}`, link: `/users/${a.user_id}` });
+  }
+  for (const e of ext) {
+    const b = extBookings.find((x) => x.external_booking_id === e.id);
+    hits.push({ kind: "Beds24 booking", id: e.id, label: `Beds24 #${e.beds24_booking_id}`, sub: who(e.user_id), link: b ? `/bookings/${b.id}` : `/users/${e.user_id}` });
+  }
+  const seen = new Set<string>();
+  return { hits: hits.filter((h) => !seen.has(h.kind + h.id) && seen.add(h.kind + h.id)) };
+}
+
+// ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
@@ -289,6 +363,7 @@ Deno.serve(async (req) => {
       case "users": return json(await usersList());
       case "user": return json(await userDetail(body));
       case "audit": return json(await auditFeed(body));
+      case "search": return json(await search(body));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {
