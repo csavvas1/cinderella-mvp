@@ -110,6 +110,7 @@ export interface ChatMessage {
   channel: "email" | "airbnb" | "booking";
   automated?: boolean;
   aiReply?: boolean;
+  status?: "sending" | "failed"; // local-only send state, never persisted
 }
 
 // A conversation shown in the unified inbox list. `kind` distinguishes a guest

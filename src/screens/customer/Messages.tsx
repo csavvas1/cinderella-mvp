@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, ShieldCheck } from "lucide-react";
+import { X, Plus, ShieldCheck, AlertCircle } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
@@ -88,7 +88,7 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
     if (!m) return propOf(t) || t.subject || "Say hello";
     const mine = m.senderUid ? m.senderUid === myUid : m.from === "host";
     const body = m.body.replace(/\s+/g, " ");
-    return (mine ? "You: " : "") + body;
+    return (m.status === "failed" ? "Not sent: " : mine ? "You: " : "") + body;
   };
   const [q, setQ] = useState("");
   const [autoOpen, setAutoOpen] = useState(false);
@@ -162,7 +162,7 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) {
-  const { messages, addMessage, myUid, nameForUid, photoForUid, jobs } = useStore();
+  const { messages, addMessage, retryMessage, myUid, nameForUid, photoForUid, jobs } = useStore();
   const msgs = useMemo(
     () => messages.filter((m) => m.threadId === thread.id).sort((a, b) => a.at - b.at),
     [messages, thread.id]
@@ -255,12 +255,17 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
                     {lastOfRun ? <ThreadAvatar t={thread} size={28} photo={otherPhoto} name={displayName} /> : null}
                   </span>
                 )}
-                <div className={"bubble " + (mine ? "me" : "them")}>
+                <div className={"bubble " + (mine ? "me" : "them") + (m.status ? " bubble--" + m.status : "")}>
                   {m.title && <b style={{ display: "block", marginBottom: 4 }}>{m.title}</b>}
                   <span style={{ whiteSpace: "pre-wrap" }}>{m.body}</span>
-                  <div className="bubble__t">{timeLabel(m.at)}</div>
+                  <div className="bubble__t">{m.status === "sending" ? "Sending…" : timeLabel(m.at)}</div>
                 </div>
               </div>
+              {m.status === "failed" && (
+                <button className="msgfail" onClick={() => retryMessage(thread.id, m.id)}>
+                  <AlertCircle size={14} /> Not sent. Tap to retry
+                </button>
+              )}
             </div>
           );
         })}

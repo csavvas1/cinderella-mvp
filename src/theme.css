@@ -986,6 +986,9 @@ body {
 .bubble.them { align-self: flex-start; background: var(--surface); border-bottom-left-radius: 5px; }
 .bubble.me { align-self: flex-end; background: var(--indigo); color: #fff; border-bottom-right-radius: 5px; }
 .bubble__t { display: block; font-size: 12px; opacity: .6; margin-top: 3px; text-align: right; }
+.bubble--sending { opacity: .65; }
+.bubble--failed { opacity: .75; box-shadow: 0 0 0 1.5px var(--red); }
+.msgfail { display: flex; align-items: center; gap: 5px; margin: 4px 2px 0 auto; padding: 2px 4px; background: none; border: 0; color: var(--red); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .chatbar { display: flex; gap: 8px; align-items: center; padding-top: 8px; }
 .chatbar .input { flex: 1; }
 

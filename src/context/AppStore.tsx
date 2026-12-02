@@ -293,6 +293,7 @@ interface AppState {
   autoMessageTemplate: string;
   unreadMessages: number;
   addMessage: (threadId: string, m: ChatMessage) => void;
+  retryMessage: (threadId: string, msgId: string) => void;
   markThreadRead: (threadId: string) => void;
   ensureThread: (t: ChatThread) => string;
   // Create (or reuse) a real Supabase-backed customer<->cleaner thread. Returns
@@ -1357,6 +1358,47 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return undefined;
   }
 
+  function setMessageStatus(uid: string, msgId: string, status: ChatMessage["status"]) {
+    setAccounts((p) => {
+      const cur = p[uid];
+      if (!cur?.messages?.some((x) => x.id === msgId)) return p;
+      return { ...p, [uid]: { ...cur, messages: cur.messages.map((x) => (x.id === msgId ? { ...x, status } : x)) } };
+    });
+  }
+
+  // Insert one chat message; on success bump the thread and notify, on failure
+  // leave it marked "failed" so the chat offers a retry.
+  function persistMessage(uid: string, threadId: string, m: ChatMessage, otherPartyUid?: string, cleanerUid?: string) {
+    supabase.from("messages").insert({ id: m.id, thread_id: threadId, from_user_id: uid, body: m.body }).then(({ error }) => {
+      // 23505 = the row already landed on an earlier attempt whose response was lost
+      if (error && error.code !== "23505") {
+        // eslint-disable-next-line no-console
+        console.error("message insert failed:", error.message);
+        setMessageStatus(uid, m.id, "failed");
+        return;
+      }
+      setMessageStatus(uid, m.id, undefined);
+      if (error) return;
+      supabase.from("message_threads").update({ last_message_at: new Date(m.at).toISOString() }).eq("id", threadId).then(({ error: e2 }) => {
+        // eslint-disable-next-line no-console
+        if (e2) console.error("thread bump failed:", e2.message);
+      });
+      if (otherPartyUid) {
+        const preview = m.body.length > 60 ? m.body.slice(0, 60) + "…" : m.body;
+        const audience: NotifAudience = otherPartyUid === cleanerUid ? "agent" : "customer";
+        void notifyUser(otherPartyUid, {
+          id: crypto.randomUUID(), audience, kind: "message",
+          title: "New message", body: preview, read: false, createdAt: Date.now(),
+        });
+      }
+    }, (e: unknown) => {
+      // network-level rejection (offline) never reaches the error branch above
+      // eslint-disable-next-line no-console
+      console.error("message insert failed:", e);
+      setMessageStatus(uid, m.id, "failed");
+    });
+  }
+
   // ---- messaging: load my threads + messages on login (real users only) ----
   // RLS scopes both selects to threads I'm a party to. This REPLACES local
   // threads/messages for real users so no stale seed leaks in.
@@ -1380,7 +1422,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           return t;
         })
         .sort((a, b) => b.lastAt - a.lastAt);
-      setAccounts((p) => (p[uid] ? { ...p, [uid]: { ...p[uid], messageThreads: threads, messages: msgs } } : p));
+      setAccounts((p) => {
+        const cur = p[uid];
+        if (!cur) return p;
+        // keep my unsent messages so a reload doesn't silently drop them
+        const ids = new Set(msgs.map((m) => m.id));
+        const unsent = (cur.messages ?? [])
+          .filter((m) => m.status && !ids.has(m.id) && threads.some((t) => t.id === m.threadId))
+          .map((m) => ({ ...m, status: "failed" as const }));
+        return { ...p, [uid]: { ...cur, messageThreads: threads, messages: [...msgs, ...unsent].sort((a, b) => a.at - b.at) } };
+      });
     });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1758,29 +1809,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ...p,
           [uid]: {
             ...cur,
-            messages: [...msgs, m],
+            messages: [...msgs, { ...m, status: "sending" }],
             messageThreads: (cur.messageThreads ?? []).map((t) =>
               t.id === threadId ? { ...t, lastAt: m.at } : t),
           },
         };
       });
-      // Persist the message + bump the thread's last_message_at.
-      supabase.from("messages").insert({ id: m.id, thread_id: threadId, from_user_id: uid, body: m.body }).then(({ error }) => {
-        if (error) { /* eslint-disable-next-line no-console */ console.error("message insert failed:", error.message); return; }
-        // Notify the other party once the message lands.
-        if (otherPartyUid) {
-          const preview = m.body.length > 60 ? m.body.slice(0, 60) + "…" : m.body;
-          const audience: NotifAudience = otherPartyUid === thread?.cleanerUid ? "agent" : "customer";
-          void notifyUser(otherPartyUid, {
-            id: crypto.randomUUID(), audience, kind: "message",
-            title: "New message", body: preview, read: false, createdAt: Date.now(),
-          });
-        }
-      });
-      supabase.from("message_threads").update({ last_message_at: new Date(m.at).toISOString() }).eq("id", threadId).then(({ error }) => {
-        // eslint-disable-next-line no-console
-        if (error) console.error("thread bump failed:", error.message);
-      });
+      persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
+    },
+    retryMessage: (threadId, msgId) => {
+      if (!isRealUser || !currentKey) return;
+      const m = (acct.messages ?? []).find((x) => x.id === msgId);
+      if (!m || m.status !== "failed") return;
+      const uid = currentKey;
+      const thread = (acct.messageThreads ?? []).find((t) => t.id === threadId);
+      const otherPartyUid = thread ? [thread.customerId, thread.cleanerUid].find((x) => x && x !== uid) ?? undefined : undefined;
+      setMessageStatus(uid, msgId, "sending");
+      persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
     },
     markThreadRead: (threadId) => {
       patchAcct({
