@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ExternalLink, X } from "lucide-react";
 import { Row, useApi } from "../api";
 import { Card, Loading, Pager, Pill, UserLink, fmtDay, fmtTime, money } from "../ui";
+import { LifeTrail } from "./UserDetail";
 
 const STATUSES = ["", "awaiting", "confirmed", "upcoming", "completed", "cancelled", "declined"];
 const PAGE = 50;
@@ -17,6 +19,7 @@ export default function Bookings() {
   const [to, setTo] = useState("");
   const [sort, setSort] = useState("date");
   const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<Row | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 300);
@@ -33,7 +36,7 @@ export default function Bookings() {
       <h1>Bookings</h1>
       <Card>
         <div className="row mb">
-          <input type="search" placeholder="Search address, customer, cleaner, id…" value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="search" style={{ minWidth: 300 }} placeholder="Search order id, account no, address, customer, cleaner…" value={text} onChange={(e) => setText(e.target.value)} />
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             {STATUSES.map((s) => <option key={s} value={s}>{s || "All statuses"}</option>)}
           </select>
@@ -52,15 +55,17 @@ export default function Bookings() {
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th><th>Property</th><th>Customer</th><th>Cleaner</th>
+                    <th>Order</th><th>Date</th><th>Property</th><th>Account</th><th>Customer</th><th>Cleaner</th>
                     <th className="num">Total</th><th>Booking</th><th>Job</th><th>Created</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.map((b: Row) => (
-                    <tr key={b.id} className="click" onClick={() => nav(`/bookings/${b.id}`)}>
+                    <tr key={b.id} className="click" onClick={() => setOpen(b)}>
+                      <td className="mono small nowrap">#{b.id.slice(0, 8)}</td>
                       <td className="nowrap">{fmtDay(b.date, b.time)}</td>
                       <td>{b.address_nickname || b.address}{b.urgent && <span className="pill red" style={{ marginLeft: 6 }}>urgent</span>}{b.recurring && <span className="pill purple" style={{ marginLeft: 6 }}>recurring</span>}</td>
+                      <td className="mono small nowrap">{b.customer?.account_no ? `#${b.customer.account_no}` : <span className="muted">—</span>}</td>
                       <td><UserLink u={b.customer} id={b.user_id} /></td>
                       <td>{b.cleaner ? <UserLink u={b.cleaner} /> : b.cleaner_name || <span className="muted">—</span>}</td>
                       <td className="num">{money(b.total)}</td>
@@ -69,7 +74,7 @@ export default function Bookings() {
                       <td className="nowrap muted small">{fmtTime(b.created_at)}</td>
                     </tr>
                   ))}
-                  {!data.rows.length && <tr><td colSpan={8} className="muted">No bookings match.</td></tr>}
+                  {!data.rows.length && <tr><td colSpan={10} className="muted">No bookings match.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -77,6 +82,39 @@ export default function Bookings() {
           </>
         )}
       </Card>
+      {open && <OrderModal b={open} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+function OrderModal({ b, onClose }: { b: Row; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="between mb">
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{b.address_nickname || b.address}</div>
+            <div className="muted small">
+              <span className="mono">#{b.id.slice(0, 8)}</span>
+              {b.customer?.account_no && <> · account <span className="mono">#{b.customer.account_no}</span></>}
+              {" · "}{fmtDay(b.date, b.time)}
+            </div>
+          </div>
+          <div className="row">
+            <Pill s={b.status} />
+            {b.job?.status && <Pill s={b.job.status} />}
+            <Link to={`/bookings/${b.id}`} className="btn" title="Open full page"><ExternalLink size={15} /></Link>
+            <button className="btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
+          </div>
+        </div>
+        <LifeTrail bookingId={b.id} />
+      </div>
+    </div>
   );
 }

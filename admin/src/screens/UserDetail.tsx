@@ -237,7 +237,7 @@ function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onO
   );
 }
 
-function LifeTrail({ bookingId }: { bookingId: string }) {
+export function LifeTrail({ bookingId }: { bookingId: string }) {
   const { data, error, loading } = useApi<Row>("booking", { id: bookingId });
   const [minor, setMinor] = useState(false);
   if (!data) return <Loading error={error} loading={loading} />;

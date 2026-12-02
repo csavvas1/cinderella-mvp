@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, CalendarCheck, LayoutDashboard, LogOut, Search as SearchIcon, Users } from "lucide-react";
+import { CalendarCheck, LayoutDashboard, LogOut, Search as SearchIcon, Users } from "lucide-react";
 import { setOnForbidden, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -9,7 +9,6 @@ import Bookings from "./screens/Bookings";
 import BookingDetail from "./screens/BookingDetail";
 import UsersList from "./screens/Users";
 import UserDetail from "./screens/UserDetail";
-import ActivityFeed from "./screens/Activity";
 import Search from "./screens/Search";
 
 function SearchBox() {
@@ -58,7 +57,6 @@ export default function App() {
         <NavLink to="/" end><LayoutDashboard size={17} /> Overview</NavLink>
         <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings</NavLink>
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
-        <NavLink to="/activity"><Activity size={17} /> Activity</NavLink>
         <div className="spacer" />
         <div className="who">{session.user.email}</div>
         <a href="#" onClick={(e) => { e.preventDefault(); signOut(); }}><LogOut size={17} /> Sign out</a>
@@ -70,7 +68,6 @@ export default function App() {
           <Route path="/bookings/:id" element={<BookingDetail />} />
           <Route path="/users" element={<UsersList />} />
           <Route path="/users/:id" element={<UserDetail />} />
-          <Route path="/activity" element={<ActivityFeed />} />
           <Route path="/search" element={<Search />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -39,13 +39,14 @@ export function useApi<T = Row>(action: string, params: Row = {}, pollMs = 0) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
     let live = true;
     setLoading(true);
     call<T>(action, JSON.parse(key))
-      .then((d) => { if (live) { setData(d); setError(null); } })
+      .then((d) => { if (live) { setData(d); setError(null); setUpdatedAt(new Date()); } })
       .catch((e: Error) => { if (live) setError(e.message); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
@@ -53,9 +54,9 @@ export function useApi<T = Row>(action: string, params: Row = {}, pollMs = 0) {
 
   useEffect(() => {
     if (!pollMs) return;
-    const t = setInterval(reload, pollMs);
+    const t = setInterval(() => { if (!document.hidden) reload(); }, pollMs);
     return () => clearInterval(t);
   }, [pollMs, reload]);
 
-  return { data, error, loading, reload };
+  return { data, error, loading, reload, updatedAt };
 }

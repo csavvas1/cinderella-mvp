@@ -1,8 +1,8 @@
 // ============================================================================
-// admin-api Edge Function — read-only backend for the admin dashboard (admin/).
+// admin-api Edge Function — backend for the admin dashboard (read-only except commission settings) (admin/).
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 //
-// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search", ...params }
+// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings" | "saveSettings", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser } from "../_shared/http.ts";
@@ -36,7 +36,7 @@ const cleanSearch = (s: unknown) => String(s ?? "").replace(/[,()*%\\:"']/g, " "
 async function userMap(ids: unknown[]): Promise<Record<string, Row>> {
   const uniq = [...new Set(ids.filter(isUuid))] as string[];
   if (!uniq.length) return {};
-  const rows: Row[] = await q(admin.from("users").select("id, name, email, is_agent").in("id", uniq));
+  const rows: Row[] = await q(admin.from("users").select("id, name, email, is_agent, account_no").in("id", uniq));
   return Object.fromEntries(rows.map((u) => [u.id, u]));
 }
 
@@ -70,15 +70,13 @@ const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.r
 async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01";
-  const [users, bookings, jobs, subs, billing] = await Promise.all([
+  const [users, bookings, jobs, subs] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
-    q(admin.from("billing_events").select("kind, amount, created_at").limit(10000)),
-  ]) as [Row[], Row[], Row[], Row[], Row[]];
+  ]) as [Row[], Row[], Row[], Row[]];
 
-  const countBy = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const completed = bookings.filter((b) => b.status === "completed");
   const inMonth = (b: Row) => String(b.date ?? "") >= monthStart;
@@ -86,7 +84,6 @@ async function overview() {
   const refundPending = bookings.filter((b) => refundStatus(b) === "pending");
   const userById = Object.fromEntries(users.map((u) => [u.id, u]));
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
-  const collected = sum(billing, "amount");
 
   const money = (bs: Row[], rs: Row[]) => {
     const commission = sum(bs, "commission"), refunds = sum(rs, "total");
@@ -102,14 +99,10 @@ async function overview() {
     agents: users.filter((u) => u.is_agent).length,
     newUsers7d: users.filter((u) => Date.now() - Date.parse(u.created_at) < 7 * 86400e3).length,
     bookings: bookings.length,
-    bookingsByStatus: countBy(bookings, "status"),
-    jobsByStatus: countBy(jobs, "status"),
     today: bookings.filter((b) => b.date === today && live(b)).length,
     allTime: money(completed, refunded),
     month: money(completed.filter(inMonth), refunded.filter(inMonth)),
     refundsPending: { count: refundPending.length, value: sum(refundPending, "total") },
-    collected,
-    paymentsLive: billing.some((e) => Number(e.amount ?? 0) > 0),
   };
 
   const issues: Row[] = [];
@@ -166,7 +159,12 @@ async function bookingsList(p: Row) {
     const us: Row[] = await q(admin.from("users").select("id").or(`name.ilike.%${s}%,email.ilike.%${s}%`));
     const ors = [`address.ilike.%${s}%`, `address_nickname.ilike.%${s}%`, `cleaner_name.ilike.%${s}%`];
     if (us.length) ors.push(`user_id.in.(${us.map((u) => u.id).join(",")})`);
-    if (isUuid(s)) ors.push(`id.eq.${s}`);
+    if (/^\d{1,15}$/.test(s)) {
+      const acc: Row[] = await q(admin.from("users").select("id").eq("account_no", s));
+      if (acc.length) ors.push(`user_id.in.(${acc.map((u) => u.id).join(",")})`);
+    }
+    const r = uuidRange(s.replace(/^#/, ""));
+    if (r) ors.push(`and(id.gte.${r[0]},id.lte.${r[1]})`);
     query = query.or(ors.join(","));
   }
   const sort = p.sort === "created" ? "created_at" : "date";
@@ -427,6 +425,37 @@ async function search(p: Row) {
 }
 
 // ---------------------------------------------------------------------------
+// Commission settings. Only rate / threshold of the known tiers can change; any
+// rate > 0 switches paid mode on (enforce_booking_price + the app read this row).
+async function getSettings() {
+  return await q(admin.from("platform_settings").select("*").eq("id", 1).single());
+}
+
+async function saveSettings(p: Row, uid: string) {
+  const cur = await getSettings();
+  const edits: Row = p.tiers ?? {};
+  const tiers: Row = {};
+  let anyPaid = false;
+  for (const kind of Object.keys(cur.commission_tiers)) {
+    tiers[kind] = (cur.commission_tiers[kind] as Row[]).map((t) => {
+      const e = edits[t.id] ?? {};
+      const rate = e.rate === undefined ? Number(t.rate) : Number(e.rate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error(`${t.label}: rate must be 0–50%`);
+      let hours = Number(t.minMonthlyHours);
+      if (hours > 0 && e.minMonthlyHours !== undefined) {
+        hours = Number(e.minMonthlyHours);
+        if (!Number.isFinite(hours) || hours < 1 || hours > 744) throw new Error(`${t.label}: hours must be 1–744`);
+      }
+      if (rate > 0) anyPaid = true;
+      return { ...t, rate: Math.round(rate * 10000) / 10000, minMonthlyHours: hours };
+    });
+  }
+  return await q(admin.from("platform_settings")
+    .update({ commission_tiers: tiers, monetisation_enabled: anyPaid, updated_at: new Date().toISOString(), updated_by: uid })
+    .eq("id", 1).select("*").single());
+}
+
+// ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
@@ -449,6 +478,8 @@ Deno.serve(async (req) => {
       case "user": return json(await userDetail(body));
       case "audit": return json(await auditFeed(body));
       case "search": return json(await search(body));
+      case "settings": return json(await getSettings());
+      case "saveSettings": return json(await saveSettings(body, uid));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {
