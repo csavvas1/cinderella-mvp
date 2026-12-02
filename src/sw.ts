@@ -1,10 +1,40 @@
 /// <reference lib="webworker" />
-import { precacheAndRoute, cleanupOutdatedCaches } from "workbox-precaching";
+import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from "workbox-precaching";
 import { clientsClaim } from "workbox-core";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
 };
+
+// Chrome 143+ on Android can skip the fetch handler on cold start and show a
+// blank page; routing every request through it opts out of that path.
+self.addEventListener("install", (event: ExtendableEvent) => {
+  const g = self as unknown as { URLPattern?: new (init: object) => unknown };
+  const e = event as ExtendableEvent & { addRoutes?: (r: object) => Promise<void> };
+  if (!e.addRoutes || !g.URLPattern) return;
+  try {
+    event.waitUntil(e.addRoutes({ condition: { urlPattern: new g.URLPattern({}) }, source: "fetch-event" }).catch(() => undefined));
+  } catch { /* unsupported */ }
+});
+
+// App launches load the latest index.html from the network so a deploy shows
+// on the next open (Android kept serving the precached shell for several
+// launches). Offline or slow: fall back to the precached copy. Registered
+// before precacheAndRoute so it answers navigations first.
+self.addEventListener("fetch", (event: FetchEvent) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith((async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    try {
+      const res = await fetch(event.request.url, { signal: ctrl.signal, credentials: "same-origin" });
+      if (res.ok) return res;
+    } catch { /* offline or timed out */ } finally {
+      clearTimeout(timer);
+    }
+    return (await matchPrecache("/index.html")) ?? Response.error();
+  })());
+});
 
 // workbox precache (injected at build) + take control immediately
 cleanupOutdatedCaches();
