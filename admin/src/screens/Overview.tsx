@@ -116,7 +116,7 @@ function CommissionSettings() {
   return (
     <Card
       title="Commission (service fee customers pay on top)"
-      right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`}>{cur.monetisation_enabled ? "Paid mode on" : "Free — 0% charged"}</span>}
+      right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`} style={{ textTransform: "none" }}>{cur.monetisation_enabled ? "Paid mode on" : "Free — 0% charged"}</span>}
     >
       {!cur.monetisation_enabled && (
         <div className="muted small mb">
