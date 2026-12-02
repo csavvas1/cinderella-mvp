@@ -18,7 +18,7 @@ export const SEED_THREADS: ChatThread[] = [
 // Full message list for the top thread so the thread view looks real.
 export const SEED_MESSAGES: ChatMessage[] = [
   { id: "m1", threadId: "t1", from: "host",  title: "Booking Confirmation", body: "Hi Amelia,\n\nThanks for booking Riverside Retreat Lisbon with WorldNest. Your reservation is confirmed for 18–24 July. We can't wait to host you!\n\nWarm regards,\nThe WorldNest Team", at: now - 5 * D, channel: "email", automated: true },
-  { id: "m2", threadId: "t1", from: "guest", body: "Hi! Is there a coffee machine in the apartment? I'm a bit fussy about my morning coffee ☕", at: now - 3 * D, channel: "email" },
+  { id: "m2", threadId: "t1", from: "guest", body: "Hi! Is there a coffee machine in the apartment? I'm a bit fussy about my morning coffee.", at: now - 3 * D, channel: "email" },
   { id: "m3", threadId: "t1", from: "host",  body: "Hi Amelia,\n\nYes, there's a Nespresso in the kitchen and a starter pack of original capsules in the top drawer. Feel free to use it as much as you'd like.\n\nWarm regards,\nThe WorldNest Team", at: now - 3 * D + 2 * 60_000, channel: "email", aiReply: true },
   { id: "m4", threadId: "t1", from: "host",  title: "Pre-Arrival · 2 Days Before Arrival", body: "Hi Amelia,\n\nYour stay at Riverside Retreat Lisbon begins in 2 days. A quick note to help you prepare: check-in is from 15:00, and the door code will be sent on the morning of arrival.", at: now - 2 * H, channel: "email", automated: true },
 ];

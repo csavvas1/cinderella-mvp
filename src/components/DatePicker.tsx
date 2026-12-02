@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useClickOutside } from "../hooks/useClickOutside";
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
@@ -51,9 +52,9 @@ export default function DatePicker({
       {open && (
         <div className={"dpick__pop" + (openUp ? " up" : "")}>
           <div className="dpick__head">
-            <button type="button" className="iconbtn" disabled={!canPrev} style={{ opacity: canPrev ? 1 : 0.3 }} onClick={() => { if (canPrev) setView(new Date(y, m - 1, 1)); }}>‹</button>
+            <button type="button" className="iconbtn" disabled={!canPrev} style={{ opacity: canPrev ? 1 : 0.3 }} onClick={() => { if (canPrev) setView(new Date(y, m - 1, 1)); }} aria-label="Previous month"><ChevronLeft size={18} /></button>
             <b>{monthName}</b>
-            <button type="button" className="iconbtn" onClick={() => setView(new Date(y, m + 1, 1))}>›</button>
+            <button type="button" className="iconbtn" onClick={() => setView(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
           </div>
           <div className="dpick__grid dpick__dow">
             {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}

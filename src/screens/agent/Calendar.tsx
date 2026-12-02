@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { PageHeader } from "../../components/Mascot";
@@ -124,9 +125,9 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
   return (
     <div style={{ marginTop: 8 }}>
       <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))}>‹</button>
+        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))}>›</button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}

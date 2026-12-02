@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import PlatformIcon from "./PlatformIcon";
 import { platformName } from "../data/ical";
@@ -129,9 +129,9 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
       {/* nav — identical to the Standard calendar */}
       <div className="between" style={{ marginBottom: 10 }}>
         <button className="iconbtn" disabled={atCurrentMonth} style={{ opacity: atCurrentMonth ? 0.35 : 1 }}
-          onClick={() => { if (!atCurrentMonth) setMonth(new Date(y, m - 1, 1)); }}>‹</button>
+          onClick={() => { if (!atCurrentMonth) setMonth(new Date(y, m - 1, 1)); }} aria-label="Previous month"><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))}>›</button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}

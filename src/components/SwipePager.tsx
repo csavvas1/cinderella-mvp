@@ -52,6 +52,16 @@ export default function SwipePager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, count]);
 
+  // React's touchmove is passive, so preventDefault there is ignored; block the
+  // native scroll from a real non-passive listener once the gesture is horizontal
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => { if (axis.current === "h" && startX.current != null && e.cancelable) e.preventDefault(); };
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => el.removeEventListener("touchmove", block);
+  }, []);
+
   function onStart(e: React.TouchEvent) {
     // Disable swipe when a sub-view/modal is on screen (e.g. booking detail,
     // manual booking, edit). Only the bare tab view is swipeable.
@@ -99,7 +109,6 @@ export default function SwipePager({
       const f = Math.max(-1, Math.min(1, eff / width.current)); // + = toward prev, - = toward next
       onProgress(f);
     }
-    if (e.cancelable) e.preventDefault(); // we own this horizontal gesture
   }
 
   // commitDir: -1 = committing to NEXT, +1 = committing to PREV, 0 = cancel.
@@ -116,12 +125,18 @@ export default function SwipePager({
       // Drive the colour ALL the way to the target in sync with the page slide
       // (not back to 0), so the tab colour completes together with the swipe.
       onProgress?.(commitDir); // -1 or +1 => target pill reaches full fill
-      const done = () => {
+      let fired = false;
+      const finish = () => {
+        if (fired) return;
+        fired = true;
         el.removeEventListener("transitionend", done);
         onIndexChange(commitIndex);   // route swaps; new pill is now .active
         onProgress?.(0);              // clear drag var (new active already full)
       };
+      // child transitions bubble transitionend too; only the track's own counts
+      const done = (ev: TransitionEvent) => { if (ev.target === el) finish(); };
       el.addEventListener("transitionend", done);
+      setTimeout(finish, 400);
     } else {
       onProgress?.(0); // cancel: colour returns to the current pill with the page
     }

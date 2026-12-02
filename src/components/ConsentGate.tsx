@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Check } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import { getLegalDoc } from "../data/legal";
 import LegalDocModal from "./LegalDocModal";
 
@@ -43,7 +43,7 @@ export default function ConsentGate({
                   <b>{d.title}</b>
                   {seen && <span className="tiny muted"><Check size={13} style={{ verticalAlign: "-2px" }} /> Opened</span>}
                 </span>
-                <span className="tiny muted">Read ›</span>
+                <span className="tiny muted">Read <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
               </button>
             );
           })}

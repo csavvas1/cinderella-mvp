@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Check, ArrowRight, Star } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon } from "../../components/PaymentPicker";
 import DetailsModal from "../../components/DetailsModal";
@@ -421,7 +421,7 @@ export default function Account() {
             <span>Linked properties</span>
             <span className="acct-launch__sub">{linkedAddresses.length} connected to booking sites</span>
           </span>
-          <span className="connect-cta__chev">›</span>
+          <span className="connect-cta__chev"><ChevronRight size={16} /></span>
         </button>
       )}
 
@@ -555,7 +555,7 @@ export default function Account() {
             <input className="input" readOnly value={shareProp.shareCode ? shareLink(shareProp.shareCode) : ""} onFocus={(e) => e.currentTarget.select()} style={{ fontSize: 12 }} />
             <div style={{ height: 12 }} />
             <button className="btn" onClick={() => doShare(shareProp)}>
-              {shareCopied ? "Link copied ✓" : (typeof navigator !== "undefined" && "share" in navigator ? "Share via message, email…" : "Copy invite link")}
+              {shareCopied ? "Link copied" : (typeof navigator !== "undefined" && "share" in navigator ? "Share via message, email…" : "Copy invite link")}
             </button>
           </div>
         </div>
@@ -656,7 +656,7 @@ export default function Account() {
       {monetisationEnabled() && (
       <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowExp(true)}>
         <b style={{ fontSize: 14 }}>Expense statements</b>
-        <span className="dayrow__chev">›</span>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
       )}
 
@@ -891,7 +891,7 @@ export default function Account() {
 
       <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowLegal(true)}>
         <b style={{ fontSize: 14 }}>Legal & policies</b>
-        <span className="dayrow__chev">›</span>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
 
       <div style={{ height: 18 }} />
@@ -1018,7 +1018,7 @@ export default function Account() {
                     <span className="dayrow__name">{d}</span>
                     <button className="dayrow__sum" disabled={!on} onClick={() => on && setEditDay(d)}>
                       <span className={on ? "" : "muted"}>{summary}</span>
-                      {on && <span className="dayrow__chev">›</span>}
+                      {on && <span className="dayrow__chev"><ChevronRight size={16} /></span>}
                     </button>
                   </div>
                 );
@@ -1301,7 +1301,7 @@ export default function Account() {
                           : "Not yet accepted"}
                       </span>
                     </span>
-                    <span className="tiny muted">View ›</span>
+                    <span className="tiny muted">View <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
                   </button>
                 );
               })}
@@ -1358,7 +1358,7 @@ function DisputeModal({ booking, onClose, onRespond }: {
             <div className="label">Your response</div>
             <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Explain your side…" />
             <button className={"proofbtn" + (proof.length ? " done" : "")} style={{ width: "100%", marginTop: 10 }} onClick={() => setCam(true)}>
-              {proof.length ? `✓ ${proof.length} proof photo(s)` : "Add your before/after proof"}
+              {proof.length ? `${proof.length} proof photo(s) added` : "Add your before/after proof"}
             </button>
             <div className="note" style={{ marginTop: 12 }}>Our team weighs both sides + the time-stamped photos, then decides.</div>
             <div className="row" style={{ gap: 8, marginTop: 14 }}>

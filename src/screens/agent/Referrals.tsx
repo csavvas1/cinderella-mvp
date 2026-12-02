@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Check, Circle } from "lucide-react";
+import { Check, ChevronRight, Circle, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
 import { monthlyPerformance, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
@@ -121,7 +121,7 @@ export default function Referrals() {
       {/* statements */}
       <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowStatements(true)}>
         <b style={{ fontSize: 14 }}>Earnings statements</b>
-        <span className="dayrow__chev">›</span>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
 
       {/* ---------------- REFER & EARN ---------------- */}
@@ -132,7 +132,7 @@ export default function Referrals() {
           <b> both</b> get a bonus on top of your normal pay, every month they keep it up.
         </p>
         <button className="btn invitebtn" onClick={share}>
-          {copied ? "Link copied ✓" : "Invite a cleaner"}
+          {copied ? "Link copied" : "Invite a cleaner"}
         </button>
         <button className="referhero__how" onClick={() => setShowGoal(true)}>See how it works &amp; what you earn</button>
       </div>
@@ -155,7 +155,7 @@ export default function Referrals() {
                 {referee.name}
               </div>
               <div className="refrow__meta">
-                {perf.hours}/{REFERRAL.minHours}h · {perf.avgRating.toFixed(2)}★ · {perf.cancellations} cancels
+                {perf.hours}/{REFERRAL.minHours}h · {perf.avgRating.toFixed(2)} rating · {perf.cancellations} cancels
               </div>
               <div className="refrow__bar"><i style={{ width: pct + "%", background: color }} /></div>
             </div>
@@ -163,7 +163,7 @@ export default function Referrals() {
               <span className={"refstatus " + (reward.eligible ? "ok" : "wait")}>
                 {reward.eligible ? "On track" : "Not yet"}
               </span>
-              <span className="dayrow__chev">›</span>
+              <span className="dayrow__chev"><ChevronRight size={16} /></span>
             </span>
           </button>
         );
@@ -230,7 +230,7 @@ export default function Referrals() {
             <div className="goals">
               <div className="goalrow met"><span className="gck"><Check size={15} /></span> Be verified on {APP_NAME}</div>
               <div className="goalrow met"><span className="gck"><Check size={15} /></span> Work at least {REFERRAL.minHours} hours</div>
-              <div className="goalrow met"><span className="gck"><Check size={15} /></span> Keep a {REFERRAL.minRating.toFixed(1)}★ rating or better</div>
+              <div className="goalrow met"><span className="gck"><Check size={15} /></span> Keep a {REFERRAL.minRating.toFixed(1)} star rating or better</div>
               <div className="goalrow met"><span className="gck"><Check size={15} /></span> No more than {REFERRAL.maxCancellations} cancellations</div>
             </div>
 
@@ -274,7 +274,7 @@ function RefereeModal({ data, onClose }: {
   const checks = [
     { label: "Verified", met: referee.verified },
     { label: `Worked ${perf.hours} / ${R.minHours} h`, met: perf.hours >= R.minHours },
-    { label: `Rating ${perf.avgRating.toFixed(2)} / ${R.minRating.toFixed(1)}★`, met: perf.avgRating >= R.minRating },
+    { label: `Rating ${perf.avgRating.toFixed(2)} / ${R.minRating.toFixed(1)}`, met: perf.avgRating >= R.minRating },
     { label: `${perf.cancellations} / ${R.maxCancellations} max cancellations`, met: perf.cancellations <= R.maxCancellations },
   ];
   return (
@@ -292,7 +292,7 @@ function RefereeModal({ data, onClose }: {
         {/* performance snapshot — deliberately no earnings */}
         <div className="statgrid" style={{ gridTemplateColumns: "1fr 1fr" }}>
           <div className="statbox"><div className="statval">{perf.hours}</div><div className="statlbl">Hours</div></div>
-          <div className="statbox"><div className="statval">{perf.avgRating.toFixed(2)}★</div><div className="statlbl">Rating</div></div>
+          <div className="statbox"><div className="statval">{perf.avgRating.toFixed(2)} <Star size={14} style={{ verticalAlign: "-1px" }} /></div><div className="statlbl">Rating</div></div>
           <div className="statbox"><div className="statval">{referee.jobs.filter((j) => j.status === "completed").length}</div><div className="statlbl">Jobs done</div></div>
           <div className="statbox"><div className="statval" style={{ color: perf.cancellations > R.maxCancellations ? "var(--red)" : undefined }}>{perf.cancellations}</div><div className="statlbl">Cancellations</div></div>
         </div>

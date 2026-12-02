@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
@@ -11,7 +12,7 @@ export default function JobDetail() {
   // agent side: only surface a job assigned to THIS user as the cleaner. A
   // deep-link to a job the user merely booked as a customer must not open here.
   const j = jobs.find((x) => x.id === id && x.cleanerUid === myUid);
-  const [showCancel, setShowCancel] = useState(false);
+  const [confirm, setConfirm] = useState<"decline" | "cancel" | null>(null);
   // Opening ANY job clears its alert on the Jobs/agent tabs — once the agent has
   // seen the job, the "new" badge shouldn't linger regardless of what they tap
   // next (accepting/declining is still available, just no longer flagged as new).
@@ -91,7 +92,7 @@ export default function JobDetail() {
         const lowRated = j.customerReviewsCount ? (j.customerRating ?? 0) < 3.5 : false;
         const label = !j.customerReviewsCount
           ? "New customer · no ratings yet"
-          : `★ ${(j.customerRating ?? 0).toFixed(1)} · ${j.customerReviewsCount} review${j.customerReviewsCount === 1 ? "" : "s"}`;
+          : `${(j.customerRating ?? 0).toFixed(1)} rating · ${j.customerReviewsCount} review${j.customerReviewsCount === 1 ? "" : "s"}`;
         const cancels = j.customerCancellations ?? 0;
         // flag a customer who cancels a lot so the cleaner knows before accepting
         const oftenCancels = cancels >= 3;
@@ -147,7 +148,7 @@ export default function JobDetail() {
       <div style={{ height: 18 }} />
       {j.status === "pending" ? (
         <div className="row" style={{ gap: 10 }}>
-          <button className="btn danger grow" onClick={() => { setJobStatus(j.id, "declined"); nav("/agent/jobs"); }}>
+          <button className="btn danger grow" onClick={() => setConfirm("decline")}>
             Decline
           </button>
           <button className="btn agent grow" onClick={() => { setJobStatus(j.id, "approved"); nav("/agent/jobs"); }}>
@@ -163,28 +164,33 @@ export default function JobDetail() {
               <span>Call customer</span>
             </a>
           )}
-          <button className="actionbtn actionbtn--cancel" onClick={() => setShowCancel(true)}>
+          <button className="actionbtn actionbtn--cancel" onClick={() => setConfirm("cancel")}>
             <span className="actionbtn__ic"><X size={18} /></span>
             <span>Cancel job</span>
           </button>
         </>
       ) : null}
 
-      {showCancel && (
-        <div className="modal__backdrop" onClick={() => setShowCancel(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+      {confirm && createPortal(
+        <div className="modal__backdrop" onClick={() => setConfirm(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="jd-confirm-title" onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: "center", marginBottom: 6 }}>
-              <b style={{ fontSize: 18 }}>Cancel this job?</b>
+              <b id="jd-confirm-title" style={{ fontSize: 18 }}>{confirm === "cancel" ? "Cancel this job?" : "Decline this request?"}</b>
             </div>
             <p className="sub" style={{ textAlign: "center" }}>
-              The customer will be notified that you can no longer clean <b>{j.address}</b> on {j.date} at {j.time}. Frequent cancellations can affect your standing.
+              {confirm === "cancel"
+                ? <>The customer will be notified that you can no longer clean <b>{j.address}</b> on {j.date} at {j.time}. Frequent cancellations can affect your standing.</>
+                : <>The customer will be told you can't take the cleaning at <b>{j.address}</b> on {j.date} at {j.time}.</>}
             </p>
             <div style={{ height: 8 }} />
-            <button className="btn danger" onClick={() => { setJobStatus(j.id, "declined"); nav("/agent/jobs"); }}>Cancel the job</button>
+            <button className="btn danger" onClick={() => { setJobStatus(j.id, "declined"); setConfirm(null); nav("/agent/jobs"); }}>
+              {confirm === "cancel" ? "Cancel the job" : "Decline"}
+            </button>
             <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setShowCancel(false)}>Keep the job</button>
+            <button className="btn secondary" onClick={() => setConfirm(null)}>{confirm === "cancel" ? "Keep the job" : "Go back"}</button>
           </div>
-        </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body
       )}
     </div>
   );

@@ -167,7 +167,7 @@ export default function CleanerList() {
         <div className="card fadein" style={{ marginTop: 10 }}>
           <div className="between">
             <span className="label" style={{ margin: 0 }}>Min rating</span>
-            <b className="tiny">{minRating > 0 ? `★ ${minRating}+` : "Any"}</b>
+            <b className="tiny">{minRating > 0 ? <><Star size={12} style={{ verticalAlign: "-1px" }} /> {minRating}+</> : "Any"}</b>
           </div>
           <input type="range" min={0} max={5} step={0.5} value={minRating}
             onChange={(e) => { setMinRating(+e.target.value); setShown(PAGE); }} style={{ width: "100%" }} />

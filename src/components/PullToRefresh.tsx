@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Mascot, { mascotReact } from "./Mascot";
 
 // Instagram-style pull-to-refresh. Wraps the scrolling content. When the user
@@ -78,8 +78,17 @@ export default function PullToRefresh({
     pullDist.current = damped;
     setTransform(damped, false);
     setIndicator(Math.min(1, damped / THRESHOLD));
-    if (e.cancelable) e.preventDefault(); // block native pull-to-refresh / bounce
   }
+
+  // React's touchmove is passive; block native pull-to-refresh / bounce from a
+  // real non-passive listener while our pull is active
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => { if (pulling.current && e.cancelable) e.preventDefault(); };
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => el.removeEventListener("touchmove", block);
+  }, []);
 
   async function onEnd() {
     if (startY.current == null) return;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { createPortal } from "react-dom";
 import { uploadUserFile } from "../lib/supabase";
 
@@ -129,7 +130,7 @@ export default function CameraCapture({
         <div className="camfull__steps">
           {steps!.map((s, i) => (
             <div key={s} className={"camsteps__pill" + (i < photos.length ? " done" : i === photos.length ? " active" : "")}>
-              {i < photos.length ? "✓ " : ""}{s}
+              {i < photos.length && <Check size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />}{s}
             </div>
           ))}
         </div>

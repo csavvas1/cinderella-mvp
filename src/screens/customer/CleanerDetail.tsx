@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { X, Star, Check, Circle, Heart, Euro, AlertCircle, Undo2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertCircle, Check, ChevronRight, Circle, Euro, Heart, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled } from "../../data/platform";
@@ -38,6 +38,8 @@ export default function CleanerDetail() {
   const [dontShow, setDontShow] = useState(false);        // "don't show again" tick
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [propOpen, setPropOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
 
   if (!cleaner) return <div className="pad">Not found.</div>;
@@ -61,8 +63,16 @@ export default function CleanerDetail() {
   );
 
   async function confirm() {
+    // a ref, not state: two taps in the same frame both see busy=false
+    if (submitting.current) return;
     // safety: never book without a real saved property
     if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { setPropOpen(true); return; }
+    submitting.current = true;
+    setBusy(true);
+    try { await placeBooking(); } finally { submitting.current = false; setBusy(false); }
+  }
+
+  async function placeBooking() {
     const time = draft.time || "11:00";
     const seriesId = recurrence !== "none" ? crypto.randomUUID() : undefined;
     const prop = addresses.find((a) => a.id === draft.addrId);
@@ -298,7 +308,7 @@ export default function CleanerDetail() {
           <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
           <span className="tiny muted">{allReviews.length} review{allReviews.length === 1 ? "" : "s"}</span>
         </span>
-        <span className="reviewbar__cta">See reviews <span className="reviewbar__chev">›</span></span>
+        <span className="reviewbar__cta">See reviews <span className="reviewbar__chev"><ChevronRight size={14} /></span></span>
       </button>
 
       <div className="h2">Your booking</div>
@@ -373,8 +383,8 @@ export default function CleanerDetail() {
             </div>
           </div>
           <div style={{ height: 16 }} />
-          <button className="btn" onClick={() => { if (showSupplyWarning) setSupplyWarn(true); else confirm(); }}>
-            {decision.decision === "auto" ? "Confirm booking" : "Request booking"} · €{total}
+          <button className="btn" disabled={busy} onClick={() => { if (showSupplyWarning) setSupplyWarn(true); else void confirm(); }}>
+            {busy ? "Booking…" : <>{decision.decision === "auto" ? "Confirm booking" : "Request booking"} · €{total}</>}
           </button>
           <div style={{ height: "env(safe-area-inset-bottom, 16px)" }} />
         </>

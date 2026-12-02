@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { X, Star, Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
@@ -237,7 +237,7 @@ export default function Bookings() {
                   </div>
                 </div>
               </div>
-              <span className="tiny muted">Manage ›</span>
+              <span className="tiny muted">Manage <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
             </div>
           ))}
           <div style={{ height: 8 }} />
@@ -360,17 +360,17 @@ export default function Bookings() {
             updateBooking(reviewFor.id, { rating, reviewText: text });
             notify({
               audience: "agent", kind: "review_new", jobId: reviewFor.jobId,
-              title: "New review", body: `You got a ${rating}★ review for ${reviewFor.addressNickname} (${reviewFor.date}).`,
+              title: "New review", body: `You got a ${rating}-star review for ${reviewFor.addressNickname} (${reviewFor.date}).`,
             });
             // branded email that a review was left
             sendEmail({
-              subject: `You received a ${rating}★ review`,
-              heading: `You received a ${rating}★ review`,
-              intro: `A customer rated your cleaning at ${reviewFor.addressNickname} ${rating}★.`,
+              subject: `You received a ${rating}-star review`,
+              heading: `You received a ${rating}-star review`,
+              intro: `A customer rated your cleaning at ${reviewFor.addressNickname} ${rating} stars.`,
               rows: [
                 { label: "Property", value: reviewFor.addressNickname },
                 { label: "Date", value: reviewFor.date },
-                { label: "Rating", value: `${rating}★` },
+                { label: "Rating", value: `${rating} / 5` },
                 ...(text ? [{ label: "Comment", value: text }] : []),
               ],
             });
@@ -854,7 +854,7 @@ function EditModal({ booking, onClose, onSave }: {
             <select className="input" value={alternatives.find((a) => a.id === cleanerId) ? cleanerId : ""} onChange={(e) => setCleanerId(e.target.value)}>
               <option value="" disabled>Select an available cleaner…</option>
               {alternatives.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} · €{c.rateWeekday}/hr · ★{c.rating.toFixed(1)}</option>
+                <option key={c.id} value={c.id}>{c.name} · €{c.rateWeekday}/hr · {c.rating.toFixed(1)} rating</option>
               ))}
             </select>
           )}
@@ -1012,9 +1012,9 @@ function CalendarView({
   return (
     <div style={{ marginTop: 8 }}>
       <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))}>‹</button>
+        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))}>›</button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}

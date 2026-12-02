@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronRight } from "lucide-react";
+import { X, Plus } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
@@ -87,15 +87,25 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
     const m = lastMsg.get(t.id);
     if (!m) return propOf(t) || t.subject || "Say hello";
     const mine = m.senderUid ? m.senderUid === myUid : m.from === "host";
-    const body = (m.title ? m.title + ": " : "") + m.body.replace(/\s+/g, " ");
+    const body = m.body.replace(/\s+/g, " ");
     return (mine ? "You: " : "") + body;
   };
   const [q, setQ] = useState("");
   const [autoOpen, setAutoOpen] = useState(false);
   // live name for a thread's counterparty (not the frozen guest field)
-  const nameOf = (t: ChatThread) => {
+  const baseName = (t: ChatThread) => {
     const other = otherUid(t, myUid);
     return (other && nameForUid(other)) || t.guest || "Chat";
+  };
+  const nameCounts = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const t of messageThreads) { const n = baseName(t); c.set(n, (c.get(n) ?? 0) + 1); }
+    return c;
+  }, [messageThreads, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nameOf = (t: ChatThread) => {
+    const n = baseName(t);
+    const p = propOf(t);
+    return (nameCounts.get(n) ?? 0) > 1 && p ? n + " · " + p.split(",")[0] : n;
   };
   const photoOf = (t: ChatThread) => {
     const other = otherUid(t, myUid);
@@ -118,7 +128,7 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
       {pro && (
         <div className="between" style={{ marginBottom: 8 }}>
           <span />
-          <button className="btn sm secondary" onClick={() => setAutoOpen(true)}>+ Automation</button>
+          <button className="btn sm secondary" onClick={() => setAutoOpen(true)}><Plus size={14} /> Automation</button>
         </div>
       )}
       {showSearch && (
@@ -160,6 +170,23 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   const [draft, setDraft] = useState("");
   const [showQuick, setShowQuick] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [kbInset, setKbInset] = useState(0);
+
+  // iOS keeps the layout viewport full-height when the keyboard opens, so lift
+  // the chat by the hidden area to keep the composer above the keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onVV = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKbInset(inset > 80 ? inset : 0);
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+    vv.addEventListener("resize", onVV);
+    vv.addEventListener("scroll", onVV);
+    return () => { vv.removeEventListener("resize", onVV); vv.removeEventListener("scroll", onVV); };
+  }, []);
 
   // keep the view pinned to the newest message
   useEffect(() => {
@@ -191,7 +218,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
 
   let lastDay = "";
   const view = (
-    <div className="chatview">
+    <div className="chatview" style={kbInset ? { bottom: kbInset } : undefined}>
       {/* fixed header — never scrolls */}
       <div className="chathead">
         <button className="chathead__back" onClick={onBack} aria-label="Back">
@@ -263,44 +290,18 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
 
 function AutomationModal({ onClose }: { onClose: () => void }) {
   const { autoMessageTemplate, setAutoMessageTemplate } = useStore();
-  const [editing, setEditing] = useState(false);
   const [tpl, setTpl] = useState(autoMessageTemplate);
-
-  if (editing) {
-    return (
-      <div className="modal__backdrop" onClick={onClose}>
-        <div className="modal tall" onClick={(e) => e.stopPropagation()}>
-          <div className="between" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 16 }}>Auto message on booking</b>
-            <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
-          </div>
-          <p className="sub" style={{ marginTop: 0 }}>Sent automatically when a booking is created. Use {"{guest}"}, {"{property}"}, {"{date}"}, {"{cleaner}"}.</p>
-          <textarea className="input" style={{ minHeight: 160, resize: "vertical" }} value={tpl} onChange={(e) => setTpl(e.target.value)} />
-          <div style={{ height: 12 }} />
-          <button className="btn" onClick={() => { setAutoMessageTemplate(tpl); onClose(); }}>Save template</button>
-        </div>
-      </div>
-    );
-  }
-
-  const rows: [string, string, (() => void)?][] = [
-    ["Scheduled messages", "Messages automatically sent for each of your bookings.", () => setEditing(true)],
-    ["Quick replies", "Pre-written replies for common questions."],
-    ["Manage languages", "Languages you can edit for your scheduled and quick messages."],
-  ];
   return (
     <div className="modal__backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ textAlign: "center", marginBottom: 12 }}><b style={{ fontSize: 16, letterSpacing: 0.5 }}>AUTOMATE MESSAGING</b></div>
-        {rows.map(([t, d, fn]) => (
-          <button key={t} className="card row between" style={{ width: "100%", marginBottom: 10, cursor: "pointer" }} onClick={fn ?? onClose}>
-            <div style={{ textAlign: "left" }}>
-              <b style={{ fontSize: 14 }}>{t}</b>
-              <div className="tiny muted">{d}</div>
-            </div>
-            <span className="dayrow__chev"><ChevronRight size={16} /></span>
-          </button>
-        ))}
+      <div className="modal tall" role="dialog" aria-modal="true" aria-label="Auto message on booking" onClick={(e) => e.stopPropagation()}>
+        <div className="between" style={{ marginBottom: 8 }}>
+          <b style={{ fontSize: 16 }}>Auto message on booking</b>
+          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <p className="sub" style={{ marginTop: 0 }}>Sent automatically when a booking is created. Use {"{guest}"}, {"{property}"}, {"{date}"}, {"{cleaner}"}.</p>
+        <textarea className="input" style={{ minHeight: 160, resize: "vertical" }} value={tpl} onChange={(e) => setTpl(e.target.value)} />
+        <div style={{ height: 12 }} />
+        <button className="btn" onClick={() => { setAutoMessageTemplate(tpl); onClose(); }}>Save template</button>
       </div>
     </div>
   );

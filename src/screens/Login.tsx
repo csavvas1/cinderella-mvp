@@ -266,7 +266,7 @@ export default function Login() {
         </div>
       ) : resetMode ? (
         /* ---- forgot password: email a reset link ---- */
-        <div>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent) sendReset(); }}>
           <div className="card" style={{ marginBottom: 16 }}>
             <b style={{ fontSize: 16 }}>Reset your password</b>
             <p className="sub" style={{ marginTop: 4 }}>Enter your account email and we'll send you a reset link.</p>
@@ -277,17 +277,17 @@ export default function Login() {
             {err && <div className="loginerr">{err}</div>}
             {resetSent && <div className="refapplied" style={{ marginTop: 10 }}>If that email has an account, a reset link is on its way. Check your inbox.</div>}
           </div>
-          <button className="btn" onClick={sendReset} disabled={busy || resetSent}>
+          <button type="submit" className="btn" disabled={busy || resetSent}>
             {busy ? "Sending…" : resetSent ? "Link sent" : "Send reset link"}
           </button>
-          <button className="btn secondary" style={{ marginTop: 10 }}
+          <button type="button" className="btn secondary" style={{ marginTop: 10 }}
             onClick={() => { setResetMode(false); setResetSent(false); setErr(""); }}>
             Back to sign in
           </button>
-        </div>
+        </form>
       ) : (
         /* ---- full sign-in / sign-up ---- */
-        <div>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
           <div className="card" style={{ marginBottom: 16 }}>
             {mode === "up" && (
               <>
@@ -312,8 +312,7 @@ export default function Login() {
             <div className="pwfield">
               <input id="li-pw" className="input" type={showPw ? "text" : "password"}
                 autoComplete={mode === "in" ? "current-password" : "new-password"}
-                value={password} onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && mode === "in") submit(); }} />
+                value={password} onChange={(e) => setPassword(e.target.value)} />
               <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? "Hide" : "Show"}</button>
             </div>
             {mode === "up" && (
@@ -332,22 +331,22 @@ export default function Login() {
             {err && <div className="loginerr">{err}</div>}
           </div>
 
-          <button className="btn" onClick={submit} disabled={busy || locked}>
+          <button type="submit" className="btn" disabled={busy || locked}>
             {locked ? `Locked · ${cooldown}s` : busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
           </button>
 
-          <button className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
+          <button type="button" className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
             onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); } else { setMode("in"); setEmail(""); } }}>
             {mode === "in" ? "Create a new account" : "I already have an account"}
           </button>
 
           {mode === "in" && (
-            <button className="linklike" style={{ marginTop: 12, display: "block", width: "100%", textAlign: "center" }}
+            <button type="button" className="linklike" style={{ marginTop: 12, display: "block", width: "100%", textAlign: "center" }}
               onClick={() => { setErr(""); setResetMode(true); setResetSent(false); }}>
               Forgot password?
             </button>
           )}
-        </div>
+        </form>
       )}
       </div>
     </div>

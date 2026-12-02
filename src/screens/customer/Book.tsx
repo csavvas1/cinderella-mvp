@@ -478,7 +478,7 @@ export default function Book() {
                 value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} />
             </div>
             <div style={{ height: 14 }} />
-            <button className="btn" disabled={phoneDraft.replace(/D/g, "").length < 8}
+            <button className="btn" disabled={phoneDraft.replace(/\D/g, "").length < 8}
               onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>Save</button>
           </div>
         </div>,

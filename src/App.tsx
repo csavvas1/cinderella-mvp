@@ -71,7 +71,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
     <div className="verifybar">
       <span className="verifybar__txt">Please verify your email to secure your account.</span>
       <button className="verifybar__btn" onClick={resend} disabled={state === "sending" || state === "sent"}>
-        {state === "sending" ? "Sending…" : state === "sent" ? "Sent ✓" : state === "error" ? "Try again" : "Resend"}
+        {state === "sending" ? "Sending…" : state === "sent" ? "Sent" : state === "error" ? "Try again" : "Resend"}
       </button>
     </div>
   );
@@ -147,9 +147,14 @@ function Shell() {
     const dy = Math.max(0, e.touches[0].clientY - dragStart.current);
     dragCur.current = dy;
     sheetRef.current.style.transform = `translateY(${dy}px)`;
-    // stop the browser's own pull-to-refresh / rubber-band fighting the drag
-    if (dy > 0 && e.cancelable) e.preventDefault();
   }
+  // stop the browser's own pull-to-refresh / rubber-band fighting the drag.
+  // React touch handlers are passive, so this needs a real non-passive listener.
+  useEffect(() => {
+    const block = (e: TouchEvent) => { if (dragStart.current != null && dragCur.current > 0 && e.cancelable) e.preventDefault(); };
+    window.addEventListener("touchmove", block, { passive: false });
+    return () => window.removeEventListener("touchmove", block);
+  }, []);
   function onDragEnd() {
     if (dragStart.current == null || !sheetRef.current) return;
     dragStart.current = null;
@@ -203,6 +208,38 @@ function Shell() {
     scrollArmed.current = false;
     onDragEnd();
   }
+
+  // Hardware/gesture Back closes the top overlay instead of leaving the screen:
+  // while any overlay is open we hold one extra history entry (same URL, router
+  // state kept so react-router sees no navigation) and pop it to close.
+  useEffect(() => {
+    const SEL = ".modal__backdrop, .acctsheet__backdrop:not(.closing), .chatview";
+    let held = false;
+    const sync = () => {
+      const open = !!document.querySelector(SEL);
+      if (open && !held) {
+        held = true;
+        history.pushState({ ...(history.state ?? {}), overlay: true }, "");
+      } else if (!open && held) {
+        held = false;
+        if (history.state?.overlay) history.back();
+      }
+    };
+    const onPop = () => {
+      if (!held) return;
+      held = false;
+      const all = document.querySelectorAll<HTMLElement>(SEL);
+      const top = all[all.length - 1];
+      if (!top) return;
+      if (top.classList.contains("chatview")) top.querySelector<HTMLElement>(".chathead__back")?.click();
+      else top.click();
+      setTimeout(sync, 0);
+    };
+    const mo = new MutationObserver(sync);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("popstate", onPop);
+    return () => { mo.disconnect(); window.removeEventListener("popstate", onPop); };
+  }, []);
 
   // On entering the app after login, ALWAYS land on the side's default tab:
   // agents on Jobs, customers (and deactivated agents) on Search. This effect
@@ -457,28 +494,27 @@ export default function App() {
 function SplashCurtain({ show }: { show: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
-  // Once the exit slide has started it must finish exactly once — guard against
-  // re-entry (StrictMode double-effects / dep churn) that replayed the slide.
-  const exiting = useRef(false);
   useEffect(() => {
     if (show) {
       // appear instantly, fully covering — no slide-in transition
-      exiting.current = false;
       setRender(true);
       setDown(false);
       return;
     }
-    // exit: slide down once, then unmount after the transition finishes
-    if (exiting.current) return;
-    exiting.current = true;
     setDown(true);
-    const t = setTimeout(() => setRender(false), 720);
+    // fallback unmount if transitionend never fires (reduced motion, hidden tab).
+    // Cleanup must clear it, and re-running must re-arm it: a ref latch here
+    // used to skip re-arming under StrictMode and left the curtain mounted.
+    const t = setTimeout(() => setRender(false), 900);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
   return (
     <div
+      aria-hidden={down}
+      onTransitionEnd={(e) => { if (e.target === e.currentTarget && down) setRender(false); }}
       style={{
+        pointerEvents: down ? "none" : "auto",
         position: "absolute", inset: 0, zIndex: 200,
         display: "flex", flexDirection: "column", justifyContent: "space-between",
         padding: "56px 26px 36px",
