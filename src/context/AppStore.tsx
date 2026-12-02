@@ -583,6 +583,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
   const [dataReady, setDataReady] = useState<boolean>(false); // agent dir + reviews loaded
+  const authPending = useRef(false); // sign-in in flight: curtain waits for loggedIn + data
   const splashRaisedAt = useRef<number>(Date.now()); // when the curtain last went up
   const prevLoggedIn = useRef<boolean>(init.current.loggedIn);
   // real agent accounts adapted into Cleaner objects, merged with the mock list.
@@ -1207,9 +1208,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // lift after MIN_SPLASH_MS. Latched so it schedules at most once per raise.
   const liftArmed = useRef(false);
   useEffect(() => {
-    if (!splashUp) { liftArmed.current = false; return; } // reset for next raise
+    if (!splashUp) { liftArmed.current = false; authPending.current = false; return; } // reset for next raise
     if (liftArmed.current) return;                        // already scheduled
-    const ready = !authLoading && (!loggedIn || dataReady);
+    // mid sign-in, "still logged out" is NOT ready — lifting then reveals the
+    // faded Login hero, which reads as a second loading screen
+    const ready = !authLoading && (authPending.current ? loggedIn && dataReady : (!loggedIn || dataReady));
     if (!ready) return;
     liftArmed.current = true;
     const elapsed = Date.now() - splashRaisedAt.current;
@@ -1489,6 +1492,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // branded loading screen appears immediately and the Login screen unmounts
     // under cover once auth succeeds.
     beginAuthTransition: () => {
+      authPending.current = true;
       setDataReady(false);
       splashRaisedAt.current = Date.now();
       setSplashUp(true);
