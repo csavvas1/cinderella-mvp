@@ -5,7 +5,7 @@ import AppBar from "./components/AppBar";
 import TabBar from "./components/TabBar";
 import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
-import { LogoMark } from "./components/Logo";
+import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
 import { prefetchBiometricOptions } from "./lib/webauthn";
@@ -428,7 +428,7 @@ function RecoveryScreen() {
   return (
     <div className="screen" style={{ padding: "56px 26px 36px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <div style={{ textAlign: "center", marginBottom: 18 }}>
-        <div style={{ display: "flex", justifyContent: "center" }}><LogoMark size={56} /></div>
+        <div style={{ display: "flex", justifyContent: "center" }}><Mascot mood="idle" size={72} /></div>
         <h1 style={{ fontSize: 22, fontWeight: 900, margin: "12px 0 4px" }}>Set a new password</h1>
         <p className="sub">Choose a new password for your account.</p>
       </div>
@@ -582,8 +582,6 @@ function SplashCurtain({ show }: { show: boolean }) {
         position: "absolute", inset: 0, zIndex: 200,
         display: "flex", flexDirection: "column", justifyContent: "space-between",
         padding: "56px 26px 36px",
-        // near-black + subtle indigo glow. Matches the login hero exactly so the
-        // wordmark position is continuous across the handoff.
         // flat colour + centred icon mirror Android's native PWA launch screen,
         // so the OS splash → curtain handoff is invisible
         background: "#073a3b",
@@ -594,10 +592,11 @@ function SplashCurtain({ show }: { show: boolean }) {
     >
       <div aria-hidden="true" style={{
         position: "absolute", left: 0, right: 0, top: "50%",
-        transform: "translateY(-50%)",
+        // sponge sized/offset to sit exactly where it is inside the 112px launch icon
+        transform: "translateY(calc(-50% - 4px))",
         display: "flex", justifyContent: "center", pointerEvents: "none",
       }}>
-        <LogoMark size={112} />
+        <Mascot mood="scrub" size={97} />
       </div>
       <div style={{
         position: "absolute", left: 0, right: 0, top: "50%",
