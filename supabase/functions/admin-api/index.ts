@@ -1,8 +1,10 @@
 // ============================================================================
-// admin-api Edge Function — backend for the admin dashboard (read-only except commission settings) (admin/).
+// admin-api Edge Function — backend for the admin dashboard (admin/). Read-only
+// except commission settings and resolving chat reports.
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 //
-// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings" | "saveSettings", ...params }
+// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings" | "saveSettings"
+//        | "reports" | "report" | "resolveReport", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser } from "../_shared/http.ts";
@@ -70,12 +72,13 @@ const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.r
 async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01";
-  const [users, bookings, jobs, subs] = await Promise.all([
+  const [users, bookings, jobs, subs, openReports] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
-  ]) as [Row[], Row[], Row[], Row[]];
+    q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
+  ]) as [Row[], Row[], Row[], Row[], Row[]];
 
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const completed = bookings.filter((b) => b.status === "completed");
@@ -138,6 +141,9 @@ async function overview() {
       const u = userById[uid];
       issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs won't get alerts (no push)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
     }
+  }
+  for (const r of openReports) {
+    issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
   }
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -456,6 +462,65 @@ async function saveSettings(p: Row, uid: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Chat reports (user_reports). Transcript = the thread's messages up to 7 days
+// after the report, newest 60, so admins see what was reported in context.
+const REPORT_STATUSES = ["open", "actioned", "dismissed"];
+
+async function reportsList(p: Row) {
+  const status = REPORT_STATUSES.includes(p.status) ? p.status : null;
+  let query = admin.from("user_reports").select("*").order("created_at", { ascending: false }).limit(300);
+  if (status) query = query.eq("status", status);
+  const rows: Row[] = await q(query);
+  const reportedIds = [...new Set(rows.map((r) => r.reported_id))];
+  const prior: Row[] = reportedIds.length
+    ? await q(admin.from("user_reports").select("reported_id, reporter_id").in("reported_id", reportedIds))
+    : [];
+  const reporterCount: Record<string, Set<string>> = {};
+  for (const r of prior) (reporterCount[r.reported_id] ??= new Set()).add(r.reporter_id);
+  const users = await userMap([...rows.map((r) => r.reporter_id), ...rows.map((r) => r.reported_id), ...rows.map((r) => r.resolved_by)]);
+  const { count: open } = await admin.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open");
+  return {
+    open: open ?? 0,
+    rows: rows.map((r) => ({
+      ...r,
+      reporter: users[r.reporter_id] ?? null,
+      reported: users[r.reported_id] ?? null,
+      resolver: r.resolved_by ? users[r.resolved_by] ?? null : null,
+      reportersAgainst: reporterCount[r.reported_id]?.size ?? 1,
+    })),
+  };
+}
+
+async function reportDetail(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const report: Row | null = await q(admin.from("user_reports").select("*").eq("id", p.id).maybeSingle());
+  if (!report) return { report: null };
+  let thread: Row | null = null, messages: Row[] = [];
+  if (report.thread_id) {
+    thread = await q(admin.from("message_threads").select("*").eq("id", report.thread_id).maybeSingle());
+    const until = new Date(Date.parse(report.created_at) + 7 * 86400e3).toISOString();
+    messages = (await q(admin.from("messages").select("id, from_user_id, body, created_at")
+      .eq("thread_id", report.thread_id).lte("created_at", until)
+      .order("created_at", { ascending: false }).limit(60)) as Row[]).reverse();
+  }
+  const history: Row[] = await q(admin.from("user_reports").select("id, reporter_id, reason, status, created_at")
+    .eq("reported_id", report.reported_id).neq("id", report.id).order("created_at", { ascending: false }).limit(50));
+  const users = await userMap([report.reporter_id, report.reported_id, report.resolved_by, ...history.map((h) => h.reporter_id)]);
+  return { report, thread, messages, history, users };
+}
+
+async function resolveReport(p: Row, uid: string) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  if (!["actioned", "dismissed", "open"].includes(p.status)) throw new Error("bad status");
+  const note = String(p.note ?? "").slice(0, 2000);
+  const reopen = p.status === "open";
+  return await q(admin.from("user_reports").update({
+    status: p.status, admin_note: note,
+    resolved_at: reopen ? null : new Date().toISOString(), resolved_by: reopen ? null : uid,
+  }).eq("id", p.id).select("*").single());
+}
+
+// ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
@@ -480,6 +545,9 @@ Deno.serve(async (req) => {
       case "search": return json(await search(body));
       case "settings": return json(await getSettings());
       case "saveSettings": return json(await saveSettings(body, uid));
+      case "reports": return json(await reportsList(body));
+      case "report": return json(await reportDetail(body));
+      case "resolveReport": return json(await resolveReport(body, uid));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {

@@ -1022,6 +1022,29 @@ body {
 .chathead__back:active { background: var(--surface); }
 .chathead__av { flex: none; }
 .chathead__meta { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.chathead__more {
+  flex: none; width: 40px; height: 40px; margin: 0 -8px 0 auto;
+  display: grid; place-items: center;
+  border: none; background: transparent; color: var(--muted); cursor: pointer; border-radius: 999px;
+}
+.chathead__more:active { background: var(--surface); }
+.chatfinished .linkbtn { font-size: inherit; margin-left: 4px; }
+.sheetlist { display: flex; flex-direction: column; }
+.sheetlist__item {
+  display: flex; align-items: center; gap: 12px; padding: 14px 4px;
+  background: none; border: 0; border-bottom: 1px solid var(--border);
+  color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.sheetlist__item:last-child { border-bottom: 0; }
+.sheetlist__item--danger { color: var(--red); }
+.sheetlist__item--muted { color: var(--muted); justify-content: center; }
+.reasonlist { display: flex; flex-direction: column; gap: 6px; }
+.reasonlist__item {
+  display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+  border: 1px solid var(--border); border-radius: 12px; font-size: 14px; cursor: pointer;
+}
+.reasonlist__item.is-on { border-color: var(--indigo); background: color-mix(in srgb, var(--indigo) 7%, var(--bg)); }
+.reasonlist__item input { accent-color: var(--indigo); margin: 0; }
 .chathead__name {
   font-family: var(--font-display); font-size: 18px; font-weight: 800;
   line-height: 1.15; letter-spacing: -0.2px; color: var(--text);
@@ -3328,7 +3351,7 @@ input[type="range"]::-webkit-slider-thumb {
 .splash--intro .splash__mark { animation-delay: 1.75s; }
 .splash--intro .splashdots { animation-delay: 2.2s; }
 @keyframes splashHero {
-  0%   { opacity: 0; transform: translateY(24px) scale(.2); animation-timing-function: cubic-bezier(.2,.9,.3,1.2); }
+  0%   { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3,.8,.4,1.15); }
   10%  { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }
   15%  { transform: translateY(24px) scale(1.55); }
   58%  { transform: translateY(24px) scale(1.55); animation-timing-function: ease-in-out; }

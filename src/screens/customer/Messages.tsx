@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, ShieldCheck, AlertCircle } from "lucide-react";
+import { X, Plus, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban } from "lucide-react";
+import { supabase } from "../../lib/supabase";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
@@ -208,9 +209,43 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
     : job ? [job] : [];
   const finished = pairJobs.length > 0 && !pairJobs.some((j) => isActive(j.status));
 
+  // Block state for this pair: null = none, else who placed it. The server
+  // refuses sends either way; this only drives the UI.
+  const [block, setBlock] = useState<{ byMe: boolean } | null>(null);
+  const [sheet, setSheet] = useState<null | "menu" | "block" | "report">(null);
+  const failedCount = msgs.filter((m) => m.status === "failed").length;
+  useEffect(() => {
+    if (!otherId) return;
+    let live = true;
+    supabase.rpc("chat_blocks").then(({ data }) => {
+      if (!live || !data) return;
+      const row = (data as { thread_id: string; by_me: boolean }[]).find((r) => r.thread_id === thread.id);
+      setBlock(row ? { byMe: row.by_me } : null);
+    });
+    return () => { live = false; };
+  }, [thread.id, otherId, failedCount]);
+
+  async function doBlock() {
+    if (!otherId) return;
+    const { error } = await supabase.from("user_blocks").insert({ blocked_id: otherId });
+    if (!error || error.code === "23505") setBlock({ byMe: true });
+    setSheet(null);
+  }
+  async function doUnblock() {
+    if (!otherId || !myUid) return;
+    const { error } = await supabase.from("user_blocks").delete().eq("blocker_id", myUid).eq("blocked_id", otherId);
+    if (!error) {
+      // a block the other side placed still stands, so re-read rather than clear
+      const { data } = await supabase.rpc("chat_blocks");
+      const row = ((data ?? []) as { thread_id: string; by_me: boolean }[]).find((r) => r.thread_id === thread.id);
+      setBlock(row ? { byMe: row.by_me } : null);
+    }
+    setSheet(null);
+  }
+
   function send(text: string) {
     const body = maskContact(text.trim());
-    if (!body || finished) return;
+    if (!body || finished || block) return;
     addMessage(thread.id, { id: crypto.randomUUID(), threadId: thread.id, from: "host", senderUid: myUid ?? undefined, body, at: Date.now(), channel: thread.kind === "cleaner" ? "airbnb" : "email" });
     setDraft(""); setShowQuick(false);
     mascotReact("sent");
@@ -235,6 +270,11 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
           <b className="chathead__name">{displayName}</b>
           {propertyLine && <div className="chathead__sub">{propertyLine}</div>}
         </div>
+        {otherId && (
+          <button className="chathead__more" onClick={() => setSheet("menu")} aria-label="More options">
+            <MoreVertical size={20} />
+          </button>
+        )}
       </div>
 
       <div className="chatscroll chatview__scroll" ref={scrollRef}>
@@ -271,13 +311,19 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
         })}
       </div>
 
-      {showQuick && !finished && (
+      {showQuick && !finished && !block && (
         <div className="quickreplies">
           {QUICK_REPLIES.map((qr, i) => <button key={i} className="quickreplies__item" onClick={() => send(qr)}>{qr}</button>)}
         </div>
       )}
 
-      {finished ? (
+      {block ? (
+        <div className="chatfinished">
+          {block.byMe ? (
+            <>You blocked {displayName}. <button className="linkbtn" onClick={doUnblock}>Unblock</button></>
+          ) : "Messaging is unavailable in this chat."}
+        </div>
+      ) : finished ? (
         <div className="chatfinished">This booking is finished, messaging is closed.</div>
       ) : (
         <>
@@ -300,9 +346,104 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
           </div>
         </>
       )}
+
+      {sheet === "menu" && (
+        <div className="modal__backdrop" onClick={() => setSheet(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Chat options" onClick={(e) => e.stopPropagation()}>
+            <div className="sheetlist">
+              <button className="sheetlist__item" onClick={() => setSheet("report")}><Flag size={18} /> Report {displayName}</button>
+              {block?.byMe ? (
+                <button className="sheetlist__item" onClick={doUnblock}><Ban size={18} /> Unblock {displayName}</button>
+              ) : (
+                <button className="sheetlist__item sheetlist__item--danger" onClick={() => setSheet("block")}><Ban size={18} /> Block {displayName}</button>
+              )}
+              <button className="sheetlist__item sheetlist__item--muted" onClick={() => setSheet(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {sheet === "block" && (
+        <div className="modal__backdrop" onClick={() => setSheet(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={"Block " + displayName} onClick={(e) => e.stopPropagation()}>
+            <b style={{ fontSize: 16 }}>Block {displayName}?</b>
+            <p className="sub">Neither of you will be able to send messages in this chat. They are not notified. Existing bookings are not cancelled.</p>
+            <button className="btn danger" onClick={doBlock}>Block</button>
+            <div style={{ height: 8 }} />
+            <button className="btn secondary" onClick={() => setSheet(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {sheet === "report" && otherId && (
+        <ReportSheet reportedId={otherId} threadId={thread.id} name={displayName} onClose={() => setSheet(null)}
+          onBlock={block?.byMe ? undefined : () => setSheet("block")} />
+      )}
     </div>
   );
   return createPortal(view, host);
+}
+
+const REPORT_REASONS: { id: string; label: string }[] = [
+  { id: "harassment", label: "Harassment or abuse" },
+  { id: "inappropriate", label: "Inappropriate content" },
+  { id: "scam", label: "Scam or fraud" },
+  { id: "off_platform", label: "Asking to pay or talk outside the app" },
+  { id: "spam", label: "Spam" },
+  { id: "other", label: "Something else" },
+];
+
+function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
+  reportedId: string; threadId: string; name: string; onClose: () => void; onBlock?: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [details, setDetails] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "done" | "dup" | "error">("idle");
+
+  async function submit() {
+    if (!reason) return;
+    setState("sending");
+    const { error } = await supabase.from("user_reports").insert({ reported_id: reportedId, thread_id: threadId, reason, details: details.trim() });
+    setState(!error ? "done" : error.code === "23505" ? "dup" : "error");
+  }
+
+  return (
+    <div className="modal__backdrop" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={"Report " + name} onClick={(e) => e.stopPropagation()}>
+        <div className="between" style={{ marginBottom: 8 }}>
+          <b style={{ fontSize: 16 }}>Report {name}</b>
+          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        {state === "done" || state === "dup" ? (
+          <>
+            <p className="sub" style={{ marginTop: 0 }}>
+              {state === "done"
+                ? "Thanks. Our team reviews every report, including the messages in this chat. We don't tell them who reported."
+                : "You already have an open report about " + name + ". Our team is reviewing it."}
+            </p>
+            {onBlock && <button className="btn danger" onClick={onBlock}>Block {name}</button>}
+            <div style={{ height: 8 }} />
+            <button className="btn secondary" onClick={onClose}>Done</button>
+          </>
+        ) : (
+          <>
+            <p className="sub" style={{ marginTop: 0 }}>What's wrong? Our team sees this chat's messages when reviewing.</p>
+            <div className="reasonlist" role="radiogroup">
+              {REPORT_REASONS.map((r) => (
+                <label key={r.id} className={"reasonlist__item" + (reason === r.id ? " is-on" : "")}>
+                  <input type="radio" name="report-reason" value={r.id} checked={reason === r.id} onChange={() => setReason(r.id)} />
+                  {r.label}
+                </label>
+              ))}
+            </div>
+            <textarea className="input" style={{ minHeight: 90, resize: "vertical", marginTop: 10 }} maxLength={1000}
+              placeholder="Add details (optional)" value={details} onChange={(e) => setDetails(e.target.value)} />
+            {state === "error" && <div className="note" style={{ color: "var(--red)", marginTop: 8 }}>Report not sent. Check your connection and try again.</div>}
+            <div style={{ height: 12 }} />
+            <button className="btn" disabled={!reason || state === "sending"} onClick={submit}>{state === "sending" ? "Sending…" : "Send report"}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function AutomationModal({ onClose }: { onClose: () => void }) {
