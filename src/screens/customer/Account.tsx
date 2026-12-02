@@ -868,6 +868,18 @@ export default function Account() {
         </div>
       </div>
 
+      {/* BECOME A CLEANER — single toggle. Requires a phone first (customers
+          must be able to reach the cleaner). */}
+      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }}
+        onClick={() => {
+          if (agentActivated) { setShowOff(true); return; }
+          if (!userPhone.trim()) { setEditProfile(true); return; }
+          setShowActivate(true);
+        }}>
+        <b style={{ fontSize: 14 }}>Become a cleaner</b>
+        <div className={"switch" + (agentActivated ? " on" : "")}><div className="switch__dot" /></div>
+      </div>
+
       {editProfile && (
         <DetailsModal
           email={userEmail} phone={userPhone}
@@ -881,18 +893,6 @@ export default function Account() {
       {role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
 
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
-
-      {/* BECOME A CLEANER — single toggle. Requires a phone first (customers
-          must be able to reach the cleaner). */}
-      <div className="card row between" style={{ marginTop: 18, cursor: "pointer" }}
-        onClick={() => {
-          if (agentActivated) { setShowOff(true); return; }
-          if (!userPhone.trim()) { setEditProfile(true); return; }
-          setShowActivate(true);
-        }}>
-        <b style={{ fontSize: 14 }}>Become a cleaner</b>
-        <div className={"switch" + (agentActivated ? " on" : "")}><div className="switch__dot" /></div>
-      </div>
 
       {/* ===================== SETTINGS (shared) ===================== */}
       <div className="acct-sec">Settings</div>
