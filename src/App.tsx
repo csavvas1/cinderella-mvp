@@ -8,7 +8,6 @@ import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
-import { prefetchBiometricOptions } from "./lib/webauthn";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -374,44 +373,41 @@ function Shell() {
   );
 }
 
-function LockScreen({ onUnlock }: { onUnlock: () => void }) {
-  const { loginWithBiometric, biometricEmail } = useStore();
+// One-time offer right after sign-up: register this device for Face ID so the
+// next sign-in (after signing out) is a single tap instead of a password.
+function BiometricOffer() {
+  const { offerBiometric, dismissBiometricOffer, enableBiometric, lastAccount } = useStore();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  // Guard so the Face ID prompt fires AT MOST once — StrictMode double-effects or
-  // a re-mount during auth hydration were triggering it twice in a row.
-  const scanned = useRef(false);
-
-  async function scan() {
-    if (scanned.current) return;
-    scanned.current = true;
+  if (!offerBiometric || !lastAccount) return null;
+  const email = lastAccount.email;
+  const label = /Android/i.test(navigator.userAgent || "") ? "biometric sign-in" : "Face ID";
+  async function turnOn() {
     setErr(""); setBusy(true);
-    // Demo account has no real credential — resolve instantly like before.
-    if (biometricEmail === "savvas@cinderella.cy") { onUnlock(); return; }
-    const res = await loginWithBiometric(); // real Face ID / Touch ID prompt
+    const res = await enableBiometric(email);
     setBusy(false);
-    if (res.error) { setErr(res.error); scanned.current = false; } // allow retry
-    else onUnlock();
+    if (res.error) { setErr(res.error); return; }
+    dismissBiometricOffer();
   }
-  // iOS shows an extra passkey dialog when the prompt fires without a tap, so the
-  // real account waits for one tap (challenge prefetched); the demo unlocks itself.
-  const demo = biometricEmail === "savvas@cinderella.cy";
-  useEffect(() => {
-    if (demo) scan();
-    else if (biometricEmail) prefetchBiometricOptions(biometricEmail);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
-    <div className="lockscreen" onClick={() => { if (!busy) scan(); }} role="button" aria-label="Unlock with Face ID">
-      <div className="bioscan">
-        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8" /><path d="M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8" />
-          <path d="M20 16v1.5a2.5 2.5 0 0 1-2.5 2.5H16" /><path d="M8 20H6.5A2.5 2.5 0 0 1 4 17.5V16" />
-          <path d="M9 9.5v1" /><path d="M15 9.5v1" /><path d="M9.3 15.2a4 4 0 0 0 5.4 0" />
-        </svg>
+    <div className="modal__backdrop" onClick={() => { if (!busy) dismissBiometricOffer(); }}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} aria-labelledby="bio-offer-title" style={{ textAlign: "center" }}>
+        <div className="bioscan" style={{ margin: "6px auto 12px", animation: "none" }}>
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8" /><path d="M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8" />
+            <path d="M20 16v1.5a2.5 2.5 0 0 1-2.5 2.5H16" /><path d="M8 20H6.5A2.5 2.5 0 0 1 4 17.5V16" />
+            <path d="M9 9.5v1" /><path d="M15 9.5v1" /><path d="M9.3 15.2a4 4 0 0 0 5.4 0" />
+          </svg>
+        </div>
+        <h2 id="bio-offer-title" style={{ fontSize: 19, fontWeight: 900, margin: "0 0 6px" }}>Sign in faster next time?</h2>
+        <p className="sub" style={{ margin: "0 0 16px" }}>
+          Turn on {label} to sign back in with one tap after you sign out. You stay signed in when you close the app. You can change this any time in Account.
+        </p>
+        {err && <div className="loginerr" style={{ marginBottom: 12 }}>{err}</div>}
+        <button className="btn" onClick={turnOn} disabled={busy}>{busy ? "Setting up…" : `Turn on ${label}`}</button>
+        <div style={{ height: 8 }} />
+        <button className="btn secondary" onClick={dismissBiometricOffer} disabled={busy}>Not now</button>
       </div>
-      <b style={{ fontSize: 16 }}>{busy ? "Unlocking…" : "Locked"}</b>
-      <p className="sub" style={{ marginTop: 4 }}>{err || (busy ? "Verifying it's you" : "Tap to unlock with Face ID")}</p>
     </div>
   );
 }
@@ -527,10 +523,8 @@ function useModalBehaviour() {
 }
 
 export default function App() {
-  const { loggedIn, recovering, biometricEnabled, needsCustomerConsent, splashUp, dark } = useStore();
-  // App was closed while signed in + biometric on -> require an auto unlock on reopen.
-  const [locked, setLocked] = useState(() => loggedIn && biometricEnabled);
-  const branded = (splashUp || !loggedIn) && !recovering && !(loggedIn && locked);
+  const { loggedIn, recovering, needsCustomerConsent, splashUp, dark } = useStore();
+  const branded = (splashUp || !loggedIn) && !recovering;
   useEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute("data-splash", branded);
@@ -540,7 +534,6 @@ export default function App() {
   useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.
   if (recovering) return <PhoneFrame><RecoveryScreen /></PhoneFrame>;
-  if (loggedIn && locked) return <PhoneFrame><LockScreen onUnlock={() => setLocked(false)} /></PhoneFrame>;
 
   // The real content tree is ALWAYS mounted; the branded curtain sits on top and
   // slides down to reveal it once the app is ready (splashUp false). Keeping the
@@ -550,7 +543,7 @@ export default function App() {
     ? <Login />
     : needsCustomerConsent
       ? <ConsentScreen />
-      : <Shell />;
+      : <><Shell /><BiometricOffer /></>;
   return (
     <PhoneFrame>
       {content}

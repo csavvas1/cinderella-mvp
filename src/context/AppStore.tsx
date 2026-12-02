@@ -11,7 +11,7 @@ import { makeReferralCode } from "../data/referral";
 import { priceJob } from "../data/platform";
 import { supabase } from "../lib/supabase";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
-import { registerBiometric, verifyBiometric } from "../lib/webauthn";
+import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 
@@ -429,6 +429,8 @@ interface AppState {
   enableBiometric: (email: string) => Promise<{ error?: string }>;   // registers this device (real prompt)
   disableBiometric: () => void;
   loginWithBiometric: () => Promise<{ error?: string }>; // unlock with the real Face ID prompt
+  offerBiometric: boolean;           // just signed up on a device that supports Face ID
+  dismissBiometricOffer: () => void;
   refresh: () => Promise<void>;
   errorToast: string | null;
   dismissErrorToast: () => void;      // pull-to-refresh: re-fetch the signed-in account's data
@@ -607,6 +609,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [biometricEnabled, setBiometricEnabled] = useState<boolean>(init.current.biometricEnabled);
   const [biometricEmail, setBiometricEmail] = useState<string | null>(init.current.biometricEmail);
   const [lastAccount, setLastAccount] = useState<{ email: string; name: string } | null>(init.current.lastAccount);
+  const [offerBiometric, setOfferBiometric] = useState(false);
   const [verification, setVerification] = useState<IdentityVerification | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(
@@ -1169,8 +1172,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setAccounts((p) => ({ ...p, [uid]: emptyAccount(name || "New user", code, false, phone?.trim() || "") }));
     setCurrentKey(uid);
     setCurrentEmail(data.user.email ?? email.trim());
+    setLastAccount({ email: data.user.email ?? email.trim(), name });
     setRole("customer");
     setLoggedIn(true);
+    if (data.session) void isBiometricAvailable().then((ok) => { if (ok) setOfferBiometric(true); });
     // new account starts unverified — show the banner + send the welcome/verify email
     setEmailVerified(false);
     // write-through phone + referral + name to the (trigger-created) users row
@@ -2721,6 +2726,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return { error: (err as Error).message };
       }
     },
+    offerBiometric,
+    dismissBiometricOffer: () => setOfferBiometric(false),
     myUid: currentKey,
     // live counterparty-name resolver for the chat UI (re-resolves at render once
     // jobs/cleaners are loaded, so a name isn't frozen blank from fetch-time).

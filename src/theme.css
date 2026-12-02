@@ -2383,12 +2383,6 @@ input[type="range"]::-webkit-slider-thumb {
 @media (hover: hover) { .biotap:hover { border-color: rgba(14,124,123,.35); box-shadow: 0 12px 30px rgba(14,124,123,.2); } }
 .biotap__lbl { margin-top: 16px; font-size: 14px; font-weight: 800; color: var(--text); }
 
-/* full-screen auto-unlock on reopen */
-.lockscreen {
-  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 24px;
-  background: radial-gradient(700px 400px at 50% 0%, rgba(14,124,123,0.18), transparent 60%), var(--bg);
-}
 .bioscan {
   width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 999px;
   display: grid; place-items: center; color: var(--indigo-ink);
