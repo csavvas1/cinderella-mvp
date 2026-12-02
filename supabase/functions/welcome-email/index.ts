@@ -10,7 +10,7 @@
 // POST { name?: string }   // optional display name for the greeting
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, overLimit, preflight } from "../_shared/http.ts";
+import { json, overLimit, preflight, serve } from "../_shared/http.ts";
 import { sendEmail, BRAND } from "../_shared/email.ts";
 
 const admin = createClient(
@@ -29,7 +29,7 @@ function makeToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-Deno.serve(async (req) => {
+serve("welcome-email", async (req) => {
   const pf = preflight(req);
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);

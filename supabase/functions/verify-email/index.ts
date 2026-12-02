@@ -11,6 +11,7 @@
 // the URL is the credential):  supabase functions deploy verify-email --no-verify-jwt
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -26,7 +27,7 @@ function redirect(ok: boolean): Response {
   return new Response(null, { status: 302, headers: { Location: `${SITE_URL}/?verified=${ok ? 1 : 0}` } });
 }
 
-Deno.serve(async (req) => {
+serve("verify-email", async (req) => {
   const url = new URL(req.url);
   const token = url.searchParams.get("token") ?? "";
   if (!token || token.length < 16) return redirect(false);

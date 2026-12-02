@@ -10,7 +10,7 @@
 // legacy { subject, body } still works.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, overLimit, preflight } from "../_shared/http.ts";
+import { json, overLimit, preflight, serve } from "../_shared/http.ts";
 import { sendEmail, emailAllowed, type EmailPayload } from "../_shared/email.ts";
 
 const admin = createClient(
@@ -19,7 +19,7 @@ const admin = createClient(
   { auth: { persistSession: false } },
 );
 
-Deno.serve(async (req) => {
+serve("send-email", async (req) => {
   const pf = preflight(req);
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);

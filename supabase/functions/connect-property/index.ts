@@ -16,7 +16,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Beds24 } from "../_beds24/client.ts";
-import { json, preflight, requireUser } from "../_shared/http.ts";
+import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { bumpPropertyQty } from "../_stripe/stripe.ts";
 
 const admin = createClient(
@@ -25,7 +25,7 @@ const admin = createClient(
   { auth: { persistSession: false } },
 );
 
-Deno.serve(async (req) => {
+serve("connect-property", async (req) => {
   const pf = preflight(req);
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);

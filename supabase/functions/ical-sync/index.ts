@@ -9,6 +9,7 @@
 // like "Reserved" / "CLOSED - Not available"). No address, no guest identity —
 // those aren't in the feed. We surface the SUMMARY as the "guest" label.
 // ============================================================================
+import { serve } from "../_shared/http.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -116,7 +117,7 @@ async function fetchFeed(start: string): Promise<{ text?: string; error?: string
   return { error: "too many redirects", status: 502 };
 }
 
-Deno.serve(async (req) => {
+serve("ical-sync", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 

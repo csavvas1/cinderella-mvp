@@ -10,7 +10,7 @@
 // the flat Pro item.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, preflight, requireUser } from "../_shared/http.ts";
+import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { ensureCustomer, stripe, stripeEnabled } from "../_stripe/stripe.ts";
 
 const admin = createClient(
@@ -22,7 +22,7 @@ const admin = createClient(
 const PRICE_PRO = Deno.env.get("STRIPE_PRICE_PRO") ?? "";
 const PRICE_PROPERTY = Deno.env.get("STRIPE_PRICE_PROPERTY") ?? "";
 
-Deno.serve(async (req) => {
+serve("stripe-checkout", async (req) => {
   const pf = preflight(req);
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);

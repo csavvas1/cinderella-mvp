@@ -12,7 +12,7 @@
 //   -> { label, locality }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { overLimit } from "../_shared/http.ts";
+import { overLimit, serve } from "../_shared/http.ts";
 
 const KEY = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
 const admin = createClient(
@@ -38,7 +38,7 @@ function locality(components: Component[] = []): string {
 }
 const stripCountry = (s: string) => s.replace(/,\s*Cyprus$/i, "").trim();
 
-Deno.serve(async (req) => {
+serve("places", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (!KEY) return json({ disabled: true });

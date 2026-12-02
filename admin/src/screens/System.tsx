@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Row, useApi } from "../api";
+import { Card, Loading, UserLink, fmtTime } from "../ui";
+
+const ACTION_LABEL: Record<string, string> = {
+  view_user: "Viewed user",
+  view_booking: "Viewed booking",
+  view_report: "Viewed report",
+  search: "Searched",
+  save_settings: "Changed commission settings",
+  resolve_report: "Resolved report",
+};
+
+export default function System() {
+  const [tab, setTab] = useState<"errors" | "log">("errors");
+  return (
+    <>
+      <h1>System</h1>
+      <Card>
+        <div className="tabs">
+          <button className={tab === "errors" ? "on" : ""} onClick={() => setTab("errors")}>Function errors</button>
+          <button className={tab === "log" ? "on" : ""} onClick={() => setTab("log")}>Admin log</button>
+        </div>
+        {tab === "errors" ? <Errors /> : <AdminLog />}
+      </Card>
+    </>
+  );
+}
+
+function Errors() {
+  const [fn, setFn] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+  const { data, error, loading } = useApi<Row>("errors", { fn: fn || undefined }, 60_000);
+  const summary: Row[] = data?.summary ?? [];
+  const rows: Row[] = data?.rows ?? [];
+  return (
+    <>
+      <Loading error={error} loading={loading && !data} />
+      {data && (
+        <>
+          <div className="section-title">Last 7 days by function</div>
+          <div className="tablewrap mb">
+            <table>
+              <thead><tr><th>Function</th><th className="num">24h</th><th className="num">7d</th><th>Last error</th></tr></thead>
+              <tbody>
+                {summary.map((s) => (
+                  <tr key={s.fn} className="click" style={fn === s.fn ? { fontWeight: 700 } : undefined} onClick={() => setFn(fn === s.fn ? "" : s.fn)}>
+                    <td className="mono">{s.fn}</td>
+                    <td className="num">{s.day ? <span className="pill red">{s.day}</span> : 0}</td>
+                    <td className="num">{s.week}</td>
+                    <td className="nowrap muted small">{fmtTime(s.last)}</td>
+                  </tr>
+                ))}
+                {!summary.length && <tr><td colSpan={4} className="muted">No errors in the last 7 days.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="section-title">
+            Recent errors{fn ? <> in <span className="mono">{fn}</span> <a href="#" onClick={(e) => { e.preventDefault(); setFn(""); }}>show all</a></> : null}
+          </div>
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>When</th><th>Function</th><th className="num">Status</th><th>Request</th><th>Message</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="click" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <td className="nowrap muted small">{fmtTime(r.at)}</td>
+                    <td className="mono">{r.fn}</td>
+                    <td className="num">{r.status}</td>
+                    <td className="nowrap small mono">{r.method} {r.path}</td>
+                    <td className="small mono" style={{ maxWidth: 520, whiteSpace: open === r.id ? "pre-wrap" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.message}</td>
+                  </tr>
+                ))}
+                {!rows.length && <tr><td colSpan={5} className="muted">No errors.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function detailText(r: Row): string {
+  const d = r.detail;
+  if (!d) return "";
+  if (r.action === "search") return `"${d.q}" (${d.hits} hits)`;
+  if (r.action === "resolve_report") return `${d.status}${d.note ? ` · ${d.note}` : ""}`;
+  if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
+  return JSON.stringify(d);
+}
+
+function AdminLog() {
+  const { data, error, loading } = useApi<Row>("adminLog", {}, 60_000);
+  const rows: Row[] = data?.rows ?? [];
+  return (
+    <>
+      <Loading error={error} loading={loading && !data} />
+      {data && (
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="nowrap muted small">{fmtTime(r.at)}</td>
+                  <td><UserLink u={r.admin} id={r.admin_uid} /></td>
+                  <td className="nowrap">{ACTION_LABEL[r.action] ?? r.action}</td>
+                  <td>
+                    {r.target_type === "user" ? <UserLink u={r.target} id={r.target_id} />
+                      : r.target_type === "booking" ? <Link to={`/bookings/${r.target_id}`} className="mono">#{String(r.target_id).slice(0, 8)}</Link>
+                      : r.target_type === "report" ? <Link to={`/reports?id=${r.target_id}`} className="mono">#{String(r.target_id).slice(0, 8)}</Link>
+                      : <span className="muted">{r.target_type ?? "—"}</span>}
+                  </td>
+                  <td className="small" style={{ maxWidth: 420 }}>{detailText(r)}</td>
+                </tr>
+              ))}
+              {!rows.length && <tr><td colSpan={5} className="muted">No admin actions yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

@@ -14,7 +14,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Beds24 } from "../_beds24/client.ts";
-import { json } from "../_shared/http.ts";
+import { json, serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -26,7 +26,7 @@ const WINDOW_DAYS = 14; // look ahead this many days for checkouts
 
 function iso(d: Date) { return d.toISOString().slice(0, 10); }
 
-Deno.serve(async (_req) => {
+serve("beds24-poll", async (_req) => {
   // all listings we're actively channel-managing
   const { data: listings, error } = await admin
     .from("connected_listings")

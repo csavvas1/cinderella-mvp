@@ -24,6 +24,7 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from "npm:@simplewebauthn/server@11";
+import { serve } from "../_shared/http.ts";
 
 const RP_ID = Deno.env.get("WEBAUTHN_RP_ID") ?? "localhost";
 const ORIGIN = Deno.env.get("WEBAUTHN_ORIGIN") ?? "http://localhost:5173";
@@ -80,7 +81,7 @@ async function takeChallenge(key: string, kind: string): Promise<string | null> 
   return row.challenge as string;
 }
 
-Deno.serve(async (req) => {
+serve("webauthn", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 

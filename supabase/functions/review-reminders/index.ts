@@ -13,7 +13,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { json } from "../_shared/http.ts";
+import { json, serve } from "../_shared/http.ts";
 import { sendEmail, emailAllowed } from "../_shared/email.ts";
 import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
@@ -68,7 +68,7 @@ async function pushToUser(userId: string, title: string, body: string, url = "/"
   if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
 }
 
-Deno.serve(async (_req) => {
+serve("review-reminders", async (_req) => {
   const now = Date.now();
   // Look back 30 days — long enough to cover both stages, bounded so the scan
   // stays cheap. Only completed + unrated bookings are candidates.

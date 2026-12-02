@@ -13,6 +13,7 @@
 // per-property export_token is the only guard. Reads via the service role.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -37,7 +38,7 @@ function stamp(): string {
   return new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 }
 
-Deno.serve(async (req) => {
+serve("ical-export", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
   const u = new URL(req.url);

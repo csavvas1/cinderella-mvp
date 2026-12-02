@@ -13,6 +13,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { stripe, stripeEnabled } from "../_stripe/stripe.ts";
+import { serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -48,7 +49,7 @@ async function syncSubscription(sub: {
   }
 }
 
-Deno.serve(async (req) => {
+serve("stripe-webhook", async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
   if (!stripeEnabled) return new Response("stripe not configured", { status: 501 });
 

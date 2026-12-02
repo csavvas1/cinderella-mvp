@@ -7,7 +7,7 @@
 // it lives on the linked job (jobs.cleaner_uid) via bookings.job_id.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { json } from "../_shared/http.ts";
+import { json, serve } from "../_shared/http.ts";
 import { sendEmail, emailAllowed } from "../_shared/email.ts";
 import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
@@ -38,7 +38,7 @@ async function pushIfAllowed(userId: string, title: string, body: string, url: s
   if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
 }
 
-Deno.serve(async (_req) => {
+serve("booking-reminders", async (_req) => {
   const now = Date.now();
   const today = new Date(now).toISOString().slice(0, 10);
   const tomorrow = new Date(now + 864e5).toISOString().slice(0, 10);

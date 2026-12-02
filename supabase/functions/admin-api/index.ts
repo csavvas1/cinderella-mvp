@@ -2,12 +2,13 @@
 // admin-api Edge Function — backend for the admin dashboard (admin/). Read-only
 // except commission settings and resolving chat reports.
 // Caller must be signed in AND listed in public.admins (service-role-only table).
+// Mutations and PII views are recorded in public.admin_actions (supabase/monitoring.sql).
 //
 // POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings" | "saveSettings"
-//        | "reports" | "report" | "resolveReport", ...params }
+//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, preflight, requireUser } from "../_shared/http.ts";
+import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -72,13 +73,15 @@ const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.r
 async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01";
-  const [users, bookings, jobs, subs, openReports] = await Promise.all([
+  const since24h = new Date(Date.now() - 86400e3).toISOString();
+  const [users, bookings, jobs, subs, openReports, fnErrors] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
-  ]) as [Row[], Row[], Row[], Row[], Row[]];
+    q(admin.from("function_errors").select("fn").gte("at", since24h).limit(5000)),
+  ]) as [Row[], Row[], Row[], Row[], Row[], Row[]];
 
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const completed = bookings.filter((b) => b.status === "completed");
@@ -144,6 +147,12 @@ async function overview() {
   }
   for (const r of openReports) {
     issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
+  }
+  if (fnErrors.length) {
+    const byFn: Record<string, number> = {};
+    for (const e of fnErrors) byFn[e.fn] = (byFn[e.fn] ?? 0) + 1;
+    const top = Object.entries(byFn).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f, n]) => `${f} (${n})`).join(", ");
+    issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} in the last 24h`, detail: top, userId: null, who: null, link: "/system" });
   }
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -521,7 +530,59 @@ async function resolveReport(p: Row, uid: string) {
 }
 
 // ---------------------------------------------------------------------------
-Deno.serve(async (req) => {
+// Monitoring: edge function errors (30-day retention) and the admin action log.
+async function errorsList(p: Row) {
+  await admin.from("function_errors").delete().lt("at", new Date(Date.now() - 30 * 86400e3).toISOString());
+  const fn = typeof p.fn === "string" && /^[a-z0-9-]{1,40}$/.test(p.fn) ? p.fn : null;
+  let query = admin.from("function_errors").select("*").order("at", { ascending: false }).limit(300);
+  if (fn) query = query.eq("fn", fn);
+  const [rows, week] = await Promise.all([
+    q(query),
+    q(admin.from("function_errors").select("fn, at").gte("at", new Date(Date.now() - 7 * 86400e3).toISOString()).limit(10000)),
+  ]) as Row[][];
+  const dayAgo = Date.now() - 86400e3;
+  const agg: Record<string, Row> = {};
+  for (const e of week) {
+    const a = agg[e.fn] ??= { fn: e.fn, day: 0, week: 0, last: e.at };
+    a.week++;
+    if (Date.parse(e.at) >= dayAgo) a.day++;
+    if (e.at > a.last) a.last = e.at;
+  }
+  const summary = Object.values(agg).sort((a, b) => b.day - a.day || b.week - a.week);
+  return { rows, summary };
+}
+
+async function adminLog(p: Row) {
+  let query = admin.from("admin_actions").select("*").order("at", { ascending: false }).limit(300);
+  if (isUuid(p.adminUid)) query = query.eq("admin_uid", p.adminUid);
+  const rows: Row[] = await q(query);
+  const users = await userMap([...rows.map((r) => r.admin_uid), ...rows.filter((r) => r.target_type === "user").map((r) => r.target_id)]);
+  return {
+    rows: rows.map((r) => ({
+      ...r,
+      admin: users[r.admin_uid] ?? null,
+      target: r.target_type === "user" ? users[r.target_id] ?? null : null,
+    })),
+  };
+}
+
+const VIEW_ACTIONS = new Set(["view_user", "view_booking", "view_report"]);
+
+// Best-effort; views are deduped to one row per admin + target per 10 minutes.
+async function logAction(uid: string, action: string, targetType: string | null, targetId: string | null, detail: Row | null = null) {
+  try {
+    if (VIEW_ACTIONS.has(action) && targetId) {
+      const { count } = await admin.from("admin_actions").select("id", { count: "exact", head: true })
+        .eq("admin_uid", uid).eq("action", action).eq("target_id", targetId)
+        .gte("at", new Date(Date.now() - 10 * 60e3).toISOString());
+      if (count) return;
+    }
+    await admin.from("admin_actions").insert({ admin_uid: uid, action, target_type: targetType, target_id: targetId, detail });
+  } catch { /* the log must never block the admin */ }
+}
+
+// ---------------------------------------------------------------------------
+serve("admin-api", async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -538,16 +599,46 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "overview": return json(await overview());
       case "bookings": return json(await bookingsList(body));
-      case "booking": return json(await bookingDetail(body));
+      case "booking": {
+        const r = await bookingDetail(body);
+        if (r.booking) await logAction(uid, "view_booking", "booking", body.id);
+        return json(r);
+      }
       case "users": return json(await usersList());
-      case "user": return json(await userDetail(body));
+      case "user": {
+        const r = await userDetail(body);
+        if (r.profile) await logAction(uid, "view_user", "user", body.id);
+        return json(r);
+      }
       case "audit": return json(await auditFeed(body));
-      case "search": return json(await search(body));
+      case "search": {
+        const r = await search(body);
+        await logAction(uid, "search", null, null, { q: String(body.q ?? "").slice(0, 80), hits: r.hits.length });
+        return json(r);
+      }
       case "settings": return json(await getSettings());
-      case "saveSettings": return json(await saveSettings(body, uid));
+      case "saveSettings": {
+        const before = await getSettings();
+        const after = await saveSettings(body, uid);
+        await logAction(uid, "save_settings", "platform_settings", "1", {
+          before: { commission_tiers: before.commission_tiers, monetisation_enabled: before.monetisation_enabled },
+          after: { commission_tiers: after.commission_tiers, monetisation_enabled: after.monetisation_enabled },
+        });
+        return json(after);
+      }
       case "reports": return json(await reportsList(body));
-      case "report": return json(await reportDetail(body));
-      case "resolveReport": return json(await resolveReport(body, uid));
+      case "report": {
+        const r = await reportDetail(body);
+        if (r.report) await logAction(uid, "view_report", "report", body.id);
+        return json(r);
+      }
+      case "resolveReport": {
+        const r = await resolveReport(body, uid);
+        await logAction(uid, "resolve_report", "report", body.id, { status: r.status, note: r.admin_note, reported_id: r.reported_id });
+        return json(r);
+      }
+      case "errors": return json(await errorsList(body));
+      case "adminLog": return json(await adminLog(body));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {

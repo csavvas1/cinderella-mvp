@@ -7,6 +7,7 @@
 // POST { address_id: string, member_uid: string }  ->  { ok: true } | { error }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { serve } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -23,7 +24,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve("revoke-property-member", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
