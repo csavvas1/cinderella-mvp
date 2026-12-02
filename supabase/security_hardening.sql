@@ -151,3 +151,56 @@ create policy "evidence owner delete" on storage.objects
 -- 8. Late-checkout flag on guest stays (was client-only, lost on reload) -----
 alter table external_bookings add column if not exists late_checkout boolean;
 alter table external_bookings add column if not exists late_hours numeric;
+
+-- 9. Server-side pricing ----------------------------------------------------
+-- Price fields were trusted from the client. Recompute them from the agent's
+-- own rates on insert, or when a pricing input changes (status-only updates
+-- keep the price). Commission is 0 while monetisation is off; change it here
+-- when monetisation is enabled.
+create or replace function public.agent_rate_for(p_agent uuid, p_date date)
+returns numeric language sql stable security definer set search_path = public as $$
+  select case when extract(dow from p_date) in (0, 6)
+    then coalesce(nullif((agent_profile->>'rateWeekend')::numeric, 0), nullif((agent_profile->>'rateWeekday')::numeric, 0))
+    else nullif((agent_profile->>'rateWeekday')::numeric, 0) end
+  from users where id = p_agent;
+$$;
+
+create or replace function public.enforce_job_price() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r numeric;
+begin
+  if new.cleaner_uid is null or new.date is null then return new; end if;
+  r := agent_rate_for(new.cleaner_uid, new.date);
+  if r is null then return new; end if;
+  new.rate_per_hour := r;
+  new.cleaner_pay := round(r * coalesce(new.duration_hours, 0), 2);
+  return new;
+end $$;
+
+create or replace function public.enforce_booking_price() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r numeric;
+begin
+  if new.cleaner_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or new.date is null then
+    return new;
+  end if;
+  r := agent_rate_for(new.cleaner_id::uuid, new.date);
+  if r is null then return new; end if;
+  new.rate_per_hour := r;
+  new.cleaner_pay := round(r * coalesce(new.duration_hours, 0), 2);
+  new.commission := 0;
+  new.total := new.cleaner_pay + new.commission;
+  return new;
+end $$;
+
+drop trigger if exists jobs_enforce_price on jobs;
+create trigger jobs_enforce_price
+  before insert or update of rate_per_hour, cleaner_pay, duration_hours, date, cleaner_uid on jobs
+  for each row execute function public.enforce_job_price();
+
+drop trigger if exists bookings_enforce_price on bookings;
+create trigger bookings_enforce_price
+  before insert or update of rate_per_hour, cleaner_pay, commission, total, duration_hours, date, cleaner_id on bookings
+  for each row execute function public.enforce_booking_price();
+
+revoke execute on function public.agent_rate_for(uuid, date) from anon;
