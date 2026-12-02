@@ -18,7 +18,7 @@ import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { uploadUserFile } from "../../lib/supabase";
 import MapPicker from "../../components/MapPicker";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
-import { cityCoords, nearestCity, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
+import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
 import ConsentGate from "../../components/ConsentGate";
 import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
@@ -1470,6 +1470,8 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
   const [acEmpty, setAcEmpty] = useState(false);
   const acSeq = useRef(0);
   const picked = useRef<string | null>(editing?.address ?? null);
+  // one Google billing session per typing-then-pick sequence
+  const session = useRef(newPlacesSession());
   useEffect(() => {
     const q = form.address.trim();
     setAcEmpty(false);
@@ -1478,7 +1480,7 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
     setAcLoading(true);
     const t = setTimeout(async () => {
       try {
-        const hits = await searchAddresses(q);
+        const hits = await searchAddresses(q, session.current, pin ?? cityCoords(q));
         if (seq !== acSeq.current) return;
         setSuggestions(hits);
         setAcEmpty(hits.length === 0);
@@ -1490,6 +1492,27 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
     }, 350);
     return () => clearTimeout(t);
   }, [form.address]);
+
+  async function pickSuggestion(s: GeoHit) {
+    const draft = s.sub ? `${s.label}, ${s.sub}` : s.label;
+    const apply = (label: string, p: { lat: number; lng: number }) => {
+      picked.current = label;
+      setForm((f) => ({ ...f, address: label }));
+      setPin(p); setMapCenter(p);
+    };
+    picked.current = draft;
+    setForm((f) => ({ ...f, address: draft }));
+    setSuggestions([]); setAddrFocus(false);
+    if (s.placeId) {
+      setPinLoading(true);
+      const d = await placeDetails(s.placeId, session.current);
+      session.current = newPlacesSession();
+      if (d) apply(d.label || draft, { lat: d.lat, lng: d.lng });
+      else setPinLoading(false);
+    } else if (s.lat != null && s.lng != null) {
+      apply(draft, { lat: s.lat, lng: s.lng });
+    }
+  }
 
   // no pin yet: pan to a city as soon as one is typed, so tapping the right spot is easy
   const typedCity = pin ? undefined : cityCoords(form.address);
@@ -1578,14 +1601,11 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
                 <div className="ac__item" style={{ color: "var(--muted)" }}><span className="ac__addr">Searching…</span></div>
               )}
               {suggestions.map((s) => (
-                <button key={s.label} className="ac__item" onMouseDown={() => {
-                  picked.current = s.label;
-                  setForm({ ...form, address: s.label });
-                  setSuggestions([]); setAddrFocus(false);
-                  setPin({ lat: s.lat, lng: s.lng });
-                  setMapCenter({ lat: s.lat, lng: s.lng });
-                }}>
-                  <span className="ac__addr">{s.label}</span>
+                <button key={s.placeId ?? s.label + s.sub} className="ac__item" onMouseDown={() => pickSuggestion(s)}>
+                  <span className="ac__addr">
+                    {s.label}
+                    {s.sub && <span className="ac__sub">{s.sub}</span>}
+                  </span>
                 </button>
               ))}
               {!acLoading && (

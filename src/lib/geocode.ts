@@ -1,6 +1,8 @@
 import { CY_CITIES } from "../data/addressPresets";
+import { supabase } from "./supabase";
 
-export type GeoHit = { label: string; lat: number; lng: number };
+// Google hits carry a placeId and get coordinates on pick; OSM hits carry lat/lng directly.
+export type GeoHit = { label: string; sub?: string; lat?: number; lng?: number; placeId?: string };
 export type LatLng = { lat: number; lng: number };
 
 const CITY_COORDS: Record<(typeof CY_CITIES)[number], LatLng> = {
@@ -76,7 +78,36 @@ async function photon(q: string): Promise<GeoHit[]> {
     .filter((h) => h.label);
 }
 
-export async function searchAddresses(q: string): Promise<GeoHit[]> {
+// null = Google unavailable (no key / not signed in / error): use the OSM path
+async function places<T>(body: Record<string, unknown>): Promise<T | null> {
+  if (googleOff) return null;
+  try {
+    const { data, error } = await supabase.functions.invoke("places", { body });
+    if (error || !data || data.error) return null;
+    if (data.disabled) { googleOff = true; return null; }
+    return data as T;
+  } catch { return null; }
+}
+let googleOff = false;
+
+export function newPlacesSession() {
+  return crypto.randomUUID();
+}
+
+export async function searchAddresses(q: string, session: string, bias?: LatLng): Promise<GeoHit[]> {
+  const g = await places<{ results: { placeId: string; main: string; secondary: string }[] }>(
+    { action: "autocomplete", input: q, session, bias },
+  );
+  if (g && g.results.length) return g.results.map((r) => ({ label: r.main, sub: r.secondary, placeId: r.placeId }));
+  return searchOsm(q);
+}
+
+export async function placeDetails(placeId: string, session: string): Promise<{ label: string; lat: number; lng: number } | null> {
+  const d = await places<{ label: string; lat: number; lng: number }>({ action: "details", placeId, session });
+  return d && Number.isFinite(d.lat) ? d : null;
+}
+
+async function searchOsm(q: string): Promise<GeoHit[]> {
   const run = async (query: string) => {
     const [a, b] = await Promise.allSettled([photon(query), nominatim(query)]);
     const all = [...(a.status === "fulfilled" ? a.value : []), ...(b.status === "fulfilled" ? b.value : [])];
@@ -95,7 +126,11 @@ export async function searchAddresses(q: string): Promise<GeoHit[]> {
   return hits;
 }
 
+const serviceCity = (s: string) => CY_CITIES.find((c) => s.toLowerCase().includes(c.toLowerCase()));
+
 export async function reverseGeocode(p: LatLng): Promise<{ label: string; city: string }> {
+  const g = await places<{ label: string; locality: string }>({ action: "reverse", lat: p.lat, lng: p.lng });
+  if (g && g.label) return { label: g.label, city: serviceCity(g.locality) ?? nearestCity(p) };
   const r = await fetch(
     `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${p.lat}&lon=${p.lng}`,
     { headers: { "Accept-Language": "en" } },
