@@ -21,6 +21,8 @@ const PLATFORMS: { v: ListingPlatform; t: string }[] = [
   { v: "booking", t: "Booking.com" },
 ];
 
+const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 const platformLabel = (p: ListingPlatform) => PLATFORMS.find((x) => x.v === p)?.t ?? "Listing";
 
 // "2026-07-11" -> "Fri 11"
@@ -127,7 +129,7 @@ export default function Bookings() {
   // Per-property summary for the default (no day selected) panel: next checkout,
   // next check-in, and whether a cleaning already covers that checkout.
   const propertySummaries = useMemo(() => {
-    const todayISO = new Date().toISOString().slice(0, 10);
+    const todayISO = localISO();
     const validIds = new Set(addresses.map((a) => a.id));
     const byAddr: Record<string, { addrId?: string; color: string; nick: string; platforms: ListingPlatform[] }> = {};
     connectedListings.forEach((l) => {
@@ -352,7 +354,7 @@ export default function Bookings() {
               // UUID or the Postgres insert (id uuid) silently fails and the
               // review never persists for the agent to see.
               id: crypto.randomUUID(), author: (userName || "Customer").trim(), rating, text,
-              date: new Date().toISOString().slice(0, 10),
+              date: localISO(),
             };
             addReview(reviewFor.cleanerId, r);
             updateBooking(reviewFor.id, { rating, reviewText: text });
@@ -415,7 +417,7 @@ export default function Bookings() {
           onClose={() => setRefundFor(null)}
           onSubmit={(reason, note, photos) => {
             updateBooking(refundFor.id, {
-              refund: { status: "pending", reason, note, hasPhoto: photos.length > 0, photos, date: new Date().toISOString().slice(0, 10) },
+              refund: { status: "pending", reason, note, hasPhoto: photos.length > 0, photos, date: localISO() },
             });
             notify({
               audience: "agent", kind: "refund_requested", jobId: refundFor.jobId,

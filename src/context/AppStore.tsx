@@ -4,7 +4,7 @@ import { CUSTOMER_DOC_IDS, CLEANER_DOC_IDS, getLegalDoc, SUPPLY_TERMS_VERSION } 
 import { SEED_ADDRESSES, SEED_BOOKINGS, SEED_CARDS, SEED_JOBS, SEED_LISTINGS, SEED_EXTERNAL_BOOKINGS } from "../data/seed";
 import { CLEANERS, agentRowToCleaner, autoAcceptDecision, type PublicAgentRow } from "../data/cleaners";
 import { dispatchDecision, dispatchTimeFor, DEFAULT_LATE_HOURS } from "../data/dispatch";
-import { notifyUser, sendEmailToSelf, sendWelcomeEmail, type EmailPayload } from "../lib/notify";
+import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type EmailPayload } from "../lib/notify";
 import { SEED_THREADS, SEED_MESSAGES, DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
@@ -562,6 +562,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [accounts, setAccounts] = useState<Record<string, AccountData>>(init.current.accounts);
   // currentKey = localStorage map key (uid for real users, demo email for demo).
   const [currentKey, setCurrentKey] = useState<string | null>(init.current.currentKey);
+  const currentKeyRef = useRef(currentKey);
+  currentKeyRef.current = currentKey;
   // currentEmail = the account's email address (from the Supabase session, or the demo email).
   const [currentEmail, setCurrentEmail] = useState<string | null>(init.current.currentEmail);
   const [loggedIn, setLoggedIn] = useState<boolean>(init.current.loggedIn);
@@ -682,7 +684,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const { data: sess } = await supabase.auth.getSession();
       const token = sess.session?.access_token;
       if (!token) return;
-      await fetch(`${String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "")}/functions/v1/agent-job-update`, {
+      const res = await fetch(`${String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "")}/functions/v1/agent-job-update`, {
         method: "POST",
         headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -691,7 +693,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           notification: notif ? { ...notifToRow(notif) } : undefined,
         }),
       });
-    } catch { /* best-effort */ }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        // eslint-disable-next-line no-console
+        console.error("agent-job-update failed:", res.status, (err as { error?: string }).error ?? "");
+      }
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("agent-job-update unreachable:", (e as Error).message);
+    }
   }
   function dbMarkNotifsRead(audience?: NotifAudience) {
     if (!isRealUser || !currentKey) return;
@@ -724,6 +734,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     });
     firePush(notif);
     dbInsertNotif(notif);
+  }
+
+  // Agent-facing alert raised by the customer: a real assigned agent gets it in
+  // their own row (+ push) via notify-user; demo / self-assigned stays local.
+  function alertAgent(job: Job | undefined, notif: AppNotification) {
+    if (isRealUser && job?.cleanerUid && job.cleanerUid !== currentKey) {
+      void notifyUser(job.cleanerUid, notif);
+      return;
+    }
+    pushNotif(notif);
   }
 
   // When bookings are created, auto-send the user's template into each booking's
@@ -845,16 +865,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // cancel jobs whose stay vanished (booking removed while job still open)
+    // cancel jobs whose stay vanished (booking removed while job still open).
+    // Only jobs this account dispatched: the shared jobs list also holds jobs
+    // where we're the cleaner, whose stays live on someone else's account.
     const liveExtIds = new Set(patchedExt.map((b) => b.id));
+    const ownBookingIds = new Set(acct.bookings.map((b) => b.id));
     const cancelledJobIds: string[] = [];
     jobs.forEach((j) => {
-      if (j.externalBookingId && (j.status === "pending" || j.status === "approved") && !liveExtIds.has(j.externalBookingId)) {
+      const mine = j.customerUid ? j.customerUid === currentKey : !!j.bookingId && ownBookingIds.has(j.bookingId);
+      if (mine && j.externalBookingId && (j.status === "pending" || j.status === "approved") && !liveExtIds.has(j.externalBookingId)) {
         cancelledJobIds.push(j.id);
       }
     });
     if (cancelledJobIds.length) {
       setJobs((p) => p.map((j) => cancelledJobIds.includes(j.id) ? { ...j, status: "cancelled" as const, cancelledAt: Date.now() } : j));
+      dbPatchJobsByIds(cancelledJobIds, { status: "cancelled", cancelled_at: new Date().toISOString() });
       changed = true;
     }
 
@@ -1053,7 +1078,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           bookings: bookings ?? base.bookings,
           notifications: notifs ?? base.notifications,
           connectedListings: listings ?? base.connectedListings,
-          externalBookings: extBookings ?? base.externalBookings,
+          // keep client-only dispatch fields (dispatchedJobId, late flag pre-migration)
+          externalBookings: extBookings
+            ? extBookings.map((e) => {
+                const loc = (base.externalBookings ?? []).find((x) => x.id === e.id);
+                const merged = loc ? { ...loc, ...e, lateCheckout: e.lateCheckout ?? loc.lateCheckout, lateHours: e.lateHours ?? loc.lateHours } : e;
+                if (merged.dispatchedJobId) return merged;
+                // recover the dispatch link from the persisted turnaround booking
+                const linked = (bookings ?? base.bookings).find((b) => b.externalBookingId === e.id && b.jobId);
+                return linked ? { ...merged, dispatchedJobId: linked.jobId } : merged;
+              })
+            : base.externalBookings,
         },
       };
     });
@@ -1118,7 +1153,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
 
   async function doLogout() {
+    const leaving = currentKey;
     await supabase.auth.signOut();
+    // don't leave a real user's addresses/bookings/cards on a shared device;
+    // everything is re-hydrated from Supabase on next sign-in
+    if (leaving && leaving !== DEMO_EMAIL) {
+      setAccounts((p) => {
+        const old = p[leaving];
+        if (!old) return p;
+        return { ...p, [leaving]: { ...emptyAccount(""), emailNotifications: old.emailNotifications, pushNotifications: old.pushNotifications } };
+      });
+      setJobs([]);
+    }
     setLoggedIn(false);
     setCurrentKey(null);
     setCurrentEmail(null);
@@ -1401,10 +1447,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       // session and fires PASSWORD_RECOVERY. Show the set-new-password screen
       // instead of the normal app.
       if (event === "PASSWORD_RECOVERY") { setRecovering(true); setAuthLoading(false); return; }
+      // read through a ref: this listener is registered once, so the closed-over
+      // currentKey would be the mount-time value forever
+      const key = currentKeyRef.current;
       if (session?.user) {
-        // only re-hydrate if this isn't already the active real user
-        if (currentKey !== session.user.id) hydrateProfile(session.user.id, session.user.email ?? "");
-      } else if (currentKey && currentKey !== DEMO_EMAIL) {
+        if (key !== session.user.id) hydrateProfile(session.user.id, session.user.email ?? "");
+      } else if (key && key !== DEMO_EMAIL) {
         // signed out of a real account
         setLoggedIn(false);
         setCurrentKey(null);
@@ -1510,11 +1558,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         b.id === bookingId ? { ...b, lateCheckout: late, lateHours: hours ?? b.lateHours ?? DEFAULT_LATE_HOURS } : b);
       patchAcct({ externalBookings: exts });
       const b = exts.find((x) => x.id === bookingId);
+      if (b && isRealUser) {
+        supabase.from("external_bookings").update({ late_checkout: late, late_hours: b.lateHours ?? null })
+          .eq("id", bookingId).then(logErr("late checkout"));
+      }
       if (b?.dispatchedJobId && b.dispatchedJobId !== "PENDING_OWNER") {
         const prop = acct.addresses.find((a) => a.id === b.addressId);
         if (prop) {
           const newTime = dispatchTimeFor(prop, b);
           setJobs((p) => p.map((j) => j.id === b.dispatchedJobId ? { ...j, time: newTime } : j));
+          dbPatchJob(b.dispatchedJobId, { time: newTime });
           const job = jobs.find((j) => j.id === b.dispatchedJobId);
           if (job?.cleanerUid) void notifyUser(job.cleanerUid, { id: crypto.randomUUID(), audience: "agent", kind: "booking_modified", jobId: job.id, title: "Checkout time changed", body: `${prop.nickname} cleaning now ${newTime}.`, read: false, createdAt: Date.now() });
           else pushNotif({ id: crypto.randomUUID(), audience: "agent", kind: "booking_modified", jobId: b.dispatchedJobId, title: "Checkout time changed", body: `${prop.nickname} cleaning now ${newTime}.`, read: false, createdAt: Date.now() });
@@ -1554,15 +1607,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-      // bookings tied to this property that are about to be cancelled
-      const affected = addr
-        ? acct.bookings.filter((b) => b.addressNickname === addr.nickname && b.status !== "completed" && b.status !== "cancelled")
-        : [];
-      // cancel any non-completed bookings tied to this property so they drop
-      // off the calendar (bookings reference the property by nickname).
+      // bookings carry no address id; match nickname AND street so two
+      // properties sharing a nickname aren't both hit
+      const atAddr = (b: Booking) => !!addr && b.addressNickname === addr.nickname && b.address === addr.address;
+      const affected = acct.bookings.filter((b) => atAddr(b) && b.status !== "completed" && b.status !== "cancelled");
       const bookings = addr
         ? acct.bookings.map((b) =>
-            b.addressNickname === addr.nickname && b.status !== "completed"
+            atAddr(b) && b.status !== "completed"
               ? { ...b, status: "cancelled" as const }
               : b)
         : acct.bookings;
@@ -1579,14 +1630,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       patchAcct({
         addresses: acct.addresses.filter((a) => a.id !== id),
         bookings, connectedListings, externalBookings,
-        ...(notif ? { notifications: [notif, ...(acct.notifications ?? [])] } : {}),
       });
       const jobIds = new Set(affected.map((b) => b.jobId).filter(Boolean));
       const bookingIds = new Set(affected.map((b) => b.id));
       if (jobIds.size || bookingIds.size) setJobs((p) => p.map((j) =>
         (jobIds.has(j.id) || (j.bookingId && bookingIds.has(j.bookingId))) && j.status !== "completed"
           ? { ...j, status: "cancelled", cancelledAt: Date.now() } : j));
-      if (notif) firePush(notif);
+      if (notif) {
+        const hit = jobs.filter((j) => jobIds.has(j.id));
+        const byCleaner = new Map(hit.map((j) => [j.cleanerUid ?? "", j]));
+        if (byCleaner.size) byCleaner.forEach((j) => alertAgent(j, notif));
+        else pushNotif(notif);
+      }
       // write-through: remove the property + cancel its bookings + flip linked jobs
       if (isRealUser && currentKey) {
         const nowIso = new Date().toISOString();
@@ -1606,8 +1661,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
 
     pro: acct.pro ?? false,
-    upgradeToPro: () => { patchAcct({ pro: true }); writeProfile({ pro: true }); },
-    cancelPro: () => { patchAcct({ pro: false }); writeProfile({ pro: false }); },
+    // users.pro is server-owned (set by stripe-webhook); this is the local view only
+    upgradeToPro: () => { patchAcct({ pro: true }); },
+    cancelPro: () => { patchAcct({ pro: false }); },
     messageThreads: acct.messageThreads ?? [],
     messages: acct.messages ?? [],
     autoMessageTemplate: acct.autoMessageTemplate ?? "",
@@ -1625,14 +1681,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const uid = currentKey;
       // Optimistic append (my own send => unread stays false). Functional read so
       // it composes with realtime / other in-flight writes.
-      let otherPartyUid: string | undefined;
+      // derive from current render state: setState updaters run later, so a
+      // value assigned inside one isn't reliably set when the insert resolves
+      const thread = (acct.messageThreads ?? []).find((t) => t.id === threadId);
+      const otherPartyUid = thread ? [thread.customerId, thread.cleanerUid].find((x) => x && x !== uid) ?? undefined : undefined;
       setAccounts((p) => {
         const cur = p[uid];
         if (!cur) return p;
-        const thread = (cur.messageThreads ?? []).find((t) => t.id === threadId);
-        if (thread) {
-          otherPartyUid = [thread.customerId, thread.cleanerUid].find((x) => x && x !== uid) ?? undefined;
-        }
         const msgs = cur.messages ?? [];
         if (msgs.some((x) => x.id === m.id)) return p; // dedupe
         return {
@@ -1651,7 +1706,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         // Notify the other party once the message lands.
         if (otherPartyUid) {
           const preview = m.body.length > 60 ? m.body.slice(0, 60) + "…" : m.body;
-          const audience: NotifAudience = otherPartyUid === (acct.messageThreads ?? []).find((t) => t.id === threadId)?.cleanerUid ? "agent" : "customer";
+          const audience: NotifAudience = otherPartyUid === thread?.cleanerUid ? "agent" : "customer";
           void notifyUser(otherPartyUid, {
             id: crypto.randomUUID(), audience, kind: "message",
             title: "New message", body: preview, read: false, createdAt: Date.now(),
@@ -1743,7 +1798,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     userId: isRealUser ? currentKey : null,
     connectPropertyToBeds24: async (addressId) => {
       if (!isRealUser || !currentKey) throw new Error("Sign in to connect a property.");
-      await beds24Connect(currentKey, addressId);
+      await beds24Connect(addressId);
       // reload listings from DB so beds24PropertyId + billingActive reflect
       const { data, error } = await supabase.from("connected_listings").select("*").eq("user_id", currentKey);
       if (error) throw new Error(error.message);
@@ -1762,7 +1817,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (!isRealUser || !currentKey) throw new Error("Sign in to manage a property.");
-      await beds24Disconnect(currentKey, listingId);
+      await beds24Disconnect(listingId);
       const { data, error } = await supabase.from("connected_listings").select("*").eq("user_id", currentKey);
       if (error) throw new Error(error.message);
       patchAcct({ connectedListings: (data ?? []).map(rowToListing) });
@@ -1798,7 +1853,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const newListings: ConnectedListing[] = [];
       const newStays: ExternalBooking[] = [];
       const today = new Date();
-      const iso = (d: Date) => d.toISOString().slice(0, 10);
+      const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       let seq = 0;
       Object.entries(byName).forEach(([name, platforms], i) => {
         if (existingNames.has(name)) return;
@@ -1938,9 +1993,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         title: "Booking cancelled",
         body: `${bk.addressNickname} cleaning on ${bk.date} at ${bk.time} was cancelled by the customer.`,
       });
+      const linkedJob = bk ? jobs.find((j) => j.id === bk.jobId || (!!j.bookingId && j.bookingId === bk.id)) : undefined;
+      const remoteAgent = isRealUser && !!linkedJob?.cleanerUid && linkedJob.cleanerUid !== currentKey;
       patchAcct({
         bookings: acct.bookings.map((b) => (b.id === id ? { ...b, status: "cancelled" } : b)),
-        ...(notif ? { notifications: [notif, ...(acct.notifications ?? [])] } : {}),
+        ...(notif && !remoteAgent ? { notifications: [notif, ...(acct.notifications ?? [])] } : {}),
       });
       // Flip the linked agent job to cancelled IN PLACE — matched by jobId or by
       // bookingId as a fallback — so the pending/approved/modified row for this
@@ -1950,7 +2007,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (bk) setJobs((p) => p.map((j) =>
         (j.id === bk.jobId || (j.bookingId && j.bookingId === bk.id)) && j.status !== "completed"
           ? { ...j, status: "cancelled", cancelledAt: Date.now() } : j));
-      if (notif) firePush(notif);
+      if (notif) {
+        if (remoteAgent) void notifyUser(linkedJob!.cleanerUid!, notif);
+        else firePush(notif);
+      }
       // write-through: booking cancelled (by customer) + linked job cancelled
       if (bk) {
         const nowIso = new Date().toISOString();
@@ -1960,46 +2020,48 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     updateBooking: (id, patch) => {
       const before = acct.bookings.find((b) => b.id === id);
-      const updated = before ? { ...before, ...patch } : undefined;
-      patchAcct({ bookings: acct.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
-      if (updated) dbUpsertBooking(updated);  // persist the booking edit
+      if (!before) return;
+      const updated: Booking = { ...before, ...patch };
+      // a duration change reprices the booking from its own hourly rate
+      if (patch.durationHours != null && patch.total == null) {
+        const priced = priceJob(+(before.ratePerHour * patch.durationHours).toFixed(2));
+        updated.total = priced.customerTotal;
+        updated.commission = priced.commission;
+        updated.cleanerPay = priced.cleanerPay;
+      }
+      patchAcct({ bookings: acct.bookings.map((b) => (b.id === id ? updated : b)) });
+      dbUpsertBooking(updated);
       // If the customer moved the schedule of an already-accepted job, flip the
       // agent's job to "modified" so they must acknowledge it on the Jobs tab.
-      if (!before?.jobId) return;
+      if (!before.jobId) return;
       const note = scheduleChangeNote(before, patch);
       if (!note) return;
-      let flipped: Job | null = null;
-      setJobs((p) => p.map((j) => {
-        if (j.id !== before.jobId || !jobIsLive(j.status)) return j;
-        const firstChange = j.status !== "modified"; // preserve the ORIGINAL across repeat edits
-        const next: Job = {
-          ...j, ...( "date" in patch ? { date: patch.date! } : {}),
-          ...( "time" in patch ? { time: patch.time! } : {}),
-          ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
-          status: "modified",
-          prevStatus: firstChange ? j.status : (j.prevStatus ?? "approved"),
-          prevDate: firstChange ? j.date : j.prevDate,
-          prevTime: firstChange ? j.time : j.prevTime,
-          prevDurationHours: firstChange ? j.durationHours : j.prevDurationHours,
-          modifiedAt: Date.now(), modifiedNote: note,
-        };
-        flipped = next;
-        return next;
-      }));
-      if (flipped) {
-        const f = flipped as Job;
-        dbPatchJob(f.id, {
-          date: f.date, time: f.time, duration_hours: f.durationHours,
-          status: "modified", prev_status: f.prevStatus ?? null,
-          prev_date: f.prevDate ?? null, prev_time: f.prevTime ?? null,
-          prev_duration_hours: f.prevDurationHours ?? null,
-          modified_at: f.modifiedAt ? new Date(f.modifiedAt).toISOString() : null,
-          modified_note: f.modifiedNote ?? null,
-        });
-        const notif = makeNotif({ audience: "agent", kind: "booking_modified", jobId: before.jobId,
-          title: "Booking changed", body: `${before.addressNickname}: ${note}. Acknowledge on your Jobs tab.` });
-        pushNotif(notif); // bell-hidden for agent, but still fires a browser push
-      }
+      const cur = jobs.find((j) => j.id === before.jobId);
+      if (!cur || !jobIsLive(cur.status)) return;
+      const firstChange = cur.status !== "modified"; // preserve the ORIGINAL across repeat edits
+      const f: Job = {
+        ...cur, ...( "date" in patch ? { date: patch.date! } : {}),
+        ...( "time" in patch ? { time: patch.time! } : {}),
+        ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
+        ...(updated.cleanerPay != null ? { cleanerPay: updated.cleanerPay } : {}),
+        status: "modified",
+        prevStatus: firstChange ? cur.status : (cur.prevStatus ?? "approved"),
+        prevDate: firstChange ? cur.date : cur.prevDate,
+        prevTime: firstChange ? cur.time : cur.prevTime,
+        prevDurationHours: firstChange ? cur.durationHours : cur.prevDurationHours,
+        modifiedAt: Date.now(), modifiedNote: note,
+      };
+      setJobs((p) => p.map((j) => (j.id === f.id ? f : j)));
+      dbPatchJob(f.id, {
+        date: f.date, time: f.time, duration_hours: f.durationHours, cleaner_pay: f.cleanerPay ?? null,
+        status: "modified", prev_status: f.prevStatus ?? null,
+        prev_date: f.prevDate ?? null, prev_time: f.prevTime ?? null,
+        prev_duration_hours: f.prevDurationHours ?? null,
+        modified_at: f.modifiedAt ? new Date(f.modifiedAt).toISOString() : null,
+        modified_note: f.modifiedNote ?? null,
+      });
+      alertAgent(cur, makeNotif({ audience: "agent", kind: "booking_modified", jobId: before.jobId,
+        title: "Booking changed", body: `${before.addressNickname}: ${note}. Acknowledge on your Jobs tab.` }));
     },
     updateSeries: (seriesId, patch) => {
       // bookings in this series that are about to change + are schedule-relevant
@@ -2035,24 +2097,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const noteByJob = new Map<string, string>();
       touched.forEach((b) => { if (b.jobId) noteByJob.set(b.jobId, scheduleChangeNote(b, patch)!); });
       if (noteByJob.size) {
-        const flippedJobs: Job[] = [];
-        setJobs((p) => p.map((j) => {
-          if (!noteByJob.has(j.id) || !jobIsLive(j.status)) return j;
-          const firstChange = j.status !== "modified";
-          const next: Job = {
-            ...j, ...( "date" in patch ? { date: patch.date! } : {}),
-            ...( "time" in patch ? { time: patch.time! } : {}),
-            ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
-            status: "modified",
-            prevStatus: firstChange ? j.status : (j.prevStatus ?? "approved"),
-            prevDate: firstChange ? j.date : j.prevDate,
-            prevTime: firstChange ? j.time : j.prevTime,
-            prevDurationHours: firstChange ? j.durationHours : j.prevDurationHours,
-            modifiedAt: Date.now(), modifiedNote: noteByJob.get(j.id),
-          };
-          flippedJobs.push(next);
-          return next;
-        }));
+        const flippedJobs: Job[] = jobs
+          .filter((j) => noteByJob.has(j.id) && jobIsLive(j.status))
+          .map((j) => {
+            const firstChange = j.status !== "modified";
+            return {
+              ...j, ...( "date" in patch ? { date: patch.date! } : {}),
+              ...( "time" in patch ? { time: patch.time! } : {}),
+              ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
+              status: "modified" as const,
+              prevStatus: firstChange ? j.status : (j.prevStatus ?? "approved"),
+              prevDate: firstChange ? j.date : j.prevDate,
+              prevTime: firstChange ? j.time : j.prevTime,
+              prevDurationHours: firstChange ? j.durationHours : j.prevDurationHours,
+              modifiedAt: Date.now(), modifiedNote: noteByJob.get(j.id),
+            };
+          });
+        const byId = new Map(flippedJobs.map((f) => [f.id, f]));
+        setJobs((p) => p.map((j) => byId.get(j.id) ?? j));
         flippedJobs.forEach((f) => dbPatchJob(f.id, {
           date: f.date, time: f.time, duration_hours: f.durationHours,
           status: "modified", prev_status: f.prevStatus ?? null,
@@ -2064,7 +2126,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const first = touched[0];
         const notif = makeNotif({ audience: "agent", kind: "booking_modified", jobId: first.jobId,
           title: "Recurring booking changed", body: `${first.addressNickname}: schedule updated. Acknowledge on your Jobs tab.` });
-        pushNotif(notif);
+        alertAgent(flippedJobs[0] ?? jobs.find((j) => j.id === first.jobId), notif);
       }
     },
     cancelSeries: (seriesId) => {
@@ -2079,16 +2141,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const seriesBookings = acct.bookings.filter((b) => b.seriesId === seriesId && b.status !== "completed");
       const seriesJobIds = new Set(seriesBookings.map((b) => b.jobId).filter(Boolean));
       const seriesBookingIds = new Set(seriesBookings.map((b) => b.id));
+      const linkedJob = bk ? jobs.find((j) => j.id === bk.jobId) : undefined;
+      const remoteAgent = isRealUser && !!linkedJob?.cleanerUid && linkedJob.cleanerUid !== currentKey;
       patchAcct({
         bookings: acct.bookings.map((b) =>
           b.seriesId === seriesId && b.status !== "completed"
             ? { ...b, status: "cancelled" } : b),
-        ...(notif ? { notifications: [notif, ...(acct.notifications ?? [])] } : {}),
+        ...(notif && !remoteAgent ? { notifications: [notif, ...(acct.notifications ?? [])] } : {}),
       });
       if (seriesJobIds.size || seriesBookingIds.size) setJobs((p) => p.map((j) =>
         (seriesJobIds.has(j.id) || (j.bookingId && seriesBookingIds.has(j.bookingId))) && j.status !== "completed"
           ? { ...j, status: "cancelled", cancelledAt: Date.now() } : j));
-      if (notif) firePush(notif);
+      if (notif) {
+        if (remoteAgent) void notifyUser(linkedJob!.cleanerUid!, notif);
+        else firePush(notif);
+      }
       // write-through: cancel all series bookings + their linked jobs
       const nowIso = new Date().toISOString();
       dbPatchBookingsBySeries(seriesId, { status: "cancelled", cancelled_by: "customer", cancelled_at: nowIso });
@@ -2158,23 +2225,28 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     jobs,
     addJob: (j) => { setJobs((p) => [j, ...p]); return dbInsertJobs([j]); },
     addJobs: (js) => { setJobs((p) => [...js, ...p]); return dbInsertJobs(js); },
-    dismissJob: (id) => { setJobs((p) => p.map((j) => (j.id === id ? { ...j, dismissedByAgent: true } : j))); dbPatchJob(id, { dismissed_by_agent: true }); },
+    dismissJob: (id) => {
+      const job = jobs.find((j) => j.id === id);
+      setJobs((p) => p.map((j) => (j.id === id ? { ...j, dismissedByAgent: true } : j)));
+      if (job?.cleanerUid === currentKey) void agentJobUpdate(id, { dismissed_by_agent: true }, undefined, undefined, null);
+      else dbPatchJob(id, { dismissed_by_agent: true });
+    },
     // Acknowledge a modified job: restore the status it held before the change
     // (usually "approved") and clear the modification markers.
     acknowledgeJob: (id) => {
-      let restored: string | null = null;
-      setJobs((p) => p.map((j) => {
-        if (j.id === id && j.status === "modified") {
-          restored = j.prevStatus ?? "approved";
-          return { ...j, status: j.prevStatus ?? "approved", prevStatus: undefined, modifiedAt: undefined,
-            modifiedNote: undefined, prevDate: undefined, prevTime: undefined, prevDurationHours: undefined };
-        }
-        return j;
-      }));
-      if (restored) dbPatchJob(id, {
+      const job = jobs.find((j) => j.id === id);
+      if (!job || job.status !== "modified") return;
+      const restored = job.prevStatus ?? "approved";
+      setJobs((p) => p.map((j) => (j.id === id
+        ? { ...j, status: restored, prevStatus: undefined, modifiedAt: undefined,
+            modifiedNote: undefined, prevDate: undefined, prevTime: undefined, prevDurationHours: undefined }
+        : j)));
+      const cols = {
         status: restored, prev_status: null, modified_at: null, modified_note: null,
         prev_date: null, prev_time: null, prev_duration_hours: null,
-      });
+      };
+      if (job.cleanerUid === currentKey) void agentJobUpdate(id, cols, undefined, undefined, null);
+      else dbPatchJob(id, cols);
     },
     // New-item alert count. An item counts as NEW until the agent OPENS the job
     // (which flips seenByAgent), no matter what they tap next. The list still
@@ -2300,8 +2372,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
               { label: "When", value: `${bk.date} at ${bk.time}` },
             ]
           : [];
+        const mail = (payload: EmailPayload) => {
+          if (!isAgentActor) void sendEmailToSelf(payload);
+          else if (job.customerUid) void sendEmailToUser(job.customerUid, id, payload);
+        };
         if (status === "approved")
-          void sendEmailToSelf({
+          mail({
             subject: "Your cleaning is confirmed",
             heading: "Your cleaning is confirmed",
             intro: `${who} accepted your cleaning. You're all set, here are the details:`,
@@ -2309,7 +2385,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             cta: { label: "View booking", url: `${origin}/bookings` },
           });
         else if (cleanerCancel)
-          void sendEmailToSelf({
+          mail({
             subject: "Your cleaning was cancelled",
             heading: "Your cleaning was cancelled",
             intro: `${who} had to cancel your cleaning. No charge was made, you can book another cleaner anytime.`,
@@ -2317,7 +2393,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             cta: { label: "Book another cleaner", url: `${origin}/book` },
           });
         else if (status === "declined")
-          void sendEmailToSelf({
+          mail({
             subject: "Your booking request was declined",
             heading: "Booking request declined",
             intro: `${who} can't take your cleaning this time. No charge was made, plenty of other cleaners are available.`,
@@ -2337,8 +2413,36 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     agentActivated: !!acct.agentActivated,
     activateAgent: () => { patchAcct({ agentActivated: true }); writeProfile({ agentActivated: true }); },
     deactivateAgent: () => {
-      // cancel any pending offers + accepted jobs
-      setJobs((p) => p.map((j) => (j.status === "pending" || j.status === "approved" ? { ...j, status: "declined" } : j)));
+      // decline own pending offers + cancel own accepted jobs, persisted + customer notified
+      const open = jobs.filter((j) => j.cleanerUid === currentKey &&
+        (j.status === "pending" || j.status === "approved" || j.status === "modified"));
+      const now = Date.now();
+      const iso = new Date(now).toISOString();
+      const openIds = new Set(open.map((j) => j.id));
+      setJobs((p) => p.map((j) => {
+        if (!openIds.has(j.id)) return j;
+        const wasAccepted = j.status !== "pending";
+        return { ...j, status: "declined", outcome: wasAccepted ? "cancelled" : "declined", outcomeAt: now,
+          ...(wasAccepted ? { cleanerCancelledAt: now } : {}) };
+      }));
+      for (const j of open) {
+        const wasAccepted = j.status !== "pending";
+        const notif = j.bookingId ? makeNotif({
+          audience: "customer", kind: wasAccepted ? "booking_cancelled" : "booking_declined", bookingId: j.bookingId,
+          title: wasAccepted ? "Booking cancelled" : "Booking request declined",
+          body: wasAccepted
+            ? "Your cleaner is no longer available and cancelled your cleaning. You can book another cleaner."
+            : "Your cleaner is no longer taking bookings. Plenty of other cleaners are available.",
+        }) : null;
+        void agentJobUpdate(j.id,
+          { status: "declined", outcome: wasAccepted ? "cancelled" : "declined", outcome_at: iso,
+            ...(wasAccepted ? { cleaner_cancelled_at: iso } : {}) },
+          j.bookingId,
+          j.bookingId ? (wasAccepted
+            ? { status: "cancelled", cancelled_by: "cleaner", cancelled_at: iso }
+            : { status: "declined" }) : undefined,
+          notif);
+      }
       patchAcct({ agentActivated: false });
       writeProfile({ agentActivated: false });
       setRole("customer");

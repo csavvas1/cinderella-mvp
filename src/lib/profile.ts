@@ -57,11 +57,15 @@ export interface ExternalBookingRow {
   check_in: string;
   check_out: string;
   address_id: string | null;
+  late_checkout?: boolean | null;
+  late_hours?: number | null;
 }
 export function rowToExternalBooking(r: ExternalBookingRow): ExternalBooking {
   return {
     id: r.id, listingId: r.listing_id ?? "", platform: r.platform, guest: r.guest,
     checkIn: r.check_in, checkOut: r.check_out, addressId: r.address_id ?? undefined,
+    ...(r.late_checkout != null ? { lateCheckout: r.late_checkout } : {}),
+    ...(r.late_hours != null ? { lateHours: r.late_hours } : {}),
   };
 }
 export function externalBookingToRow(b: ExternalBooking): Record<string, unknown> {
