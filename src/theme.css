@@ -38,7 +38,6 @@
 
   --font-body: "Manrope", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: var(--font-body);
-  --font-wordmark: "Vollkorn", Georgia, "Times New Roman", serif;
 }
 
 :root[data-theme="dark"] {
