@@ -1,9 +1,11 @@
 // Canned quick-replies for the chat composer. Never put access details
 // (door codes, Wi-Fi, lockbox) here: they ship in the public bundle.
+import { t } from "../lib/i18n";
+
 export const QUICK_REPLIES = [
-  "Thanks, see you then!",
-  "Running a few minutes late, sorry!",
-  "Could we move the time slightly?",
+  t("Thanks, see you then!"),
+  t("Running a few minutes late, sorry!"),
+  t("Could we move the time slightly?"),
 ];
 
 // Default auto-message template sent when a booking is created. Placeholders:

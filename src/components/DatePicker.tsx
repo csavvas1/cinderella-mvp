@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useClickOutside } from "../hooks/useClickOutside";
+import { t, LOCALE } from "../lib/i18n";
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
 function iso(y: number, m: number, d: number) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// header letters, Monday first (2024-01-01 is a Monday)
+const DOW_LETTERS = Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)));
 
 export default function DatePicker({
   value,
@@ -28,7 +32,7 @@ export default function DatePicker({
   const startDow = (new Date(y, m, 1).getDay() + 6) % 7; // Monday=0
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const cells: (number | null)[] = [...Array(startDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
-  const monthName = view.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthName = view.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
 
   const now = new Date();
   const todayISO = iso(now.getFullYear(), now.getMonth(), now.getDate());
@@ -36,8 +40,8 @@ export default function DatePicker({
   const canPrev = y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth());
 
   const display = value
-    ? new Date(value + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
-    : "Select date";
+    ? new Date(value + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+    : t("Select date");
 
   return (
     <div className="dpick" ref={ref}>
@@ -52,12 +56,12 @@ export default function DatePicker({
       {open && (
         <div className={"dpick__pop" + (openUp ? " up" : "")}>
           <div className="dpick__head">
-            <button type="button" className="iconbtn" disabled={!canPrev} style={{ opacity: canPrev ? 1 : 0.3 }} onClick={() => { if (canPrev) setView(new Date(y, m - 1, 1)); }} aria-label="Previous month"><ChevronLeft size={18} /></button>
+            <button type="button" className="iconbtn" disabled={!canPrev} style={{ opacity: canPrev ? 1 : 0.3 }} onClick={() => { if (canPrev) setView(new Date(y, m - 1, 1)); }} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
             <b>{monthName}</b>
-            <button type="button" className="iconbtn" onClick={() => setView(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
+            <button type="button" className="iconbtn" onClick={() => setView(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
           </div>
           <div className="dpick__grid dpick__dow">
-            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}
+            {DOW_LETTERS.map((d, i) => <span key={i}>{d}</span>)}
           </div>
           <div className="dpick__grid">
             {cells.map((d, i) => {

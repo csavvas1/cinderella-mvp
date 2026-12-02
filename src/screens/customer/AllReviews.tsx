@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { CLEANERS } from "../../data/cleaners";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
+import { t, tn } from "../../lib/i18n";
 
 export default function AllReviews() {
   const { id } = useParams();
@@ -12,7 +13,7 @@ export default function AllReviews() {
   // (e.g. the signed-in agent viewing their OWN reviews via /reviews/<myUid>).
   const subjectId = id ?? "";
   const mock = CLEANERS.find((c) => c.id === subjectId);
-  const name = mock?.name || (subjectId === myUid ? "You" : nameForUid(subjectId)) || "Reviews";
+  const name = mock?.name || (subjectId === myUid ? t("You") : nameForUid(subjectId)) || t("Reviews");
   const photo = mock?.photoUrl || photoForUid(subjectId);
 
   const reviews = reviewsFor(subjectId);
@@ -30,13 +31,13 @@ export default function AllReviews() {
           <div style={{ fontWeight: 900, fontSize: 18 }}>{name}</div>
           <div className="row" style={{ gap: 8, marginTop: 2 }}>
             <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {avg.toFixed(1)}</span>
-            <span className="tiny muted">· {count} review{count === 1 ? "" : "s"}</span>
+            <span className="tiny muted">· {tn(count, "{n} review", "{n} reviews")}</span>
           </div>
         </div>
       </div>
 
-      <div className="h2">All reviews</div>
-      {count === 0 && <div className="note">No reviews yet.</div>}
+      <div className="h2">{t("All reviews")}</div>
+      {count === 0 && <div className="note">{t("No reviews yet.")}</div>}
       {reviews.map((r) => (
         <div key={r.id} className="card">
           <div className="between">

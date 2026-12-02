@@ -7,14 +7,15 @@ import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import Avatar from "../../components/Avatar";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import { t, tn } from "../../lib/i18n";
 
 type Sort = "rating" | "price" | "reviews" | "favourites";
 
 const SORTS: { key: Sort; label: string }[] = [
-  { key: "rating", label: "Top rated" },
-  { key: "price", label: "Cheapest" },
-  { key: "reviews", label: "Most reviewed" },
-  { key: "favourites", label: "Favourites" },
+  { key: "rating", label: t("Top rated") },
+  { key: "price", label: t("Cheapest") },
+  { key: "reviews", label: t("Most reviewed") },
+  { key: "favourites", label: t("Favourites") },
 ];
 
 const PAGE = 15;
@@ -123,31 +124,31 @@ export default function CleanerList() {
   return (
     <div className="pad">
       <BackButton to="/book" />
-      <PageHeader title="Available cleaners" sub="Free at your chosen time" scene="search" />
+      <PageHeader title={t("Available cleaners")} sub={t("Free at your chosen time")} scene="search" />
 
       {/* market snapshot */}
       <div className="mkt">
         {mixed ? (
           <>
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.avg}`}</div><div className="mkt__lbl">Avg wkday</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.avg}`}</div><div className="mkt__lbl">{t("Avg wkday")}</div></div>
             <div className="mkt__sep" />
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${wkendStats.avg}`}</div><div className="mkt__lbl">Avg wknd</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${wkendStats.avg}`}</div><div className="mkt__lbl">{t("Avg wknd")}</div></div>
             <div className="mkt__sep" />
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : <><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {stats.avgRating}</>}</div><div className="mkt__lbl">Avg rating</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : <><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {stats.avgRating}</>}</div><div className="mkt__lbl">{t("Avg rating")}</div></div>
           </>
         ) : (
           <>
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.avg}`}</div><div className="mkt__lbl">Avg / hr</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.avg}`}</div><div className="mkt__lbl">{t("Avg / hr")}</div></div>
             <div className="mkt__sep" />
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.typical}`}</div><div className="mkt__lbl">{stats.typicalLabel.replace(" (median)", "")}</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : `€${stats.typical}`}</div><div className="mkt__lbl">{t(stats.typicalLabel.replace(" (median)", ""))}</div></div>
             <div className="mkt__sep" />
-            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : <><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {stats.avgRating}</>}</div><div className="mkt__lbl">Avg rating</div></div>
+            <div className="mkt__item"><div className="mkt__val">{noneAvail ? dash : <><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {stats.avgRating}</>}</div><div className="mkt__lbl">{t("Avg rating")}</div></div>
           </>
         )}
       </div>
 
       {/* sort: all options visible, 2x2 grid */}
-      <div className="label" style={{ marginTop: 16 }}>Sort by</div>
+      <div className="label" style={{ marginTop: 16 }}>{t("Sort by")}</div>
       <div className="sortgrid">
         {SORTS.map((s) => (
           <button key={s.key} className={"sortbtn" + (sort === s.key ? " active" : "")} onClick={() => setSort(s.key)}>
@@ -158,7 +159,7 @@ export default function CleanerList() {
 
       {!favMode && (
       <button className="filterbtn" style={{ marginTop: 10 }} onClick={() => setShowFilters((s) => !s)}>
-        Filters{activeFilters > 0 && <span className="filterbtn__n">{activeFilters}</span>}
+        {t("Filters")}{activeFilters > 0 && <span className="filterbtn__n">{activeFilters}</span>}
         <span style={{ marginLeft: "auto", opacity: .6 }}>{showFilters ? "▲" : "▼"}</span>
       </button>
       )}
@@ -166,8 +167,8 @@ export default function CleanerList() {
       {!favMode && showFilters && (
         <div className="card fadein" style={{ marginTop: 10 }}>
           <div className="between">
-            <span className="label" style={{ margin: 0 }}>Min rating</span>
-            <b className="tiny">{minRating > 0 ? <><Star size={12} style={{ verticalAlign: "-1px" }} /> {minRating}+</> : "Any"}</b>
+            <span className="label" style={{ margin: 0 }}>{t("Min rating")}</span>
+            <b className="tiny">{minRating > 0 ? <><Star size={12} style={{ verticalAlign: "-1px" }} /> {minRating}+</> : t("Any")}</b>
           </div>
           <input type="range" min={0} max={5} step={0.5} value={minRating}
             onChange={(e) => { setMinRating(+e.target.value); setShown(PAGE); }} style={{ width: "100%" }} />
@@ -175,8 +176,8 @@ export default function CleanerList() {
           {useWkday && (
             <>
               <div className="between" style={{ marginTop: 10 }}>
-                <span className="label" style={{ margin: 0 }}>Max {useWkend ? "weekday " : ""}price</span>
-                <b className="tiny">{maxWkday < 20 ? `€${maxWkday}/hr` : "Any"}</b>
+                <span className="label" style={{ margin: 0 }}>{useWkend ? t("Max weekday price") : t("Max price")}</span>
+                <b className="tiny">{maxWkday < 20 ? t("€{n}/hr", { n: maxWkday }) : t("Any")}</b>
               </div>
               <input type="range" min={6} max={20} step={1} value={maxWkday}
                 onChange={(e) => { setMaxWkday(+e.target.value); setShown(PAGE); }} style={{ width: "100%" }} />
@@ -186,8 +187,8 @@ export default function CleanerList() {
           {useWkend && (
             <>
               <div className="between" style={{ marginTop: 10 }}>
-                <span className="label" style={{ margin: 0 }}>Max {useWkday ? "weekend " : ""}price</span>
-                <b className="tiny">{maxWkend < 20 ? `€${maxWkend}/hr` : "Any"}</b>
+                <span className="label" style={{ margin: 0 }}>{useWkday ? t("Max weekend price") : t("Max price")}</span>
+                <b className="tiny">{maxWkend < 20 ? t("€{n}/hr", { n: maxWkend }) : t("Any")}</b>
               </div>
               <input type="range" min={6} max={20} step={1} value={maxWkend}
                 onChange={(e) => { setMaxWkend(+e.target.value); setShown(PAGE); }} style={{ width: "100%" }} />
@@ -195,14 +196,14 @@ export default function CleanerList() {
           )}
 
           <div className="row between" style={{ marginTop: 14, cursor: "pointer" }} onClick={() => { setVerifiedOnly((v) => !v); setShown(PAGE); }}>
-            <span className="label" style={{ margin: 0 }}>Verified only</span>
+            <span className="label" style={{ margin: 0 }}>{t("Verified only")}</span>
             <div className={"switch" + (verifiedOnly ? " on" : "")}><div className="switch__dot" /></div>
           </div>
 
           {activeFilters > 0 && (
             <button className="btn sm secondary" style={{ marginTop: 14 }}
               onClick={() => { setMinRating(0); setMaxWkday(20); setMaxWkend(20); setVerifiedOnly(false); setShown(PAGE); }}>
-              Clear filters
+              {t("Clear filters")}
             </button>
           )}
         </div>
@@ -221,7 +222,7 @@ export default function CleanerList() {
       ) : (
       <>
       <p className="tiny muted" style={{ margin: "12px 2px 8px" }}>
-        {ranked.length} cleaner{ranked.length === 1 ? "" : "s"} match
+        {tn(ranked.length, "{n} cleaner matches", "{n} cleaners match")}
       </p>
 
       {ranked.length === 0 ? (
@@ -229,14 +230,14 @@ export default function CleanerList() {
           <Mascot mood="worried" size={80} style={{ display: "block", margin: "0 auto 12px" }} />
           {activeFilters > 0 ? (
             <>
-              No cleaners match your filters. Try widening them or picking another time.
+              {t("No cleaners match your filters. Try widening them or picking another time.")}
               <div style={{ height: 14 }} />
-              <button className="btn sm secondary" onClick={() => { setMinRating(0); setMaxWkday(20); setMaxWkend(20); setVerifiedOnly(false); setShown(PAGE); }}>Clear filters</button>
+              <button className="btn sm secondary" onClick={() => { setMinRating(0); setMaxWkday(20); setMaxWkend(20); setVerifiedOnly(false); setShown(PAGE); }}>{t("Clear filters")}</button>
             </>
           ) : (
             hasSlot
-              ? "No cleaners available for this city, day and time yet."
-              : "No cleaners available yet."
+              ? t("No cleaners available for this city, day and time yet.")
+              : t("No cleaners available yet.")
           )}
         </div>
       ) : (
@@ -250,7 +251,7 @@ export default function CleanerList() {
                   <button
                     className={"heart" + (favourites.includes(c.id) ? " on" : "")}
                     onClick={(e) => { e.stopPropagation(); toggleFavourite(c.id); }}
-                    title="Favourite"
+                    title={t("Favourite")}
                   >{favourites.includes(c.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
                 </div>
                 <div className="clcard__meta">
@@ -258,19 +259,19 @@ export default function CleanerList() {
                   <span className="muted tiny">({c.reviewsCount})</span>
                 </div>
                 <div className="badgerow">
-                  {cleanerBadges(c).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{b.label}</span>)}
+                  {cleanerBadges(c).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{t(b.label)}</span>)}
                 </div>
               </div>
               <div className="clcard__price">
                 {mixed ? (
                   <div className="ratemix">
-                    <div><span className="ratemix__lbl">Weekday</span> <b>€{c.rateWeekday}</b></div>
-                    <div><span className="ratemix__lbl">Weekend</span> <b>€{c.rateWeekend}</b></div>
+                    <div><span className="ratemix__lbl">{t("Weekday")}</span> <b>€{c.rateWeekday}</b></div>
+                    <div><span className="ratemix__lbl">{t("Weekend")}</span> <b>€{c.rateWeekend}</b></div>
                   </div>
                 ) : (
                   <>
                     <div className="clcard__rate">€{rateOf(c)}</div>
-                    <div className="muted tiny">/ hour</div>
+                    <div className="muted tiny">{t("/ hour")}</div>
                   </>
                 )}
               </div>
@@ -279,7 +280,7 @@ export default function CleanerList() {
 
           {shown < ranked.length && (
             <button className="btn secondary" style={{ marginTop: 6 }} onClick={() => setShown((s) => s + PAGE)}>
-              Show more ({ranked.length - shown} left)
+              {t("Show more ({n} left)", { n: ranked.length - shown })}
             </button>
           )}
         </>
@@ -309,7 +310,7 @@ function FavouritesView({
     return (
       <div className="empty" style={{ padding: "40px 16px" }}>
         <div className="big"><Heart size={40} /></div>
-        No favourites yet. Tap the heart on any cleaner to save them here.
+        {t("No favourites yet. Tap the heart on any cleaner to save them here.")}
       </div>
     );
   }
@@ -317,12 +318,12 @@ function FavouritesView({
   return (
     <div style={{ marginTop: 12 }}>
       <p className="tiny muted" style={{ margin: "0 2px 10px" }}>
-        {available.length} of your {total} favourite{total === 1 ? "" : "s"} free for this slot
+        {tn(total, "{free} of your {n} favourite free for this slot", "{free} of your {n} favourites free for this slot", { free: available.length })}
       </p>
 
       {available.length > 0 && (
         <>
-          <div className="favhdr"><span className="favdot favdot--free" /> Available for this slot</div>
+          <div className="favhdr"><span className="favdot favdot--free" /> {t("Available for this slot")}</div>
           {available.map(({ c }) => (
             <div key={c.id} className="clcard" onClick={() => nav("/cleaner/" + c.id)}>
               <Avatar photoUrl={c.photoUrl} emoji={c.photo} name={c.name} className="avatar lg" />
@@ -332,7 +333,7 @@ function FavouritesView({
                   <button
                     className={"heart" + (favourites.includes(c.id) ? " on" : "")}
                     onClick={(e) => { e.stopPropagation(); toggleFavourite(c.id); }}
-                    title="Favourite"
+                    title={t("Favourite")}
                   >{favourites.includes(c.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
                 </div>
                 <div className="clcard__meta">
@@ -340,19 +341,19 @@ function FavouritesView({
                   <span className="muted tiny">({c.reviewsCount})</span>
                 </div>
                 <div className="badgerow">
-                  {cleanerBadges(c).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{b.label}</span>)}
+                  {cleanerBadges(c).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{t(b.label)}</span>)}
                 </div>
               </div>
               <div className="clcard__price">
                 {mixed ? (
                   <div className="ratemix">
-                    <div><span className="ratemix__lbl">Weekday</span> <b>€{c.rateWeekday}</b></div>
-                    <div><span className="ratemix__lbl">Weekend</span> <b>€{c.rateWeekend}</b></div>
+                    <div><span className="ratemix__lbl">{t("Weekday")}</span> <b>€{c.rateWeekday}</b></div>
+                    <div><span className="ratemix__lbl">{t("Weekend")}</span> <b>€{c.rateWeekend}</b></div>
                   </div>
                 ) : (
                   <>
                     <div className="clcard__rate">€{rateOf(c)}</div>
-                    <div className="muted tiny">/ hour</div>
+                    <div className="muted tiny">{t("/ hour")}</div>
                   </>
                 )}
               </div>
@@ -364,7 +365,7 @@ function FavouritesView({
       {busy.length > 0 && (
         <>
           <div className="favhdr" style={{ marginTop: available.length > 0 ? 18 : 4 }}>
-            <span className="favdot favdot--busy" /> Not available for this slot
+            <span className="favdot favdot--busy" /> {t("Not available for this slot")}
           </div>
           {busy.map(({ c, status }) => (
             <div key={c.id} className="clcard clcard--busy">
@@ -375,7 +376,7 @@ function FavouritesView({
                   <button
                     className={"heart" + (favourites.includes(c.id) ? " on" : "")}
                     onClick={(e) => { e.stopPropagation(); toggleFavourite(c.id); }}
-                    title="Favourite"
+                    title={t("Favourite")}
                   >{favourites.includes(c.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
                 </div>
                 <div className="clcard__meta">
@@ -386,12 +387,12 @@ function FavouritesView({
               </div>
               <div className="clcard__price">
                 <div className="clcard__rate" style={{ opacity: .5 }}>€{rateOf(c)}</div>
-                <div className="muted tiny">/ hour</div>
+                <div className="muted tiny">{t("/ hour")}</div>
               </div>
             </div>
           ))}
           <p className="tiny muted" style={{ margin: "10px 2px 0", textAlign: "center" }}>
-            Change the date or time to free these up.
+            {t("Change the date or time to free these up.")}
           </p>
         </>
       )}

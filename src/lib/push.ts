@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { t } from "./i18n";
 
 // Web Push subscription: ask the browser to subscribe this device to push using
 // our VAPID public key, then save the subscription to Supabase so the send-push
@@ -36,7 +37,7 @@ function subscriptionMatchesKey(sub: PushSubscription, vapidPublic: string): boo
 export async function enablePush(): Promise<{ granted: boolean; error?: string }> {
   try {
     if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      return { granted: false, error: "Push not supported on this device." };
+      return { granted: false, error: t("Push not supported on this device.") };
     }
     const perm = await Notification.requestPermission();
     if (perm !== "granted") return { granted: false };
@@ -45,7 +46,7 @@ export async function enablePush(): Promise<{ granted: boolean; error?: string }
     // a misconfigured build surfaces an error instead of hanging silently.
     const reg = await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Service worker not ready — is the PWA registered?")), 5000)),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error(t("Service worker not ready — is the PWA registered?"))), 5000)),
     ]);
     if (!VAPID_PUBLIC) return { granted: true, error: "Missing VAPID key (VITE_VAPID_PUBLIC)." };
     // Reuse an existing subscription ONLY if it was created with the CURRENT

@@ -9,18 +9,19 @@ import { mascotReact, PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
+import { t, LOCALE } from "../../lib/i18n";
 
-function timeLabel(at: number) { return new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
-function dayLabel(at: number) { return new Date(at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", year: "numeric" }); }
+function timeLabel(at: number) { return new Date(at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }); }
+function dayLabel(at: number) { return new Date(at).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short", year: "numeric" }); }
 
 function listTime(at: number) {
   const d = new Date(at), now = new Date();
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((startOf(now) - startOf(d)) / 86400000);
   if (days <= 0) return timeLabel(at);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "short" });
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (days === 1) return t("Yesterday");
+  if (days < 7) return d.toLocaleDateString(LOCALE, { weekday: "short" });
+  return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 }
 
 const AV_TINTS = ["#0e7c7b", "#c2462b", "#7a5bd1", "#2a7fd4", "#d48a14", "#3f8f4e"];
@@ -67,7 +68,7 @@ export default function Messages() {
 
   return (
     <div className="pad">
-      <PageHeader title="Messages" sub={role === "agent" ? "Chats with your clients" : "Chats with your cleaners and guests"} scene="chat" />
+      <PageHeader title={t("Messages")} sub={role === "agent" ? t("Chats with your clients") : t("Chats with your cleaners and guests")} scene="chat" />
       <ThreadList onOpen={open} />
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
           escapes the tab pager / pull-to-refresh height chain, the header pins,
@@ -84,19 +85,19 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
     for (const x of messages) { const p = m.get(x.threadId); if (!p || x.at > p.at) m.set(x.threadId, x); }
     return m;
   }, [messages]);
-  const previewOf = (t: ChatThread) => {
-    const m = lastMsg.get(t.id);
-    if (!m) return propOf(t) || t.subject || "Say hello";
+  const previewOf = (th: ChatThread) => {
+    const m = lastMsg.get(th.id);
+    if (!m) return propOf(th) || th.subject || t("Say hello");
     const mine = m.senderUid ? m.senderUid === myUid : m.from === "host";
     const body = m.body.replace(/\s+/g, " ");
-    return (m.status === "failed" ? "Not sent: " : mine ? "You: " : "") + body;
+    return m.status === "failed" ? t("Not sent: {body}", { body }) : mine ? t("You: {body}", { body }) : body;
   };
   const [q, setQ] = useState("");
   const [autoOpen, setAutoOpen] = useState(false);
   // live name for a thread's counterparty (not the frozen guest field)
-  const baseName = (t: ChatThread) => {
-    const other = otherUid(t, myUid);
-    return (other && nameForUid(other)) || t.guest || "Chat";
+  const baseName = (th: ChatThread) => {
+    const other = otherUid(th, myUid);
+    return (other && nameForUid(other)) || th.guest || t("Chat");
   };
   const nameCounts = useMemo(() => {
     const c = new Map<string, number>();
@@ -129,28 +130,28 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
       {pro && (
         <div className="between" style={{ marginBottom: 8 }}>
           <span />
-          <button className="btn sm secondary" onClick={() => setAutoOpen(true)}><Plus size={14} /> Automation</button>
+          <button className="btn sm secondary" onClick={() => setAutoOpen(true)}><Plus size={14} /> {t("Automation")}</button>
         </div>
       )}
       {showSearch && (
-        <input className="input" placeholder="Search messages" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
+        <input className="input" placeholder={t("Search messages")} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
       )}
-      {list.length === 0 && <div className="note">No messages yet.</div>}
+      {list.length === 0 && <div className="note">{t("No messages yet.")}</div>}
       <div className="threadlist">
-        {list.map((t) => {
-          const name = nameOf(t);
-          const at = lastMsg.get(t.id)?.at ?? t.lastAt;
+        {list.map((th) => {
+          const name = nameOf(th);
+          const at = lastMsg.get(th.id)?.at ?? th.lastAt;
           return (
-            <button key={t.id} className={"threadrow" + (t.unread ? " threadrow--unread" : "")} onClick={() => onOpen(t.id)}>
-              <span className="threadrow__av"><ThreadAvatar t={t} size={52} photo={photoOf(t)} name={name} /></span>
+            <button key={th.id} className={"threadrow" + (th.unread ? " threadrow--unread" : "")} onClick={() => onOpen(th.id)}>
+              <span className="threadrow__av"><ThreadAvatar t={th} size={52} photo={photoOf(th)} name={name} /></span>
               <div className="threadrow__body">
                 <div className="threadrow__top">
                   <span className="threadrow__name">{name}</span>
                   <span className="threadrow__time">{listTime(at)}</span>
                 </div>
                 <div className="threadrow__bottom">
-                  <span className="threadrow__preview">{previewOf(t)}</span>
-                  {t.unread && <span className="threadrow__dot" aria-label="Unread" />}
+                  <span className="threadrow__preview">{previewOf(th)}</span>
+                  {th.unread && <span className="threadrow__dot" aria-label={t("Unread")} />}
                 </div>
               </div>
             </button>
@@ -197,7 +198,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
 
   // resolve the counterparty + the linked job (for property + finished state)
   const otherId = otherUid(thread, myUid);
-  const displayName = (otherId && nameForUid(otherId)) || thread.guest || "Chat";
+  const displayName = (otherId && nameForUid(otherId)) || thread.guest || t("Chat");
   const otherPhoto = otherId ? photoForUid(otherId) : undefined;
   const job = thread.jobId ? jobs.find((j) => j.id === thread.jobId) : undefined;
   const propertyLine = job?.address || thread.property || "";
@@ -262,7 +263,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
     <div className="chatview" style={kbInset ? { bottom: kbInset } : undefined}>
       {/* fixed header — never scrolls */}
       <div className="chathead">
-        <button className="chathead__back" onClick={onBack} aria-label="Back">
+        <button className="chathead__back" onClick={onBack} aria-label={t("Back")}>
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <span className="chathead__av"><ThreadAvatar t={thread} size={40} photo={otherPhoto} name={displayName} /></span>
@@ -271,7 +272,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
           {propertyLine && <div className="chathead__sub">{propertyLine}</div>}
         </div>
         {otherId && (
-          <button className="chathead__more" onClick={() => setSheet("menu")} aria-label="More options">
+          <button className="chathead__more" onClick={() => setSheet("menu")} aria-label={t("More options")}>
             <MoreVertical size={20} />
           </button>
         )}
@@ -298,12 +299,12 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
                 <div className={"bubble " + (mine ? "me" : "them") + (m.status ? " bubble--" + m.status : "")}>
                   {m.title && <b style={{ display: "block", marginBottom: 4 }}>{m.title}</b>}
                   <span style={{ whiteSpace: "pre-wrap" }}>{m.body}</span>
-                  <div className="bubble__t">{m.status === "sending" ? "Sending…" : timeLabel(m.at)}</div>
+                  <div className="bubble__t">{m.status === "sending" ? t("Sending…") : timeLabel(m.at)}</div>
                 </div>
               </div>
               {m.status === "failed" && (
                 <button className="msgfail" onClick={() => retryMessage(thread.id, m.id)}>
-                  <AlertCircle size={14} /> Not sent. Tap to retry
+                  <AlertCircle size={14} /> {t("Not sent. Tap to retry")}
                 </button>
               )}
             </div>
@@ -320,27 +321,27 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
       {block ? (
         <div className="chatfinished">
           {block.byMe ? (
-            <>You blocked {displayName}. <button className="linkbtn" onClick={doUnblock}>Unblock</button></>
-          ) : "Messaging is unavailable in this chat."}
+            <>{t("You blocked {name}.", { name: displayName })} <button className="linkbtn" onClick={doUnblock}>{t("Unblock")}</button></>
+          ) : t("Messaging is unavailable in this chat.")}
         </div>
       ) : finished ? (
-        <div className="chatfinished">This booking is finished, messaging is closed.</div>
+        <div className="chatfinished">{t("This booking is finished, messaging is closed.")}</div>
       ) : (
         <>
           {maskContact(draft) !== draft && (
             <div className="chatguard" role="status">
               <ShieldCheck size={15} />
-              <span>Phone numbers, emails and links are hidden to keep you protected. Use the in-app chat and the Call button on the day.</span>
+              <span>{t("Phone numbers, emails and links are hidden to keep you protected. Use the in-app chat and the Call button on the day.")}</span>
             </div>
           )}
           <div className="chatbar chatview__bar">
-            <button className="chatbar__quick" onClick={() => setShowQuick((v) => !v)} aria-label="Quick replies">
+            <button className="chatbar__quick" onClick={() => setShowQuick((v) => !v)} aria-label={t("Quick replies")}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>
             </button>
-            <input className="input" placeholder="Message…" value={draft}
+            <input className="input" placeholder={t("Message…")} value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }} />
-            <button className="chatbar__send" onClick={() => send(draft)} disabled={!draft.trim()} aria-label="Send">
+            <button className="chatbar__send" onClick={() => send(draft)} disabled={!draft.trim()} aria-label={t("Send")}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3.4 20.6 21 12 3.4 3.4 3 10l12 2-12 2Z" /></svg>
             </button>
           </div>
@@ -349,27 +350,27 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
 
       {sheet === "menu" && (
         <div className="modal__backdrop" onClick={() => setSheet(null)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label="Chat options" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={t("Chat options")} onClick={(e) => e.stopPropagation()}>
             <div className="sheetlist">
-              <button className="sheetlist__item" onClick={() => setSheet("report")}><Flag size={18} /> Report {displayName}</button>
+              <button className="sheetlist__item" onClick={() => setSheet("report")}><Flag size={18} /> {t("Report {name}", { name: displayName })}</button>
               {block?.byMe ? (
-                <button className="sheetlist__item" onClick={doUnblock}><Ban size={18} /> Unblock {displayName}</button>
+                <button className="sheetlist__item" onClick={doUnblock}><Ban size={18} /> {t("Unblock {name}", { name: displayName })}</button>
               ) : (
-                <button className="sheetlist__item sheetlist__item--danger" onClick={() => setSheet("block")}><Ban size={18} /> Block {displayName}</button>
+                <button className="sheetlist__item sheetlist__item--danger" onClick={() => setSheet("block")}><Ban size={18} /> {t("Block {name}", { name: displayName })}</button>
               )}
-              <button className="sheetlist__item sheetlist__item--muted" onClick={() => setSheet(null)}>Cancel</button>
+              <button className="sheetlist__item sheetlist__item--muted" onClick={() => setSheet(null)}>{t("Cancel")}</button>
             </div>
           </div>
         </div>
       )}
       {sheet === "block" && (
         <div className="modal__backdrop" onClick={() => setSheet(null)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={"Block " + displayName} onClick={(e) => e.stopPropagation()}>
-            <b style={{ fontSize: 16 }}>Block {displayName}?</b>
-            <p className="sub">Neither of you will be able to send messages in this chat. They are not notified. Existing bookings are not cancelled.</p>
-            <button className="btn danger" onClick={doBlock}>Block</button>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={t("Block {name}", { name: displayName })} onClick={(e) => e.stopPropagation()}>
+            <b style={{ fontSize: 16 }}>{t("Block {name}?", { name: displayName })}</b>
+            <p className="sub">{t("Neither of you will be able to send messages in this chat. They are not notified. Existing bookings are not cancelled.")}</p>
+            <button className="btn danger" onClick={doBlock}>{t("Block")}</button>
             <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setSheet(null)}>Cancel</button>
+            <button className="btn secondary" onClick={() => setSheet(null)}>{t("Cancel")}</button>
           </div>
         </div>
       )}
@@ -383,12 +384,12 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
 }
 
 const REPORT_REASONS: { id: string; label: string }[] = [
-  { id: "harassment", label: "Harassment or abuse" },
-  { id: "inappropriate", label: "Inappropriate content" },
-  { id: "scam", label: "Scam or fraud" },
-  { id: "off_platform", label: "Asking to pay or talk outside the app" },
-  { id: "spam", label: "Spam" },
-  { id: "other", label: "Something else" },
+  { id: "harassment", label: t("Harassment or abuse") },
+  { id: "inappropriate", label: t("Inappropriate content") },
+  { id: "scam", label: t("Scam or fraud") },
+  { id: "off_platform", label: t("Asking to pay or talk outside the app") },
+  { id: "spam", label: t("Spam") },
+  { id: "other", label: t("Something else") },
 ];
 
 function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
@@ -407,25 +408,25 @@ function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
 
   return (
     <div className="modal__backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={"Report " + name} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={t("Report {name}", { name })} onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 16 }}>Report {name}</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 16 }}>{t("Report {name}", { name })}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
         {state === "done" || state === "dup" ? (
           <>
             <p className="sub" style={{ marginTop: 0 }}>
               {state === "done"
-                ? "Thanks. Our team reviews every report, including the messages in this chat. We don't tell them who reported."
-                : "You already have an open report about " + name + ". Our team is reviewing it."}
+                ? t("Thanks. Our team reviews every report, including the messages in this chat. We don't tell them who reported.")
+                : t("You already have an open report about {name}. Our team is reviewing it.", { name })}
             </p>
-            {onBlock && <button className="btn danger" onClick={onBlock}>Block {name}</button>}
+            {onBlock && <button className="btn danger" onClick={onBlock}>{t("Block {name}", { name })}</button>}
             <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={onClose}>Done</button>
+            <button className="btn secondary" onClick={onClose}>{t("Done")}</button>
           </>
         ) : (
           <>
-            <p className="sub" style={{ marginTop: 0 }}>What's wrong? Our team sees this chat's messages when reviewing.</p>
+            <p className="sub" style={{ marginTop: 0 }}>{t("What's wrong? Our team sees this chat's messages when reviewing.")}</p>
             <div className="reasonlist" role="radiogroup">
               {REPORT_REASONS.map((r) => (
                 <label key={r.id} className={"reasonlist__item" + (reason === r.id ? " is-on" : "")}>
@@ -435,10 +436,10 @@ function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
               ))}
             </div>
             <textarea className="input" style={{ minHeight: 90, resize: "vertical", marginTop: 10 }} maxLength={1000}
-              placeholder="Add details (optional)" value={details} onChange={(e) => setDetails(e.target.value)} />
-            {state === "error" && <div className="note" style={{ color: "var(--red)", marginTop: 8 }}>Report not sent. Check your connection and try again.</div>}
+              placeholder={t("Add details (optional)")} value={details} onChange={(e) => setDetails(e.target.value)} />
+            {state === "error" && <div className="note" style={{ color: "var(--red)", marginTop: 8 }}>{t("Report not sent. Check your connection and try again.")}</div>}
             <div style={{ height: 12 }} />
-            <button className="btn" disabled={!reason || state === "sending"} onClick={submit}>{state === "sending" ? "Sending…" : "Send report"}</button>
+            <button className="btn" disabled={!reason || state === "sending"} onClick={submit}>{state === "sending" ? t("Sending…") : t("Send report")}</button>
           </>
         )}
       </div>
@@ -451,15 +452,15 @@ function AutomationModal({ onClose }: { onClose: () => void }) {
   const [tpl, setTpl] = useState(autoMessageTemplate);
   return (
     <div className="modal__backdrop" onClick={onClose}>
-      <div className="modal tall" role="dialog" aria-modal="true" aria-label="Auto message on booking" onClick={(e) => e.stopPropagation()}>
+      <div className="modal tall" role="dialog" aria-modal="true" aria-label={t("Auto message on booking")} onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 16 }}>Auto message on booking</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 16 }}>{t("Auto message on booking")}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
-        <p className="sub" style={{ marginTop: 0 }}>Sent automatically when a booking is created. Use {"{guest}"}, {"{property}"}, {"{date}"}, {"{cleaner}"}.</p>
+        <p className="sub" style={{ marginTop: 0 }}>{t("Sent automatically when a booking is created. Use {guest}, {property}, {date}, {cleaner}.")}</p>
         <textarea className="input" style={{ minHeight: 160, resize: "vertical" }} value={tpl} onChange={(e) => setTpl(e.target.value)} />
         <div style={{ height: 12 }} />
-        <button className="btn" onClick={() => { setAutoMessageTemplate(tpl); onClose(); }}>Save template</button>
+        <button className="btn" onClick={() => { setAutoMessageTemplate(tpl); onClose(); }}>{t("Save template")}</button>
       </div>
     </div>
   );

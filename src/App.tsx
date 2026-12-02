@@ -9,6 +9,7 @@ import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
 import { quietBoot, quietReload } from "./lib/boot";
+import { t } from "./lib/i18n";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -79,7 +80,7 @@ function prefetchScreens() {
 
 function RouteSkeleton() {
   return (
-    <div className="pad" aria-busy="true" aria-label="Loading">
+    <div className="pad" aria-busy="true" aria-label={t("Loading")}>
       <div className="skel skel--title" />
       <div className="skel skel--line" style={{ width: "55%" }} />
       <div className="skel skel--card" />
@@ -101,9 +102,9 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
   }
   return (
     <div className="verifybar">
-      <span className="verifybar__txt">Please verify your email to secure your account.</span>
+      <span className="verifybar__txt">{t("Please verify your email to secure your account.")}</span>
       <button className="verifybar__btn" onClick={resend} disabled={state === "sending" || state === "sent"}>
-        {state === "sending" ? "Sending…" : state === "sent" ? "Sent" : state === "error" ? "Try again" : "Resend"}
+        {state === "sending" ? t("Sending…") : state === "sent" ? t("Sent") : state === "error" ? t("Try again") : t("Resend")}
       </button>
     </div>
   );
@@ -336,7 +337,7 @@ function Shell() {
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}>
-          {verifyToast === "ok" ? "Email verified. You're all set." : "That verification link is invalid or expired. Tap Resend."}
+          {verifyToast === "ok" ? t("Email verified. You're all set.") : t("That verification link is invalid or expired. Tap Resend.")}
         </div>
       )}
       {errorToast && !verifyToast && (
@@ -400,7 +401,7 @@ function Shell() {
               onTouchStart={onDragStart} onTouchMove={onDragMove} onTouchEnd={onDragEnd}>
               <div className={"acctsheet__grab" + (closeHidden ? " hidden" : "")} />
             </div>
-            <button className={"acctsheet__close" + (closeHidden ? " hidden" : "")} onClick={dismissAccount} aria-label="Close account">
+            <button className={"acctsheet__close" + (closeHidden ? " hidden" : "")} onClick={dismissAccount} aria-label={t("Close account")}>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
             </button>
             <div className="acctsheet__scroll" ref={scrollElRef} onScroll={onSheetScroll}
@@ -422,7 +423,7 @@ function BiometricOffer() {
   const [busy, setBusy] = useState(false);
   if (!offerBiometric || !lastAccount) return null;
   const email = lastAccount.email;
-  const label = /Android/i.test(navigator.userAgent || "") ? "biometric sign-in" : "Face ID";
+  const label = /Android/i.test(navigator.userAgent || "") ? t("biometric sign-in") : t("Face ID");
   async function turnOn() {
     setErr(""); setBusy(true);
     const res = await enableBiometric(email);
@@ -440,14 +441,14 @@ function BiometricOffer() {
             <path d="M9 9.5v1" /><path d="M15 9.5v1" /><path d="M9.3 15.2a4 4 0 0 0 5.4 0" />
           </svg>
         </div>
-        <h2 id="bio-offer-title" style={{ fontSize: 19, fontWeight: 900, margin: "0 0 6px" }}>Sign in faster next time?</h2>
+        <h2 id="bio-offer-title" style={{ fontSize: 19, fontWeight: 900, margin: "0 0 6px" }}>{t("Sign in faster next time?")}</h2>
         <p className="sub" style={{ margin: "0 0 16px" }}>
-          Turn on {label} to sign back in with one tap after you sign out. You stay signed in when you close the app. You can change this any time in Account.
+          {t("Turn on {label} to sign back in with one tap after you sign out. You stay signed in when you close the app. You can change this any time in Account.", { label })}
         </p>
         {err && <div className="loginerr" style={{ marginBottom: 12 }}>{err}</div>}
-        <button className="btn" onClick={turnOn} disabled={busy}>{busy ? "Setting up…" : `Turn on ${label}`}</button>
+        <button className="btn" onClick={turnOn} disabled={busy}>{busy ? t("Setting up…") : t("Turn on {label}", { label })}</button>
         <div style={{ height: 8 }} />
-        <button className="btn secondary" onClick={dismissBiometricOffer} disabled={busy}>Not now</button>
+        <button className="btn secondary" onClick={dismissBiometricOffer} disabled={busy}>{t("Not now")}</button>
       </div>
     </div>
   );
@@ -463,8 +464,8 @@ function RecoveryScreen() {
   const [busy, setBusy] = useState(false);
   async function save() {
     setErr(""); setOk(false);
-    if (pw1.length < 6) { setErr("Password must be at least 6 characters."); return; }
-    if (pw1 !== pw2) { setErr("Passwords don't match."); return; }
+    if (pw1.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
+    if (pw1 !== pw2) { setErr(t("Passwords don't match.")); return; }
     setBusy(true);
     const res = await finishRecovery(pw1);
     setBusy(false);
@@ -475,25 +476,25 @@ function RecoveryScreen() {
     <div className="screen" style={{ padding: "56px 26px 36px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <div style={{ textAlign: "center", marginBottom: 18 }}>
         <div style={{ display: "flex", justifyContent: "center" }}><Mascot mood="idle" size={72} /></div>
-        <h1 style={{ fontSize: 22, fontWeight: 900, margin: "12px 0 4px" }}>Set a new password</h1>
-        <p className="sub">Choose a new password for your account.</p>
+        <h1 style={{ fontSize: 22, fontWeight: 900, margin: "12px 0 4px" }}>{t("Set a new password")}</h1>
+        <p className="sub">{t("Choose a new password for your account.")}</p>
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
-        <label className="flabel" htmlFor="rc-pw1">New password</label>
+        <label className="flabel" htmlFor="rc-pw1">{t("New password")}</label>
         <div className="pwfield">
           <input id="rc-pw1" className="input" type={show ? "text" : "password"} autoComplete="new-password"
             value={pw1} onChange={(e) => setPw1(e.target.value)} autoFocus />
-          <button type="button" className="pwfield__eye" onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
+          <button type="button" className="pwfield__eye" onClick={() => setShow((s) => !s)}>{show ? t("Hide") : t("Show")}</button>
         </div>
         <div style={{ height: 10 }} />
-        <label className="flabel" htmlFor="rc-pw2">Confirm new password</label>
+        <label className="flabel" htmlFor="rc-pw2">{t("Confirm new password")}</label>
         <input id="rc-pw2" className="input" type={show ? "text" : "password"} autoComplete="new-password"
           value={pw2} onChange={(e) => setPw2(e.target.value)} />
         {err && <div className="loginerr">{err}</div>}
-        {ok && <div className="refapplied" style={{ marginTop: 10 }}>Password updated. Sign in with your new password.</div>}
+        {ok && <div className="refapplied" style={{ marginTop: 10 }}>{t("Password updated. Sign in with your new password.")}</div>}
       </div>
       <button className="btn" onClick={save} disabled={busy || ok}>
-        {busy ? "Saving…" : ok ? "Done" : "Update password"}
+        {busy ? t("Saving…") : ok ? t("Done") : t("Update password")}
       </button>
     </div>
   );
@@ -662,7 +663,7 @@ function SplashCurtain({ show }: { show: boolean }) {
         alignItems: "center", gap: 18,
       }}>
         <span className="splash__mark"><WordmarkGreek height={40} /></span>
-        <div className="splashdots" aria-label="Loading">
+        <div className="splashdots" aria-label={t("Loading")}>
           <span /><span /><span />
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
+import { t } from "../lib/i18n";
 
-export default function BackButton({ to, label = "Back" }: { to?: string | number; label?: string }) {
+export default function BackButton({ to, label = t("Back") }: { to?: string | number; label?: string }) {
   const nav = useNavigate();
   function go() {
     if (typeof to === "string") nav(to);

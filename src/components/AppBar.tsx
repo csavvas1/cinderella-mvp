@@ -1,5 +1,6 @@
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
+import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentProfile, accountOpen, openAccount, agentBadge, customerBadge } = useStore();
@@ -10,11 +11,11 @@ export default function AppBar() {
         <button
           className={"profilebtn" + (accountOpen ? " active" : "")}
           onClick={openAccount}
-          title="Account"
-          aria-label="Account"
+          title={t("Account")}
+          aria-label={t("Account")}
         >
           {agentProfile.photoUrl ? (
-            <img className="profilebtn__img" src={agentProfile.photoUrl} alt="Account" />
+            <img className="profilebtn__img" src={agentProfile.photoUrl} alt={t("Account")} />
           ) : (
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="8" r="4" />
@@ -27,12 +28,12 @@ export default function AppBar() {
       {agentActivated && (
         <div className="roletoggle">
           <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
-            <span>Customer</span>
+            <span>{t("Customer")}</span>
             {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
             {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
           </button>
           <button className={"roletoggle__agent" + (agent ? " active agent" : "")} onClick={() => setRole("agent")}>
-            <span>Agent</span>
+            <span>{t("Agent")}</span>
             {/* Only surface the count here when the agent is AWAY (customer view).
                 On the agent side the Jobs pill already shows it, so showing both
                 would duplicate the number — one badge, on the side you're not in. */}

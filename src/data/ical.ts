@@ -1,5 +1,6 @@
 import type { ConnectedListing, ExternalBooking, ListingPlatform } from "../types";
 import { supabase } from "../lib/supabase";
+import { t } from "../lib/i18n";
 
 // Real iCal sync. The .ics feed can't be fetched from the browser (CORS), so we
 // call the `ical-sync` Edge Function which fetches + parses it server-side and
@@ -17,7 +18,7 @@ const PLATFORM_NAME: Record<ListingPlatform, string> = {
 };
 
 export function platformName(p: ListingPlatform): string {
-  return PLATFORM_NAME[p] ?? "Listing";
+  return p === "other" || !PLATFORM_NAME[p] ? t("Listing") : PLATFORM_NAME[p];
 }
 
 const FN_URL = `${String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "")}/functions/v1/ical-sync`;

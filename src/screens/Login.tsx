@@ -3,6 +3,7 @@ import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
+import { t } from "../lib/i18n";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
 
@@ -17,7 +18,7 @@ function detectPlatform(): "ios" | "android" | "other" {
 // Apple Face ID logo — official corner-bracket frame with eyes, nose, smile.
 function FaceIDIcon({ size = 28 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 56 56" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-label="Face ID">
+    <svg viewBox="0 0 56 56" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-label={t("Face ID")}>
       {/* corner brackets */}
       <path d="M4 18V10a6 6 0 0 1 6-6h8" />
       <path d="M38 4h8a6 6 0 0 1 6 6v8" />
@@ -37,7 +38,7 @@ function FaceIDIcon({ size = 28 }: { size?: number }) {
 // Material Design "fingerprint" icon, the glyph Android itself uses.
 function FingerprintIcon({ size = 28 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-label="Fingerprint">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-label={t("Fingerprint")}>
       <path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.68-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.52.25.13.34.43.21.67-.09.18-.26.28-.44.28zM3.5 9.72c-.1 0-.2-.03-.29-.09-.23-.16-.28-.47-.12-.7.99-1.4 2.25-2.5 3.75-3.27C9.98 4.04 14 4.03 17.15 5.65c1.5.77 2.76 1.86 3.75 3.25.16.22.11.54-.12.7-.23.16-.54.11-.7-.12-.9-1.26-2.04-2.25-3.39-2.94-2.87-1.47-6.54-1.47-9.4.01-1.36.7-2.5 1.7-3.4 2.96-.08.14-.23.21-.39.21zm6.25 12.07c-.13 0-.26-.05-.35-.15-.87-.87-1.34-1.43-2.01-2.64-.69-1.23-1.05-2.73-1.05-4.34 0-2.97 2.54-5.39 5.66-5.39s5.66 2.42 5.66 5.39c0 .28-.22.5-.5.5s-.5-.22-.5-.5c0-2.42-2.09-4.39-4.66-4.39-2.57 0-4.66 1.97-4.66 4.39 0 1.44.32 2.77.93 3.85.64 1.15 1.08 1.64 1.85 2.42.19.2.19.51 0 .71-.11.1-.24.15-.37.15zm7.17-1.85c-1.19 0-2.24-.3-3.1-.89-1.49-1.01-2.38-2.65-2.38-4.39 0-.28.22-.5.5-.5s.5.22.5.5c0 1.41.72 2.74 1.94 3.56.71.48 1.54.71 2.54.71.24 0 .64-.03 1.04-.1.27-.05.53.13.58.41.05.27-.13.53-.41.58-.57.11-1.07.12-1.21.12zM14.91 22c-.04 0-.09-.01-.13-.02-1.59-.44-2.63-1.03-3.72-2.1-1.4-1.39-2.17-3.24-2.17-5.22 0-1.62 1.38-2.94 3.08-2.94 1.7 0 3.08 1.32 3.08 2.94 0 1.07.93 1.94 2.08 1.94s2.08-.87 2.08-1.94c0-3.77-3.25-6.83-7.25-6.83-2.84 0-5.44 1.58-6.61 4.03-.39.81-.59 1.76-.59 2.8 0 .78.07 2.01.67 3.61.1.26-.03.55-.29.64-.26.1-.55-.04-.64-.29-.49-1.31-.73-2.61-.73-3.96 0-1.2.23-2.29.68-3.24 1.33-2.79 4.28-4.6 7.51-4.6 4.55 0 8.25 3.51 8.25 7.83 0 1.62-1.38 2.94-3.08 2.94s-3.08-1.32-3.08-2.94c0-1.07-.93-1.94-2.08-1.94s-2.08.87-2.08 1.94c0 1.71.66 3.31 1.87 4.51.95.94 1.86 1.46 3.27 1.85.27.07.42.35.35.61-.05.23-.26.38-.47.38z" />
     </svg>
   );
@@ -49,7 +50,7 @@ function BiometricIcon({ size = 28 }: { size?: number }) {
   return <FaceIDIcon size={size} />; // iOS + desktop default
 }
 
-const bioLabel = detectPlatform() === "android" ? "Log in with fingerprint" : "Log in with Face ID";
+const bioLabel = detectPlatform() === "android" ? t("Log in with fingerprint") : t("Log in with Face ID");
 
 /* Official brand marks (accurate paths) */
 function GoogleIcon() {
@@ -149,7 +150,7 @@ export default function Login() {
 
   async function sendReset() {
     setErr("");
-    if (!email.trim()) { setErr("Enter your email first."); return; }
+    if (!email.trim()) { setErr(t("Enter your email first.")); return; }
     setBusy(true);
     const res = await resetPassword(email);
     setBusy(false);
@@ -171,12 +172,12 @@ export default function Login() {
 
   async function submit() {
     setErr("");
-    if (locked) { setErr(`Too many attempts. Try again in ${cooldown}s.`); return; }
-    if (!email.trim() || !password) { setErr("Enter your email and password."); return; }
+    if (locked) { setErr(t("Too many attempts. Try again in {n}s.", { n: cooldown })); return; }
+    if (!email.trim() || !password) { setErr(t("Enter your email and password.")); return; }
     if (mode === "up") {
-      if (!fullName) { setErr("Enter your name."); return; }
-      if (password.length < 6) { setErr("Password must be at least 6 characters."); return; }
-      if (password !== confirm) { setErr("Passwords don't match."); return; }
+      if (!fullName) { setErr(t("Enter your name.")); return; }
+      if (password.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
+      if (password !== confirm) { setErr(t("Passwords don't match.")); return; }
     }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
@@ -258,28 +259,28 @@ export default function Login() {
           </button>
           <div className="biotap__lbl">{bioLabel}</div>
           <button className="acctile__other" onClick={() => { setUseDifferent(true); setMode("in"); setEmail(""); }}>
-            Sign in with password
+            {t("Sign in with password")}
           </button>
         </div>
       ) : resetMode ? (
         /* ---- forgot password: email a reset link ---- */
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent) sendReset(); }}>
           <div className="card" style={{ marginBottom: 16 }}>
-            <b style={{ fontSize: 16 }}>Reset your password</b>
-            <p className="sub" style={{ marginTop: 4 }}>Enter your account email and we'll send you a reset link.</p>
+            <b style={{ fontSize: 16 }}>{t("Reset your password")}</b>
+            <p className="sub" style={{ marginTop: 4 }}>{t("Enter your account email and we'll send you a reset link.")}</p>
             <div style={{ height: 8 }} />
-            <label className="flabel" htmlFor="reset-email">Email</label>
+            <label className="flabel" htmlFor="reset-email">{t("Email")}</label>
             <input id="reset-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} />
             {err && <div className="loginerr">{err}</div>}
-            {resetSent && <div className="refapplied" style={{ marginTop: 10 }}>If that email has an account, a reset link is on its way. Check your inbox.</div>}
+            {resetSent && <div className="refapplied" style={{ marginTop: 10 }}>{t("If that email has an account, a reset link is on its way. Check your inbox.")}</div>}
           </div>
           <button type="submit" className="btn" disabled={busy || resetSent}>
-            {busy ? "Sending…" : resetSent ? "Link sent" : "Send reset link"}
+            {busy ? t("Sending…") : resetSent ? t("Link sent") : t("Send reset link")}
           </button>
           <button type="button" className="btn secondary" style={{ marginTop: 10 }}
             onClick={() => { setResetMode(false); setResetSent(false); setErr(""); }}>
-            Back to sign in
+            {t("Back to sign in")}
           </button>
         </form>
       ) : (
@@ -290,37 +291,37 @@ export default function Login() {
               <>
                 <div className="row" style={{ gap: 10 }}>
                   <div className="grow">
-                    <label className="flabel" htmlFor="su-name">Name</label>
+                    <label className="flabel" htmlFor="su-name">{t("Name")}</label>
                     <input id="su-name" className="input" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
                   </div>
                   <div className="grow">
-                    <label className="flabel" htmlFor="su-surname">Surname</label>
+                    <label className="flabel" htmlFor="su-surname">{t("Surname")}</label>
                     <input id="su-surname" className="input" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
                   </div>
                 </div>
                 <div style={{ height: 10 }} />
               </>
             )}
-            <label className="flabel" htmlFor="li-email">Email</label>
+            <label className="flabel" htmlFor="li-email">{t("Email")}</label>
             <input id="li-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} />
             <div style={{ height: 10 }} />
-            <label className="flabel" htmlFor="li-pw">Password</label>
+            <label className="flabel" htmlFor="li-pw">{t("Password")}</label>
             <div className="pwfield">
               <input id="li-pw" className="input" type={showPw ? "text" : "password"}
                 autoComplete={mode === "in" ? "current-password" : "new-password"}
                 value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? "Hide" : "Show"}</button>
+              <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
             </div>
             {mode === "up" && (
               <>
                 <div style={{ height: 10 }} />
-                <label className="flabel" htmlFor="su-pw2">Confirm password</label>
+                <label className="flabel" htmlFor="su-pw2">{t("Confirm password")}</label>
                 <input id="su-pw2" className="input" type={showPw ? "text" : "password"} autoComplete="new-password"
                   value={confirm} onChange={(e) => setConfirm(e.target.value)} />
                 {refCode && (
                   <div className="refapplied">
-                    Referral applied. You and your inviter both earn a bonus once you're active.
+                    {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
                   </div>
                 )}
               </>
@@ -329,18 +330,18 @@ export default function Login() {
           </div>
 
           <button type="submit" className="btn" disabled={busy || locked}>
-            {locked ? `Locked · ${cooldown}s` : busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
+            {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : mode === "in" ? t("Sign in") : t("Create account")}
           </button>
 
           <button type="button" className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
             onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); } else { setMode("in"); setEmail(""); } }}>
-            {mode === "in" ? "Create a new account" : "I already have an account"}
+            {mode === "in" ? t("Create a new account") : t("I already have an account")}
           </button>
 
           {mode === "in" && (
             <button type="button" className="linklike" style={{ marginTop: 12, display: "block", width: "100%", textAlign: "center" }}
               onClick={() => { setErr(""); setResetMode(true); setResetSent(false); }}>
-              Forgot password?
+              {t("Forgot password?")}
             </button>
           )}
         </form>

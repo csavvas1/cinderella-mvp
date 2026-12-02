@@ -15,6 +15,7 @@ import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
+import { t } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 
 export interface AgentProfile {
@@ -735,7 +736,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // The optimistic local change didn't reach the server: tell the agent and
   // re-pull server state so the UI doesn't show a change that never happened.
   function agentUpdateFailed() {
-    setErrorToast("Couldn't save that change. Check your connection and try again.");
+    setErrorToast(t("Couldn't save that change. Check your connection and try again."));
     if (currentKey) void hydrateProfile(currentKey, currentEmail || "", false);
   }
   function dbMarkNotifsRead(audience?: NotifAudience) {
@@ -1034,7 +1035,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             const byAddr = new Map<string, { userId: string; name: string }[]>();
             for (const m of members as { address_id: string; user_id: string }[]) {
               const list = byAddr.get(m.address_id) ?? [];
-              list.push({ userId: m.user_id, name: nameFor(m.user_id) || "Partner" });
+              list.push({ userId: m.user_id, name: nameFor(m.user_id) || t("Partner") });
               byAddr.set(m.address_id, list);
             }
             addresses = addresses.map((a) => {
@@ -1167,7 +1168,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // real sign-in
   async function doLogin(email: string, password: string): Promise<{ error?: string }> {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error || !data.user) return { error: error?.message ?? "Sign in failed" };
+    if (error || !data.user) return { error: error?.message ?? t("Sign in failed") };
     await hydrateProfile(data.user.id, data.user.email ?? email.trim());
     return {};
   }
@@ -1179,7 +1180,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       email: email.trim(), password,
       options: { data: { name } },
     });
-    if (error || !data.user) return { error: error?.message ?? "Sign up failed" };
+    if (error || !data.user) return { error: error?.message ?? t("Sign up failed") };
     const uid = data.user.id;
     const code = referredByCode?.trim().toUpperCase() || undefined;
     // seed local shell immediately so the app is usable without waiting on the row
@@ -1916,7 +1917,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     userId: isRealUser ? currentKey : null,
     connectPropertyToBeds24: async (addressId) => {
-      if (!isRealUser || !currentKey) throw new Error("Sign in to connect a property.");
+      if (!isRealUser || !currentKey) throw new Error(t("Sign in to connect a property."));
       await beds24Connect(addressId);
       // reload listings from DB so beds24PropertyId + billingActive reflect
       const { data, error } = await supabase.from("connected_listings").select("*").eq("user_id", currentKey);
@@ -1935,7 +1936,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      if (!isRealUser || !currentKey) throw new Error("Sign in to manage a property.");
+      if (!isRealUser || !currentKey) throw new Error(t("Sign in to manage a property."));
       await beds24Disconnect(listingId);
       const { data, error } = await supabase.from("connected_listings").select("*").eq("user_id", currentKey);
       if (error) throw new Error(error.message);
@@ -2026,18 +2027,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // join-property Edge Function, then re-hydrates so the shared property + its
     // calendar appear.
     joinProperty: async (code) => {
-      if (!isRealUser || !currentKey) return { error: "Sign in first." };
+      if (!isRealUser || !currentKey) return { error: t("Sign in first.") };
       try {
         const { data: sess } = await supabase.auth.getSession();
         const token = sess.session?.access_token;
-        if (!token) return { error: "Sign in first." };
+        if (!token) return { error: t("Sign in first.") };
         const res = await fetch(`${String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "")}/functions/v1/join-property`, {
           method: "POST",
           headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${token}` },
           body: JSON.stringify({ code: code.trim() }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) return { error: data.error || "Could not join." };
+        if (!res.ok) return { error: data.error || t("Could not join.") };
         await hydrateProfile(currentKey, currentEmail || "");
         return {};
       } catch (e) {
@@ -2049,7 +2050,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // function verifies ownership). Optimistically drop from the local card, then
     // re-hydrate so counts/members stay in sync.
     revokePropertyMember: async (addressId, memberUid) => {
-      if (!isRealUser || !currentKey) return { error: "Sign in first." };
+      if (!isRealUser || !currentKey) return { error: t("Sign in first.") };
       // optimistic local update
       patchAcct({
         addresses: acct.addresses.map((a) => a.id === addressId
@@ -2059,14 +2060,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       try {
         const { data: sess } = await supabase.auth.getSession();
         const token = sess.session?.access_token;
-        if (!token) return { error: "Sign in first." };
+        if (!token) return { error: t("Sign in first.") };
         const res = await fetch(`${String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "")}/functions/v1/revoke-property-member`, {
           method: "POST",
           headers: { "content-type": "application/json", apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${token}` },
           body: JSON.stringify({ address_id: addressId, member_uid: memberUid }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) return { error: data.error || "Could not remove access." };
+        if (!res.ok) return { error: data.error || t("Could not remove access.") };
         await hydrateProfile(currentKey, currentEmail || "");
         return {};
       } catch (e) {
@@ -2453,7 +2454,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     verification,
     submitVerification: async ({ docType, docNumber, expiry, photos }) => {
-      if (!isRealUser || !currentKey) return { error: "Sign in to verify." };
+      if (!isRealUser || !currentKey) return { error: t("Sign in to verify.") };
       const row = {
         user_id: currentKey, doc_type: docType, doc_number: docNumber,
         expiry, photos, status: "submitted", updated_at: new Date().toISOString(),
@@ -2755,7 +2756,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (e === DEMO_EMAIL) { setBiometricEnabled(true); setBiometricEmail(e); return {}; }
       try {
         const ok = await registerBiometric(); // real Face ID / Touch ID prompt
-        if (!ok) return { error: "Could not enable Face ID." };
+        if (!ok) return { error: t("Could not enable Face ID.") };
         setBiometricEnabled(true); setBiometricEmail(e);
         return {};
       } catch (err) {
@@ -2768,16 +2769,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // so a successful Face ID check just clears the lock / restores the session).
     loginWithBiometric: async () => {
       if (biometricEmail === DEMO_EMAIL) { loginDemo(); return {}; }
-      if (!biometricEmail) return { error: "No Face ID account on this device." };
+      if (!biometricEmail) return { error: t("No Face ID account on this device.") };
       try {
         const { verified, tokenHash } = await verifyBiometric(biometricEmail);
-        if (!verified) return { error: "Face ID verification failed." };
+        if (!verified) return { error: t("Face ID verification failed.") };
         // Lock screen: the session is still persisted, nothing more to do.
         if (loggedIn) return {};
         // Signed out: exchange the server's one-time token for a fresh session.
-        if (!tokenHash) return { error: "Face ID verification failed." };
+        if (!tokenHash) return { error: t("Face ID verification failed.") };
         const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
-        if (error || !data.user) return { error: error?.message ?? "Sign in failed" };
+        if (error || !data.user) return { error: error?.message ?? t("Sign in failed") };
         await hydrateProfile(data.user.id, data.user.email ?? biometricEmail);
         return {};
       } catch (err) {

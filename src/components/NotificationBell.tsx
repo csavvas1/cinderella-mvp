@@ -3,17 +3,18 @@ import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/AppStore";
 import { useClickOutside } from "../hooks/useClickOutside";
 import type { AppNotification } from "../types";
+import { t } from "../lib/i18n";
 
 // Relative "2m ago" / "3h ago" / "Yesterday" label from an epoch timestamp.
 function timeAgo(ms: number): string {
   const s = Math.floor((Date.now() - ms) / 1000);
-  if (s < 60) return "just now";
+  if (s < 60) return t("just now");
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t("{n}m ago", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t("{n}h ago", { n: h });
   const d = Math.floor(h / 24);
-  return d === 1 ? "yesterday" : `${d}d ago`;
+  return d === 1 ? t("yesterday") : t("{n}d ago", { n: d });
 }
 
 // Line-icon per notification kind (no emojis). All 24x24 stroke icons.
@@ -78,7 +79,7 @@ export default function NotificationBell() {
 
   return (
     <div className="notifbell" ref={ref}>
-      <button className="notifbell__btn" onClick={toggle} aria-label="Notifications">
+      <button className="notifbell__btn" onClick={toggle} aria-label={t("Notifications")}>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
@@ -89,15 +90,15 @@ export default function NotificationBell() {
       {open && (
         <div className="notifpop">
           <div className="notifpop__head">
-            <b>Notifications</b>
+            <b>{t("Notifications")}</b>
             {notifications.length > 0 && (
-              <button className="notifpop__clear" onClick={() => clearNotifications(role)}>Clear all</button>
+              <button className="notifpop__clear" onClick={() => clearNotifications(role)}>{t("Clear all")}</button>
             )}
           </div>
           {notifications.length === 0 ? (
             <div className="notifpop__empty">
-              <b style={{ fontSize: 14 }}>You're all caught up</b>
-              <div className="tiny muted" style={{ marginTop: 2 }}>New activity will show up here.</div>
+              <b style={{ fontSize: 14 }}>{t("You're all caught up")}</b>
+              <div className="tiny muted" style={{ marginTop: 2 }}>{t("New activity will show up here.")}</div>
             </div>
           ) : (
             <div className="notifpop__list">

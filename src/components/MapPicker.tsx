@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { t } from "../lib/i18n";
 
 // Leaflet + OpenStreetMap pin picker. Shows a draggable marker; tapping the map
 // also moves it. Reports the chosen {lat,lng} up. `center` recentres the map
@@ -55,7 +56,7 @@ export default function MapPicker({
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: 20, attribution: "© Esri" },
     );
-    L.control.layers({ Map: streets, Satellite: satellite }, undefined, { position: "topright", collapsed: true }).addTo(map);
+    L.control.layers({ [t("Map")]: streets, [t("Satellite")]: satellite }, undefined, { position: "topright", collapsed: true }).addTo(map);
     const marker = L.marker(start, { draggable: !readOnly, icon });
     if (value || center || readOnly) marker.addTo(map);
     if (!readOnly) {

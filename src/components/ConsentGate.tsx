@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { getLegalDoc } from "../data/legal";
 import LegalDocModal from "./LegalDocModal";
+import { t } from "../lib/i18n";
 
 // Blocking consent screen. Lists the required documents (tap any to read), and
 // requires an explicit confirmation before the user can proceed. Used at signup
@@ -26,7 +27,7 @@ export default function ConsentGate({
       <div className="modal tall" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 10 }}>
           <b style={{ fontSize: 16 }}>{title}</b>
-          <button className="iconbtn" onClick={onCancel} aria-label="Close"><X size={16} /></button>
+          <button className="iconbtn" onClick={onCancel} aria-label={t("Close")}><X size={16} /></button>
         </div>
         <p className="sub" style={{ marginTop: 0, fontSize: 14 }}>{intro}</p>
 
@@ -41,9 +42,9 @@ export default function ConsentGate({
                 style={{ borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
                 <span className="legalrow__txt">
                   <b>{d.title}</b>
-                  {seen && <span className="tiny muted"><Check size={13} style={{ verticalAlign: "-2px" }} /> Opened</span>}
+                  {seen && <span className="tiny muted"><Check size={13} style={{ verticalAlign: "-2px" }} /> {t("Opened")}</span>}
                 </span>
-                <span className="tiny muted">Read <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
+                <span className="tiny muted">{t("Read")} <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
               </button>
             );
           })}
@@ -51,7 +52,7 @@ export default function ConsentGate({
 
         <label className="consentrow" style={{ marginTop: 14 }}>
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-          <span>I confirm I have read and agree to the document(s) above.</span>
+          <span>{t("I confirm I have read and agree to the document(s) above.")}</span>
         </label>
 
         <button className="btn" disabled={!agreed} style={{ opacity: agreed ? 1 : 0.5 }}
@@ -59,7 +60,7 @@ export default function ConsentGate({
           {confirmLabel}
         </button>
         <div style={{ height: 8 }} />
-        <button className="btn secondary" onClick={onCancel}>Cancel</button>
+        <button className="btn secondary" onClick={onCancel}>{t("Cancel")}</button>
 
         {viewDoc && <LegalDocModal docId={viewDoc} onClose={() => setViewDoc(null)} />}
       </div>

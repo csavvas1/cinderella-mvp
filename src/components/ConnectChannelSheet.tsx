@@ -4,6 +4,7 @@ import type { PropertyAddress } from "../types";
 import { useStore } from "../context/AppStore";
 import { monetisationEnabled } from "../data/platform";
 import PlatformIcon from "./PlatformIcon";
+import { t } from "../lib/i18n";
 
 // ── MOCK multi-platform connect view ────────────────────────────────────────
 // Front-end only: shows how connecting listings will look + feel. No backend
@@ -93,8 +94,8 @@ export default function ConnectChannelSheet({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal tall" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 10 }}>
-          <b style={{ fontSize: 18 }}>Connect your listings</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 18 }}>{t("Connect your listings")}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
 
         <div className="chan-grid">
@@ -107,13 +108,13 @@ export default function ConnectChannelSheet({
                   <span className="chan-name">{p.name}</span>
                   {st === "confirmed" ? (
                     <button className="chan-btn chan-btn--on" onClick={() => disconnect(p.id)}>
-                      <Check size={14} style={{ verticalAlign: "-2px" }} /> Connected
+                      <Check size={14} style={{ verticalAlign: "-2px" }} /> {t("Connected")}
                     </button>
                   ) : st === "connecting" ? (
-                    <button className="chan-btn" disabled>Connecting…</button>
+                    <button className="chan-btn" disabled>{t("Connecting…")}</button>
                   ) : (
                     <button className="chan-btn chan-btn--cta" onClick={() => connect(p.id)}>
-                      Sign in
+                      {t("Sign in")}
                     </button>
                   )}
                 </div>
@@ -136,15 +137,15 @@ export default function ConnectChannelSheet({
         <button className="btn" style={{ marginTop: 16, opacity: confirmedCount ? 1 : 0.5 }}
           disabled={!confirmedCount} onClick={confirmAndLink}>
           {!confirmedCount
-            ? "Connect a channel to continue"
+            ? t("Connect a channel to continue")
             : monetisationEnabled()
-              ? `Confirm · €${monthly.toFixed(2)}/mo`
-              : "Confirm connection"}
+              ? t("Confirm · €{price}/mo", { price: monthly.toFixed(2) })
+              : t("Confirm connection")}
         </button>
         <p className="tiny muted" style={{ textAlign: "center", marginTop: 8 }}>
           {monetisationEnabled()
-            ? "Cancel anytime. Billing stops when you disconnect."
-            : "Free while we're in early access. Disconnect anytime."}
+            ? t("Cancel anytime. Billing stops when you disconnect.")
+            : t("Free while we're in early access. Disconnect anytime.")}
         </p>
       </div>
     </div>

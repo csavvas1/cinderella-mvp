@@ -3,6 +3,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { useStore } from "../context/AppStore";
 import { CUSTOMER_DOC_IDS, getLegalDoc } from "../data/legal";
 import LegalDocModal from "../components/LegalDocModal";
+import { t } from "../lib/i18n";
 
 // Full-screen MANDATORY consent shown to a new account at first entry, BEFORE
 // the app is usable. The user must open/read each document and tick Agree; only
@@ -23,10 +24,10 @@ export default function ConsentScreen() {
         <h1 className="h1" style={{ marginBottom: 4 }}>{(() => {
           const first = (userName || "").split(" ")[0];
           const real = first && first.toLowerCase() !== "new";
-          return real ? `Welcome, ${first}` : "Welcome";
+          return real ? t("Welcome, {name}", { name: first }) : t("Welcome");
         })()}</h1>
         <p className="sub" style={{ marginTop: 0 }}>
-          Before you start, please read and agree to our policies.
+          {t("Before you start, please read and agree to our policies.")}
         </p>
       </div>
 
@@ -39,7 +40,7 @@ export default function ConsentScreen() {
               style={{ borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
               <span className="legalrow__txt">
                 <b>{d.title}</b>
-                {seen && <span className="tiny muted"><Check size={13} style={{ verticalAlign: "-2px" }} /> Opened</span>}
+                {seen && <span className="tiny muted"><Check size={13} style={{ verticalAlign: "-2px" }} /> {t("Opened")}</span>}
               </span>
               <span className="dayrow__chev"><ChevronRight size={18} /></span>
             </button>
@@ -49,13 +50,13 @@ export default function ConsentScreen() {
 
       <label className="consentrow" style={{ marginTop: 18 }}>
         <input type="checkbox" checked={agreed} disabled={!allOpened} onChange={(e) => setAgreed(e.target.checked)} />
-        <span>I confirm I have read and agree to all of the documents above.</span>
+        <span>{t("I confirm I have read and agree to all of the documents above.")}</span>
       </label>
 
-      {!allOpened && <div className="tiny muted" style={{ margin: "-4px 0 10px" }}>Open each document above to continue.</div>}
+      {!allOpened && <div className="tiny muted" style={{ margin: "-4px 0 10px" }}>{t("Open each document above to continue.")}</div>}
       <button className="btn" disabled={!canConfirm} style={{ opacity: canConfirm ? 1 : 0.5 }}
         onClick={() => recordConsent(CUSTOMER_DOC_IDS)}>
-        Agree &amp; Confirm
+        {t("Agree & Confirm")}
       </button>
 
       {viewDoc && <LegalDocModal docId={viewDoc} onClose={() => setViewDoc(null)} />}

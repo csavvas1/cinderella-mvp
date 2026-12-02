@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { PageHeader } from "../../components/Mascot";
 import type { Job } from "../../types";
+import { t, tn, LOCALE } from "../../lib/i18n";
 
 export default function Calendar() {
   const { jobs, agentProfile, myUid } = useStore();
@@ -13,7 +14,7 @@ export default function Calendar() {
     (j.status === "approved" || j.status === "pending" || j.status === "completed"));
   return (
     <div className="pad">
-      <PageHeader title="Calendar" sub="Your cleaning schedule" scene="calendar" />
+      <PageHeader title={t("Calendar")} sub={t("Your cleaning schedule")} scene="calendar" />
       <JobCalendar jobs={visible} daySchedule={agentProfile.daySchedule ?? {}} />
     </div>
   );
@@ -61,6 +62,9 @@ const DOW_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function dowShort(dateISO: string) {
   return DOW_SHORT[new Date(dateISO + "T00:00:00").getDay()];
 }
+// Monday-first single-letter weekday headers in the UI language (2024-01-01 is a Monday)
+const DOW_INITIALS = Array.from({ length: 7 }, (_, i) =>
+  new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" }));
 
 function jobEarn(j: Job) {
   return j.cleanerPay ?? +(j.ratePerHour * j.durationHours).toFixed(2);
@@ -86,7 +90,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
     return map;
   }, [jobs]);
 
-  const monthName = month.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthName = month.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
   const cells: (number | null)[] = [...Array(startDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   const iso = (day: number) => `${y}-${pad(m + 1)}-${pad(day)}`;
   const today = todayISO();
@@ -114,8 +118,8 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
     const prevEnd = toMin(prev.time) + Math.round(prev.durationHours * 60);
     const travelMin = Math.round((next.distanceFromPrevKm ?? 0) * 3);
     const slack = toMin(next.time) - (prevEnd + travelMin);
-    if (slack < 0) return `overlaps by ${-slack}m`;
-    if (slack < 15) return `only ${slack}m gap`;
+    if (slack < 0) return t("overlaps by {n}m", { n: -slack });
+    if (slack < 15) return t("only {n}m gap", { n: slack });
     return null;
   }
 
@@ -129,12 +133,12 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
   return (
     <div style={{ marginTop: 8 }}>
       <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}
+        {DOW_INITIALS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
       </div>
       <div className="calgrid dotcal">
         {cells.map((day, i) => {
@@ -159,7 +163,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
               onClick={() => { if (!(isPast && count === 0)) setSelected(selected === date ? null : date); }}>
               <span className="calnum">{day}</span>
               {dotStatuses.length > 0 && (
-                <span className="caldots" aria-label={`${count} job${count === 1 ? "" : "s"}`}>
+                <span className="caldots" aria-label={tn(count, "{n} job", "{n} jobs")}>
                   <span
                     className="cdot-pill"
                     data-count={dotStatuses.length}
@@ -174,24 +178,24 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
 
       <div className="callegend">
         <div className="callegend__grp">
-          <span className="callegend__lbl">Job status</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> Accepted</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> Pending</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> Completed</span>
+          <span className="callegend__lbl">{t("Job status")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> {t("Accepted")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> {t("Pending")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> {t("Completed")}</span>
         </div>
       </div>
 
       {!selected && (
         <>
-          <div className="h2">Upcoming</div>
-          {upcoming.length === 0 && <p className="sub">No upcoming jobs. New requests show up on the Jobs tab.</p>}
+          <div className="h2">{t("Upcoming")}</div>
+          {upcoming.length === 0 && <p className="sub">{t("No upcoming jobs. New requests show up on the Jobs tab.")}</p>}
           {upcoming.map((j) => (
             <div key={j.id} className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
               <div className="between">
                 <b style={{ fontSize: 14 }}>
-                  {new Date(j.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · {j.time} – {addHours(j.time, j.durationHours)}
+                  {new Date(j.date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })} · {j.time} – {addHours(j.time, j.durationHours)}
                 </b>
-                <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? "Pending" : "Accepted"}</span>
+                <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? t("Pending") : t("Accepted")}</span>
               </div>
               <div className="tiny muted" style={{ marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{j.customerName} · {j.address}</div>
               <div className="tiny muted">{j.durationHours}h · €{jobEarn(j).toFixed(0)}</div>
@@ -203,40 +207,40 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
       {selected && (
         <>
           <div className="h2">
-            {new Date(selected + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+            {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
           </div>
 
           {/* working hours for this weekday (context from the agent's schedule) */}
           {workBands.length > 0 && (
             <div className="tiny muted" style={{ marginBottom: 8 }}>
-              Working hours: {workBands.map((b) => `${b.start}–${b.end}`).join(", ")}
+              {t("Working hours: {hours}", { hours: workBands.map((b) => `${b.start}–${b.end}`).join(", ") })}
             </div>
           )}
           {workBands.length === 0 && (
-            <div className="tiny muted" style={{ marginBottom: 8 }}>Day off (no working hours set)</div>
+            <div className="tiny muted" style={{ marginBottom: 8 }}>{t("Day off (no working hours set)")}</div>
           )}
 
           {/* day summary */}
           {summary && (
             <div className="card daysum">
-              <div className="daysum__item"><b>{summary.count}</b><span>job{summary.count === 1 ? "" : "s"}</span></div>
-              <div className="daysum__item"><b>{summary.hours}h</b><span>work</span></div>
-              <div className="daysum__item"><b>€{summary.earn.toFixed(0)}</b><span>earn</span></div>
+              <div className="daysum__item"><b>{summary.count}</b><span>{tn(summary.count, "job", "jobs")}</span></div>
+              <div className="daysum__item"><b>{summary.hours}h</b><span>{t("work")}</span></div>
+              <div className="daysum__item"><b>€{summary.earn.toFixed(0)}</b><span>{t("earn")}</span></div>
             </div>
           )}
 
-          {selJobs.length === 0 && <p className="sub">No jobs this day.</p>}
+          {selJobs.length === 0 && <p className="sub">{t("No jobs this day.")}</p>}
           {selJobs.map((j, idx) => {
             const prev = idx > 0 ? selJobs[idx - 1] : null;
             const warn = prev ? turnaroundWarn(prev, j) : null;
             return (
               <div key={j.id}>
-                {warn && <div className="turnwarn">Tight turnaround: {warn}</div>}
+                {warn && <div className="turnwarn">{t("Tight turnaround: {warn}", { warn })}</div>}
                 <div className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
                   <div className="between">
                     <b style={{ fontSize: 14 }}>{j.time} – {addHours(j.time, j.durationHours)}</b>
                     <span className={"badge " + (j.status === "pending" ? "amber" : j.status === "completed" ? "green" : "indigo")}>
-                      {j.status === "pending" ? "Pending" : j.status === "completed" ? "Completed" : "Accepted"}
+                      {j.status === "pending" ? t("Pending") : j.status === "completed" ? t("Completed") : t("Accepted")}
                     </span>
                   </div>
                   <div className="tiny muted" style={{ marginTop: 4 }}>{j.customerName} · {j.address}</div>

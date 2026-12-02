@@ -1,3 +1,5 @@
+import { t } from "../lib/i18n";
+
 // Renders an uploaded photo when present, else a gradient initial. No emojis.
 // `emoji` is accepted for backward-compat with existing call sites but ignored.
 export default function Avatar({
@@ -16,7 +18,7 @@ export default function Avatar({
   if (photoUrl) {
     return (
       <span className={className} style={{ padding: 0, overflow: "hidden", filter: grayscale ? "grayscale(1)" : undefined }}>
-        <img src={photoUrl} alt={name || "profile"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <img src={photoUrl} alt={name || t("profile")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </span>
     );
   }

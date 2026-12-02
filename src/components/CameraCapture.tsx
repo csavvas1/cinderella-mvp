@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { createPortal } from "react-dom";
 import { uploadUserFile } from "../lib/supabase";
+import { t, LOCALE } from "../lib/i18n";
 
 export interface CapturedPhoto {
   id: string;
@@ -18,7 +19,7 @@ export interface CapturedPhoto {
 // `steps` turns it into a guided sequence (e.g. ["Front","Back"]) — one shot per
 // step. Without `steps` it's free multi-capture (used for proof photos).
 export default function CameraCapture({
-  title = "Take photo",
+  title = t("Take photo"),
   steps,
   folder = "misc",
   onClose,
@@ -58,16 +59,16 @@ export default function CameraCapture({
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } }, audio: false,
         });
-        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+        if (cancelled) { stream.getTracks().forEach((tr) => tr.stop()); return; }
         streamRef.current = stream;
         if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => {}); }
       } catch {
-        if (!cancelled) setCamErr("Camera unavailable. Allow camera access and try again.");
+        if (!cancelled) setCamErr(t("Camera unavailable. Allow camera access and try again."));
       }
     })();
     return () => {
       cancelled = true;
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     };
   }, []);
@@ -75,7 +76,7 @@ export default function CameraCapture({
   async function capture() {
     if ((guided && guidedDone) || uploading) return;
     const video = videoRef.current;
-    if (!video || !video.videoWidth) { setCamErr("Camera not ready yet."); return; }
+    if (!video || !video.videoWidth) { setCamErr(t("Camera not ready yet.")); return; }
     setFlash(true);
     setTimeout(() => setFlash(false), 150);
 
@@ -99,7 +100,7 @@ export default function CameraCapture({
       const { url, path } = await uploadUserFile(folder, blob, "photo.jpg");
       setPhotos((p) => [...p, { id, takenAt, label, url, path }]);
     } catch (e) {
-      setCamErr((e as Error).message || "Upload failed. Try again.");
+      setCamErr((e as Error).message || t("Upload failed. Try again."));
     } finally {
       setUploading(false);
     }
@@ -116,7 +117,7 @@ export default function CameraCapture({
       <video ref={videoRef} playsInline muted className="camfull__video" />
 
       {/* close button — absolutely pinned top-right, always visible */}
-      <button className="camfull__close" onClick={onClose} aria-label="Close">
+      <button className="camfull__close" onClick={onClose} aria-label={t("Close")}>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
 
@@ -130,7 +131,7 @@ export default function CameraCapture({
         <div className="camfull__steps">
           {steps!.map((s, i) => (
             <div key={s} className={"camsteps__pill" + (i < photos.length ? " done" : i === photos.length ? " active" : "")}>
-              {i < photos.length && <Check size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />}{s}
+              {i < photos.length && <Check size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />}{t(s)}
             </div>
           ))}
         </div>
@@ -140,9 +141,9 @@ export default function CameraCapture({
       <div className="camfull__hint">
         {camErr
           ? camErr
-          : uploading ? "Uploading…"
-          : !guidedDone ? (guided ? `Align the ${currentLabel?.toLowerCase()} in the frame` : "Position inside the frame")
-          : "Captured"}
+          : uploading ? t("Uploading…")
+          : !guidedDone ? (guided ? t("Align the {label} in the frame", { label: t(currentLabel ?? "").toLocaleLowerCase(LOCALE) }) : t("Position inside the frame"))
+          : t("Captured")}
       </div>
 
       {/* bottom controls over the video */}
@@ -152,22 +153,22 @@ export default function CameraCapture({
             {photos.map((p) => (
               <div key={p.id} className="camthumb">
                 {p.url
-                  ? <img className="camthumb__img" src={p.url} alt={p.label ?? "photo"} />
+                  ? <img className="camthumb__img" src={p.url} alt={p.label ? t(p.label) : t("photo")} />
                   : <div className="camthumb__img" />}
-                {p.label && <span className="camthumb__lbl">{p.label}</span>}
+                {p.label && <span className="camthumb__lbl">{t(p.label)}</span>}
               </div>
             ))}
           </div>
         )}
         <div className="camfull__bar">
           <div className="camfull__slot">
-            {photos.length > 0 && <button className="camfull__text" onClick={retake} disabled={uploading}>Retake</button>}
+            {photos.length > 0 && <button className="camfull__text" onClick={retake} disabled={uploading}>{t("Retake")}</button>}
           </div>
-          <button className="camfull__shutter" onClick={capture} disabled={guidedDone || uploading || !!camErr} aria-label="Capture">
+          <button className="camfull__shutter" onClick={capture} disabled={guidedDone || uploading || !!camErr} aria-label={t("Capture")}>
             <span className="camfull__shutter-ring" />
           </button>
           <div className="camfull__slot">
-            {photos.length > 0 && canFinish && <button className="camfull__done" onClick={() => onDone(photos)}>Done</button>}
+            {photos.length > 0 && canFinish && <button className="camfull__done" onClick={() => onDone(photos)}>{t("Done")}</button>}
           </div>
         </div>
       </div>

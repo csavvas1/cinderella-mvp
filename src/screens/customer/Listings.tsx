@@ -6,6 +6,7 @@ import PlatformIcon from "../../components/PlatformIcon";
 import TimeSelect from "../../components/TimeSelect";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import type { PropertyAddress } from "../../types";
+import { t, tn } from "../../lib/i18n";
 
 // Full-screen "Linked Properties" view (opaque sub-view inside the account sheet).
 // Shows ONLY properties connected to a booking channel. Each property is a
@@ -40,7 +41,7 @@ export default function Listings({
   // resolve against real agents + the mock directory (store.cleaners holds real
   // agents only), so a priority cleaner always shows their real name.
   const cleanerName = (id: string) =>
-    cleaners.find((c) => c.id === id)?.name ?? CLEANERS.find((c) => c.id === id)?.name ?? "Cleaner";
+    cleaners.find((c) => c.id === id)?.name ?? CLEANERS.find((c) => c.id === id)?.name ?? t("Cleaner");
 
   // only properties with at least one connected channel
   const linked = addresses.filter((a) => channelsFor(a.id).length > 0);
@@ -49,17 +50,17 @@ export default function Listings({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 14 }}>
-          <button className="iconbtn" onClick={onClose} aria-label="Back">
+          <button className="iconbtn" onClick={onClose} aria-label={t("Back")}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <b style={{ fontSize: 18 }}>Linked properties</b>
+          <b style={{ fontSize: 18 }}>{t("Linked properties")}</b>
           <span style={{ width: 34 }} />
         </div>
 
         {linked.length === 0 ? (
           <div className="emptyjobs" style={{ padding: "44px 20px" }}>
-            <b style={{ fontSize: 14 }}>No linked properties</b>
-            <p className="tiny muted" style={{ marginTop: 6 }}>Connect a property to a booking site from your properties list to see it here.</p>
+            <b style={{ fontSize: 14 }}>{t("No linked properties")}</b>
+            <p className="tiny muted" style={{ marginTop: 6 }}>{t("Connect a property to a booking site from your properties list to see it here.")}</p>
           </div>
         ) : (
           linked.map((a) => {
@@ -89,8 +90,8 @@ export default function Listings({
                     <span className={"lprop__status" + (a.autoDispatch ? " on" : "")}>
                       <span className="lprop__dot" />
                       {a.autoDispatch
-                        ? `Auto-cleaning · ${nCleaners} cleaner${nCleaners === 1 ? "" : "s"}`
-                        : "Auto-cleaning off"}
+                        ? tn(nCleaners, "Auto-cleaning · {n} cleaner", "Auto-cleaning · {n} cleaners")
+                        : t("Auto-cleaning off")}
                     </span>
                   </span>
                   <span className="lprop__chev">{isOpen ? "▾" : "▸"}</span>
@@ -99,11 +100,11 @@ export default function Listings({
                 {/* header-level actions (don't toggle the card) */}
                 <div className="lprop__actions">
                   {!a.isShared && (
-                    <button className="iconbtn" title="Share" onClick={(e) => { e.stopPropagation(); onShare(a); }}>
+                    <button className="iconbtn" title={t("Share")} onClick={(e) => { e.stopPropagation(); onShare(a); }}>
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
                     </button>
                   )}
-                  <button className="iconbtn" title="Remove property" onClick={(e) => { e.stopPropagation(); onRemove(a); }}>
+                  <button className="iconbtn" title={t("Remove property")} onClick={(e) => { e.stopPropagation(); onRemove(a); }}>
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 11v6M14 11v6" /></svg>
                   </button>
                 </div>
@@ -111,47 +112,47 @@ export default function Listings({
                 {isOpen && (
                   <div className="lprop__body">
                     <label className="dispatch__row">
-                      <span>Auto-book cleaning on checkout</span>
+                      <span>{t("Auto-book cleaning on checkout")}</span>
                       <span className={"switch" + (a.autoDispatch ? " on" : "")}
                         onClick={() => setDispatchConfig(a.id, { autoDispatch: !a.autoDispatch })}>
                         <span className="switch__dot" />
                       </span>
                     </label>
 
-                    <div className="label" style={{ marginTop: 10 }}>Priority cleaners</div>
+                    <div className="label" style={{ marginTop: 10 }}>{t("Priority cleaners")}</div>
                     <p className="tiny muted" style={{ marginTop: 0, marginBottom: 6 }}>
-                      When a guest checks out, we book the first one who's free, top of the list first.
+                      {t("When a guest checks out, we book the first one who's free, top of the list first.")}
                     </p>
                     {(a.dispatchCleanerIds ?? []).map((id, idx) => (
                       <div key={id} className="dispatch__cl">
                         <span className="dispatch__rank">{idx + 1}</span>
                         <span className="grow">{cleanerName(id)}</span>
-                        <button className="iconbtn" disabled={idx === 0} title="Up"
+                        <button className="iconbtn" disabled={idx === 0} title={t("Up")}
                           onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}>↑</button>
-                        <button className="iconbtn" disabled={idx === (a.dispatchCleanerIds!.length - 1)} title="Down"
+                        <button className="iconbtn" disabled={idx === (a.dispatchCleanerIds!.length - 1)} title={t("Down")}
                           onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}>↓</button>
-                        <button className="iconbtn" title="Remove"
+                        <button className="iconbtn" title={t("Remove")}
                           onClick={() => setDispatchConfig(a.id, { dispatchCleanerIds: (a.dispatchCleanerIds ?? []).filter((x) => x !== id) })}><X size={16} /></button>
                       </div>
                     ))}
                     {nCleaners === 0 && (
-                      <p className="tiny muted" style={{ margin: "2px 0 6px" }}>No cleaners added yet.</p>
+                      <p className="tiny muted" style={{ margin: "2px 0 6px" }}>{t("No cleaners added yet.")}</p>
                     )}
                     <button className="btn sm secondary" style={{ marginTop: 6 }}
-                      onClick={() => setPicker({ addressId: a.id })}>+ Add cleaner</button>
+                      onClick={() => setPicker({ addressId: a.id })}>{t("+ Add cleaner")}</button>
 
                     <div className="row" style={{ gap: 10, marginTop: 14 }}>
                       <div className="grow">
-                        <div className="label">Cleaning start time</div>
+                        <div className="label">{t("Cleaning start time")}</div>
                         <TimeSelect value={a.dispatchTime || "11:00"} onChange={(t) => setDispatchConfig(a.id, { dispatchTime: t })} />
                       </div>
                       <div className="grow">
-                        <div className="label">Cleaning length</div>
+                        <div className="label">{t("Cleaning length")}</div>
                         <div className="stepper">
-                          <button className="stepper__btn" title="Less"
+                          <button className="stepper__btn" title={t("Less")}
                             onClick={() => setDispatchConfig(a.id, { dispatchHours: Math.max(1, +(( a.dispatchHours || 2) - 0.5).toFixed(1)) })}>−</button>
-                          <span className="stepper__val">{a.dispatchHours || 2}h</span>
-                          <button className="stepper__btn" title="More"
+                          <span className="stepper__val">{t("{h}h", { h: a.dispatchHours || 2 })}</span>
+                          <button className="stepper__btn" title={t("More")}
                             onClick={() => setDispatchConfig(a.id, { dispatchHours: Math.min(10, +(( a.dispatchHours || 2) + 0.5).toFixed(1)) })}>+</button>
                         </div>
                       </div>

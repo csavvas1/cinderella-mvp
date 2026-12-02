@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { isBiometricAvailable, prefetchBiometricOptions, verifyBiometric } from "../lib/webauthn";
+import { t } from "../lib/i18n";
 
 type Editing = null | "phone" | "password";
 
@@ -49,7 +50,7 @@ export default function DetailsModal({
       const ok = (await verifyBiometric(email)).verified;
       setBioScanning(false); setBioGate(false);
       if (ok) setEditing("password");
-      else setBioErr("Couldn't verify. Try again.");
+      else setBioErr(t("Couldn't verify. Try again."));
     } catch {
       // no enrolled credential for this account (or user cancelled): allow the
       // change to proceed on the strength of the existing session.
@@ -59,8 +60,8 @@ export default function DetailsModal({
 
   async function savePassword() {
     setPwErr(""); setPwOk(false);
-    if (newPw.length < 6) { setPwErr("New password must be at least 6 characters."); return; }
-    if (newPw !== confirmPw) { setPwErr("New passwords don't match."); return; }
+    if (newPw.length < 6) { setPwErr(t("New password must be at least 6 characters.")); return; }
+    if (newPw !== confirmPw) { setPwErr(t("New passwords don't match.")); return; }
     setPwBusy(true);
     const res = await onChangePassword(newPw);
     setPwBusy(false);
@@ -73,14 +74,14 @@ export default function DetailsModal({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 14 }}>
-          <b style={{ fontSize: 16 }}>My details</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 16 }}>{t("My details")}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
 
         {/* EMAIL — read-only (account identity, not editable) */}
         <div className="detailrow">
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="detailrow__lbl">Email</div>
+            <div className="detailrow__lbl">{t("Email")}</div>
             <div className="detailrow__val" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{email}</div>
           </div>
         </div>
@@ -88,17 +89,17 @@ export default function DetailsModal({
         {/* PHONE — saved directly, no verification */}
         {editing === "phone" ? (
           <div className="card">
-            <div className="label">Phone</div>
+            <div className="label">{t("Phone")}</div>
             <input className="input" value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} autoFocus />
             <div className="row" style={{ gap: 8, marginTop: 10 }}>
-              <button className="btn sm secondary grow" onClick={() => { setPhoneDraft(phone); setEditing(null); }}>Cancel</button>
+              <button className="btn sm secondary grow" onClick={() => { setPhoneDraft(phone); setEditing(null); }}>{t("Cancel")}</button>
               <button className="btn sm grow" disabled={!phoneDraft || phoneDraft === phone}
                 style={{ opacity: (!phoneDraft || phoneDraft === phone) ? 0.5 : 1 }}
-                onClick={() => { onSavePhone(phoneDraft.trim()); setEditing(null); }}>Save</button>
+                onClick={() => { onSavePhone(phoneDraft.trim()); setEditing(null); }}>{t("Save")}</button>
             </div>
           </div>
         ) : (
-          <DetailRow label="Phone" value={phone || "Not set"} onEdit={() => { setPhoneDraft(phone); setEditing("phone"); }} />
+          <DetailRow label={t("Phone")} value={phone || t("Not set")} onEdit={() => { setPhoneDraft(phone); setEditing("phone"); }} />
         )}
 
         {/* PASSWORD — change only (behind a biometric gate); the current password
@@ -111,32 +112,32 @@ export default function DetailsModal({
                 <circle cx="9" cy="10" r="1" /><circle cx="15" cy="10" r="1" /><path d="M9 14a4 4 0 0 0 6 0" />
               </svg>
             </div>
-            <b style={{ fontSize: 14 }}>{bioScanning ? "Verifying…" : "Confirm it's you"}</b>
+            <b style={{ fontSize: 14 }}>{bioScanning ? t("Verifying…") : t("Confirm it's you")}</b>
           </div>
         ) : editing === "password" ? (
           <div className="card">
-            <div className="label">New password</div>
+            <div className="label">{t("New password")}</div>
             <div className="pwfield">
-              <input className="input" type={showPw ? "text" : "password"} value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" autoFocus />
-              <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? "Hide" : "Show"}</button>
+              <input className="input" type={showPw ? "text" : "password"} value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder={t("At least 6 characters")} autoComplete="new-password" autoFocus />
+              <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
             </div>
-            <div className="label">Confirm new password</div>
+            <div className="label">{t("Confirm new password")}</div>
             <input className="input" type={showPw ? "text" : "password"} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" />
             {pwErr && <div className="note amber" style={{ marginTop: 10 }}>{pwErr}</div>}
-            {pwOk && <div className="refapplied" style={{ marginTop: 10 }}>Password updated.</div>}
+            {pwOk && <div className="refapplied" style={{ marginTop: 10 }}>{t("Password updated.")}</div>}
             <div className="row" style={{ gap: 8, marginTop: 12 }}>
-              <button className="btn sm secondary grow" onClick={() => { setEditing(null); setPwErr(""); setNewPw(""); setConfirmPw(""); setShowPw(false); }}>Cancel</button>
-              <button className="btn sm grow" disabled={pwBusy} onClick={savePassword}>{pwBusy ? "Updating…" : "Update"}</button>
+              <button className="btn sm secondary grow" onClick={() => { setEditing(null); setPwErr(""); setNewPw(""); setConfirmPw(""); setShowPw(false); }}>{t("Cancel")}</button>
+              <button className="btn sm grow" disabled={pwBusy} onClick={savePassword}>{pwBusy ? t("Updating…") : t("Update")}</button>
             </div>
           </div>
         ) : (
           <div>
             <div className="detailrow">
               <div className="grow" style={{ minWidth: 0 }}>
-                <div className="detailrow__lbl">Password</div>
+                <div className="detailrow__lbl">{t("Password")}</div>
                 <div className="detailrow__val">••••••••••</div>
               </div>
-              <button className="detailrow__edit" onClick={askBiometric}>Change</button>
+              <button className="detailrow__edit" onClick={askBiometric}>{t("Change")}</button>
             </div>
             {bioErr && <div className="note amber" style={{ marginTop: 8 }}>{bioErr}</div>}
           </div>
@@ -154,7 +155,7 @@ function DetailRow({ label, value, onEdit }: { label: string; value: string; onE
         <div className="detailrow__lbl">{label}</div>
         <div className="detailrow__val" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
       </div>
-      <button className="detailrow__edit" onClick={onEdit}>Edit</button>
+      <button className="detailrow__edit" onClick={onEdit}>{t("Edit")}</button>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { useStore } from "../context/AppStore";
 import { startCheckout } from "../data/beds24";
+import { t } from "../lib/i18n";
 
 // Collect a card to activate the subscription. Called on the FIRST property
 // connect (when the user has no active subscription yet). Uses the clientSecret
@@ -24,7 +25,7 @@ function PayForm({ onDone, onClose }: { onDone: () => void; onClose: () => void 
     setErr(null); setBusy(true);
     const { error } = await stripe.confirmPayment({ elements, redirect: "if_required" });
     setBusy(false);
-    if (error) { setErr(error.message ?? "Payment failed."); return; }
+    if (error) { setErr(error.message ?? t("Payment failed.")); return; }
     onDone();
   }
 
@@ -34,9 +35,9 @@ function PayForm({ onDone, onClose }: { onDone: () => void; onClose: () => void 
       {err && <div className="note amber" style={{ marginTop: 10 }}>{err}</div>}
       <button className="btn" style={{ marginTop: 14, opacity: busy ? 0.5 : 1 }}
         disabled={busy} onClick={pay}>
-        {busy ? "Processing…" : "Confirm & pay"}
+        {busy ? t("Processing…") : t("Confirm & pay")}
       </button>
-      <button className="btn secondary sm" style={{ marginTop: 8 }} onClick={onClose}>Cancel</button>
+      <button className="btn secondary sm" style={{ marginTop: 8 }} onClick={onClose}>{t("Cancel")}</button>
     </>
   );
 }
@@ -55,10 +56,10 @@ export default function StripePaymentSheet({
     let alive = true;
     (async () => {
       try {
-        if (!userId) throw new Error("Please sign in first.");
+        if (!userId) throw new Error(t("Please sign in first."));
         const { clientSecret } = await startCheckout();
         if (!alive) return;
-        if (!clientSecret) throw new Error("Could not start payment. Try again.");
+        if (!clientSecret) throw new Error(t("Could not start payment. Try again."));
         setClientSecret(clientSecret);
       } catch (e) {
         if (alive) setErr((e as Error).message);
@@ -71,20 +72,20 @@ export default function StripePaymentSheet({
     <div className="modal__backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 18 }}>Add a payment method</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 18 }}>{t("Add a payment method")}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
         <p className="sub" style={{ marginTop: 0, fontSize: 12 }}>
-          €14.99/mo per connected property. Cancel anytime.
+          {t("€14.99/mo per connected property. Cancel anytime.")}
         </p>
-        {!PK && <div className="note amber">Payments not configured.</div>}
+        {!PK && <div className="note amber">{t("Payments not configured.")}</div>}
         {err && <div className="note amber">{err}</div>}
         {PK && clientSecret && stripePromise && (
           <Elements stripe={stripePromise} options={{ clientSecret }}>
             <PayForm onDone={onDone} onClose={onClose} />
           </Elements>
         )}
-        {PK && !clientSecret && !err && <div className="tiny muted">Loading…</div>}
+        {PK && !clientSecret && !err && <div className="tiny muted">{t("Loading…")}</div>}
       </div>
     </div>
   );

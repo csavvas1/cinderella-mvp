@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import { t, tn, LOCALE } from "../../lib/i18n";
 
 function addHours(time: string, h: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -14,8 +15,8 @@ function dayLabel(dateISO: string) {
   const d = new Date(dateISO + "T00:00:00");
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
-  const rel = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : null;
-  const nice = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const rel = diff === 0 ? t("Today") : diff === 1 ? t("Tomorrow") : null;
+  const nice = d.toLocaleDateString(LOCALE,{ weekday: "short", day: "numeric", month: "short" });
   return rel ? `${rel} · ${nice}` : nice;
 }
 
@@ -63,26 +64,26 @@ export default function Jobs() {
 
   return (
     <div className="pad">
-      <PageHeader title="Jobs" sub="Requests and upcoming cleans" scene="jobs" />
+      <PageHeader title={t("Jobs")} sub={t("Requests and upcoming cleans")} scene="jobs" />
       <div className="jobs__summary">
-        <span><b style={{ color: "var(--amber)" }}>{nPending}</b> pending</span>
+        <span><b style={{ color: "var(--amber)" }}>{nPending}</b> {t("pending")}</span>
         <span className="dot-sep">·</span>
-        <span><b style={{ color: "var(--green)" }}>{nAccepted}</b> accepted</span>
+        <span><b style={{ color: "var(--green)" }}>{nAccepted}</b> {t("accepted")}</span>
         {nModified > 0 && <>
           <span className="dot-sep">·</span>
-          <span><b style={{ color: "var(--indigo)" }}>{nModified}</b> changed</span>
+          <span><b style={{ color: "var(--indigo)" }}>{nModified}</b> {t("changed")}</span>
         </>}
         {nCancelled > 0 && <>
           <span className="dot-sep">·</span>
-          <span><b style={{ color: "var(--red)" }}>{nCancelled}</b> cancelled</span>
+          <span><b style={{ color: "var(--red)" }}>{nCancelled}</b> {t("cancelled")}</span>
         </>}
       </div>
 
       {days.length === 0 && (
         <div className="emptyjobs">
           <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
-          <b style={{ fontSize: 16 }}>No jobs yet</b>
-          <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>New booking requests near you will appear here. Keep your schedule and rate up to date to get matched.</p>
+          <b style={{ fontSize: 16 }}>{t("No jobs yet")}</b>
+          <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>{t("New booking requests near you will appear here. Keep your schedule and rate up to date to get matched.")}</p>
         </div>
       )}
 
@@ -93,8 +94,8 @@ export default function Jobs() {
             <div className="jobs__day">
               <span>{dayLabel(date)}</span>
               <span className="jobs__count">
-                {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
-                {dayPending > 0 && <span className="jobs__pendtag"> · {dayPending} pending</span>}
+                {tn(jobs.length, "{n} job", "{n} jobs")}
+                {dayPending > 0 && <span className="jobs__pendtag"> · {t("{n} pending", { n: dayPending })}</span>}
               </span>
             </div>
             {jobs.map((j) => {
@@ -118,18 +119,18 @@ export default function Jobs() {
                     <div className="jobrow__name">
                       {j.customerName}
                       {j.status === "approved" && j.autoAccepted && !j.seenByAgent && (
-                        <span className="jobrow__new">New</span>
+                        <span className="jobrow__new">{t("New")}</span>
                       )}
                     </div>
                     <div className="tiny muted">{j.type} · {j.durationHours}h · €{(j.ratePerHour * j.durationHours).toFixed(0)}</div>
                   </div>
                   {cancelled ? (
                     <div className="jobrow__cancel">
-                      <span className="badge red">Cancelled</span>
+                      <span className="badge red">{t("Cancelled")}</span>
                       <button
                         className="jobrow__dismiss"
-                        aria-label="Remove cancelled job"
-                        title="Remove from list"
+                        aria-label={t("Remove cancelled job")}
+                        title={t("Remove from list")}
                         onClick={(e) => { e.stopPropagation(); dismissJob(j.id); }}
                       >
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -137,11 +138,11 @@ export default function Jobs() {
                     </div>
                   ) : modified ? (
                     <div className="jobrow__cancel">
-                      <span className="badge indigo">Modified</span>
+                      <span className="badge indigo">{t("Modified")}</span>
                       <button
                         className="badge indigo jobrow__ack"
-                        aria-label="Acknowledge change"
-                        title="Acknowledge change"
+                        aria-label={t("Acknowledge change")}
+                        title={t("Acknowledge change")}
                         onClick={(e) => { e.stopPropagation(); acknowledgeJob(j.id); }}
                       >
                         <Check size={16} />
@@ -149,7 +150,7 @@ export default function Jobs() {
                     </div>
                   ) : (
                     <span className={"badge " + (pending ? "amber" : "green")}>
-                      {pending ? "Accept" : <Check size={16} />}
+                      {pending ? t("Accept") : <Check size={16} />}
                     </span>
                   )}
                 </div>

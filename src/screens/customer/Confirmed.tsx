@@ -3,6 +3,7 @@ import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import type { CSSProperties } from "react";
 import Mascot from "../../components/Mascot";
+import { t } from "../../lib/i18n";
 
 const CONFETTI_COLORS = ["#0e7c7b", "#f5b638", "#e8603c", "#2bb3a8", "#16a34a"];
 const CONFETTI = Array.from({ length: 16 }, (_, i) => {
@@ -31,9 +32,9 @@ export default function Confirmed() {
         {!awaiting && CONFETTI.map((s, i) => <span key={i} className={"celebrate__bit" + (i % 3 === 0 ? " celebrate__bit--dot" : "")} style={s} />)}
         <Mascot mood={awaiting ? "wave" : "happy"} size={110} />
       </div>
-      <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? "Request sent" : "You're booked"}</h1>
+      <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? t("Request sent") : t("You're booked")}</h1>
       {awaiting && (
-        <p className="sub">Waiting for {b?.cleanerName} to accept. You'll be notified once confirmed.</p>
+        <p className="sub">{t("Waiting for {name} to accept. You'll be notified once confirmed.", { name: b?.cleanerName ?? "" })}</p>
       )}
 
       {b && (
@@ -42,7 +43,7 @@ export default function Confirmed() {
             <div className="avatar">{(b.cleanerName || "C").trim().charAt(0).toUpperCase()}</div>
             <div className="grow">
               <b>{b.cleanerName}</b>
-              <div className="tiny muted">{b.date} · {b.time} · {b.durationHours}h</div>
+              <div className="tiny muted">{b.date} · {b.time} · {t("{n}h", { n: b.durationHours })}</div>
             </div>
             <div className="price">€{b.total}</div>
           </div>
@@ -52,12 +53,12 @@ export default function Confirmed() {
             const total = b.total ?? priceJob(base).customerTotal;
             return (
               <div style={{ marginTop: 12 }}>
-                <div className="between"><span className="muted tiny">Cleaning ({b.ratePerHour} × {b.durationHours}h)</span><b>€{base.toFixed(2)}</b></div>
+                <div className="between"><span className="muted tiny">{t("Cleaning ({rate} × {hours}h)", { rate: b.ratePerHour, hours: b.durationHours })}</span><b>€{base.toFixed(2)}</b></div>
                 {monetisationEnabled() && (
                   <>
-                    <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Service fee</span><b>€{fee.toFixed(2)}</b></div>
+                    <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Service fee")}</span><b>€{fee.toFixed(2)}</b></div>
                     <div className="divider" />
-                    <div className="between"><b>Total</b><span className="price">€{total.toFixed(2)}</span></div>
+                    <div className="between"><b>{t("Total")}</b><span className="price">€{total.toFixed(2)}</span></div>
                   </>
                 )}
               </div>
@@ -65,8 +66,8 @@ export default function Confirmed() {
           })()}
           {(awaiting || b.recurring) && (
             <div style={{ marginTop: 10 }}>
-              {awaiting && <span className="badge amber">Awaiting confirmation</span>}
-              {b.recurring && <span className="badge" style={{ marginLeft: awaiting ? 8 : 0 }}>Repeats</span>}
+              {awaiting && <span className="badge amber">{t("Awaiting confirmation")}</span>}
+              {b.recurring && <span className="badge" style={{ marginLeft: awaiting ? 8 : 0 }}>{t("Repeats")}</span>}
             </div>
           )}
         </div>
@@ -76,21 +77,21 @@ export default function Confirmed() {
         <div className="card" style={{ marginTop: 16, textAlign: "left" }}>
           <div className="row between">
             <div>
-              <b style={{ fontSize: 14 }}>Make it a routine?</b>
-              <div className="tiny muted">Book {b.cleanerName.split(" ")[0]} every week automatically.</div>
+              <b style={{ fontSize: 14 }}>{t("Make it a routine?")}</b>
+              <div className="tiny muted">{t("Book {name} every week automatically.", { name: b.cleanerName.split(" ")[0] })}</div>
             </div>
             <button className="btn sm" onClick={() => {
               sessionStorage.setItem("book-preset", JSON.stringify({ date: b.date }));
               nav("/book");
-            }}>Set up</button>
+            }}>{t("Set up")}</button>
           </div>
         </div>
       )}
 
       <div style={{ height: 18 }} />
-      <button className="btn" onClick={() => nav("/bookings")}>View my bookings</button>
+      <button className="btn" onClick={() => nav("/bookings")}>{t("View my bookings")}</button>
       <div style={{ height: 10 }} />
-      <button className="btn secondary" onClick={() => nav("/book")}>Book another</button>
+      <button className="btn secondary" onClick={() => nav("/book")}>{t("Book another")}</button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { AgentProfile } from "../context/AppStore";
 import type { AppNotification, Booking, Card, ChatMessage, ChatThread, ConnectedListing, CustomerReputation, ExternalBooking, Job, ListingPlatform, NotifAudience, NotifKind, PropertyAddress, Recurrence, Review } from "../types";
+import { t } from "./i18n";
 
 // ---- reviews: Review <-> public.reviews row ---------------------------------
 export interface ReviewRow {
@@ -143,7 +144,7 @@ export function rowToThread(r: ThreadRow, viewerUid: string, nameFor: (uid: stri
   return {
     id: r.id,
     kind: "cleaner",
-    guest: nameFor(otherUid) || "Cleaning chat",
+    guest: nameFor(otherUid) || t("Cleaning chat"),
     property: "",
     cleanerId: r.cleaner_id,
     customerId: r.customer_id,

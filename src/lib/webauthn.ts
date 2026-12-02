@@ -1,5 +1,6 @@
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
 import { supabase } from "./supabase";
+import { t } from "./i18n";
 
 // Client side of the real Face ID / Touch ID flow. Talks to the `webauthn` Edge
 // Function for challenges + verification and drives the browser's WebAuthn
@@ -47,7 +48,7 @@ export async function registerBiometric(): Promise<boolean> {
   // Function rejects a stale token with "not authenticated")
   try { const r = await supabase.auth.refreshSession(); if (r.data.session) sess = { session: r.data.session }; } catch { /* keep existing */ }
   const token = sess.session?.access_token;
-  if (!token) throw new Error("Sign in first to enable Face ID.");
+  if (!token) throw new Error(t("Sign in first to enable Face ID."));
 
   const options = await callFn("register-options", {}, token);
   let attResp;

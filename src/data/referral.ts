@@ -1,5 +1,6 @@
 import type { Job } from "../types";
 import { getConfig, monthKey, priceJob } from "./platform";
+import { t } from "../lib/i18n";
 
 // A cleaner's performance for ONE calendar month, used to decide whether the
 // referral reward unlocks that month.
@@ -56,12 +57,12 @@ export function monthlyPerformance(
 export function rewardForMonth(perf: MonthlyPerf): ReferralReward {
   const R = getConfig().referral;
   const reasons: string[] = [];
-  if (!R.enabled) reasons.push("Referrals disabled");
-  if (R.mustBeVerified && !perf.verified) reasons.push("Cleaner not verified");
-  if (perf.hours < R.minHours) reasons.push(`${perf.hours}/${R.minHours}h worked`);
-  if (perf.avgRating < R.minRating) reasons.push(`Rating ${perf.avgRating.toFixed(2)} < ${R.minRating.toFixed(2)}`);
+  if (!R.enabled) reasons.push(t("Referrals disabled"));
+  if (R.mustBeVerified && !perf.verified) reasons.push(t("Cleaner not verified"));
+  if (perf.hours < R.minHours) reasons.push(t("{hours}/{min}h worked", { hours: perf.hours, min: R.minHours }));
+  if (perf.avgRating < R.minRating) reasons.push(t("Rating {rating} < {min}", { rating: perf.avgRating.toFixed(2), min: R.minRating.toFixed(2) }));
   if (perf.cancellations > R.maxCancellations)
-    reasons.push(`${perf.cancellations} cancellations (max ${R.maxCancellations})`);
+    reasons.push(t("{n} cancellations (max {max})", { n: perf.cancellations, max: R.maxCancellations }));
   const eligible = reasons.length === 0;
   return {
     month: perf.month,

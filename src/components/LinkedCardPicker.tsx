@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import type { Card } from "../types";
 import { BrandIcon } from "./PaymentPicker";
 import { useClickOutside } from "../hooks/useClickOutside";
+import { t } from "../lib/i18n";
 
 export default function LinkedCardPicker({
   cards,
@@ -27,7 +28,7 @@ export default function LinkedCardPicker({
           </span>
         )}
         <span className="paypick__txt">
-          {isApple ? "Apple Pay" : sel ? <>{sel.nickname} <span className="muted tiny">···· {sel.last4}</span></> : "No default card"}
+          {isApple ? "Apple Pay" : sel ? <>{sel.nickname} <span className="muted tiny">···· {sel.last4}</span></> : t("No default card")}
         </span>
         <span className="paypick__chev">{open ? "▲" : "▼"}</span>
       </button>
@@ -35,7 +36,7 @@ export default function LinkedCardPicker({
         <div className="paypick__menu">
           <button type="button" className={"paypick__opt" + (!value ? " sel" : "")} onClick={() => { onChange(undefined); setOpen(false); }}>
             <span className="paybrand" style={{ background: "var(--surface)" }}>—</span>
-            <span className="paypick__txt">No default card</span>
+            <span className="paypick__txt">{t("No default card")}</span>
             {!value && <span className="paypick__tick"><Check size={16} /></span>}
           </button>
           <button type="button" className={"paypick__opt" + (isApple ? " sel" : "")} onClick={() => { onChange("applepay"); setOpen(false); }}>

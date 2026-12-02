@@ -2,6 +2,7 @@
 // Mirrors src/data/ical.ts (same gateway auth: user JWT, falling back to anon).
 // The functions derive the user from the JWT; no user id is sent in the body.
 import { supabase } from "../lib/supabase";
+import { t } from "../lib/i18n";
 
 const BASE = String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -15,7 +16,7 @@ async function callFn<T>(name: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || `${name} failed (${res.status})`);
+  if (!res.ok) throw new Error((data as { error?: string }).error || t("{name} failed ({status})", { name, status: res.status }));
   return data as T;
 }
 

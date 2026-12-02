@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import type { PropertyAddress } from "../types";
 import { useClickOutside } from "../hooks/useClickOutside";
+import { t } from "../lib/i18n";
 
 function PropIcon({ type }: { type?: "apartment" | "house" }) {
   if (type === "house") {
@@ -35,7 +36,7 @@ export default function PropertyPicker({
               {sel.nickname !== sel.address && <span className="muted tiny">{sel.address}</span>}
             </>
           ) : (
-            <b className="muted">Select a property</b>
+            <b className="muted">{t("Select a property")}</b>
           )}
         </span>
         <span className="proppick__chev">{open ? "▲" : "▼"}</span>

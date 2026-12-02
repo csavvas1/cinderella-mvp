@@ -15,6 +15,7 @@ import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
+import { t, tn, LOCALE } from "../../lib/i18n";
 
 const PLATFORMS: { v: ListingPlatform; t: string }[] = [
   { v: "airbnb", t: "Airbnb" },
@@ -23,11 +24,11 @@ const PLATFORMS: { v: ListingPlatform; t: string }[] = [
 
 const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-const platformLabel = (p: ListingPlatform) => PLATFORMS.find((x) => x.v === p)?.t ?? "Listing";
+const platformLabel = (p: ListingPlatform) => PLATFORMS.find((x) => x.v === p)?.t ?? t("Listing");
 
 // "2026-07-11" -> "Fri 11"
 const fmtDayShort = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
+  new Date(iso + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric" });
 
 // distinct colors assigned per connected listing (stable by connect order)
 const LISTING_COLORS = ["#0e7c7b", "#c2462b", "#d99a1e", "#3d5a6c", "#2bb3a8", "#7a8b94"];
@@ -38,10 +39,10 @@ type PropertySummary = {
 };
 
 function statusLabel(s: string) {
-  return s === "confirmed" ? "Confirmed"
-    : s === "awaiting" ? "Awaiting"
-    : s === "completed" ? "Completed"
-    : s === "upcoming" ? "Confirmed"
+  return s === "confirmed" ? t("Confirmed")
+    : s === "awaiting" ? t("Awaiting")
+    : s === "completed" ? t("Completed")
+    : s === "upcoming" ? t("Confirmed")
     : s;
 }
 function statusBadge(s: string) {
@@ -98,7 +99,7 @@ export default function Bookings() {
       if (!(key in colorByAddr)) { colorByAddr[key] = LISTING_COLORS[order.length % LISTING_COLORS.length]; order.push(key); }
     });
     const nickByAddr = (addrId: string | undefined) =>
-      addresses.find((a) => a.id === addrId)?.nickname ?? "Unlinked listing";
+      addresses.find((a) => a.id === addrId)?.nickname ?? t("Unlinked listing");
     return { colorByAddr, nickByAddr };
   }, [connectedListings, addresses]);
   // guest-stay color resolves via the stay's listing → its property
@@ -209,7 +210,7 @@ export default function Bookings() {
 
   return (
     <div className="pad">
-      <PageHeader title="Calendar" sub="Your cleans and guest stays" scene="calendar" />
+      <PageHeader title={t("Calendar")} sub={t("Your cleans and guest stays")} scene="calendar" />
       {(manualOpen || editManual) && (
         <ManualStayModal
           addresses={addresses}
@@ -224,7 +225,7 @@ export default function Bookings() {
       )}
       {seriesList.length > 0 && (
         <>
-          <div className="label" style={{ marginTop: 4 }}>Recurring schedules</div>
+          <div className="label" style={{ marginTop: 4 }}>{t("Recurring schedules")}</div>
           {seriesList.map((s) => (
             <div key={s.seriesId} className="card row between" style={{ cursor: "pointer" }} onClick={() => setSeriesFor(s.seriesId)}>
               <div className="row">
@@ -233,11 +234,11 @@ export default function Bookings() {
                   <b style={{ fontSize: 14 }}>{s.sample.cleanerName}</b>
                   <div className="tiny muted">{s.sample.addressNickname}</div>
                   <div className="tiny muted">
-                    {s.sample.recurrence === "biweekly" ? "Every 2 wks" : "Weekly"} · {(s.sample.recurDays || []).join(", ")} · {s.sample.time} · {s.sample.durationHours}h
+                    {s.sample.recurrence === "biweekly" ? t("Every 2 wks") : t("Weekly")} · {(s.sample.recurDays || []).map((d) => t(d)).join(", ")} · {s.sample.time} · {t("{n}h", { n: s.sample.durationHours })}
                   </div>
                 </div>
               </div>
-              <span className="tiny muted">Manage <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
+              <span className="tiny muted">{t("Manage")} <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
             </div>
           ))}
           <div style={{ height: 8 }} />
@@ -251,13 +252,13 @@ export default function Bookings() {
             {/* toggle (own row, fixed size) */}
             {hasLinked && visible.length > 0 && (
               <div className="segmini segmini--full" style={{ marginBottom: 10 }}>
-                <button className={calMode === "linked" ? "active" : ""} onClick={() => setCalMode("linked")}>Reservations</button>
-                <button className={calMode === "unlinked" ? "active" : ""} onClick={() => setCalMode("unlinked")}>Cleanings</button>
+                <button className={calMode === "linked" ? "active" : ""} onClick={() => setCalMode("linked")}>{t("Reservations")}</button>
+                <button className={calMode === "unlinked" ? "active" : ""} onClick={() => setCalMode("unlinked")}>{t("Cleanings")}</button>
               </div>
             )}
             {/* manual-booking button below the toggle (Pro only) */}
             {showLinked && (
-              <button className="btn sm secondary" style={{ marginBottom: 12 }} onClick={() => setManualOpen(true)}>+ Add booking manually</button>
+              <button className="btn sm secondary" style={{ marginBottom: 12 }} onClick={() => setManualOpen(true)}>{t("+ Add booking manually")}</button>
             )}
 
             {showLinked ? (
@@ -307,31 +308,34 @@ export default function Bookings() {
       {cancelledList.length > 0 && (
         <>
           <div className="label" style={{ marginTop: 16, color: "var(--red)" }}>
-            {cancelledList.length === 1 ? "Cancelled booking" : "Cancelled bookings"}
+            {cancelledList.length === 1 ? t("Cancelled booking") : t("Cancelled bookings")}
           </div>
           {cancelledList.map((b) => {
             const bookingDate = new Date(b.date + "T00:00:00")
-              .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+              .toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
             const cancelledStamp = b.cancelledAt
-              ? `${new Date(b.cancelledAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} at ${new Date(b.cancelledAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+              ? t("{date} at {time}", {
+                date: new Date(b.cancelledAt).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }),
+                time: new Date(b.cancelledAt).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }),
+              })
               : null;
             return (
               <div key={b.id} className="jobrow jobrow--cancelled" style={{ cursor: "pointer" }}
                 onClick={() => setCancelTicket(b)}>
                 <div className="jobrow__main">
                   <div className="jobrow__name">{b.cleanerName}</div>
-                  <div className="jobrow__bookingwhen">{bookingDate} · {b.time} · {b.durationHours}h</div>
+                  <div className="jobrow__bookingwhen">{bookingDate} · {b.time} · {t("{n}h", { n: b.durationHours })}</div>
                   <div className="tiny muted">{b.addressNickname}</div>
                   {cancelledStamp && (
                     <div className="jobrow__cancelmeta">{cancelledStamp}</div>
                   )}
                 </div>
                 <div className="jobrow__cancel">
-                  <span className="badge red">{b.status === "declined" ? "Declined" : "Cancelled"}</span>
+                  <span className="badge red">{b.status === "declined" ? t("Declined") : t("Cancelled")}</span>
                   <button
                     className="jobrow__dismiss"
-                    aria-label="Remove cancelled booking"
-                    title="Remove from list"
+                    aria-label={t("Remove cancelled booking")}
+                    title={t("Remove from list")}
                     onClick={(e) => { e.stopPropagation(); dismissBooking(b.id); }}
                   >
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -465,13 +469,17 @@ function CancelledTicketModal({ booking, onClose, onRebook, onRemove }: {
   const fee = b.commission ?? priceJob(base).commission;
   const total = b.total ?? priceJob(base).customerTotal;
   const bookingDate = new Date(b.date + "T00:00:00")
-    .toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    .toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const stamp = b.cancelledAt
-    ? `${new Date(b.cancelledAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} at ${new Date(b.cancelledAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+    ? t("{date} at {time}", {
+      date: new Date(b.cancelledAt).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }),
+      time: new Date(b.cancelledAt).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }),
+    })
     : null;
-  const label = b.status === "declined" ? "Declined" : "Cancelled";
+  const declined = b.status === "declined";
+  const label = declined ? t("Declined") : t("Cancelled");
   return (
-    <Modal title="Cancelled booking" onClose={onClose}>
+    <Modal title={t("Cancelled booking")} onClose={onClose}>
       <div className="card" style={{ borderLeft: "3px solid var(--red)", marginBottom: 12 }}>
         <div className="between">
           <b style={{ fontSize: 16 }}>{b.cleanerName}</b>
@@ -479,21 +487,21 @@ function CancelledTicketModal({ booking, onClose, onRebook, onRemove }: {
         </div>
         <div className="tiny muted" style={{ marginTop: 4 }}>{b.addressNickname}</div>
         <div className="divider" />
-        <div className="between"><span className="muted tiny">When</span><b>{bookingDate}</b></div>
-        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Time</span><b>{b.time} · {b.durationHours}h</b></div>
+        <div className="between"><span className="muted tiny">{t("When")}</span><b>{bookingDate}</b></div>
+        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Time")}</span><b>{b.time} · {t("{n}h", { n: b.durationHours })}</b></div>
         <div className="divider" />
-        <div className="between"><span className="muted tiny">Cleaning</span><b>€{base.toFixed(2)}</b></div>
+        <div className="between"><span className="muted tiny">{t("Cleaning")}</span><b>€{base.toFixed(2)}</b></div>
         {monetisationEnabled() && (
           <>
-            <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Service fee</span><b>€{fee.toFixed(2)}</b></div>
-            <div className="between" style={{ marginTop: 6 }}><b>Total</b><span className="price">€{total.toFixed(2)}</span></div>
+            <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Service fee")}</span><b>€{fee.toFixed(2)}</b></div>
+            <div className="between" style={{ marginTop: 6 }}><b>{t("Total")}</b><span className="price">€{total.toFixed(2)}</span></div>
           </>
         )}
-        {stamp && <div className="jobrow__cancelmeta" style={{ marginTop: 10 }}>{label} on {stamp}</div>}
+        {stamp && <div className="jobrow__cancelmeta" style={{ marginTop: 10 }}>{declined ? t("Declined on {stamp}", { stamp }) : t("Cancelled on {stamp}", { stamp })}</div>}
       </div>
-      <button className="btn agent" onClick={onRebook}>Rebook · find another cleaner</button>
+      <button className="btn agent" onClick={onRebook}>{t("Rebook · find another cleaner")}</button>
       <div style={{ height: 8 }} />
-      <button className="btn secondary" onClick={onRemove}>Remove from list</button>
+      <button className="btn secondary" onClick={onRemove}>{t("Remove from list")}</button>
     </Modal>
   );
 }
@@ -508,14 +516,14 @@ function SeriesModal({ sample, onClose, onSave, onCancelSeries }: {
   const [duration, setDuration] = useState(sample.durationHours);
   const [confirmCancel, setConfirmCancel] = useState(false);
   return (
-    <Modal onClose={onClose} title={`${sample.cleanerName}, recurring`}>
+    <Modal onClose={onClose} title={t("{name}, recurring", { name: sample.cleanerName })}>
       <div className="tiny muted" style={{ marginBottom: 4 }}>{sample.addressNickname}</div>
       <div className="tiny muted" style={{ marginBottom: 12 }}>
-        {sample.recurrence === "biweekly" ? "Every 2 weeks" : "Weekly"} · {(sample.recurDays || []).join(", ")} · applies to all upcoming cleans
+        {sample.recurrence === "biweekly" ? t("Every 2 weeks") : t("Weekly")} · {(sample.recurDays || []).map((d) => t(d)).join(", ")} · {t("applies to all upcoming cleans")}
       </div>
-      <div className="label">Time</div>
+      <div className="label">{t("Time")}</div>
       <TimeSelect value={time} onChange={setTime} />
-      <div className="label">Duration (hours)</div>
+      <div className="label">{t("Duration (hours)")}</div>
       <div className="between card" style={{ padding: 8 }}>
         <button className="iconbtn" onClick={() => setDuration((d) => Math.max(1, +(d - 0.5).toFixed(1)))}>−</button>
         <div style={{ fontWeight: 800, fontSize: 18 }}>{duration}</div>
@@ -526,21 +534,21 @@ function SeriesModal({ sample, onClose, onSave, onCancelSeries }: {
         // Pass only time + duration; updateSeries recomputes each booking's price
         // from its own per-day rate (weekday vs weekend differ across the series).
         onSave({ time, durationHours: duration });
-      }}>Save to all upcoming cleans</button>
+      }}>{t("Save to all upcoming cleans")}</button>
       <div style={{ height: 10 }} />
       {confirmCancel ? (
         <div className="cancelconfirm">
-          <b style={{ fontSize: 14 }}>Cancel the whole schedule?</b>
+          <b style={{ fontSize: 14 }}>{t("Cancel the whole schedule?")}</b>
           <div className="tiny muted" style={{ margin: "4px 0 12px" }}>
-            All upcoming cleans in this recurring series will be cancelled.
+            {t("All upcoming cleans in this recurring series will be cancelled.")}
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm secondary grow" onClick={() => setConfirmCancel(false)}>Keep schedule</button>
-            <button className="btn sm danger grow" onClick={onCancelSeries}>Yes, cancel all</button>
+            <button className="btn sm secondary grow" onClick={() => setConfirmCancel(false)}>{t("Keep schedule")}</button>
+            <button className="btn sm danger grow" onClick={onCancelSeries}>{t("Yes, cancel all")}</button>
           </div>
         </div>
       ) : (
-        <button className="btn danger" onClick={() => setConfirmCancel(true)}>Cancel whole schedule</button>
+        <button className="btn danger" onClick={() => setConfirmCancel(true)}>{t("Cancel whole schedule")}</button>
       )}
     </Modal>
   );
@@ -557,14 +565,14 @@ function ReviewModal({ booking, onClose, onSubmit }: {
   const [text, setText] = useState(booking.reviewText ?? "");
   const [step, setStep] = useState<1 | 2 | "done">(1);
 
-  const LABELS = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+  const LABELS = ["", t("Poor"), t("Fair"), t("Good"), t("Great"), t("Excellent")];
   const shown = hover || rating;
 
   // On the thank-you step, auto-dismiss shortly after so the user isn't stuck.
   useEffect(() => {
     if (step !== "done") return;
-    const t = setTimeout(onClose, 1900);
-    return () => clearTimeout(t);
+    const timer = setTimeout(onClose, 1900);
+    return () => clearTimeout(timer);
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function submit() {
@@ -573,7 +581,7 @@ function ReviewModal({ booking, onClose, onSubmit }: {
   }
 
   return (
-    <Modal onClose={onClose} title={step === "done" ? "" : `Rate ${booking.cleanerName}`}>
+    <Modal onClose={onClose} title={step === "done" ? "" : t("Rate {name}", { name: booking.cleanerName })}>
       {/* progress (hidden on the thank-you step) */}
       {step !== "done" && (
         <div className="revsteps" aria-hidden>
@@ -584,15 +592,15 @@ function ReviewModal({ booking, onClose, onSubmit }: {
 
       {step === 1 && (
         <div className="revpane">
-          <p className="sub revpane__q">How was your cleaning with {booking.cleanerName}?</p>
-          <div className="revstars" role="radiogroup" aria-label="Star rating">
+          <p className="sub revpane__q">{t("How was your cleaning with {name}?", { name: booking.cleanerName })}</p>
+          <div className="revstars" role="radiogroup" aria-label={t("Star rating")}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
                 type="button"
                 role="radio"
                 aria-checked={rating === n}
-                aria-label={`${n} star${n === 1 ? "" : "s"}`}
+                aria-label={tn(n, "{n} star", "{n} stars")}
                 className={"revstar" + (n <= shown ? " on" : "")}
                 onMouseEnter={() => setHover(n)}
                 onMouseLeave={() => setHover(0)}
@@ -602,10 +610,10 @@ function ReviewModal({ booking, onClose, onSubmit }: {
               </button>
             ))}
           </div>
-          <div className={"revlabel" + (shown ? " show" : "")}>{LABELS[shown] || "Tap a star"}</div>
+          <div className={"revlabel" + (shown ? " show" : "")}>{LABELS[shown] || t("Tap a star")}</div>
           <div style={{ height: 14 }} />
           <button className="btn" disabled={rating === 0} style={{ opacity: rating === 0 ? 0.5 : 1 }}
-            onClick={() => setStep(2)}>Continue</button>
+            onClick={() => setStep(2)}>{t("Continue")}</button>
         </div>
       )}
 
@@ -619,14 +627,14 @@ function ReviewModal({ booking, onClose, onSubmit }: {
             </span>
             {/* "Change" is the only way back to the stars — no separate Back
                 button, which kept the layout tall and pushed Submit off-screen. */}
-            <button className="revrecap__edit" type="button" onClick={() => setStep(1)}>Change rating</button>
+            <button className="revrecap__edit" type="button" onClick={() => setStep(1)}>{t("Change rating")}</button>
           </div>
-          <p className="sub revpane__q" style={{ marginBottom: 8 }}>Add a comment <span className="muted">(optional)</span></p>
-          <textarea className="input revcomment" rows={3} placeholder="What went well? Anything they could improve?"
+          <p className="sub revpane__q" style={{ marginBottom: 8 }}>{t("Add a comment")} <span className="muted">{t("(optional)")}</span></p>
+          <textarea className="input revcomment" rows={3} placeholder={t("What went well? Anything they could improve?")}
             value={text} onChange={(e) => setText(e.target.value)} />
           <div style={{ height: 12 }} />
           <button className="btn" style={{ width: "100%" }} onClick={submit}>
-            Submit review
+            {t("Submit review")}
           </button>
         </div>
       )}
@@ -636,17 +644,17 @@ function ReviewModal({ booking, onClose, onSubmit }: {
           <span className="revthanks__badge">
             <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
           </span>
-          <b className="revthanks__title">Thank you!</b>
+          <b className="revthanks__title">{t("Thank you!")}</b>
           <span className="revthanks__stars">
             {[1, 2, 3, 4, 5].map((n) => (
               <Star key={n} size={20} fill={n <= rating ? "currentColor" : "none"} />
             ))}
           </span>
           <p className="sub" style={{ textAlign: "center", margin: "6px 0 0" }}>
-            Your review for {booking.cleanerName} has been sent.
+            {t("Your review for {name} has been sent.", { name: booking.cleanerName })}
           </p>
           <div style={{ height: 14 }} />
-          <button className="btn" style={{ width: "100%" }} onClick={onClose}>Done</button>
+          <button className="btn" style={{ width: "100%" }} onClick={onClose}>{t("Done")}</button>
         </div>
       )}
     </Modal>
@@ -660,24 +668,25 @@ function TipModal({ booking, onClose, onSubmit }: {
   const [amount, setAmount] = useState(5);
   const presets = [3, 5, 10, 15];
   return (
-    <Modal onClose={onClose} title={`Tip ${booking.cleanerName}`}>
-      <p className="sub" style={{ marginTop: 0 }}>100% goes to the cleaner. A little thanks for a great job.</p>
+    <Modal onClose={onClose} title={t("Tip {name}", { name: booking.cleanerName })}>
+      <p className="sub" style={{ marginTop: 0 }}>{t("100% goes to the cleaner. A little thanks for a great job.")}</p>
       <div className="row" style={{ gap: 8 }}>
         {presets.map((p) => (
           <button key={p} className={"sortbtn" + (amount === p ? " active" : "")} style={{ flex: 1 }} onClick={() => setAmount(p)}>€{p}</button>
         ))}
       </div>
-      <div className="label">Custom amount</div>
+      <div className="label">{t("Custom amount")}</div>
       <div className="fieldbox"><span className="fieldbox__ic">€</span>
         <input type="number" value={amount} min={1} onChange={(e) => setAmount(+e.target.value)} />
       </div>
       <div style={{ height: 14 }} />
-      <button className="btn" disabled={amount < 1} style={{ opacity: amount < 1 ? 0.5 : 1 }} onClick={() => onSubmit(amount)}>Send €{amount} tip</button>
+      <button className="btn" disabled={amount < 1} style={{ opacity: amount < 1 ? 0.5 : 1 }} onClick={() => onSubmit(amount)}>{t("Send €{amount} tip", { amount })}</button>
     </Modal>
   );
 }
 
 /* ---------------- Refund modal ---------------- */
+// Values stay English (persisted + sent to the cleaner); only the display is translated.
 const REFUND_REASONS = ["Cleaner didn't show up", "Poor quality", "Didn't finish the job", "Arrived very late", "Damage caused", "Other"];
 
 // Refund request window: 24 hours after the cleaning. Kept short so the window
@@ -702,30 +711,31 @@ function RefundModal({ booking, onClose, onSubmit }: {
   const withinWindow = (Date.now() - new Date(booking.date + "T23:59:59").getTime()) < REFUND_WINDOW_MS;
 
   return (
-    <Modal onClose={onClose} title="Request a refund">
+    <Modal onClose={onClose} title={t("Request a refund")}>
       {!withinWindow ? (
-        <div className="note amber">Refunds can only be requested within 24 hours of the cleaning.</div>
+        <div className="note amber">{t("Refunds can only be requested within 24 hours of the cleaning.")}</div>
       ) : (
         <>
           <p className="sub" style={{ marginTop: 0 }}>{booking.cleanerName} · {booking.date} · €{booking.total}</p>
-          <div className="label">Reason</div>
-          <Dropdown value={reason} options={REFUND_REASONS} onChange={setReason} />
-          <div className="label">Tell us what happened</div>
-          <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Describe the issue…" />
+          <div className="label">{t("Reason")}</div>
+          <Dropdown value={t(reason)} options={REFUND_REASONS.map((r) => t(r))}
+            onChange={(v) => setReason(REFUND_REASONS.find((r) => t(r) === v) ?? REFUND_REASONS[0])} />
+          <div className="label">{t("Tell us what happened")}</div>
+          <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Describe the issue…")} />
           <button className={"photoadd" + (hasPhoto ? " on" : "")} onClick={() => setCam(true)}>
-            {hasPhoto ? `${photos.length} photo(s) captured` : "Take photos in-app (recommended)"}
+            {hasPhoto ? tn(photos.length, "{n} photo captured", "{n} photos captured") : t("Take photos in-app (recommended)")}
           </button>
           <div className="note" style={{ marginTop: 12 }}>
-            This is a request, not an instant refund. Our team reviews it with the cleaner and decides within a few days. In-app photos are time-stamped at capture, so they prove when the issue was seen.
+            {t("This is a request, not an instant refund. Our team reviews it with the cleaner and decides within a few days. In-app photos are time-stamped at capture, so they prove when the issue was seen.")}
           </div>
           <div style={{ height: 14 }} />
           <button className="btn" disabled={!note.trim()} style={{ opacity: !note.trim() ? 0.5 : 1 }}
-            onClick={() => onSubmit(reason, note, photos.map((p) => p.url).filter((u): u is string => !!u))}>Submit request</button>
+            onClick={() => onSubmit(reason, note, photos.map((p) => p.url).filter((u): u is string => !!u))}>{t("Submit request")}</button>
         </>
       )}
       {cam && (
         <CameraCapture
-          title="Photograph the issue"
+          title={t("Photograph the issue")}
           folder="dispute"
           onClose={() => setCam(false)}
           onDone={(p) => { setPhotos(p); setCam(false); }}
@@ -806,25 +816,31 @@ function EditModal({ booking, onClose, onSave }: {
   }
 
   return (
-    <Modal onClose={onClose} title="Modify booking">
+    <Modal onClose={onClose} title={t("Modify booking")}>
       {tooLate ? (
         <div className="note amber">
-          The 3-hour window to change this booking has passed{isFuture ? "" : " (the cleaning date is in the past)"}. You can still cancel it below.
+          {isFuture
+            ? t("The 3-hour window to change this booking has passed. You can still cancel it below.")
+            : t("The 3-hour window to change this booking has passed (the cleaning date is in the past). You can still cancel it below.")}
         </div>
       ) : (
         <>
           <div className="note" style={{ marginBottom: 12 }}>
-            You can edit this booking for {graceMins >= 60 ? `${Math.floor(graceMins / 60)}h ${graceMins % 60}m` : `${graceMins}m`} more. After that it's cancel-only.
+            {t("You can edit this booking for {left} more. After that it's cancel-only.", {
+              left: graceMins >= 60
+                ? t("{h}h {m}m", { h: Math.floor(graceMins / 60), m: graceMins % 60 })
+                : t("{m}m", { m: graceMins }),
+            })}
           </div>
-          <div className="label">Property</div>
+          <div className="label">{t("Property")}</div>
           <PropertyPicker addresses={addresses} value={addrId} onChange={setAddrId} />
 
-          <div className="label">Date</div>
+          <div className="label">{t("Date")}</div>
           <DatePicker value={date} onChange={setDate} />
-          <div className="label">Time</div>
+          <div className="label">{t("Time")}</div>
           <TimeSelect value={time} onChange={setTime} min={minTime} />
 
-          <div className="label">Duration (hours)</div>
+          <div className="label">{t("Duration (hours)")}</div>
           <div className="between card" style={{ padding: 8 }}>
             <button className="iconbtn" onClick={() => setDuration((d) => Math.max(1, +(d - 0.5).toFixed(1)))}>−</button>
             <div style={{ fontWeight: 800, fontSize: 18 }}>{duration}</div>
@@ -833,28 +849,28 @@ function EditModal({ booking, onClose, onSave }: {
 
           {!currentAvailable && (
             <div className="note amber" style={{ marginTop: 12 }}>
-              {chosen?.name} isn't available on {date} at {time} for {duration}h (day off or already booked). Please choose another cleaner below.
+              {t("{name} isn't available on {date} at {time} for {duration}h (day off or already booked). Please choose another cleaner below.", { name: chosen?.name ?? "", date, time, duration })}
             </div>
           )}
 
-          <div className="label" style={{ marginTop: 12 }}>Cleaner</div>
+          <div className="label" style={{ marginTop: 12 }}>{t("Cleaner")}</div>
           {currentAvailable ? (
             <div className="card row between" style={{ marginTop: 0 }}>
               <div className="row"><div className="avatar sm">{(chosen?.name || "C").trim().charAt(0).toUpperCase()}</div><b style={{ fontSize: 14 }}>{chosen?.name}</b></div>
-              <span className="badge green">Available</span>
+              <span className="badge green">{t("Available")}</span>
             </div>
           ) : (
             <select className="input" value={alternatives.find((a) => a.id === cleanerId) ? cleanerId : ""} onChange={(e) => setCleanerId(e.target.value)}>
-              <option value="" disabled>Select an available cleaner…</option>
+              <option value="" disabled>{t("Select an available cleaner…")}</option>
               {alternatives.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} · €{c.rateWeekday}/hr · {c.rating.toFixed(1)} rating</option>
+                <option key={c.id} value={c.id}>{c.name} · {t("€{rate}/hr", { rate: c.rateWeekday })} · {t("{rating} rating", { rating: c.rating.toFixed(1) })}</option>
               ))}
             </select>
           )}
 
           {monetisationEnabled() && (
             <>
-              <div className="label" style={{ marginTop: 12 }}>Pay with</div>
+              <div className="label" style={{ marginTop: 12 }}>{t("Pay with")}</div>
               <PaymentPicker cards={cards} value={cardId} onChange={setCardId} />
             </>
           )}
@@ -869,15 +885,15 @@ function EditModal({ booking, onClose, onSave }: {
             return (
               <>
                 <div className="card" style={{ marginBottom: 12 }}>
-                  <div className="between"><span className="muted tiny">Cleaning ({rate} × {duration}h)</span><b>€{subtotal.toFixed(2)}</b></div>
+                  <div className="between"><span className="muted tiny">{t("Cleaning ({rate} × {hours}h)", { rate, hours: duration })}</span><b>€{subtotal.toFixed(2)}</b></div>
                   {monetisationEnabled() && (
-                    <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Service fee</span><b>€{priced.commission.toFixed(2)}</b></div>
+                    <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Service fee")}</span><b>€{priced.commission.toFixed(2)}</b></div>
                   )}
                   <div className="divider" />
-                  <div className="between"><b>Total</b><span className="price">€{newTotal.toFixed(2)}</span></div>
+                  <div className="between"><b>{t("Total")}</b><span className="price">€{newTotal.toFixed(2)}</span></div>
                 </div>
                 <button className="btn" disabled={blocked} style={{ opacity: blocked ? 0.5 : 1 }} onClick={save}>
-                  Save changes · €{newTotal.toFixed(2)}
+                  {t("Save changes · €{total}", { total: newTotal.toFixed(2) })}
                 </button>
               </>
             );
@@ -888,17 +904,17 @@ function EditModal({ booking, onClose, onSave }: {
       <div style={{ height: 10 }} />
       {confirmCancel ? (
         <div className="cancelconfirm">
-          <b style={{ fontSize: 14 }}>Cancel this booking?</b>
+          <b style={{ fontSize: 14 }}>{t("Cancel this booking?")}</b>
           <div className="tiny muted" style={{ margin: "4px 0 12px" }}>
-            {booking.cleanerName} · {booking.date} · {booking.time}. This can't be undone.
+            {booking.cleanerName} · {booking.date} · {booking.time}. {t("This can't be undone.")}
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm secondary grow" onClick={() => setConfirmCancel(false)}>Keep booking</button>
-            <button className="btn sm danger grow" onClick={doCancel}>Yes, cancel</button>
+            <button className="btn sm secondary grow" onClick={() => setConfirmCancel(false)}>{t("Keep booking")}</button>
+            <button className="btn sm danger grow" onClick={doCancel}>{t("Yes, cancel")}</button>
           </div>
         </div>
       ) : (
-        <button className="btn danger" onClick={() => setConfirmCancel(true)}>Cancel this booking</button>
+        <button className="btn danger" onClick={() => setConfirmCancel(true)}>{t("Cancel this booking")}</button>
       )}
     </Modal>
   );
@@ -914,7 +930,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 12 }}>
           <b style={{ fontSize: 16 }}>{title}</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
         {children}
       </div>
@@ -939,6 +955,11 @@ function pillStyle(statuses: string[]): React.CSSProperties {
 }
 
 /* ---------------- calendar ---------------- */
+// Monday-first single-letter weekday headers in the active locale
+// (2024-01-01 was a Monday).
+const DOW_INITIALS = Array.from({ length: 7 }, (_, i) =>
+  new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" }));
+
 function CalendarView({
   bookings, cancelledBookings, onEdit, onMessage, onReview, onRefund, onTip, onAddForDay,
 }: {
@@ -989,7 +1010,7 @@ function CalendarView({
     return map;
   }, [cancelledBookings]);
 
-  const monthName = month.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthName = month.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
   const cells: (number | null)[] = [...Array(startDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
 
   function iso(day: number) {
@@ -1004,12 +1025,12 @@ function CalendarView({
   return (
     <div style={{ marginTop: 8 }}>
       <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
+        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}
+        {DOW_INITIALS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
       </div>
       <div className="calgrid dotcal">
         {cells.map((day, i) => {
@@ -1035,7 +1056,7 @@ function CalendarView({
             <button key={i} className={cls} disabled={!clickable} onClick={() => { if (clickable) setSelected((cur) => (cur === date ? null : date)); }}>
               <span className="calnum">{day}</span>
               {dotStatuses.length > 0 && (
-                <span className="caldots" aria-label={`${dotStatuses.length} booking${dotStatuses.length === 1 ? "" : "s"}`}>
+                <span className="caldots" aria-label={tn(dotStatuses.length, "{n} booking", "{n} bookings")}>
                   <span
                     className="cdot-pill"
                     data-count={dotStatuses.length}
@@ -1050,11 +1071,11 @@ function CalendarView({
 
       <div className="callegend">
         <div className="callegend__grp">
-          <span className="callegend__lbl">Cleaning status</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> Confirmed</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> Awaiting</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> Completed</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.cancelled }} /> Cancelled</span>
+          <span className="callegend__lbl">{t("Cleaning status")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> {t("Confirmed")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> {t("Awaiting")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> {t("Completed")}</span>
+          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.cancelled }} /> {t("Cancelled")}</span>
         </div>
       </div>
 
@@ -1062,21 +1083,21 @@ function CalendarView({
         <>
           <div className="between" style={{ marginTop: 18, marginBottom: 6 }}>
             <div className="h2" style={{ margin: 0 }}>
-              {new Date(selected + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+              {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
             </div>
-            <button className="btn sm" onClick={() => onAddForDay(selected)}>+ Add</button>
+            <button className="btn sm" onClick={() => onAddForDay(selected)}>{t("+ Add")}</button>
           </div>
 
           {selBookings.length === 0 && (
             <div className="emptyday">
               <Mascot mood="sleepy" size={64} style={{ marginBottom: 12 }} />
-              <b style={{ fontSize: 14 }}>Nothing booked</b>
-              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>This day is free. Book a cleaner whenever you're ready.</p>
-              <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>Book a cleaner</button>
+              <b style={{ fontSize: 14 }}>{t("Nothing booked")}</b>
+              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("This day is free. Book a cleaner whenever you're ready.")}</p>
+              <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>{t("Book a cleaner")}</button>
             </div>
           )}
 
-          {selBookings.length > 0 && <div className="label" style={{ marginTop: 4 }}>Cleanings</div>}
+          {selBookings.length > 0 && <div className="label" style={{ marginTop: 4 }}>{t("Cleanings")}</div>}
           {selBookings.map((b) => (
             <div key={b.id} className="card">
               <div className="row">
@@ -1096,11 +1117,11 @@ function CalendarView({
                     const total = b.total ?? priceJob(base).customerTotal;
                     return (
                       <>
-                        <div className="tiny muted">{b.time} · {b.durationHours}h</div>
+                        <div className="tiny muted">{b.time} · {t("{n}h", { n: b.durationHours })}</div>
                         {monetisationEnabled() ? (
                           <>
-                            <div className="tiny muted">Cleaning €{base.toFixed(2)} + service fee €{fee.toFixed(2)}</div>
-                            <div className="tiny" style={{ fontWeight: 700 }}>Total €{total.toFixed(2)}</div>
+                            <div className="tiny muted">{t("Cleaning €{base} + service fee €{fee}", { base: base.toFixed(2), fee: fee.toFixed(2) })}</div>
+                            <div className="tiny" style={{ fontWeight: 700 }}>{t("Total €{total}", { total: total.toFixed(2) })}</div>
                           </>
                         ) : (
                           <div className="tiny" style={{ fontWeight: 700 }}>€{base.toFixed(2)}</div>
@@ -1121,10 +1142,10 @@ function CalendarView({
                 if (active && !isPast) {
                   return (
                     <div className="row" style={{ gap: 8, marginTop: 10 }}>
-                      <button className="btn sm secondary grow" onClick={() => onEdit(b)}>Modify</button>
+                      <button className="btn sm secondary grow" onClick={() => onEdit(b)}>{t("Modify")}</button>
                       {/* Messaging is available for any active, upcoming booking.
                           It closes once the day has passed or the job is done. */}
-                      <button className="btn sm agent grow" onClick={() => onMessage(b)}>Message cleaner</button>
+                      <button className="btn sm agent grow" onClick={() => onMessage(b)}>{t("Message cleaner")}</button>
                     </div>
                   );
                 }
@@ -1137,9 +1158,9 @@ function CalendarView({
                     <>
                       {b.refund && (
                         <div className={"refundtag " + b.refund.status}>
-                          {b.refund.status === "pending" ? "Refund under review"
-                            : b.refund.status === "approved" ? "Refund approved"
-                            : "Refund declined"}
+                          {b.refund.status === "pending" ? t("Refund under review")
+                            : b.refund.status === "approved" ? t("Refund approved")
+                            : t("Refund declined")}
                         </div>
                       )}
                       {b.rating ? (
@@ -1150,7 +1171,7 @@ function CalendarView({
                           <div className="reviewthanks" style={{ marginTop: 10 }}>
                             <span className="reviewthanks__badge"><Check size={16} /></span>
                             <div className="reviewthanks__body">
-                              <b className="reviewthanks__title">Thanks for your review!</b>
+                              <b className="reviewthanks__title">{t("Thanks for your review!")}</b>
                               <span className="reviewthanks__stars">
                                 {[1, 2, 3, 4, 5].map((n) => (
                                   <Star key={n} size={14} fill={n <= (b.rating ?? 0) ? "currentColor" : "none"} />
@@ -1159,7 +1180,7 @@ function CalendarView({
                             </div>
                           </div>
                           {canRefund && (
-                            <button className="btn sm danger grow" style={{ marginTop: 8 }} onClick={() => onRefund(b)}>Request refund</button>
+                            <button className="btn sm danger grow" style={{ marginTop: 8 }} onClick={() => onRefund(b)}>{t("Request refund")}</button>
                           )}
                         </>
                       ) : (
@@ -1167,17 +1188,17 @@ function CalendarView({
                         // sits beside it (equal width) so the two actions align.
                         <div className="row" style={{ gap: 8, marginTop: 10 }}>
                           <button className="btn sm grow" onClick={() => onReview(b)}>
-                            Review
+                            {t("Review")}
                           </button>
                           {canRefund && (
-                            <button className="btn sm danger grow" onClick={() => onRefund(b)}>Request refund</button>
+                            <button className="btn sm danger grow" onClick={() => onRefund(b)}>{t("Request refund")}</button>
                           )}
                         </div>
                       )}
                       {!b.refund && !refundOpen(b) && (
                         <div className="refundclosed" style={{ marginTop: 8 }}>
                           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                          <span>Refund window closed · 24h after the cleaning</span>
+                          <span>{t("Refund window closed · 24h after the cleaning")}</span>
                         </div>
                       )}
                     </>
@@ -1231,27 +1252,27 @@ function ManualStayModal({
       <div className="modal" onClick={(e) => e.stopPropagation()}
         style={{ borderRadius: 18, maxHeight: "none", width: "calc(100% - 32px)", maxWidth: 420 }}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <b style={{ fontSize: 18 }}>{initial ? "Edit booking" : "Add a booking"}</b>
-          <button className="iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <b style={{ fontSize: 18 }}>{initial ? t("Edit booking") : t("Add a booking")}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
 
-        <div className="label">Property</div>
+        <div className="label">{t("Property")}</div>
         <PropertyPicker addresses={addresses} value={addrId} onChange={setAddrId} />
 
-        <div className="label" style={{ marginTop: 12 }}>Check-in</div>
+        <div className="label" style={{ marginTop: 12 }}>{t("Check-in")}</div>
         <DatePicker value={checkIn} onChange={setCheckIn} />
 
-        <div className="label" style={{ marginTop: 12 }}>Check-out</div>
+        <div className="label" style={{ marginTop: 12 }}>{t("Check-out")}</div>
         <DatePicker value={checkOut} onChange={setCheckOut} openUp />
         {checkIn && checkOut && checkOut <= checkIn && (
-          <div className="loginerr" style={{ marginTop: 6 }}>Check-out must be after check-in.</div>
+          <div className="loginerr" style={{ marginTop: 6 }}>{t("Check-out must be after check-in.")}</div>
         )}
 
-        <div className="label" style={{ marginTop: 12 }}>Guest name (optional)</div>
-        <input className="input" value={guest} placeholder="e.g. John S." onChange={(e) => setGuest(e.target.value)} />
+        <div className="label" style={{ marginTop: 12 }}>{t("Guest name (optional)")}</div>
+        <input className="input" value={guest} placeholder={t("e.g. John S.")} onChange={(e) => setGuest(e.target.value)} />
 
         <div style={{ height: 14 }} />
-        <button className="btn" disabled={!valid} style={{ opacity: valid ? 1 : 0.5 }} onClick={save}>{initial ? "Save changes" : "Add booking"}</button>
+        <button className="btn" disabled={!valid} style={{ opacity: valid ? 1 : 0.5 }} onClick={save}>{initial ? t("Save changes") : t("Add booking")}</button>
       </div>
     </div>,
     document.body,

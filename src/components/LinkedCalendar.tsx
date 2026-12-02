@@ -4,6 +4,14 @@ import { useNavigate } from "react-router-dom";
 import PlatformIcon from "./PlatformIcon";
 import { platformName } from "../data/ical";
 import type { ConnectedListing, ExternalBooking, PropertyAddress, Reservation } from "../types";
+import { t, LOCALE } from "../lib/i18n";
+
+// header letters, Monday first (2024-01-01 is a Monday)
+const DOW_LETTERS = Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)));
+const STATUS_LABEL: Record<Reservation["status"], string> = {
+  booked: t("Booked"), cancelled: t("Cancelled"), completed: t("Completed"),
+};
 
 // shift a base "HH:MM" by a SIGNED hour offset (negative = earlier).
 function shiftTime(base: string, offsetHours: number): string {
@@ -16,7 +24,7 @@ function pad(n: number) { return String(n).padStart(2, "0"); }
 function todayISO() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
 function fmtRange(a: string, b: string) {
-  const m = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const m = (s: string) => new Date(s + "T00:00:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
   return `${m(a)} – ${m(b)}`;
 }
 function daysBetween(a: string, b: string) {
@@ -65,7 +73,7 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
       const prop = propForBooking(b);
       return {
         id: b.id, platform: b.platform, guest: b.guest,
-        property: prop?.nickname || "Reservation",
+        property: prop?.nickname || t("Reservation"),
         propertyPhoto: prop?.photoUrl || "", checkIn: b.checkIn, checkOut: b.checkOut,
         nights: Math.max(1, daysBetween(b.checkIn, b.checkOut)),
         guests: 1, status: "booked",
@@ -77,7 +85,7 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
   const m = month.getMonth();
   const startDow = (new Date(y, m, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const monthName = month.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthName = month.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
   const today = todayISO();
   const nowD = new Date();
   const atCurrentMonth = y === nowD.getFullYear() && m === nowD.getMonth();
@@ -129,12 +137,12 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
       {/* nav — identical to the Standard calendar */}
       <div className="between" style={{ marginBottom: 10 }}>
         <button className="iconbtn" disabled={atCurrentMonth} style={{ opacity: atCurrentMonth ? 0.35 : 1 }}
-          onClick={() => { if (!atCurrentMonth) setMonth(new Date(y, m - 1, 1)); }} aria-label="Previous month"><ChevronLeft size={18} /></button>
+          onClick={() => { if (!atCurrentMonth) setMonth(new Date(y, m - 1, 1)); }} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
         <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
+        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="caldow">{d}</div>)}
+        {DOW_LETTERS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
       </div>
 
       {(() => {
@@ -177,19 +185,19 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
       {sel && (
         <div className="rescard" ref={rescardRef}>
           <div className="between" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 16 }}>Booking</b>
-            <button className="iconbtn" onClick={() => setSel(null)} aria-label="Close"><X size={16} /></button>
+            <b style={{ fontSize: 16 }}>{t("Booking")}</b>
+            <button className="iconbtn" onClick={() => setSel(null)} aria-label={t("Close")}><X size={16} /></button>
           </div>
           {sel.propertyPhoto && <img className="rescard__photo" src={sel.propertyPhoto} alt={sel.property} loading="lazy" />}
           <b style={{ fontSize: 18, display: "block", marginTop: 12 }}>{sel.property}</b>
-          <div className="tiny muted" style={{ marginBottom: 12 }}>Guest: {sel.guest}</div>
+          <div className="tiny muted" style={{ marginBottom: 12 }}>{t("Guest: {guest}", { guest: sel.guest })}</div>
           <div className="rescard__rows">
-            <div className="between"><span className="muted">Channel</span><span className="row" style={{ gap: 6 }}><PlatformIcon platform={sel.platform} size={16} />{platformName(sel.platform)}</span></div>
-            <div className="between"><span className="muted">Status</span><b style={{ textTransform: "capitalize" }}>{sel.status}</b></div>
-            <div className="between"><span className="muted">Nights</span><b>{sel.nights}</b></div>
-            <div className="between"><span className="muted">Guests</span><b>{sel.guests}</b></div>
-            <div className="between"><span className="muted">Dates</span><b>{fmtRange(sel.checkIn, sel.checkOut)}</b></div>
-            {sel.total != null && <div className="between"><span className="muted">Total</span><b>€{sel.total}</b></div>}
+            <div className="between"><span className="muted">{t("Channel")}</span><span className="row" style={{ gap: 6 }}><PlatformIcon platform={sel.platform} size={16} />{platformName(sel.platform)}</span></div>
+            <div className="between"><span className="muted">{t("Status")}</span><b>{STATUS_LABEL[sel.status] ?? sel.status}</b></div>
+            <div className="between"><span className="muted">{t("Nights")}</span><b>{sel.nights}</b></div>
+            <div className="between"><span className="muted">{t("Guests")}</span><b>{sel.guests}</b></div>
+            <div className="between"><span className="muted">{t("Dates")}</span><b>{fmtRange(sel.checkIn, sel.checkOut)}</b></div>
+            {sel.total != null && <div className="between"><span className="muted">{t("Total")}</span><b>€{sel.total}</b></div>}
           </div>
           {(() => {
             // late / early checkout controls for the tapped stay. Shown for any
@@ -219,33 +227,33 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
             };
             return (
               <div className="lc__clean">
-                <div className="lc__cleanhd">Checkout</div>
+                <div className="lc__cleanhd">{t("Checkout")}</div>
                 <div className="between">
-                  <span className="muted tiny">Cleaning starts</span>
-                  <b>{needs ? "Needs a cleaner" : cleanAt}</b>
+                  <span className="muted tiny">{t("Cleaning starts")}</span>
+                  <b>{needs ? t("Needs a cleaner") : cleanAt}</b>
                 </div>
                 {!prop.autoDispatch && (
                   <p className="tiny muted" style={{ marginTop: 6 }}>
-                    Auto-cleaning is off for {prop.nickname}. Turn it on in Account → Linked properties to book automatically.
+                    {t("Auto-cleaning is off for {name}. Turn it on in Account → Linked properties to book automatically.", { name: prop.nickname })}
                   </p>
                 )}
                 {needs ? (
                   <button className="btn agent" style={{ marginTop: 10 }} onClick={() => { onPickCleaner?.(sel.id); setSel(null); }}>
-                    Pick a cleaner
+                    {t("Pick a cleaner")}
                   </button>
                 ) : (
                   <>
                     <div className="seg3" style={{ marginTop: 10 }}>
-                      <button className={mode === "early" ? "active" : ""} onClick={() => setMode("early")}>Early</button>
-                      <button className={mode === "on" ? "active" : ""} onClick={() => setMode("on")}>On time</button>
-                      <button className={mode === "late" ? "active" : ""} onClick={() => setMode("late")}>Late</button>
+                      <button className={mode === "early" ? "active" : ""} onClick={() => setMode("early")}>{t("Early")}</button>
+                      <button className={mode === "on" ? "active" : ""} onClick={() => setMode("on")}>{t("On time")}</button>
+                      <button className={mode === "late" ? "active" : ""} onClick={() => setMode("late")}>{t("Late")}</button>
                     </div>
                     {mode !== "on" && (
                       <div className="row between" style={{ gap: 10, marginTop: 10, alignItems: "center" }}>
-                        <span className="muted tiny">{mode === "late" ? "Hours later than" : "Hours earlier than"} {base}</span>
+                        <span className="muted tiny">{mode === "late" ? t("Hours later than {time}", { time: base }) : t("Hours earlier than {time}", { time: base })}</span>
                         <div className="stepper" style={{ width: "auto" }}>
                           <button className="stepper__btn" onClick={() => bump(-1)}>−</button>
-                          <span className="stepper__val">{Math.abs(rawOffset)}h</span>
+                          <span className="stepper__val">{t("{n}h", { n: Math.abs(rawOffset) })}</span>
                           <button className="stepper__btn" onClick={() => bump(1)}>+</button>
                         </div>
                       </div>
@@ -258,11 +266,11 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
 
           {manualIds.has(sel.id) ? (
             <div className="row" style={{ gap: 8, marginTop: 14 }}>
-              <button className="btn secondary grow" onClick={() => { onEditDates?.(sel.id); setSel(null); }}>Edit dates</button>
-              <button className="btn danger grow" onClick={() => { onRemove?.(sel.id); setSel(null); }}>Remove</button>
+              <button className="btn secondary grow" onClick={() => { onEditDates?.(sel.id); setSel(null); }}>{t("Edit dates")}</button>
+              <button className="btn danger grow" onClick={() => { onRemove?.(sel.id); setSel(null); }}>{t("Remove")}</button>
             </div>
           ) : (
-            <button className="btn" style={{ marginTop: 14 }} onClick={() => nav("/messages")}>Message guest</button>
+            <button className="btn" style={{ marginTop: 14 }} onClick={() => nav("/messages")}>{t("Message guest")}</button>
           )}
         </div>
       )}

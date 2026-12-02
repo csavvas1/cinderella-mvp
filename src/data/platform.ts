@@ -19,6 +19,8 @@
 // never cut secret per-person deals. Confirm with a Cyprus lawyer before live.
 // ============================================================================
 
+import { t } from "../lib/i18n";
+
 export type AccountKind = "residential" | "business";
 
 // A commission tier: applies when the customer's qualifying metric meets the
@@ -71,12 +73,12 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   monetisationEnabled: false,
   commissionTiers: {
     residential: [
-      { id: "res-vol", label: "High volume", minMonthlyHours: 140, rate: 0.12 },
-      { id: "res-base", label: "Standard", minMonthlyHours: 0, rate: 0.15 },
+      { id: "res-vol", label: t("High volume"), minMonthlyHours: 140, rate: 0.12 },
+      { id: "res-base", label: t("Standard"), minMonthlyHours: 0, rate: 0.15 },
     ],
     business: [
       // commercial accounts get a lower rate to win B2B cleaning contracts
-      { id: "biz-base", label: "Business", minMonthlyHours: 0, rate: 0.10 },
+      { id: "biz-base", label: t("Business"), minMonthlyHours: 0, rate: 0.10 },
     ],
   },
   referral: {

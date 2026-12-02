@@ -11,6 +11,7 @@ import Avatar from "../../components/Avatar";
 import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
+import { t, tn, LOCALE } from "../../lib/i18n";
 
 // "HH:MM" + minutes -> "HH:MM" (24h, clamped to same day). Used to show a job's
 // end time in the agent email.
@@ -42,7 +43,7 @@ export default function CleanerDetail() {
   const submitting = useRef(false);
   const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
 
-  if (!cleaner) return <div className="pad">Not found.</div>;
+  if (!cleaner) return <div className="pad">{t("Not found.")}</div>;
 
   const recurrence: Recurrence = draft.recurrence ?? "none";
   const hours = draft.duration ?? 2;
@@ -283,75 +284,75 @@ export default function CleanerDetail() {
           <div className="tiny muted" style={{ marginTop: 2 }}>{cleaner.nationality}</div>
           <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: "wrap" }}>
             <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-            <span className="tiny muted">· {cleaner.reviewsCount} reviews</span>
-            <span className="tiny muted">· {cleaner.jobsDone.toLocaleString()} cleanings</span>
+            <span className="tiny muted">· {tn(cleaner.reviewsCount, "{n} review", "{n} reviews")}</span>
+            <span className="tiny muted">· {tn(cleaner.jobsDone, "{n} cleaning", "{n} cleanings", { n: cleaner.jobsDone.toLocaleString(LOCALE) })}</span>
           </div>
           {(() => {
             const cr = cleanerCancelRate(cleaner.jobsDone, cleaner.cancellations ?? 0);
             if (!cr) return null;
             const pct = Math.round(cr.rate * 100);
             return (
-              <div className="reliability" style={{ marginTop: 5 }}>{pct}% cancellation rate</div>
+              <div className="reliability" style={{ marginTop: 5 }}>{t("{pct}% cancellation rate", { pct })}</div>
             );
           })()}
           <div className="badgerow" style={{ marginTop: 6 }}>
-            {cleanerBadges(cleaner).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{b.label}</span>)}
+            {cleanerBadges(cleaner).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{t(b.label)}</span>)}
           </div>
         </div>
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <div className="between"><span className="muted tiny">Weekday rate</span><b>€{cleaner.rateWeekday}/hr</b></div>
-        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Weekend rate</span><b>€{cleaner.rateWeekend}/hr</b></div>
+        <div className="between"><span className="muted tiny">{t("Weekday rate")}</span><b>{t("€{n}/hr", { n: cleaner.rateWeekday })}</b></div>
+        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Weekend rate")}</span><b>{t("€{n}/hr", { n: cleaner.rateWeekend })}</b></div>
       </div>
 
-      <div className="h2" style={{ marginTop: 18 }}>Reviews</div>
+      <div className="h2" style={{ marginTop: 18 }}>{t("Reviews")}</div>
       <button className="reviewbar" onClick={() => setShowReviews(true)}>
         <span className="reviewbar__score">
           <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-          <span className="tiny muted">{allReviews.length} review{allReviews.length === 1 ? "" : "s"}</span>
+          <span className="tiny muted">{tn(allReviews.length, "{n} review", "{n} reviews")}</span>
         </span>
-        <span className="reviewbar__cta">See reviews <span className="reviewbar__chev"><ChevronRight size={14} /></span></span>
+        <span className="reviewbar__cta">{t("See reviews")} <span className="reviewbar__chev"><ChevronRight size={14} /></span></span>
       </button>
 
-      <div className="h2">Your booking</div>
+      <div className="h2">{t("Your booking")}</div>
       <div className="card">
-        <div className="between"><span className="muted tiny">Date & time</span><b>{draft.date} · {draft.time}</b></div>
-        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Duration</span><b>{hours}h</b></div>
-        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Property</span><b>{draft.addressNickname}</b></div>
+        <div className="between"><span className="muted tiny">{t("Date & time")}</span><b>{draft.date} · {draft.time}</b></div>
+        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Duration")}</span><b>{t("{h}h", { h: hours })}</b></div>
+        <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Property")}</span><b>{draft.addressNickname}</b></div>
         {recurrence !== "none" && (
-          <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Repeats</span><b>{recurrence === "weekly" ? "Weekly" : "Every two weeks"} · {(draft.recurDays || []).join(", ")}</b></div>
+          <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Repeats")}</span><b>{recurrence === "weekly" ? t("Weekly") : t("Every two weeks")} · {((draft.recurDays || []) as string[]).map((d) => t(d)).join(", ")}</b></div>
         )}
         <div className="divider" />
         {mixed ? (
           <>
-            <div className="between"><span className="muted tiny">Weekday clean ({cleaner.rateWeekday} × {hours}h)</span><b>€{(cleaner.rateWeekday * hours).toFixed(2)}</b></div>
-            <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">Weekend clean ({cleaner.rateWeekend} × {hours}h)</span><b>€{(cleaner.rateWeekend * hours).toFixed(2)}</b></div>
+            <div className="between"><span className="muted tiny">{t("Weekday clean ({rate} × {h}h)", { rate: cleaner.rateWeekday, h: hours })}</span><b>€{(cleaner.rateWeekday * hours).toFixed(2)}</b></div>
+            <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Weekend clean ({rate} × {h}h)", { rate: cleaner.rateWeekend, h: hours })}</span><b>€{(cleaner.rateWeekend * hours).toFixed(2)}</b></div>
             {monetisationEnabled() && (
               <div className="between" style={{ marginTop: 6 }}>
-                <span className="muted tiny">Service fee · per clean</span>
-                <b>+ shown at checkout</b>
+                <span className="muted tiny">{t("Service fee · per clean")}</span>
+                <b>{t("+ shown at checkout")}</b>
               </div>
             )}
           </>
         ) : (
           <>
-            <div className="between"><span className="muted tiny">Cleaning ({rate} × {hours}h)</span><b>€{subtotal.toFixed(2)}</b></div>
+            <div className="between"><span className="muted tiny">{t("Cleaning ({rate} × {h}h)", { rate, h: hours })}</span><b>€{subtotal.toFixed(2)}</b></div>
             {monetisationEnabled() && (
               <div className="between" style={{ marginTop: 6 }}>
-                <span className="muted tiny">Service fee</span>
+                <span className="muted tiny">{t("Service fee")}</span>
                 <b>€{priced.commission.toFixed(2)}</b>
               </div>
             )}
             <div className="divider" />
-            <div className="between"><b>Total</b><span className="price">€{total.toFixed(2)}</span></div>
+            <div className="between"><b>{t("Total")}</b><span className="price">€{total.toFixed(2)}</span></div>
           </>
         )}
       </div>
 
       {monetisationEnabled() ? (
         <>
-          <div className="label">Pay with</div>
+          <div className="label">{t("Pay with")}</div>
           <PaymentPicker cards={cards} value={cardId} onChange={setCardId} />
         </>
       ) : null}
@@ -362,42 +363,42 @@ export default function CleanerDetail() {
             {decision.decision === "auto" ? (
               <div className="infoline">
                 <span className="infoline__ic ok"><Check size={16} /></span>
-                <span>Instant confirmation</span>
+                <span>{t("Instant confirmation")}</span>
               </div>
             ) : (
               <div className="infoline">
                 <span className="infoline__ic wait"><Circle size={16} /></span>
-                <span>Needs {cleaner.name.split(" ")[0]}'s approval, you'll be notified</span>
+                <span>{t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
               </div>
             )}
             <div className="infoline">
               <span className="infoline__ic"><Euro size={16} /></span>
-              <span>Charged on the day, after the clean is done</span>
+              <span>{t("Charged on the day, after the clean is done")}</span>
             </div>
             {urgent && (
               <div className="infoline">
                 <span className="infoline__ic wait"><AlertCircle size={16} /></span>
-                <span>Urgent booking · +20% applied</span>
+                <span>{t("Urgent booking · +20% applied")}</span>
               </div>
             )}
             <div className="infoline">
               <span className="infoline__ic"><Undo2 size={16} /></span>
-              <span>Free cancellation up to 24h before · later cancels may incur a fee</span>
+              <span>{t("Free cancellation up to 24h before · later cancels may incur a fee")}</span>
             </div>
           </div>
           <div style={{ height: 16 }} />
           <button className="btn" disabled={busy} onClick={() => { if (showSupplyWarning) setSupplyWarn(true); else void confirm(); }}>
-            {busy ? "Booking…" : <>{decision.decision === "auto" ? "Confirm booking" : "Request booking"} · €{total}</>}
+            {busy ? t("Booking…") : decision.decision === "auto" ? t("Confirm booking · €{total}", { total }) : t("Request booking · €{total}", { total })}
           </button>
           <div style={{ height: "env(safe-area-inset-bottom, 16px)" }} />
         </>
       ) : (
         <>
           <div className="note amber" style={{ marginTop: 12 }}>
-            Add a property to book, your cleaner needs to know where to go.
+            {t("Add a property to book, your cleaner needs to know where to go.")}
           </div>
           <div style={{ height: 14 }} />
-          <button className="btn" onClick={() => setPropOpen(true)}>Add a property</button>
+          <button className="btn" onClick={() => setPropOpen(true)}>{t("Add a property")}</button>
         </>
       )}
 
@@ -411,11 +412,11 @@ export default function CleanerDetail() {
         <div className="modal__backdrop" onClick={() => setSupplyWarn(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="between" style={{ marginBottom: 10 }}>
-              <b style={{ fontSize: 16 }}>Before you pay</b>
-              <button className="iconbtn" onClick={() => setSupplyWarn(false)} aria-label="Close"><X size={16} /></button>
+              <b style={{ fontSize: 16 }}>{t("Before you pay")}</b>
+              <button className="iconbtn" onClick={() => setSupplyWarn(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <div className="note amber" style={{ marginTop: 0 }}>
-              You must provide <b>all cleaning products, tools and equipment</b> needed for this clean (detergents, cloths, mop, vacuum, etc.).
+              {t("You must provide")} <b>{t("all cleaning products, tools and equipment")}</b> {t("needed for this clean (detergents, cloths, mop, vacuum, etc.).")}
             </div>
             <button type="button" className={"dontshow" + (dontShow ? " on" : "")} onClick={() => setDontShow((v) => !v)}>
               <span className="dontshow__box">
@@ -423,13 +424,13 @@ export default function CleanerDetail() {
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
                 )}
               </span>
-              <span>Don't show this again</span>
+              <span>{t("Don't show this again")}</span>
             </button>
             <button className="btn" onClick={() => { if (dontShow) dismissSupplyWarning(); setSupplyWarn(false); confirm(); }}>
-              I understand, continue
+              {t("I understand, continue")}
             </button>
             <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setSupplyWarn(false)}>Go back</button>
+            <button className="btn secondary" onClick={() => setSupplyWarn(false)}>{t("Go back")}</button>
           </div>
         </div>
       )}
@@ -438,12 +439,12 @@ export default function CleanerDetail() {
         <div className="modal__backdrop" onClick={() => setShowReviews(false)}>
           <div className="modal modal--reviews" onClick={(e) => e.stopPropagation()}>
             <div className="between" style={{ marginBottom: 4 }}>
-              <b style={{ fontSize: 16 }}>Reviews</b>
-              <button className="iconbtn" onClick={() => setShowReviews(false)} aria-label="Close"><X size={16} /></button>
+              <b style={{ fontSize: 16 }}>{t("Reviews")}</b>
+              <button className="iconbtn" onClick={() => setShowReviews(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <div className="row" style={{ gap: 8, marginBottom: 10 }}>
               <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-              <span className="tiny muted">· {allReviews.length} review{allReviews.length === 1 ? "" : "s"}</span>
+              <span className="tiny muted">· {tn(allReviews.length, "{n} review", "{n} reviews")}</span>
             </div>
             <div className="reviewlist">
               {allReviews.map((r) => {
@@ -464,14 +465,14 @@ export default function CleanerDetail() {
                     </div>
                     {isLong && (
                       <button className="reviewmore" onClick={() => toggleReview(r.id)}>
-                        {isOpen ? "Show less" : "Read more"}
+                        {isOpen ? t("Show less") : t("Read more")}
                       </button>
                     )}
                     <div className="tiny muted" style={{ marginTop: 6, opacity: 0.7 }}>{r.date}</div>
                   </div>
                 );
               })}
-              {allReviews.length === 0 && <div className="empty" style={{ padding: 24 }}>No reviews yet.</div>}
+              {allReviews.length === 0 && <div className="empty" style={{ padding: 24 }}>{t("No reviews yet.")}</div>}
             </div>
           </div>
         </div>

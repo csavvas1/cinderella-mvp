@@ -2,6 +2,7 @@ import type { Cleaner } from "../types";
 import type { AgentProfile } from "../context/AppStore";
 import { getConfig } from "./platform";
 import { CY_CITIES } from "./addressPresets";
+import { t } from "../lib/i18n";
 
 // A row from the public_agents view (safe, browseable agent fields).
 export interface PublicAgentRow {
@@ -430,16 +431,16 @@ export function availabilityStatus(
   for (const date of dates) {
     const d = new Date(date + "T00:00:00");
     const dow = d.getDay();
-    if (dow === 0) return { free: false, reason: "Off on Sundays" };
+    if (dow === 0) return { free: false, reason: t("Off on Sundays") };
     if (!isReal && !isCleanerAvailable(cleanerId, date)) {
-      return { free: false, reason: `Day off on ${WDAY[dow]}` };
+      return { free: false, reason: t("Day off on {day}", { day: t(WDAY[dow]) }) };
     }
     if (cleaner) {
       if (!cleaner.workDays.includes(WDAY[dow])) {
-        return { free: false, reason: `Day off on ${WDAY[dow]}` };
+        return { free: false, reason: t("Day off on {day}", { day: t(WDAY[dow]) }) };
       }
       if (reqStart < toMin(cleaner.workStart) || reqEnd > toMin(cleaner.workEnd)) {
-        return { free: false, reason: `Outside hours (${cleaner.workStart}–${cleaner.workEnd})` };
+        return { free: false, reason: t("Outside hours ({start}–{end})", { start: cleaner.workStart, end: cleaner.workEnd }) };
       }
     }
     const clash = bookings.some((b) => {
@@ -450,7 +451,7 @@ export function availabilityStatus(
       const bEnd = toMin(b.time) + Math.round(b.durationHours * 60) + BOOKING_BUFFER_MIN;
       return rangesOverlap(reqStart, reqEnd, bStart, bEnd);
     });
-    if (clash) return { free: false, reason: "Too close to another job" };
+    if (clash) return { free: false, reason: t("Too close to another job") };
   }
   return { free: true, reason: "" };
 }
