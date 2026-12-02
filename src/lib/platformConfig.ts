@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 // Admin-editable settings (platform_settings row, edited from the admin
 // dashboard). Cached so the app starts with the last known values offline.
 const KEY = "cind-platform-settings";
+export const PLATFORM_CONFIG_EVENT = "cind-platform-config";
 
 type Remote = Pick<PlatformConfig, "monetisationEnabled" | "commissionTiers">;
 

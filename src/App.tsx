@@ -8,6 +8,7 @@ import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
+import { quietBoot } from "./lib/boot";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -554,7 +555,7 @@ export default function App() {
 
 // The cold-open intro (wave, hop back, name fades in) plays once per page load;
 // later raises (sign-in, sign-out) show the settled layout straight away.
-let splashIntroPlayed = false;
+let splashIntroPlayed = quietBoot;
 
 // Unified full-cover branded curtain. Always mounted on top of the app. It
 // appears INSTANTLY (no slide-in — that read as a weird transition) and only

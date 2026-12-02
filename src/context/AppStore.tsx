@@ -10,6 +10,8 @@ import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
 import { priceJob, customerMonthHours } from "../data/platform";
 import { supabase } from "../lib/supabase";
+import { quietBoot } from "../lib/boot";
+import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
@@ -590,11 +592,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //     data has loaded (dataReady), AND
   //   - a minimum on-screen time has elapsed so it never flashes.
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
-  // cold open holds the curtain until the intro animation (see SplashCurtain) has landed
-  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? MIN_SPLASH_MS : 2500;
-  const coldOpen = useRef(true);
-  const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
+  // cold open holds the curtain until the intro (see SplashCurtain) has landed and
+  // the name has been readable for ~2 s (it is fully in at ~2.45 s)
+  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 2000 : 4600;
+  const coldOpen = useRef(!quietBoot);
+  const MAX_SPLASH_MS = 7500; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
+  // admin changed commission settings since the cached copy: re-render with them
+  const [, setConfigTick] = useState(0);
+  useEffect(() => {
+    const on = () => setConfigTick((n) => n + 1);
+    window.addEventListener(PLATFORM_CONFIG_EVENT, on);
+    return () => window.removeEventListener(PLATFORM_CONFIG_EVENT, on);
+  }, []);
   const [dataReady, setDataReady] = useState<boolean>(false); // agent dir + reviews loaded
   const authPending = useRef(false); // sign-in in flight: curtain waits for loggedIn + data
   const splashRaisedAt = useRef<number>(Date.now()); // when the curtain last went up

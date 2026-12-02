@@ -3,17 +3,23 @@ import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { AppStoreProvider } from "./context/AppStore";
-import { applyCachedPlatformConfig, refreshPlatformConfig } from "./lib/platformConfig";
+import { PLATFORM_CONFIG_EVENT, applyCachedPlatformConfig, refreshPlatformConfig } from "./lib/platformConfig";
+import { quietReload } from "./lib/boot";
 import "./theme.css";
 
 // When a new service worker takes control (a fresh deploy), reload once so the
-// installed PWA on the phone picks up the update without a manual kill/reopen.
+// installed PWA picks up the update without a manual kill/reopen. This usually
+// fires a second after launch, so reloading on the spot restarted the splash
+// intro; swap builds the next time the app is backgrounded instead.
 if ("serviceWorker" in navigator) {
-  let reloaded = false;
+  let pending = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloaded) return;
-    reloaded = true;
-    window.location.reload();
+    if (pending) return;
+    pending = true;
+    if (document.visibilityState === "hidden") return quietReload();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") quietReload();
+    });
   });
 }
 
@@ -35,12 +41,12 @@ function render() {
 }
 
 // Commission tiers + paid mode come from the admin dashboard. With a cache we
-// render at once and reload only if the admin changed something since; on the
-// very first launch we wait briefly so the first screen shows the right prices.
+// render at once and re-render in place if the admin changed something since;
+// on the very first launch we wait briefly so the first screen shows the right prices.
 const fresh = refreshPlatformConfig().catch(() => false);
 if (applyCachedPlatformConfig()) {
   render();
-  fresh.then((changed) => { if (changed) window.location.reload(); });
+  fresh.then((changed) => { if (changed) window.dispatchEvent(new Event(PLATFORM_CONFIG_EVENT)); });
 } else {
   Promise.race([fresh, new Promise((r) => setTimeout(r, 2000))]).then(render);
 }
