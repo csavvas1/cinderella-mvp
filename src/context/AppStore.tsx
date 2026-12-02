@@ -5,7 +5,7 @@ import { SEED_ADDRESSES, SEED_BOOKINGS, SEED_CARDS, SEED_JOBS, SEED_LISTINGS, SE
 import { CLEANERS, agentRowToCleaner, autoAcceptDecision, type PublicAgentRow, type SlotBooking } from "../data/cleaners";
 import { dispatchDecision, dispatchTimeFor, DEFAULT_LATE_HOURS } from "../data/dispatch";
 import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type EmailPayload } from "../lib/notify";
-import { SEED_THREADS, SEED_MESSAGES, DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
+import { DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
 import { priceJob } from "../data/platform";
@@ -455,8 +455,8 @@ function seededAccount(name: string): AccountData {
     referralCode: makeReferralCode(DEMO_EMAIL),
     notifications: seedNotifications(),
     pro: true, // demo account is Pro so channel-manager features are visible
-    messageThreads: SEED_THREADS,
-    messages: SEED_MESSAGES,
+    messageThreads: [],
+    messages: [],
     autoMessageTemplate: DEFAULT_AUTO_TEMPLATE,
     connectedListings: SEED_LISTINGS,
     externalBookings: SEED_EXTERNAL_BOOKINGS,
