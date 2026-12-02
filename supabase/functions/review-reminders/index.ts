@@ -15,6 +15,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json } from "../_shared/http.ts";
 import { sendEmail, emailAllowed } from "../_shared/email.ts";
+import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -37,16 +38,12 @@ const REMINDER_HOUR = 18;
 // production domain. The review deep link opens the app straight on the booking's
 // review sheet: <SITE_URL>/?review=<bookingId>.
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://cinderella-mvp.vercel.app").replace(/\/+$/, "");
-// Cyprus is UTC+2 (winter) / UTC+3 (summer). Use +3 as the conservative offset
-// so the nudge never fires before local 18:00 (worst case it lands ~1h late in
-// winter, which is fine). Adjust here if exact DST handling is ever needed.
-const CY_OFFSET_HOURS = 3;
 
 // UTC instant of <dateISO> at local REMINDER_HOUR.
 function dueAtUtc(dateISO: string, addDays: number): number {
   const [y, m, d] = dateISO.split("-").map(Number);
-  // local 18:00 == UTC (18 - offset):00
-  return Date.UTC(y, m - 1, d + addDays, REMINDER_HOUR - CY_OFFSET_HOURS, 0, 0);
+  const day = new Date(Date.UTC(y, m - 1, d + addDays));
+  return nicosiaLocalToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), REMINDER_HOUR, 0);
 }
 
 async function pushToUser(userId: string, title: string, body: string, url = "/") {

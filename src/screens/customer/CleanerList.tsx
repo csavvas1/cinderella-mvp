@@ -21,7 +21,7 @@ const PAGE = 15;
 
 export default function CleanerList() {
   const nav = useNavigate();
-  const { bookings, favourites, toggleFavourite, cleaners } = useStore();
+  const { slotBookings: bookings, favourites, toggleFavourite, cleaners } = useStore();
   const draft = JSON.parse(sessionStorage.getItem("booking-draft") || "{}");
 
   // for availability + pricing, sample the first occurrences (perf)

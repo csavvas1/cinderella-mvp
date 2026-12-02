@@ -77,7 +77,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 }
 
 function Shell() {
-  const { role, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified } = useStore();
+  const { role, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
 
@@ -286,6 +286,12 @@ function Shell() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!errorToast) return;
+    const t = setTimeout(dismissErrorToast, 4000);
+    return () => clearTimeout(t);
+  }, [errorToast, dismissErrorToast]);
+
   return (
     <>
       <AppBar />
@@ -294,6 +300,9 @@ function Shell() {
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}>
           {verifyToast === "ok" ? "Email verified. You're all set." : "That verification link is invalid or expired. Tap Resend."}
         </div>
+      )}
+      {errorToast && !verifyToast && (
+        <div className="verifytoast verifytoast--fail" onClick={dismissErrorToast}>{errorToast}</div>
       )}
       <div className="screen" ref={screenRef}>
         <PullToRefresh onRefresh={refresh} scrollRef={screenRef}>

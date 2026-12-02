@@ -385,12 +385,8 @@ export default function Bookings() {
           booking={editFor}
           onClose={() => setEditFor(null)}
           onSave={(patch) => {
+            // updateBooking alerts the agent itself when the schedule/cleaner changes
             updateBooking(editFor.id, patch);
-            notify({
-              audience: "agent", kind: "booking_modified", jobId: editFor.jobId,
-              title: "Booking updated",
-              body: `${editFor.addressNickname} cleaning changed to ${patch.date ?? editFor.date} at ${patch.time ?? editFor.time}.`,
-            });
             setEditFor(null);
           }}
         />
@@ -434,11 +430,6 @@ export default function Bookings() {
           onClose={() => setSeriesFor(null)}
           onSave={(patch) => {
             updateSeries(seriesFor, patch);
-            notify({
-              audience: "agent", kind: "booking_modified", jobId: seriesBooking.jobId,
-              title: "Recurring booking updated",
-              body: `${seriesBooking.addressNickname} recurring cleaning times were updated.`,
-            });
             setSeriesFor(null);
           }}
           onCancelSeries={() => { cancelSeries(seriesFor); setSeriesFor(null); }}
@@ -748,7 +739,7 @@ function RefundModal({ booking, onClose, onSubmit }: {
 function EditModal({ booking, onClose, onSave }: {
   booking: Booking; onClose: () => void; onSave: (patch: Partial<Booking>) => void;
 }) {
-  const { cards, addresses, cancelBooking, bookings, cleaners } = useStore();
+  const { cards, addresses, cancelBooking, slotBookings, cleaners } = useStore();
   const [date, setDate] = useState(booking.date);
   const [time, setTime] = useState(booking.time);
   const [duration, setDuration] = useState(booking.durationHours);
@@ -786,20 +777,21 @@ function EditModal({ booking, onClose, onSave }: {
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   })();
 
-  const chosen = cleaners.find((c) => c.id === cleanerId);
-  const isRealChosen = !CLEANERS.some((c) => c.id === cleanerId);
-  const currentAvailable = isCleanerFree(cleanerId, [date], time, duration, bookings, booking.id, isRealChosen ? chosen : undefined);
-  // "switch to another cleaner" alternatives stay within the mock pool for now
-  const alternatives = CLEANERS.filter((c) => isCleanerFree(c.id, [date], time, duration, bookings, booking.id));
+  const realChosen = cleaners.find((c) => c.id === cleanerId);
+  const chosen = realChosen ?? CLEANERS.find((c) => c.id === cleanerId);
+  const currentAvailable = isCleanerFree(cleanerId, [date], time, duration, slotBookings, booking.id, realChosen);
+  // Switching cleaner only offers real agents: the job is reassigned to them.
+  const alternatives = cleaners.filter((c) => c.id !== booking.cleanerId
+    && isCleanerFree(c.id, [date], time, duration, slotBookings, booking.id, c));
+  // Unknown cleaner (left the marketplace): keep the booked rate.
+  const rateFor = (d: string) => chosen ? (isWeekend(d) ? chosen.rateWeekend : chosen.rateWeekday) : booking.ratePerHour;
 
   function save() {
-    const c = CLEANERS.find((x) => x.id === cleanerId)!;
-    // rate depends on the booking date (weekday vs weekend)
-    const rate = isWeekend(date) ? c.rateWeekend : c.rateWeekday;
+    const rate = rateFor(date);
     const { commission, cleanerPay, customerTotal } = priceJob(+(rate * duration).toFixed(2));
     onSave({
       date, time, durationHours: duration, cardId, cleanerId,
-      cleanerName: c.name, cleanerPhoto: c.photo,
+      cleanerName: chosen?.name ?? booking.cleanerName, cleanerPhoto: chosen?.photo ?? booking.cleanerPhoto,
       addressNickname: addr?.nickname ?? booking.addressNickname,
       address: addr?.address ?? booking.address,
       ratePerHour: rate,
@@ -868,11 +860,10 @@ function EditModal({ booking, onClose, onSave }: {
 
           <div style={{ height: 14 }} />
           {(() => {
-            const c = CLEANERS.find((x) => x.id === cleanerId);
-            const rate = c ? (isWeekend(date) ? c.rateWeekend : c.rateWeekday) : booking.ratePerHour;
-            const subtotal = c ? +(rate * duration).toFixed(2) : booking.cleanerPay ?? booking.total;
+            const rate = rateFor(date);
+            const subtotal = +(rate * duration).toFixed(2);
             const priced = priceJob(subtotal);
-            const newTotal = c ? priced.customerTotal : booking.total;
+            const newTotal = priced.customerTotal;
             const blocked = !currentAvailable && !alternatives.find((a) => a.id === cleanerId);
             return (
               <>

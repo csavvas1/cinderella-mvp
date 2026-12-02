@@ -298,7 +298,7 @@ export function isCleanerAvailable(cleanerId: string, dateISO: string): boolean 
 
 /* ---- booking-aware availability ---- */
 
-interface SlotBooking {
+export interface SlotBooking {
   cleanerId: string;
   date: string;     // ISO yyyy-mm-dd
   time: string;     // "HH:MM"
@@ -402,7 +402,7 @@ export function isCleanerFree(
       if (b.id && excludeId && b.id === excludeId) return false;
       if (b.cleanerId !== cleanerId) return false;
       if (b.date !== date) return false;
-      if (b.status === "cancelled") return false;
+      if (b.status === "cancelled" || b.status === "declined") return false;
       const bStart = toMin(b.time) - BOOKING_BUFFER_MIN;
       const bEnd = toMin(b.time) + Math.round(b.durationHours * 60) + BOOKING_BUFFER_MIN;
       return rangesOverlap(reqStart, reqEnd, bStart, bEnd);
@@ -445,7 +445,7 @@ export function availabilityStatus(
     const clash = bookings.some((b) => {
       if (b.cleanerId !== cleanerId) return false;
       if (b.date !== date) return false;
-      if (b.status === "cancelled") return false;
+      if (b.status === "cancelled" || b.status === "declined") return false;
       const bStart = toMin(b.time) - BOOKING_BUFFER_MIN;
       const bEnd = toMin(b.time) + Math.round(b.durationHours * 60) + BOOKING_BUFFER_MIN;
       return rangesOverlap(reqStart, reqEnd, bStart, bEnd);

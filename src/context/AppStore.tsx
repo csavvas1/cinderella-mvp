@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { AppNotification, Booking, Card, ChatMessage, ChatThread, ConnectedListing, ConsentRecord, CustomerReputation, ExternalBooking, Job, ListingPlatform, NotifAudience, PropertyAddress, Review, Role } from "../types";
 import { CUSTOMER_DOC_IDS, CLEANER_DOC_IDS, getLegalDoc, SUPPLY_TERMS_VERSION } from "../data/legal";
 import { SEED_ADDRESSES, SEED_BOOKINGS, SEED_CARDS, SEED_JOBS, SEED_LISTINGS, SEED_EXTERNAL_BOOKINGS } from "../data/seed";
-import { CLEANERS, agentRowToCleaner, autoAcceptDecision, type PublicAgentRow } from "../data/cleaners";
+import { CLEANERS, agentRowToCleaner, autoAcceptDecision, type PublicAgentRow, type SlotBooking } from "../data/cleaners";
 import { dispatchDecision, dispatchTimeFor, DEFAULT_LATE_HOURS } from "../data/dispatch";
 import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type EmailPayload } from "../lib/notify";
 import { SEED_THREADS, SEED_MESSAGES, DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
@@ -144,6 +144,7 @@ function scheduleChangeNote(before: Booking, patch: Partial<Booking>): string | 
   if (patch.time != null && patch.time !== before.time) parts.push(`Time ${before.time} → ${patch.time}`);
   if (patch.durationHours != null && patch.durationHours !== before.durationHours)
     parts.push(`Duration ${before.durationHours}h → ${patch.durationHours}h`);
+  if (patch.address != null && patch.address !== before.address) parts.push(`Address → ${patch.address}`);
   return parts.length ? parts.join(" · ") : null;
 }
 // A job that is live-in-the-agent's-schedule (already accepted) is the only kind
@@ -157,13 +158,14 @@ function localTodayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-// Auto-complete: once a booking's day has passed, an accepted/awaiting booking is
-// treated as completed (drives reviews, earnings, reminders). Mirrors the server
-// cron sweep so the UI is correct instantly, before the next cron run. Cancelled/
-// declined/already-completed rows are left untouched.
+// Once a booking's day has passed, an accepted booking is treated as completed
+// (drives reviews, earnings, reminders); a never-accepted (awaiting) one lapses to
+// declined. Mirrors the server cron sweep so the UI is correct before it runs.
 function autoCompletePastBooking(b: Booking): Booking {
-  const active = b.status === "confirmed" || b.status === "awaiting" || b.status === "upcoming";
-  return active && b.date < localTodayISO() ? { ...b, status: "completed" } : b;
+  if (b.date >= localTodayISO()) return b;
+  if (b.status === "awaiting") return { ...b, status: "declined" };
+  const active = b.status === "confirmed" || b.status === "upcoming";
+  return active ? { ...b, status: "completed" } : b;
 }
 function autoCompletePastJob(j: Job): Job {
   // Only an ACCEPTED job auto-completes. A past still-pending request never got
@@ -332,6 +334,9 @@ interface AppState {
   // customer view) + the Customer role-toggle (when in agent view).
   customerBadge: number;
   updateBooking: (id: string, patch: Partial<Booking>) => void;
+  // availability source: own bookings + every real cleaner's busy slots across
+  // all customers (no PII), so a slot booked by someone else shows as taken.
+  slotBookings: SlotBooking[];
   updateSeries: (seriesId: string, patch: Partial<Booking>) => void;
   cancelSeries: (seriesId: string) => void;
 
@@ -424,7 +429,9 @@ interface AppState {
   enableBiometric: (email: string) => Promise<{ error?: string }>;   // registers this device (real prompt)
   disableBiometric: () => void;
   loginWithBiometric: () => Promise<{ error?: string }>; // unlock with the real Face ID prompt
-  refresh: () => Promise<void>;      // pull-to-refresh: re-fetch the signed-in account's data
+  refresh: () => Promise<void>;
+  errorToast: string | null;
+  dismissErrorToast: () => void;      // pull-to-refresh: re-fetch the signed-in account's data
   myUid: string | null;              // the signed-in user's id (uid), for ownership filters
   nameForUid: (uid: string) => string; // live display-name resolver (counterparty in chat)
   photoForUid: (uid: string) => string | undefined; // live profile-photo resolver (counterparty in chat)
@@ -588,6 +595,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const prevLoggedIn = useRef<boolean>(init.current.loggedIn);
   // real agent accounts adapted into Cleaner objects, merged with the mock list.
   const [realCleaners, setRealCleaners] = useState<Cleaner[]>([]);
+  const [busySlots, setBusySlots] = useState<SlotBooking[]>([]);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   // reviews loaded from the shared public.reviews table, grouped by cleaner id.
   // Reviews are globally readable, so this is app-wide (not per-account).
   const [dbReviews, setDbReviews] = useState<UserReviews>({});
@@ -698,11 +707,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const err = await res.json().catch(() => ({}));
         // eslint-disable-next-line no-console
         console.error("agent-job-update failed:", res.status, (err as { error?: string }).error ?? "");
+        agentUpdateFailed();
       }
     } catch (e) {
       // eslint-disable-next-line no-console
       console.error("agent-job-update unreachable:", (e as Error).message);
+      agentUpdateFailed();
     }
+  }
+  // The optimistic local change didn't reach the server: tell the agent and
+  // re-pull server state so the UI doesn't show a change that never happened.
+  function agentUpdateFailed() {
+    setErrorToast("Couldn't save that change. Check your connection and try again.");
+    if (currentKey) void hydrateProfile(currentKey, currentEmail || "", false);
   }
   function dbMarkNotifsRead(audience?: NotifAudience) {
     if (!isRealUser || !currentKey) return;
@@ -720,6 +737,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   function patchAcct(patch: Partial<AccountData>) {
     if (!currentKey) return;
     setAccounts((p) => ({ ...p, [currentKey]: { ...p[currentKey], ...patch } }));
+  }
+  // Functional bookings update: composes with other booking writes in the same tick
+  // (e.g. rebook = dismiss old + add new) instead of clobbering via the stale closure.
+  function updateBookings(fn: (bs: Booking[]) => Booking[]) {
+    if (!currentKey) return;
+    setAccounts((p) => {
+      const cur = p[currentKey];
+      if (!cur) return p;
+      return { ...p, [currentKey]: { ...cur, bookings: fn(cur.bookings ?? []) } };
+    });
   }
 
   // Prepend a notification using a FUNCTIONAL account read so two notify() calls
@@ -786,6 +813,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // ---- auto-dispatch: turn OTA guest checkouts into cleaning jobs ----
   // Real signed-up agents only — auto-dispatch never assigns a mock cleaner.
   const dispatchPool: Cleaner[] = [...realCleaners];
+  const ownBookingIds = new Set(acct.bookings.map((b) => b.id));
+  const slotBookings: SlotBooking[] = [...acct.bookings, ...busySlots.filter((s) => !ownBookingIds.has(s.id!))];
   const isRealCleaner = (id: string) => realCleaners.some((c) => c.id === id);
 
   // Build a Booking + Job pair for a dispatched cleaning, mirroring
@@ -800,9 +829,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const rate = wknd ? cleaner.rateWeekend : cleaner.rateWeekday;
     const basePay = +(rate * hours).toFixed(2);
     const { commission, cleanerPay, customerTotal } = priceJob(basePay);
-    const slots = jobs.map((j) => ({
-      cleanerId: j.cleanerId!, date: j.date, time: j.time, durationHours: j.durationHours, status: j.status, id: j.id,
-    }));
+    const jobSlotIds = new Set(jobs.map((j) => j.bookingId ?? j.id));
+    const slots: SlotBooking[] = [
+      ...jobs.map((j) => ({
+        cleanerId: j.cleanerId!, date: j.date, time: j.time, durationHours: j.durationHours, status: j.status, id: j.bookingId ?? j.id,
+      })),
+      ...busySlots.filter((s) => !jobSlotIds.has(s.id!)),
+    ];
     const dec = autoAcceptDecision(cleaner.id, date, time, hours, slots, Date.now(), acct.customerRep?.rating, acct.customerRep?.reviewsCount ?? 0, cleaner);
     const auto = dec.decision === "auto";
     const real = isRealCleaner(cleaner.id);
@@ -841,7 +874,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     patchedExt.forEach((b) => {
       const prop = addrs.find((a) => a.id === b.addressId);
-      const res = dispatchDecision(b, prop, dispatchPool, jobs, Date.now());
+      const res = dispatchDecision(b, prop, dispatchPool, jobs, Date.now(), busySlots);
       if (res.kind === "assign" && prop) {
         const cleaner = dispatchPool.find((c) => c.id === res.cleanerId)!;
         const { booking2, job, real, auto } = buildDispatchJob(b, prop, cleaner, res.date, res.time, res.hours);
@@ -1261,6 +1294,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     });
     return () => { active = false; clearTimeout(settleTimer); };
   }, [loggedIn, currentKey]);
+
+  useEffect(() => {
+    if (!loggedIn || currentKey === DEMO_EMAIL) { setBusySlots([]); return; }
+    let active = true;
+    const load = () => {
+      supabase.rpc("cleaner_busy_slots").then(({ data, error }) => {
+        if (!active) return;
+        if (error) { /* eslint-disable-next-line no-console */ console.error("busy slots fetch failed:", error.message); return; }
+        type Row = { cleaner_id: string; slot_id: string; date: string; time: string; duration_hours: number | string; status: string };
+        setBusySlots((data as Row[]).map((r) => ({
+          cleanerId: r.cleaner_id, id: r.slot_id, date: r.date, time: r.time,
+          durationHours: Number(r.duration_hours), status: r.status,
+        })));
+      });
+    };
+    load();
+    const t = setInterval(load, 2 * 60 * 1000);
+    return () => { active = false; clearInterval(t); };
+  }, [loggedIn, currentKey, acct.bookings.length]);
 
   // Resolve a user id -> display name for the messaging list: real agent
   // directory first, then the signed-in user's own name, else "".
@@ -1980,10 +2032,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
 
     bookings: acct.bookings,
-    addBooking: (b) => { patchAcct({ bookings: [b, ...acct.bookings] }); dbInsertBookings([b]); fireAutoMessages([b]); },
-    addBookings: (bs) => { patchAcct({ bookings: [...bs, ...acct.bookings] }); dbInsertBookings(bs); fireAutoMessages(bs); },
+    slotBookings,
+    addBooking: (b) => { updateBookings((p) => [b, ...p]); dbInsertBookings([b]); fireAutoMessages([b]); },
+    addBookings: (bs) => { updateBookings((p) => [...bs, ...p]); dbInsertBookings(bs); fireAutoMessages(bs); },
     dismissBooking: (id) => {
-      patchAcct({ bookings: acct.bookings.map((b) => (b.id === id ? { ...b, dismissedByCustomer: true } : b)) });
+      updateBookings((p) => p.map((b) => (b.id === id ? { ...b, dismissedByCustomer: true } : b)));
       dbPatchBooking(id, { dismissed_by_customer: true });
     },
     // cleaner-driven cancellations/declines the customer hasn't cleared yet
@@ -2033,21 +2086,63 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         updated.commission = priced.commission;
         updated.cleanerPay = priced.cleanerPay;
       }
-      patchAcct({ bookings: acct.bookings.map((b) => (b.id === id ? updated : b)) });
+      const cur = before.jobId ? jobs.find((j) => j.id === before.jobId) : undefined;
+      // Cleaner swapped: cancel the old cleaner's job and send a fresh request to
+      // the new one (the booking goes back to awaiting their approval).
+      if (cur && patch.cleanerId && patch.cleanerId !== before.cleanerId
+          && cur.status !== "completed" && cur.status !== "cancelled" && cur.status !== "declined") {
+        const nowIso = new Date().toISOString();
+        const real = isRealCleaner(patch.cleanerId);
+        const nj: Job = {
+          ...cur, id: crypto.randomUUID(), date: updated.date, time: updated.time,
+          durationHours: updated.durationHours, address: updated.address,
+          ratePerHour: updated.ratePerHour, cleanerPay: updated.cleanerPay,
+          cleanerId: patch.cleanerId, cleanerUid: real ? patch.cleanerId : undefined,
+          status: "pending", alertedAt: Date.now(), autoAccepted: false,
+          response: undefined, respondedAt: undefined, seenByAgent: undefined,
+          prevStatus: undefined, prevDate: undefined, prevTime: undefined, prevDurationHours: undefined,
+          modifiedAt: undefined, modifiedNote: undefined, cancelledAt: undefined,
+        };
+        const swapped: Booking = { ...updated, status: "awaiting", jobId: nj.id, confirmedAt: undefined };
+        updateBookings((p) => p.map((b) => (b.id === id ? swapped : b)));
+        dbUpsertBooking(swapped);
+        setJobs((p) => [nj, ...p.map((j) => (j.id === cur.id ? { ...j, status: "cancelled" as const, cancelledAt: Date.now() } : j))]);
+        dbPatchJob(cur.id, { status: "cancelled", cancelled_at: nowIso });
+        alertAgent(cur, makeNotif({ audience: "agent", kind: "booking_cancelled", jobId: cur.id,
+          title: "Booking reassigned", body: `${before.addressNickname} ${before.date} was moved to another cleaner.` }));
+        void dbInsertJobs([nj]).then(() => alertAgent(nj, makeNotif({ audience: "agent", kind: "booking_new", jobId: nj.id,
+          title: "New cleaning request", body: `${before.addressNickname} · ${nj.date} ${nj.time}.` })));
+        return;
+      }
+      updateBookings((p) => p.map((b) => (b.id === id ? updated : b)));
       dbUpsertBooking(updated);
-      // If the customer moved the schedule of an already-accepted job, flip the
-      // agent's job to "modified" so they must acknowledge it on the Jobs tab.
-      if (!before.jobId) return;
+      if (!cur) return;
       const note = scheduleChangeNote(before, patch);
       if (!note) return;
-      const cur = jobs.find((j) => j.id === before.jobId);
-      if (!cur || !jobIsLive(cur.status)) return;
-      const firstChange = cur.status !== "modified"; // preserve the ORIGINAL across repeat edits
-      const f: Job = {
-        ...cur, ...( "date" in patch ? { date: patch.date! } : {}),
+      const moved = {
+        ...( "date" in patch ? { date: patch.date! } : {}),
         ...( "time" in patch ? { time: patch.time! } : {}),
         ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
+        ...( "address" in patch ? { address: patch.address! } : {}),
         ...(updated.cleanerPay != null ? { cleanerPay: updated.cleanerPay } : {}),
+      };
+      const movedCols = {
+        date: updated.date, time: updated.time, duration_hours: updated.durationHours,
+        address: updated.address, cleaner_pay: updated.cleanerPay ?? null,
+      };
+      // Still-pending request: edit in place, the agent hasn't committed yet.
+      if (cur.status === "pending") {
+        setJobs((p) => p.map((j) => (j.id === cur.id ? { ...j, ...moved } : j)));
+        dbPatchJob(cur.id, movedCols);
+        alertAgent(cur, makeNotif({ audience: "agent", kind: "booking_modified", jobId: cur.id,
+          title: "Request updated", body: `${before.addressNickname}: ${note}.` }));
+        return;
+      }
+      // Accepted job: flip to "modified" so the agent must acknowledge it.
+      if (!jobIsLive(cur.status)) return;
+      const firstChange = cur.status !== "modified"; // preserve the ORIGINAL across repeat edits
+      const f: Job = {
+        ...cur, ...moved,
         status: "modified",
         prevStatus: firstChange ? cur.status : (cur.prevStatus ?? "approved"),
         prevDate: firstChange ? cur.date : cur.prevDate,
@@ -2057,7 +2152,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       };
       setJobs((p) => p.map((j) => (j.id === f.id ? f : j)));
       dbPatchJob(f.id, {
-        date: f.date, time: f.time, duration_hours: f.durationHours, cleaner_pay: f.cleanerPay ?? null,
+        ...movedCols,
         status: "modified", prev_status: f.prevStatus ?? null,
         prev_date: f.prevDate ?? null, prev_time: f.prevTime ?? null,
         prev_duration_hours: f.prevDurationHours ?? null,
@@ -2073,7 +2168,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         b.seriesId === seriesId &&
         (b.status === "confirmed" || b.status === "awaiting" || b.status === "upcoming") &&
         scheduleChangeNote(b, patch));
-      patchAcct({ bookings: acct.bookings.map((b) => {
+      updateBookings((all) => all.map((b) => {
         if (b.seriesId !== seriesId) return b;
         if (!(b.status === "confirmed" || b.status === "awaiting" || b.status === "upcoming")) return b;
         const merged = { ...b, ...patch };
@@ -2087,28 +2182,47 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           merged.cleanerPay = priced.cleanerPay;
         }
         return merged;
-      }) });
+      }));
       // persist each touched booking's edit (prices differ per day)
+      const payByJob = new Map<string, number | undefined>();
       touched.forEach((b) => {
         const merged: Booking = { ...b, ...patch };
         if (patch.durationHours != null) {
           const priced = priceJob(+(b.ratePerHour * patch.durationHours).toFixed(2));
           merged.total = priced.customerTotal; merged.commission = priced.commission; merged.cleanerPay = priced.cleanerPay;
         }
+        if (b.jobId) payByJob.set(b.jobId, merged.cleanerPay);
         dbUpsertBooking(merged);
+      });
+      const seriesMoved = (j: Job): Partial<Job> => ({
+        ...( "date" in patch ? { date: patch.date! } : {}),
+        ...( "time" in patch ? { time: patch.time! } : {}),
+        ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
+        ...( "address" in patch ? { address: patch.address! } : {}),
+        ...(payByJob.get(j.id) != null ? { cleanerPay: payByJob.get(j.id) } : {}),
+      });
+      const seriesCols = (j: Job) => ({
+        date: j.date, time: j.time, duration_hours: j.durationHours, address: j.address, cleaner_pay: j.cleanerPay ?? null,
       });
       // flip each accepted job in the series to "modified"
       const noteByJob = new Map<string, string>();
       touched.forEach((b) => { if (b.jobId) noteByJob.set(b.jobId, scheduleChangeNote(b, patch)!); });
+      // still-pending requests in the series: edit in place (no acknowledge step)
+      const pendingEdited: Job[] = jobs
+        .filter((j) => noteByJob.has(j.id) && j.status === "pending")
+        .map((j) => ({ ...j, ...seriesMoved(j) }));
+      if (pendingEdited.length) {
+        const byId = new Map(pendingEdited.map((f) => [f.id, f]));
+        setJobs((p) => p.map((j) => byId.get(j.id) ?? j));
+        pendingEdited.forEach((f) => dbPatchJob(f.id, seriesCols(f)));
+      }
       if (noteByJob.size) {
         const flippedJobs: Job[] = jobs
           .filter((j) => noteByJob.has(j.id) && jobIsLive(j.status))
           .map((j) => {
             const firstChange = j.status !== "modified";
             return {
-              ...j, ...( "date" in patch ? { date: patch.date! } : {}),
-              ...( "time" in patch ? { time: patch.time! } : {}),
-              ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
+              ...j, ...seriesMoved(j),
               status: "modified" as const,
               prevStatus: firstChange ? j.status : (j.prevStatus ?? "approved"),
               prevDate: firstChange ? j.date : j.prevDate,
@@ -2120,7 +2234,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const byId = new Map(flippedJobs.map((f) => [f.id, f]));
         setJobs((p) => p.map((j) => byId.get(j.id) ?? j));
         flippedJobs.forEach((f) => dbPatchJob(f.id, {
-          date: f.date, time: f.time, duration_hours: f.durationHours,
+          ...seriesCols(f),
           status: "modified", prev_status: f.prevStatus ?? null,
           prev_date: f.prevDate ?? null, prev_time: f.prevTime ?? null,
           prev_duration_hours: f.prevDurationHours ?? null,
@@ -2511,7 +2625,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.createdAt - a.createdAt),
     unreadCount: (acct.notifications ?? [])
       .filter((n) => n.audience === role && !n.read && !bellHidesForAgent(role, n.kind)).length,
-    notify: (n) => pushNotif(makeNotif(n)),
+    // agent-audience alerts tied to a job go to that job's real agent (not our own row)
+    notify: (n) => {
+      const notif = makeNotif(n);
+      if (n.audience === "agent" && n.jobId) alertAgent(jobs.find((j) => j.id === n.jobId), notif);
+      else pushNotif(notif);
+    },
     sendEmail: (payload) => void sendEmailToSelf(payload),
     // Email verification is PAUSED until a sending domain is bought + verified
     // in Resend (no-domain Resend only delivers to the account owner, so real
@@ -2610,6 +2729,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // pull-to-refresh: re-pull this account's data from Supabase (no app restart,
     // no white flash). Only meaningful for a real signed-in user; the demo
     // account has nothing to re-fetch, so resolve immediately.
+    errorToast,
+    dismissErrorToast: () => setErrorToast(null),
     refresh: async () => {
       if (isRealUser && currentKey && currentEmail) {
         await hydrateProfile(currentKey, currentEmail, false); // keep current side

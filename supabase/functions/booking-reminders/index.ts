@@ -9,18 +9,18 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json } from "../_shared/http.ts";
 import { sendEmail, emailAllowed } from "../_shared/email.ts";
+import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
 const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
 if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
-const CY_OFFSET_HOURS = 3; // conservative UTC+3 so we never fire early
 
 // UTC ms for a booking's start (date + HH:MM, Cyprus local).
 function startUtc(dateISO: string, time: string): number {
   const [y, m, d] = dateISO.split("-").map(Number);
   const [hh, mm] = (time || "00:00").split(":").map(Number);
-  return Date.UTC(y, m - 1, d, (hh || 0) - CY_OFFSET_HOURS, mm || 0, 0);
+  return nicosiaLocalToUtc(y, m, d, hh || 0, mm || 0);
 }
 
 async function pushIfAllowed(userId: string, title: string, body: string, url: string) {
@@ -45,7 +45,7 @@ Deno.serve(async (_req) => {
 
   const { data: bookings, error } = await admin.from("bookings")
     .select("id, user_id, cleaner_name, address_nickname, date, time, status, job_id")
-    .in("status", ["confirmed", "awaiting", "upcoming"])
+    .in("status", ["confirmed", "upcoming"]) // not awaiting: unaccepted requests get no reminder
     .in("date", [today, tomorrow]);
   if (error) return json({ error: error.message }, 500);
   if (!bookings?.length) return json({ ok: true, scanned: 0, sent: 0 });

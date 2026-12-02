@@ -1,5 +1,5 @@
 import type { PropertyAddress, ExternalBooking, Cleaner, Job } from "../types";
-import { availabilityStatus } from "./cleaners";
+import { availabilityStatus, type SlotBooking } from "./cleaners";
 
 export const DEFAULT_LATE_HOURS = 3;
 
@@ -24,7 +24,7 @@ function jobsToSlots(jobs: Job[]) {
     .filter((j) => j.cleanerId && j.date && j.time && j.status !== "cancelled" && j.status !== "declined")
     .map((j) => ({
       cleanerId: j.cleanerId!, date: j.date, time: j.time,
-      durationHours: j.durationHours, status: j.status, id: j.id,
+      durationHours: j.durationHours, status: j.status, id: j.bookingId ?? j.id,
     }));
 }
 
@@ -41,6 +41,8 @@ export function dispatchDecision(
   cleaners: Cleaner[],
   jobs: Job[],
   _nowMs: number = Date.now(),
+  // other customers' busy slots for these cleaners (deduped against own jobs)
+  extraSlots: SlotBooking[] = [],
 ): DispatchResult {
   if (!property) return { kind: "skip" };
   if (!property.autoDispatch) return { kind: "skip" };
@@ -52,7 +54,9 @@ export function dispatchDecision(
   const date = booking.checkOut;
   const time = dispatchTimeFor(property, booking);
   const hours = property.dispatchHours;
-  const slots = jobsToSlots(jobs);
+  const own = jobsToSlots(jobs);
+  const ownIds = new Set(own.map((s) => s.id));
+  const slots = [...own, ...extraSlots.filter((s) => !ownIds.has(s.id!))];
 
   for (const id of property.dispatchCleanerIds) {
     const cleaner = cleaners.find((c) => c.id === id);

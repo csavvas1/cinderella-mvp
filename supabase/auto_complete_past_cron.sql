@@ -18,9 +18,20 @@ returns void language sql as $$
    where status in ('approved', 'modified')
      and date < (now() at time zone 'Europe/Nicosia')::date;
 
+  -- never accepted before the day passed: lapsed, not completed (no earnings/review)
+  update jobs
+     set status = 'declined'
+   where status = 'pending'
+     and date < (now() at time zone 'Europe/Nicosia')::date;
+
   update bookings
      set status = 'completed'
-   where status in ('confirmed', 'awaiting', 'upcoming')
+   where status in ('confirmed', 'upcoming')
+     and date < (now() at time zone 'Europe/Nicosia')::date;
+
+  update bookings
+     set status = 'declined'
+   where status = 'awaiting'
      and date < (now() at time zone 'Europe/Nicosia')::date;
 $$;
 

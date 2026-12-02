@@ -106,21 +106,27 @@ Deno.serve(async (req) => {
       return json({ error: `${k} must be your own proof uploads` }, 400);
     }
   }
+  // 2. the job's OWN linked booking (never a client-supplied id), status fields only
+  const bookingPatch = pick(bookingCols ?? {}, BOOKING_COLS);
+  if ("status" in bookingPatch && !BOOKING_STATUSES.includes(String(bookingPatch.status))) {
+    return json({ error: "bad booking status" }, 400);
+  }
+  if ("cancelled_by" in bookingPatch && bookingPatch.cancelled_by !== "cleaner") {
+    return json({ error: "bad cancelled_by" }, 400);
+  }
+
   if (Object.keys(jobPatch).length) {
     const { error: jErr } = await admin.from("jobs").update(jobPatch).eq("id", jobId);
     if (jErr) return json({ error: jErr.message }, 500);
   }
 
-  // 2. the job's OWN linked booking (never a client-supplied id), status fields only
-  const bookingPatch = pick(bookingCols ?? {}, BOOKING_COLS);
   if (job.booking_id && Object.keys(bookingPatch).length) {
-    if ("status" in bookingPatch && !BOOKING_STATUSES.includes(String(bookingPatch.status))) {
-      return json({ error: "bad booking status" }, 400);
+    const { error: bErr } = await admin.from("bookings").update(bookingPatch).eq("id", job.booking_id);
+    if (bErr) {
+      // keep job + booking consistent: undo the job status flip before failing
+      if ("status" in jobPatch) await admin.from("jobs").update({ status: job.status }).eq("id", jobId);
+      return json({ error: bErr.message }, 500);
     }
-    if ("cancelled_by" in bookingPatch && bookingPatch.cancelled_by !== "cleaner") {
-      return json({ error: "bad cancelled_by" }, 400);
-    }
-    await admin.from("bookings").update(bookingPatch).eq("id", job.booking_id);
   }
 
   // 3. notify the customer (insert into THEIR notifications row) + push

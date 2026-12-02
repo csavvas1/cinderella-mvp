@@ -71,7 +71,7 @@ const THEME_OPTS = [
 export default function Account() {
   const {
     userName, userEmail, userPhone, setUserPhone, accountNo,
-    addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember,
+    addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember, joinProperty,
     cards, addCard, deleteCard, logout, themePref, setThemePref,
     agentActivated, activateAgent, deactivateAgent, bookings, updateBooking, notify,
     launchSide, setLaunchSide, setRole, changePassword,
@@ -205,6 +205,20 @@ export default function Account() {
   const [shareProp, setShareProp] = useState<PropertyAddress | null>(null);
   const [propMenu, setPropMenu] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinErr, setJoinErr] = useState<string | null>(null);
+  async function doJoin() {
+    const raw = joinCode.trim();
+    const code = raw.match(/[?&]join=([^&#\s]+)/)?.[1] ?? raw;
+    if (!code) return;
+    setJoinBusy(true); setJoinErr(null);
+    const res = await joinProperty(decodeURIComponent(code));
+    setJoinBusy(false);
+    if (res.error) { setJoinErr(res.error); return; }
+    setJoinOpen(false); setJoinCode("");
+  }
   // Build the invite link. A co-worker opening it is sent to login/signup and the
   // property is auto-added to their profile once authenticated (see Login ?join).
   function shareLink(code: string) {
@@ -348,7 +362,7 @@ export default function Account() {
                 <Pencil size={15} /> Edit
               </button>
               <button className="propactions__btn propactions__btn--danger" onClick={() => { setPropMenu(null); setRemoveProp(a); }}>
-                <Trash2 size={15} /> Remove
+                <Trash2 size={15} /> {a.isShared ? "Leave" : "Remove"}
               </button>
             </div>
           )}
@@ -412,6 +426,30 @@ export default function Account() {
                 <span className="addchoice__s">Enter property details</span>
               </button>
             </div>
+            <button className="btn secondary sm" style={{ marginTop: 12, width: "100%" }}
+              onClick={() => { setAddChoice(false); setJoinErr(null); setJoinOpen(true); }}>
+              <Share2 size={14} style={{ verticalAlign: "-2px" }} /> Have an invite code? Join a shared property
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* JOIN SHARED — paste a partner's invite code or link */}
+      {joinOpen && (
+        <div className="modal__backdrop center" onClick={() => !joinBusy && setJoinOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 12 }}>
+              <b style={{ fontSize: 16 }}>Join a shared property</b>
+              <button className="iconbtn" onClick={() => setJoinOpen(false)} aria-label="Close" disabled={joinBusy}><X size={16} /></button>
+            </div>
+            <input className="input" placeholder="Invite code or link" value={joinCode} autoFocus
+              onChange={(e) => { setJoinCode(e.target.value); setJoinErr(null); }}
+              onKeyDown={(e) => { if (e.key === "Enter") void doJoin(); }} />
+            {joinErr && <div className="note amber" style={{ marginTop: 8 }}>{joinErr}</div>}
+            <div style={{ height: 12 }} />
+            <button className="btn" disabled={joinBusy || !joinCode.trim()} onClick={() => void doJoin()}>
+              {joinBusy ? "Joining…" : "Join"}
+            </button>
           </div>
         </div>
       )}
@@ -524,7 +562,19 @@ export default function Account() {
         </div>
       )}
 
-      {removeProp && (() => {
+      {removeProp?.isShared && (
+        <div className="modal__backdrop" onClick={() => setRemoveProp(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>Leave property?</b></div>
+            <p className="sub" style={{ textAlign: "center" }}>You'll lose access to <b>{removeProp.nickname}</b>. The owner's bookings aren't affected, and they can invite you again.</p>
+            <div style={{ height: 12 }} />
+            <button className="btn danger" onClick={() => { deleteAddress(removeProp.id); setRemoveProp(null); }}>Leave property</button>
+            <div style={{ height: 8 }} />
+            <button className="btn secondary" onClick={() => setRemoveProp(null)}>Stay</button>
+          </div>
+        </div>
+      )}
+      {removeProp && !removeProp.isShared && (() => {
         const affected = bookings.filter(
           (b) => b.addressNickname === removeProp.nickname && b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined"
         ).length;

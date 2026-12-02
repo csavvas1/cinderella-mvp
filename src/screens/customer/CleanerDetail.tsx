@@ -25,7 +25,7 @@ function addMinutesToTime(hhmm: string, addMins: number): string {
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { addBookings, addJobs, bookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
+  const { addBookings, addJobs, slotBookings: bookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
   const cleaner = cleaners.find((c) => c.id === id);
   // a real agent's id is a uuid (present in the fetched real list); mocks are c1/c5
   const isRealAgent = !CLEANERS.some((c) => c.id === id);
