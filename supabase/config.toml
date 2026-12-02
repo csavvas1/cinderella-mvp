@@ -75,3 +75,7 @@ verify_jwt = false
 [functions.beds24-poll]
 # Scheduled cron; no user JWT. Platform gate off.
 verify_jwt = false
+
+[functions.admin-api]
+# Read-only admin dashboard backend. Checks JWT + admins table itself.
+verify_jwt = false

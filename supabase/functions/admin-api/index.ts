@@ -1,0 +1,297 @@
+// ============================================================================
+// admin-api Edge Function — read-only backend for the admin dashboard (admin/).
+// Caller must be signed in AND listed in public.admins (service-role-only table).
+//
+// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit", ...params }
+// ============================================================================
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { json, preflight, requireUser } from "../_shared/http.ts";
+
+const admin = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false } },
+);
+
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+// deno-lint-ignore no-explicit-any
+async function q(p: PromiseLike<{ data: any; error: any; count?: number | null }>): Promise<any> {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+function nicosiaDate(offsetDays = 0): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia" })
+    .format(new Date(Date.now() + offsetDays * 86400e3));
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (s: unknown) => typeof s === "string" && UUID_RE.test(s);
+// strip characters that have meaning inside a PostgREST or() filter
+const cleanSearch = (s: unknown) => String(s ?? "").replace(/[,()*%\\:"']/g, " ").trim().slice(0, 80);
+
+async function userMap(ids: unknown[]): Promise<Record<string, Row>> {
+  const uniq = [...new Set(ids.filter(isUuid))] as string[];
+  if (!uniq.length) return {};
+  const rows: Row[] = await q(admin.from("users").select("id, name, email, is_agent").in("id", uniq));
+  return Object.fromEntries(rows.map((u) => [u.id, u]));
+}
+
+async function withActors(rows: Row[]): Promise<Row[]> {
+  const m = await userMap(rows.map((r) => r.actor_uid));
+  return rows.map((r) => ({ ...r, actor: r.actor_uid ? m[r.actor_uid] ?? null : null }));
+}
+
+// deno-lint-ignore no-explicit-any
+function hideNoise(query: any) {
+  return query
+    .neq("entity_type", "webauthn_credential")
+    .or("entity_type.neq.notification,action.eq.created");
+}
+
+const LIVE_JOB = ["pending", "approved", "modified"];
+
+function mismatch(bs: string, js: string): boolean {
+  if (bs === "confirmed" || bs === "upcoming") return !["approved", "modified"].includes(js);
+  if (bs === "awaiting") return !["pending", "modified"].includes(js);
+  if (bs === "completed") return js !== "completed";
+  if (bs === "cancelled" || bs === "declined") return LIVE_JOB.includes(js) || js === "completed";
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+async function overview() {
+  const today = nicosiaDate(0), tomorrow = nicosiaDate(1), in7 = nicosiaDate(7);
+  const monthStart = today.slice(0, 8) + "01";
+  const [users, bookings, jobs, subs, recentRaw] = await Promise.all([
+    q(admin.from("users").select("id, name, email, is_agent, created_at")),
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, tip, refund, created_at, job_id").limit(10000)),
+    q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
+    q(admin.from("push_subscriptions").select("user_id")),
+    q(hideNoise(admin.from("audit_log").select("id, entity_type, entity_id, action, actor_uid, at, changed, new_data")).order("id", { ascending: false }).limit(25)),
+  ]) as [Row[], Row[], Row[], Row[], Row[]];
+
+  const countBy = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
+  const sum = (rows: Row[], k: string) => Math.round(rows.reduce((a, r) => a + Number(r[k] ?? 0), 0) * 100) / 100;
+  const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
+  const completed = bookings.filter((b) => b.status === "completed");
+  const completedMonth = completed.filter((b) => b.date >= monthStart);
+  const userById = Object.fromEntries(users.map((u) => [u.id, u]));
+  const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
+
+  const stats = {
+    users: users.length,
+    agents: users.filter((u) => u.is_agent).length,
+    newUsers7d: users.filter((u) => Date.now() - Date.parse(u.created_at) < 7 * 86400e3).length,
+    bookings: bookings.length,
+    bookingsByStatus: countBy(bookings, "status"),
+    jobsByStatus: countBy(jobs, "status"),
+    today: bookings.filter((b) => b.date === today && live(b)).length,
+    next7: bookings.filter((b) => b.date >= today && b.date <= in7 && live(b)).length,
+    revenue: sum(completed, "total"),
+    commission: sum(completed, "commission"),
+    tips: sum(completed, "tip"),
+    revenueMonth: sum(completedMonth, "total"),
+    commissionMonth: sum(completedMonth, "commission"),
+  };
+
+  const issues: Row[] = [];
+  const bLabel = (b: Row) => `${b.address_nickname || b.address || "Booking"} · ${b.date} ${b.time ?? ""}`.trim();
+  for (const b of bookings) {
+    if (b.status === "awaiting" && Date.now() - Date.parse(b.created_at) > 24 * 3600e3) {
+      issues.push({ severity: "high", kind: "stale_awaiting", title: "Awaiting cleaner reply > 24h", detail: bLabel(b), bookingId: b.id });
+    }
+    const j = b.job_id ? jobById[b.job_id] : null;
+    if (j && mismatch(b.status, j.status)) {
+      issues.push({ severity: "high", kind: "status_mismatch", title: `Status mismatch: booking ${b.status}, job ${j.status}`, detail: bLabel(b), bookingId: b.id });
+    }
+    if (b.refund && b.refund.status === "pending") {
+      issues.push({ severity: "medium", kind: "refund_pending", title: `Refund pending${b.refund.amount != null ? ` (€${b.refund.amount})` : ""}`, detail: bLabel(b), bookingId: b.id });
+    }
+    if (live(b) && b.status !== "completed" && b.date < today && b.status !== "awaiting") {
+      issues.push({ severity: "low", kind: "past_not_completed", title: `Past date but still ${b.status}`, detail: bLabel(b), bookingId: b.id });
+    }
+  }
+  for (const j of jobs) {
+    if (j.status === "pending" && (j.date === today || j.date === tomorrow)) {
+      issues.push({ severity: "high", kind: "pending_soon", title: `Job still pending, cleaning ${j.date === today ? "today" : "tomorrow"}`, detail: `${j.customer_name ?? ""} · ${j.address ?? ""} · ${j.time ?? ""}`, bookingId: j.booking_id, jobId: j.id });
+    }
+    if (!j.cleaner_uid && LIVE_JOB.includes(j.status)) {
+      issues.push({ severity: "medium", kind: "no_cleaner_uid", title: "Live job with no cleaner account", detail: `${j.customer_name ?? ""} · ${j.date}`, bookingId: j.booking_id, jobId: j.id });
+    }
+  }
+  const withPush = new Set(subs.map((s) => s.user_id));
+  const cleanersLive = new Set(jobs.filter((j) => LIVE_JOB.includes(j.status) && j.date >= today && j.cleaner_uid).map((j) => j.cleaner_uid));
+  for (const uid of cleanersLive) {
+    if (!withPush.has(uid)) {
+      const u = userById[uid];
+      issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs has no push subscription", detail: u ? `${u.name} · ${u.email}` : uid, userId: uid });
+    }
+  }
+  const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
+  issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
+
+  return { stats, issues, recent: await withActors(recentRaw), today };
+}
+
+// ---------------------------------------------------------------------------
+async function bookingsList(p: Row) {
+  const page = Math.max(0, Number(p.page ?? 0)), size = Math.min(200, Math.max(1, Number(p.pageSize ?? 50)));
+  let query = admin.from("bookings")
+    .select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, tip, status, payment_method, urgent, recurring, refund, created_at, job_id", { count: "exact" });
+  if (p.status) query = query.eq("status", String(p.status));
+  if (p.from) query = query.gte("date", String(p.from));
+  if (p.to) query = query.lte("date", String(p.to));
+  if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
+  const s = cleanSearch(p.q);
+  if (s) {
+    const us: Row[] = await q(admin.from("users").select("id").or(`name.ilike.%${s}%,email.ilike.%${s}%`));
+    const ors = [`address.ilike.%${s}%`, `address_nickname.ilike.%${s}%`, `cleaner_name.ilike.%${s}%`];
+    if (us.length) ors.push(`user_id.in.(${us.map((u) => u.id).join(",")})`);
+    if (isUuid(s)) ors.push(`id.eq.${s}`);
+    query = query.or(ors.join(","));
+  }
+  const sort = p.sort === "created" ? "created_at" : "date";
+  const { data, error, count } = await query
+    .order(sort, { ascending: false }).order("created_at", { ascending: false })
+    .range(page * size, page * size + size - 1);
+  if (error) throw new Error(error.message);
+  const rows = data as Row[];
+  const jobIds = rows.map((r) => r.job_id).filter(isUuid);
+  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, status, cleaner_uid").in("id", jobIds)) : [];
+  const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
+  const users = await userMap([...rows.map((r) => r.user_id), ...jobs.map((j) => j.cleaner_uid)]);
+  return {
+    total: count ?? 0, page, pageSize: size,
+    rows: rows.map((r) => {
+      const j = r.job_id ? jobById[r.job_id] : null;
+      return { ...r, customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+async function bookingDetail(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const booking: Row | null = await q(admin.from("bookings").select("*").eq("id", p.id).maybeSingle());
+  if (!booking) return { booking: null };
+  const job: Row | null = booking.job_id
+    ? await q(admin.from("jobs").select("*").eq("id", booking.job_id).maybeSingle())
+    : await q(admin.from("jobs").select("*").eq("booking_id", booking.id).limit(1).maybeSingle());
+  const ids = [booking.id, job?.id].filter(isUuid) as string[];
+  const [notifications, audit, bookingReminders, reviewReminders, address, external, series] = await Promise.all([
+    q(admin.from("notifications").select("*").or(ids.map((i) => `booking_id.eq.${i},job_id.eq.${i}`).join(",")).order("created_at")),
+    q(admin.from("audit_log").select("*").in("entity_id", ids).order("at")),
+    q(admin.from("booking_reminders").select("*").eq("booking_id", booking.id).order("sent_at")),
+    q(admin.from("review_reminders").select("*").eq("booking_id", booking.id).order("sent_at")),
+    booking.address_id ? q(admin.from("addresses").select("id, user_id, nickname, address, property_type, bedrooms, bathrooms, auto_dispatch").eq("id", booking.address_id).maybeSingle()) : null,
+    booking.external_booking_id ? q(admin.from("external_bookings").select("*").eq("id", booking.external_booking_id).maybeSingle()) : null,
+    booking.series_id ? q(admin.from("bookings").select("id, date, time, status").eq("series_id", booking.series_id).order("date")) : [],
+  ]);
+  const users = await userMap([booking.user_id, job?.cleaner_uid, job?.customer_uid, booking.cleaner_id]);
+  const cleanerUid = job?.cleaner_uid ?? (isUuid(booking.cleaner_id) ? booking.cleaner_id : null);
+  return {
+    booking, job, address, external, series,
+    customer: users[booking.user_id] ?? null,
+    cleaner: cleanerUid ? users[cleanerUid] ?? null : null,
+    notifications, bookingReminders, reviewReminders,
+    audit: await withActors(audit),
+  };
+}
+
+// ---------------------------------------------------------------------------
+async function usersList() {
+  const [users, bookings, jobs, subs, verifs, addrs] = await Promise.all([
+    q(admin.from("users").select("id, name, email, phone, is_agent, launch_side, created_at").order("created_at", { ascending: false })),
+    q(admin.from("bookings").select("user_id, status").limit(10000)),
+    q(admin.from("jobs").select("cleaner_uid, status").limit(10000)),
+    q(admin.from("push_subscriptions").select("user_id")),
+    q(admin.from("identity_verifications").select("user_id, status")),
+    q(admin.from("addresses").select("user_id")),
+  ]) as Row[][];
+  const tally = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { if (r[k]) a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
+  const b = tally(bookings, "user_id"), j = tally(jobs, "cleaner_uid"), s = tally(subs, "user_id"), a = tally(addrs, "user_id");
+  const v = Object.fromEntries(verifs.map((x) => [x.user_id, x.status]));
+  return {
+    rows: users.map((u) => ({ ...u, bookings: b[u.id] ?? 0, jobs: j[u.id] ?? 0, pushSubs: s[u.id] ?? 0, properties: a[u.id] ?? 0, verification: v[u.id] ?? null })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+async function userDetail(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const id = p.id as string;
+  const profile: Row | null = await q(admin.from("users").select("*").eq("id", id).maybeSingle());
+  if (!profile) return { profile: null };
+  delete profile.email_verify_token;
+  const [addresses, memberships, bookings, jobs, verification, billing, subs, audit, passkeys] = await Promise.all([
+    q(admin.from("addresses").select("id, nickname, address, property_type, bedrooms, bathrooms, auto_dispatch, share_code, created_at").eq("user_id", id).order("created_at")),
+    q(admin.from("property_members").select("id, address_id, role, created_at").eq("user_id", id)),
+    q(admin.from("bookings").select("id, cleaner_name, address_nickname, date, time, total, status, created_at").eq("user_id", id).order("date", { ascending: false }).limit(200)),
+    q(admin.from("jobs").select("id, booking_id, customer_name, address, date, time, cleaner_pay, status, created_at").eq("cleaner_uid", id).order("date", { ascending: false }).limit(200)),
+    q(admin.from("identity_verifications").select("doc_type, doc_number, expiry, status, submitted_at, updated_at, photos").eq("user_id", id).maybeSingle()),
+    q(admin.from("billing_events").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(100)),
+    q(admin.from("push_subscriptions").select("endpoint, created_at").eq("user_id", id)),
+    q(admin.from("audit_log").select("*").or(`actor_uid.eq.${id},entity_id.eq.${id}`).order("id", { ascending: false }).limit(200)),
+    q(admin.from("webauthn_credentials").select("id, device_label, created_at, last_used_at").eq("user_id", id)),
+  ]);
+  const memberAddrIds = (memberships as Row[]).map((m) => m.address_id).filter(isUuid);
+  const shared: Row[] = memberAddrIds.length
+    ? await q(admin.from("addresses").select("id, user_id, nickname, address").in("id", memberAddrIds)) : [];
+  return {
+    profile, addresses, shared, memberships, bookings, jobs,
+    verification: verification ? { ...verification, photos: Array.isArray(verification.photos) ? verification.photos.length : 0 } : null,
+    billing,
+    pushSubs: (subs as Row[]).map((s) => ({ host: (() => { try { return new URL(s.endpoint).host; } catch { return "?"; } })(), created_at: s.created_at })),
+    passkeys,
+    audit: await withActors(audit),
+  };
+}
+
+// ---------------------------------------------------------------------------
+async function auditFeed(p: Row) {
+  const page = Math.max(0, Number(p.page ?? 0)), size = Math.min(500, Math.max(1, Number(p.pageSize ?? 100)));
+  let query = admin.from("audit_log").select("*", { count: "exact" });
+  if (p.entityType) query = query.eq("entity_type", String(p.entityType));
+  if (p.op) query = query.eq("action", String(p.op));
+  if (isUuid(p.actor)) query = query.eq("actor_uid", p.actor);
+  if (isUuid(p.entityId)) query = query.eq("entity_id", p.entityId);
+  if (p.from) query = query.gte("at", String(p.from));
+  if (p.to) query = query.lt("at", String(p.to));
+  if (p.hideNoise) query = hideNoise(query);
+  const { data, error, count } = await query.order("id", { ascending: false }).range(page * size, page * size + size - 1);
+  if (error) throw new Error(error.message);
+  return { total: count ?? 0, page, pageSize: size, rows: await withActors(data as Row[]) };
+}
+
+// ---------------------------------------------------------------------------
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+
+  const uid = await requireUser(req, admin);
+  if (!uid) return json({ error: "not authenticated" }, 401);
+  const { data: isAdmin } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
+  if (!isAdmin) return json({ error: "not an admin" }, 403);
+
+  let body: Row;
+  try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
+
+  try {
+    switch (body.action) {
+      case "overview": return json(await overview());
+      case "bookings": return json(await bookingsList(body));
+      case "booking": return json(await bookingDetail(body));
+      case "users": return json(await usersList());
+      case "user": return json(await userDetail(body));
+      case "audit": return json(await auditFeed(body));
+      default: return json({ error: "unknown action" }, 400);
+    }
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
+  }
+});

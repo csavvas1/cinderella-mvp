@@ -28,3 +28,7 @@ vercel service role.txt
 
 supabase key.txt
 supa-token.txt
+
+# admin dashboard uses npm (own lockfile)
+!admin/package-lock.json
+admin/*.tsbuildinfo

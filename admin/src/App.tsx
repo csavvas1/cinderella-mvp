@@ -1,0 +1,66 @@
+import { useEffect, useState } from "react";
+import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { Activity, CalendarCheck, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { setOnForbidden, supabase } from "./api";
+import Login from "./screens/Login";
+import Overview from "./screens/Overview";
+import Bookings from "./screens/Bookings";
+import BookingDetail from "./screens/BookingDetail";
+import UsersList from "./screens/Users";
+import UserDetail from "./screens/UserDetail";
+import ActivityFeed from "./screens/Activity";
+
+export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [forbidden, setForbidden] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) setForbidden(false); });
+    setOnForbidden(() => setForbidden(true));
+    return () => { data.subscription.unsubscribe(); setOnForbidden(null); };
+  }, []);
+
+  const signOut = () => supabase.auth.signOut();
+
+  if (session === undefined) return <div className="center muted">Loading…</div>;
+  if (!session) return <Login />;
+  if (forbidden) {
+    return (
+      <div className="center">
+        <div className="card login">
+          <h1>Not an admin</h1>
+          <p className="muted">{session.user.email} is not on the admin list.</p>
+          <button className="btn" onClick={signOut}><LogOut size={16} /> Sign out</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="layout">
+      <nav className="side">
+        <div className="brand">Cinderella<small>Admin</small></div>
+        <NavLink to="/" end><LayoutDashboard size={17} /> Overview</NavLink>
+        <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings</NavLink>
+        <NavLink to="/users"><Users size={17} /> Users</NavLink>
+        <NavLink to="/activity"><Activity size={17} /> Activity</NavLink>
+        <div className="spacer" />
+        <div className="who">{session.user.email}</div>
+        <a href="#" onClick={(e) => { e.preventDefault(); signOut(); }}><LogOut size={17} /> Sign out</a>
+      </nav>
+      <main className="main">
+        <Routes>
+          <Route path="/" element={<Overview />} />
+          <Route path="/bookings" element={<Bookings />} />
+          <Route path="/bookings/:id" element={<BookingDetail />} />
+          <Route path="/users" element={<UsersList />} />
+          <Route path="/users/:id" element={<UserDetail />} />
+          <Route path="/activity" element={<ActivityFeed />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
