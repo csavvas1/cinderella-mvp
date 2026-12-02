@@ -63,24 +63,39 @@ function mismatch(bs: string, js: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const sum = (rows: Row[], k: string) => round2(rows.reduce((a, r) => a + Number(r[k] ?? 0), 0));
+const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.refund.status : null);
+
 async function overview() {
-  const today = nicosiaDate(0), tomorrow = nicosiaDate(1), in7 = nicosiaDate(7);
+  const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01";
-  const [users, bookings, jobs, subs, recentRaw] = await Promise.all([
+  const [users, bookings, jobs, subs, billing] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, tip, refund, created_at, job_id").limit(10000)),
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
-    q(hideNoise(admin.from("audit_log").select("id, entity_type, entity_id, action, actor_uid, at, changed, old_data, new_data")).order("id", { ascending: false }).limit(25)),
+    q(admin.from("billing_events").select("kind, amount, created_at").limit(10000)),
   ]) as [Row[], Row[], Row[], Row[], Row[]];
 
   const countBy = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
-  const sum = (rows: Row[], k: string) => Math.round(rows.reduce((a, r) => a + Number(r[k] ?? 0), 0) * 100) / 100;
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const completed = bookings.filter((b) => b.status === "completed");
-  const completedMonth = completed.filter((b) => b.date >= monthStart);
+  const inMonth = (b: Row) => String(b.date ?? "") >= monthStart;
+  const refunded = bookings.filter((b) => refundStatus(b) === "approved");
+  const refundPending = bookings.filter((b) => refundStatus(b) === "pending");
   const userById = Object.fromEntries(users.map((u) => [u.id, u]));
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
+  const collected = sum(billing, "amount");
+
+  const money = (bs: Row[], rs: Row[]) => {
+    const commission = sum(bs, "commission"), refunds = sum(rs, "total");
+    return {
+      commission, refunds, net: round2(commission - refunds),
+      bookingValue: sum(bs, "total"), cleanerPay: sum(bs, "cleaner_pay"), tips: sum(bs, "tip"),
+      completed: bs.length, refundCount: rs.length,
+    };
+  };
 
   const stats = {
     users: users.length,
@@ -90,37 +105,37 @@ async function overview() {
     bookingsByStatus: countBy(bookings, "status"),
     jobsByStatus: countBy(jobs, "status"),
     today: bookings.filter((b) => b.date === today && live(b)).length,
-    next7: bookings.filter((b) => b.date >= today && b.date <= in7 && live(b)).length,
-    revenue: sum(completed, "total"),
-    commission: sum(completed, "commission"),
-    tips: sum(completed, "tip"),
-    revenueMonth: sum(completedMonth, "total"),
-    commissionMonth: sum(completedMonth, "commission"),
+    allTime: money(completed, refunded),
+    month: money(completed.filter(inMonth), refunded.filter(inMonth)),
+    refundsPending: { count: refundPending.length, value: sum(refundPending, "total") },
+    collected,
+    paymentsLive: billing.some((e) => Number(e.amount ?? 0) > 0),
   };
 
   const issues: Row[] = [];
-  const bLabel = (b: Row) => `${b.address_nickname || b.address || "Booking"} · ${b.date} ${b.time ?? ""}`.trim();
+  const who = (uid?: string | null) => (uid && userById[uid] ? userById[uid].name || userById[uid].email : null);
+  const bLabel = (b: Row) => `${b.address_nickname || b.address || "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`.trim();
+  const custLink = (b: Row) => `/users/${b.user_id}?tab=orders&order=${b.id}`;
+  const pushB = (severity: string, kind: string, title: string, b: Row) =>
+    issues.push({ severity, kind, title, detail: bLabel(b), bookingId: b.id, userId: b.user_id, who: who(b.user_id), link: custLink(b) });
   for (const b of bookings) {
-    if (b.status === "awaiting" && Date.now() - Date.parse(b.created_at) > 24 * 3600e3) {
-      issues.push({ severity: "high", kind: "stale_awaiting", title: "Awaiting cleaner reply > 24h", detail: bLabel(b), bookingId: b.id });
-    }
+    if (b.status === "awaiting" && Date.now() - Date.parse(b.created_at) > 24 * 3600e3) pushB("high", "stale_awaiting", "Awaiting cleaner reply > 24h", b);
     const j = b.job_id ? jobById[b.job_id] : null;
-    if (j && mismatch(b.status, j.status)) {
-      issues.push({ severity: "high", kind: "status_mismatch", title: `Status mismatch: booking ${b.status}, job ${j.status}`, detail: bLabel(b), bookingId: b.id });
+    if (j && mismatch(b.status, j.status)) pushB("high", "status_mismatch", `Status mismatch: booking ${b.status}, job ${j.status}`, b);
+    if (refundStatus(b) === "pending") {
+      issues.push({ severity: "medium", kind: "refund_pending", title: `Refund requested (€${b.total ?? 0})`, detail: bLabel(b), bookingId: b.id, userId: b.user_id, who: who(b.user_id), link: `/users/${b.user_id}?tab=refunds&order=${b.id}` });
     }
-    if (b.refund && b.refund.status === "pending") {
-      issues.push({ severity: "medium", kind: "refund_pending", title: `Refund pending${b.refund.amount != null ? ` (€${b.refund.amount})` : ""}`, detail: bLabel(b), bookingId: b.id });
-    }
-    if (live(b) && b.status !== "completed" && b.date < today && b.status !== "awaiting") {
-      issues.push({ severity: "low", kind: "past_not_completed", title: `Past date but still ${b.status}`, detail: bLabel(b), bookingId: b.id });
-    }
+    if (live(b) && b.status !== "completed" && b.date < today && b.status !== "awaiting") pushB("low", "past_not_completed", `Past date but still ${b.status}`, b);
   }
   for (const j of jobs) {
+    const jobLink = j.cleaner_uid ? `/users/${j.cleaner_uid}?tab=jobs&order=${j.booking_id ?? ""}` : j.customer_uid ? `/users/${j.customer_uid}?tab=orders&order=${j.booking_id ?? ""}` : j.booking_id ? `/bookings/${j.booking_id}` : null;
+    const uid = j.cleaner_uid ?? j.customer_uid ?? null;
     if (j.status === "pending" && (j.date === today || j.date === tomorrow)) {
-      issues.push({ severity: "high", kind: "pending_soon", title: `Job still pending, cleaning ${j.date === today ? "today" : "tomorrow"}`, detail: `${j.customer_name ?? ""} · ${j.address ?? ""} · ${j.time ?? ""}`, bookingId: j.booking_id, jobId: j.id });
+      issues.push({ severity: "high", kind: "pending_soon", title: `Cleaner hasn't accepted, cleaning ${j.date === today ? "today" : "tomorrow"}`, detail: `${j.customer_name ?? ""} · ${j.address ?? ""} · ${String(j.time ?? "").slice(0, 5)}`, bookingId: j.booking_id, jobId: j.id, userId: uid, who: who(uid), link: jobLink });
     }
     if (!j.cleaner_uid && LIVE_JOB.includes(j.status)) {
-      issues.push({ severity: "medium", kind: "no_cleaner_uid", title: "Live job with no cleaner account", detail: `${j.customer_name ?? ""} · ${j.date}`, bookingId: j.booking_id, jobId: j.id });
+      const cu = j.customer_uid;
+      issues.push({ severity: "medium", kind: "no_cleaner_uid", title: "Live job with no cleaner account", detail: `${j.customer_name ?? ""} · ${j.date}`, bookingId: j.booking_id, jobId: j.id, userId: cu, who: who(cu), link: jobLink });
     }
   }
   const withPush = new Set(subs.map((s) => s.user_id));
@@ -128,13 +143,13 @@ async function overview() {
   for (const uid of cleanersLive) {
     if (!withPush.has(uid)) {
       const u = userById[uid];
-      issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs has no push subscription", detail: u ? `${u.name} · ${u.email}` : uid, userId: uid });
+      issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs won't get alerts (no push)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
     }
   }
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
 
-  return { stats, issues, recent: await withActors(recentRaw), today };
+  return { stats, issues, today };
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +214,7 @@ async function bookingDetail(p: Row) {
     cleaner: cleanerUid ? users[cleanerUid] ?? null : null,
     notifications, bookingReminders, reviewReminders,
     audit: await withActors(audit),
+    geo: await geoFor((audit as Row[]).map((r) => (r.ip ? String(r.ip) : ""))),
   };
 }
 
@@ -221,33 +237,102 @@ async function usersList() {
 }
 
 // ---------------------------------------------------------------------------
+// Approximate city per public IP, cached in ip_geo; misses are looked up (bounded) via ipwho.is.
+function isPublicIp(ip: string): boolean {
+  if (!ip) return false;
+  if (ip.includes(":")) return !/^(::1$|fc|fd|fe80)/i.test(ip);
+  const [a, b] = ip.split(".").map(Number);
+  return !(a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127));
+}
+
+async function geoFor(ips: string[]): Promise<Record<string, Row>> {
+  const uniq = [...new Set(ips.filter((i) => typeof i === "string" && isPublicIp(i)))].slice(0, 50);
+  if (!uniq.length) return {};
+  const cached: Row[] = await q(admin.from("ip_geo").select("ip, city, region, country").in("ip", uniq));
+  const out: Record<string, Row> = Object.fromEntries(cached.map((g) => [String(g.ip), g]));
+  const missing = uniq.filter((i) => !out[i]).slice(0, 6);
+  const found = await Promise.all(missing.map(async (ip) => {
+    try {
+      const r = await fetch(`https://ipwho.is/${ip}?fields=success,city,region,country`, { signal: AbortSignal.timeout(2500) });
+      const g = await r.json();
+      return g?.success ? { ip, city: g.city ?? null, region: g.region ?? null, country: g.country ?? null } : null;
+    } catch { return null; }
+  }));
+  const rows = found.filter(Boolean) as Row[];
+  if (rows.length) await admin.from("ip_geo").upsert(rows);
+  for (const g of rows) out[g.ip] = g;
+  return out;
+}
+
 async function userDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
   const profile: Row | null = await q(admin.from("users").select("*").eq("id", id).maybeSingle());
   if (!profile) return { profile: null };
   delete profile.email_verify_token;
-  const [addresses, memberships, bookings, jobs, verification, billing, subs, audit, passkeys] = await Promise.all([
+  const [addresses, memberships, bookings, jobs, ratedAsCustomer, verification, billing, subs, audit, passkeys, reviewsReceived, reviewsGiven, sessions, authUser] = await Promise.all([
     q(admin.from("addresses").select("id, nickname, address, property_type, bedrooms, bathrooms, auto_dispatch, share_code, created_at").eq("user_id", id).order("created_at")),
     q(admin.from("property_members").select("id, address_id, role, created_at").eq("user_id", id)),
-    q(admin.from("bookings").select("id, cleaner_name, address_nickname, date, time, total, status, created_at").eq("user_id", id).order("date", { ascending: false }).limit(200)),
-    q(admin.from("jobs").select("id, booking_id, customer_name, address, date, time, cleaner_pay, status, created_at").eq("cleaner_uid", id).order("date", { ascending: false }).limit(200)),
+    q(admin.from("bookings").select("id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, rate_per_hour, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, rating, review_text, cancelled_by, cancelled_at, confirmed_at, created_at, job_id").eq("user_id", id).order("date", { ascending: false }).limit(300)),
+    q(admin.from("jobs").select("id, booking_id, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status, agent_rating_of_customer, agent_rating_note, cancelled_at, cleaner_cancelled_at, modified_at, created_at").eq("cleaner_uid", id).order("date", { ascending: false }).limit(300)),
+    q(admin.from("jobs").select("id, booking_id, cleaner_uid, date, agent_rating_of_customer, agent_rating_note").eq("customer_uid", id).not("agent_rating_of_customer", "is", null)),
     q(admin.from("identity_verifications").select("doc_type, doc_number, expiry, status, submitted_at, updated_at, photos").eq("user_id", id).maybeSingle()),
     q(admin.from("billing_events").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(100)),
     q(admin.from("push_subscriptions").select("endpoint, created_at").eq("user_id", id)),
-    q(admin.from("audit_log").select("*").or(`actor_uid.eq.${id},entity_id.eq.${id}`).order("id", { ascending: false }).limit(200)),
+    q(hideNoise(admin.from("audit_log").select("*").or(`actor_uid.eq.${id},entity_id.eq.${id}`)).order("id", { ascending: false }).limit(300)),
     q(admin.from("webauthn_credentials").select("id, device_label, created_at, last_used_at").eq("user_id", id)),
-  ]);
+    q(admin.from("reviews").select("id, author_id, author, rating, text, date, created_at").eq("cleaner_id", id).order("created_at", { ascending: false })),
+    q(admin.from("reviews").select("id, cleaner_id, rating, text, date, created_at").eq("author_id", id).order("created_at", { ascending: false })),
+    q(admin.rpc("admin_user_sessions", { uid: id })),
+    admin.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null),
+  ]) as Row[];
+
   const memberAddrIds = (memberships as Row[]).map((m) => m.address_id).filter(isUuid);
-  const shared: Row[] = memberAddrIds.length
-    ? await q(admin.from("addresses").select("id, user_id, nickname, address").in("id", memberAddrIds)) : [];
+  const jobBookingIds = (jobs as Row[]).map((j) => j.booking_id).filter(isUuid);
+  const [shared, jobBookings] = await Promise.all([
+    memberAddrIds.length ? q(admin.from("addresses").select("id, user_id, nickname, address").in("id", memberAddrIds)) : [],
+    jobBookingIds.length ? q(admin.from("bookings").select("id, user_id, total, commission, tip, rating, review_text, refund, status, cancelled_by").in("id", jobBookingIds)) : [],
+  ]) as Row[][];
+  const jbById = Object.fromEntries(jobBookings.map((b) => [b.id, b]));
+  const jobsOut = (jobs as Row[]).map((j) => ({ ...j, booking: j.booking_id ? jbById[j.booking_id] ?? null : null }));
+
+  const people = await userMap([
+    ...(bookings as Row[]).map((b) => b.cleaner_id), ...(jobs as Row[]).map((j) => j.customer_uid),
+    ...(reviewsReceived as Row[]).map((r) => r.author_id), ...(reviewsGiven as Row[]).map((r) => r.cleaner_id),
+    ...(ratedAsCustomer as Row[]).map((r) => r.cleaner_uid), ...(audit as Row[]).map((r) => r.actor_uid),
+  ]);
+  const geo = await geoFor([...(audit as Row[]).map((r) => r.ip), ...((sessions as Row[]) ?? []).map((s) => s.ip)].map((i) => (i ? String(i) : "")));
+
+  const bs = bookings as Row[], done = bs.filter((b) => b.status === "completed");
+  const jobsDone = jobsOut.filter((j) => j.status === "completed");
+  const custRatings = (ratedAsCustomer as Row[]).map((r) => Number(r.agent_rating_of_customer)).filter((n) => n > 0);
+  const money = {
+    customer: {
+      spent: sum(done, "total"), completed: done.length,
+      cancelled: bs.filter((b) => b.status === "cancelled").length,
+      refunded: sum(bs.filter((b) => refundStatus(b) === "approved"), "total"),
+      tipsGiven: sum(done, "tip"), commission: sum(done, "commission"),
+    },
+    cleaner: {
+      earned: sum(jobsDone, "cleaner_pay"), completed: jobsDone.length,
+      tipsReceived: round2(jobsDone.reduce((a, j) => a + Number(j.booking?.tip ?? 0), 0)),
+      commission: round2(jobsDone.reduce((a, j) => a + Number(j.booking?.commission ?? 0), 0)),
+      cancelledByCleaner: jobsOut.filter((j) => j.cleaner_cancelled_at).length,
+    },
+  };
+
   return {
-    profile, addresses, shared, memberships, bookings, jobs,
-    verification: verification ? { ...verification, photos: Array.isArray(verification.photos) ? verification.photos.length : 0 } : null,
-    billing,
+    profile, addresses, shared, memberships, bookings, jobs: jobsOut, billing, passkeys, people, geo, money,
+    ratings: {
+      asCleaner: { avg: Number(profile.customer_rating ?? 0), count: Number(profile.customer_reviews_count ?? 0) },
+      asCustomer: { avg: custRatings.length ? round2(custRatings.reduce((a, n) => a + n, 0) / custRatings.length) : 0, count: custRatings.length },
+    },
+    reviewsReceived, reviewsGiven, ratedAsCustomer,
+    verification: verification ? { ...verification, photos: Array.isArray(verification.photos) ? verification.photos : [] } : null,
     pushSubs: (subs as Row[]).map((s) => ({ host: (() => { try { return new URL(s.endpoint).host; } catch { return "?"; } })(), created_at: s.created_at })),
-    passkeys,
-    audit: await withActors(audit),
+    sessions: sessions ?? [],
+    lastSignIn: authUser?.last_sign_in_at ?? null,
+    audit: (audit as Row[]).map((r) => ({ ...r, actor: r.actor_uid ? people[r.actor_uid] ?? null : null })),
   };
 }
 
@@ -322,20 +407,20 @@ async function search(p: Row) {
     hits.push({ kind: u.is_agent ? "Cleaner" : "Customer", id: u.id, label: u.name || u.email, sub: `#${u.account_no ?? "?"} · ${u.email ?? ""} · ${u.phone ?? ""}`, link: `/users/${u.id}` });
   }
   for (const b of [...bookingsById, ...bookingsBySeries, ...bookingsByText]) {
-    hits.push({ kind: "Booking", id: b.id, label: `${b.address_nickname ?? "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`, sub: `${b.status} · €${b.total ?? 0} · ${who(b.user_id)} → ${b.cleaner_name ?? "?"}`, link: `/bookings/${b.id}` });
+    hits.push({ kind: "Booking", id: b.id, label: `${b.address_nickname ?? "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`, sub: `${b.status} · €${b.total ?? 0} · ${who(b.user_id)} → ${b.cleaner_name ?? "?"}`, link: `/users/${b.user_id}?tab=orders&order=${b.id}` });
   }
   for (const j of [...jobsById, ...jobsByPhone]) {
-    hits.push({ kind: "Job", id: j.id, label: `${j.customer_name ?? "Job"} · ${j.date} ${String(j.time ?? "").slice(0, 5)}`, sub: j.status, link: j.booking_id ? `/bookings/${j.booking_id}` : `/users/${j.cleaner_uid}` });
+    hits.push({ kind: "Job", id: j.id, label: `${j.customer_name ?? "Job"} · ${j.date} ${String(j.time ?? "").slice(0, 5)}`, sub: j.status, link: j.cleaner_uid ? `/users/${j.cleaner_uid}?tab=jobs&order=${j.booking_id ?? ""}` : `/bookings/${j.booking_id}` });
   }
   for (const e of billing) {
-    hits.push({ kind: "Payment", id: e.id, label: `${e.kind} · €${e.amount ?? 0}`, sub: `${e.stripe_ref} · ${who(e.user_id)}`, link: `/users/${e.user_id}` });
+    hits.push({ kind: "Payment", id: e.id, label: `${e.kind} · €${e.amount ?? 0}`, sub: `${e.stripe_ref} · ${who(e.user_id)}`, link: `/users/${e.user_id}?tab=money` });
   }
   for (const a of [...addrs, ...addrsById]) {
-    hits.push({ kind: "Property", id: a.id, label: a.nickname || a.address, sub: `${a.address} · ${who(a.user_id)}`, link: `/users/${a.user_id}` });
+    hits.push({ kind: "Property", id: a.id, label: a.nickname || a.address, sub: `${a.address} · ${who(a.user_id)}`, link: `/users/${a.user_id}?tab=properties` });
   }
   for (const e of ext) {
     const b = extBookings.find((x) => x.external_booking_id === e.id);
-    hits.push({ kind: "Beds24 booking", id: e.id, label: `Beds24 #${e.beds24_booking_id}`, sub: who(e.user_id), link: b ? `/bookings/${b.id}` : `/users/${e.user_id}` });
+    hits.push({ kind: "Beds24 booking", id: e.id, label: `Beds24 #${e.beds24_booking_id}`, sub: who(e.user_id), link: b ? `/users/${e.user_id}?tab=orders&order=${b.id}` : `/users/${e.user_id}?tab=properties` });
   }
   const seen = new Set<string>();
   return { hits: hits.filter((h) => !seen.has(h.kind + h.id) && seen.add(h.kind + h.id)) };

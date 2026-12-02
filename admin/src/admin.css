@@ -116,6 +116,32 @@ td.nowrap { white-space: nowrap; }
 details summary { cursor: pointer; color: var(--indigo); font-size: 12px; }
 pre.json { background: var(--surface); border-radius: 8px; padding: 10px; overflow: auto; max-height: 360px; margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
 
+/* life trail */
+.trail { list-style: none; margin: 0; padding: 0; }
+.trail li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.trail li:last-child { border-bottom: 0; }
+.trail .when { color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 118px; padding-top: 1px; }
+@media (max-width: 820px) { .trail li { flex-direction: column; gap: 2px; } }
+
+/* tabs */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { border: 0; background: none; font: inherit; color: var(--muted); padding: 9px 12px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--indigo-dark); border-bottom-color: var(--indigo); font-weight: 700; }
+.tabs .n { font-size: 11px; background: var(--surface); border-radius: 999px; padding: 1px 6px; margin-left: 5px; }
+
+.banner { background: #fdf0dc; color: var(--amber); border: 1px solid #f3dcb5; border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+.section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 4px 0 8px; font-weight: 700; }
+.stars { color: #d39b0a; }
+.thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.thumbs img { width: 140px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+tr.open td { background: var(--indigo-soft); }
+tr.expand > td { background: #fbfaf7; padding: 14px 16px; }
+.issue.click { cursor: pointer; border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+.issue.click:hover { background: var(--surface); }
+.review { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.review:last-child { border-bottom: 0; }
+
 /* key-value */
 dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
 dl.kv dt { color: var(--muted); }

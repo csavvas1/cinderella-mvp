@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Row, useApi } from "../api";
+import { Trail } from "../events";
 import { AuditList, Card, Json, KV, Loading, Pill, UserLink, fmtDay, fmtTime, money } from "../ui";
 
 function Photos({ list }: { list: unknown }) {
@@ -21,6 +23,7 @@ function Photos({ list }: { list: unknown }) {
 export default function BookingDetail() {
   const { id } = useParams();
   const { data, error, loading } = useApi<Row>("booking", { id });
+  const [minor, setMinor] = useState(false);
 
   if (!data) return <Loading error={error} loading={loading} />;
   if (!data.booking) return <div className="muted">Booking not found.</div>;
@@ -157,8 +160,14 @@ export default function BookingDetail() {
         </Card>
       )}
 
-      <Card title={`Timeline (${data.audit.length})`} className="mb">
-        <AuditList rows={data.audit} />
+      <Card title="Life trail" className="mb"
+        right={<label className="chk small"><input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} /> Show minor events</label>}>
+        <Trail audit={data.audit} notifications={data.notifications} geo={data.geo} showMinor={minor}
+          roles={{ [b.user_id]: "customer", ...(data.cleaner?.id ? { [data.cleaner.id]: "cleaner" } : {}) }} />
+        <details style={{ marginTop: 10 }}>
+          <summary>Raw changes ({data.audit.length})</summary>
+          <AuditList rows={data.audit} />
+        </details>
       </Card>
 
       <Card>

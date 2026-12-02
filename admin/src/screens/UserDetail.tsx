@@ -1,16 +1,47 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { Row, useApi } from "../api";
-import { AuditList, Card, Json, KV, Loading, Pill, UserLink, fmtDay, fmtTime, money } from "../ui";
+import { Trail, describe, parseUA, place } from "../events";
+import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
+
+const stars = (n: unknown) => (Number(n) > 0 ? <span className="stars">{Number(n).toFixed(1)}★</span> : <span className="muted">—</span>);
+const today = new Date().toISOString().slice(0, 10);
+const refundOf = (b: Row): Row | null => (b.refund && typeof b.refund === "object" ? b.refund : null);
+const mask = (s: unknown) => (s ? `•••• ${String(s).replace(/\s/g, "").slice(-4)}` : null);
+
+type Tab = { key: string; label: string; n?: number };
 
 export default function UserDetail() {
   const { id } = useParams();
-  const nav = useNavigate();
+  const [sp, setSp] = useSearchParams();
   const { data, error, loading } = useApi<Row>("user", { id });
 
   if (!data) return <Loading error={error} loading={loading} />;
   if (!data.profile) return <div className="muted">User not found.</div>;
-  const u = data.profile, v = data.verification;
+  const u = data.profile;
+  const isAgent = !!u.is_agent || data.jobs.length > 0;
+  const isCustomer = data.bookings.length > 0 || !u.is_agent;
+  const role = isAgent && isCustomer ? "Customer + Cleaner" : isAgent ? "Cleaner" : "Customer";
+
+  const refundRows = data.bookings.filter((b: Row) => refundOf(b));
+  const cancelled = data.bookings.filter((b: Row) => b.status === "cancelled");
+  const cleanerCancelled = data.jobs.filter((j: Row) => j.cleaner_cancelled_at);
+  const nReviews = data.reviewsReceived.length + data.reviewsGiven.length + data.ratedAsCustomer.length;
+
+  const tabs: Tab[] = [
+    { key: "profile", label: "Profile" },
+    ...(isCustomer ? [{ key: "orders", label: "Orders", n: data.bookings.length }] : []),
+    ...(isAgent ? [{ key: "jobs", label: "Jobs", n: data.jobs.length }] : []),
+    { key: "money", label: "Money" },
+    { key: "refunds", label: "Refunds & cancellations", n: refundRows.length + cancelled.length + cleanerCancelled.length },
+    { key: "reviews", label: "Reviews", n: nReviews },
+    { key: "activity", label: "Activity" },
+    ...(data.addresses.length + data.shared.length ? [{ key: "properties", label: "Properties", n: data.addresses.length + data.shared.length }] : []),
+  ];
+  const tab = tabs.some((t) => t.key === sp.get("tab")) ? sp.get("tab")! : "profile";
+  const order = sp.get("order");
+  const go = (t: string, o?: string | null) => setSp(o ? { tab: t, order: o } : { tab: t }, { replace: true });
 
   return (
     <>
@@ -18,130 +49,262 @@ export default function UserDetail() {
         <Link to="/users" className="row small"><ArrowLeft size={15} /> Users</Link>
       </div>
       <div className="between mb">
-        <h1 style={{ margin: 0 }}>{u.name || u.email}</h1>
+        <div>
+          <h1 style={{ margin: 0 }}>{u.name || u.email}</h1>
+          <div className="muted small">#{u.account_no ?? "—"} · {u.email}</div>
+        </div>
         <span className="row">
-          {u.is_agent ? <span className="pill teal">cleaner</span> : <span className="pill">customer</span>}
+          <span className={`pill ${isAgent ? "teal" : ""}`}>{role}</span>
+          {u.email_verified ? <span className="pill green">verified</span> : <span className="pill amber">unverified</span>}
           {u.pro && <span className="pill purple">pro</span>}
         </span>
       </div>
 
+      <div className="tabs">
+        {tabs.map((t) => (
+          <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => go(t.key)}>
+            {t.label}{t.n != null && <span className="n">{t.n}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === "profile" && <ProfileTab data={data} isAgent={isAgent} isCustomer={isCustomer} />}
+      {tab === "orders" && <OrdersTab data={data} order={order} onOpen={(o) => go("orders", o)} />}
+      {tab === "jobs" && <JobsTab data={data} order={order} onOpen={(o) => go("jobs", o)} />}
+      {tab === "money" && <MoneyTab data={data} isAgent={isAgent} isCustomer={isCustomer} />}
+      {tab === "refunds" && <RefundsTab refunds={refundRows} cancelled={cancelled} cleanerCancelled={cleanerCancelled} order={order} go={go} />}
+      {tab === "reviews" && <ReviewsTab data={data} />}
+      {tab === "activity" && <ActivityTab data={data} go={go} />}
+      {tab === "properties" && <PropertiesTab data={data} />}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- profile
+function ProfileTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; isCustomer: boolean }) {
+  const u = data.profile, v = data.verification, ap: Row | null = u.agent_profile ?? null;
+  const s0: Row | undefined = data.sessions[0];
+  const lastSeen = s0 ? [parseUA(s0.user_agent), place(data.geo, s0.ip)].filter(Boolean).join(" · ") : "";
+  const r = data.ratings, m = data.money;
+  const expired = v?.expiry && String(v.expiry) < today;
+
+  return (
+    <>
+      <div className="grid stats">
+        {isAgent && <Stat label="Rating as cleaner" value={stars(r.asCleaner.avg)} sub={`${r.asCleaner.count} review${r.asCleaner.count === 1 ? "" : "s"} from customers`} />}
+        {isCustomer && <Stat label="Rating as customer" value={stars(r.asCustomer.avg)} sub={`${r.asCustomer.count} from cleaners · ${u.customer_cancellations ?? 0} cancellations`} />}
+        {isCustomer && <Stat label="Orders" value={m.customer.completed} sub={`completed of ${data.bookings.length}`} />}
+        {isAgent && <Stat label="Jobs done" value={m.cleaner.completed} sub={`of ${data.jobs.length} received`} />}
+      </div>
+
       <div className="grid two">
-        <Card title="Profile">
+        <Card title="Details">
           <KV items={[
-            ["ID", <span className="mono">{u.id}</span>],
+            ["Name", u.name],
+            ["Account no.", u.account_no != null ? `#${u.account_no}` : null],
             ["Email", <>{u.email} {u.email_verified ? <span className="pill green">verified</span> : <span className="pill amber">unverified</span>}</>],
             ["Phone", u.phone],
-            ["Account no.", u.account_no],
+            ["Joined", fmtTime(u.created_at)],
+            ["Last sign-in", data.lastSignIn ? <>{fmtTime(data.lastSignIn)}{lastSeen && <span className="muted small"> · {lastSeen}</span>}</> : null],
             ["Opens app as", u.launch_side],
-            ["Customer rating", u.customer_rating != null ? `${u.customer_rating}★ (${u.customer_reviews_count ?? 0}) · ${u.customer_cancellations ?? 0} cancellations` : null],
+            ["Subscription", u.subscription_status || u.pro ? <>{u.subscription_status && <Pill s={u.subscription_status} />} {u.pro && <span className="pill purple">pro</span>}</> : null],
             ["Referral code", u.referral_code],
             ["Referred by", u.referred_by_code],
-            ["Subscription", u.subscription_status ? <Pill s={u.subscription_status} /> : null],
-            ["Stripe customer", u.stripe_customer_id ? <span className="mono">{u.stripe_customer_id}</span> : null],
-            ["Email notifications", u.email_notifications === false ? "off" : "on"],
-            ["Push notifications", u.push_notifications === false ? "off" : "on"],
-            ["Joined", fmtTime(u.created_at)],
+            ["Notifications", `email ${u.email_notifications === false ? "off" : "on"} · push ${u.push_notifications === false ? "off" : "on"}`],
+            ["Push devices", data.pushSubs.length ? data.pushSubs.map((p: Row) => p.host).join(", ") : <span className="err">none — gets no push alerts</span>],
+            ["Face ID / passkeys", data.passkeys.length ? data.passkeys.map((p: Row) => p.device_label || "device").join(", ") : "none"],
           ]} />
-          {u.agent_profile && <Json value={u.agent_profile} label="Cleaner profile" />}
         </Card>
 
         <div className="grid" style={{ alignContent: "start" }}>
-          <Card title="ID verification">
+          <Card title="ID verification" right={v && <Pill s={v.status} />}>
             {!v ? <div className="muted">Not submitted.</div> : (
+              <>
+                <KV items={[
+                  ["Document", [v.doc_type, v.doc_number].filter(Boolean).join(" · ") || null],
+                  ["Expiry", v.expiry ? <>{v.expiry} {expired && <span className="pill red">expired</span>}</> : null],
+                  ["Submitted", fmtTime(v.submitted_at)],
+                ]} />
+                {v.photos.length > 0 ? (
+                  <div className="thumbs">
+                    {v.photos.map((url: string, i: number) => (
+                      <a key={i} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`ID photo ${i + 1}`} /></a>
+                    ))}
+                  </div>
+                ) : <div className="muted small" style={{ marginTop: 8 }}>No photos.</div>}
+              </>
+            )}
+          </Card>
+
+          {ap && (
+            <Card title="Cleaner profile">
               <KV items={[
-                ["Status", <Pill s={v.status} />],
-                ["Document", `${v.doc_type ?? "?"} · ${v.doc_number ?? ""}`],
-                ["Expiry", v.expiry],
-                ["Photos", String(v.photos)],
-                ["Submitted", fmtTime(v.submitted_at)],
-                ["Updated", fmtTime(v.updated_at)],
+                ["Base city", ap.city],
+                ["Service areas", Array.isArray(ap.serviceCities) && ap.serviceCities.length ? ap.serviceCities.join(", ") : null],
+                ["Rates", ap.rateWeekday != null || ap.rateWeekend != null ? `${money(ap.rateWeekday)}/h weekday · ${money(ap.rateWeekend)}/h weekend` : null],
+                ["Payout", ap.payoutType ? [ap.payoutType, ap.payoutName, mask(ap.payoutNumber)].filter(Boolean).join(" · ") : null],
+                ["Bio", ap.bio ? <span className="small">{ap.bio}</span> : null],
               ]} />
-            )}
-          </Card>
-          <Card title="Devices">
-            <h2 className="small muted" style={{ margin: "0 0 6px" }}>Push subscriptions ({data.pushSubs.length})</h2>
-            {!data.pushSubs.length ? <div className="err small mb">None — this user gets no push alerts.</div> : (
-              <ul className="small" style={{ margin: "0 0 12px", paddingLeft: 18 }}>
-                {data.pushSubs.map((s: Row, i: number) => <li key={i}>{s.host} · {fmtTime(s.created_at)}</li>)}
-              </ul>
-            )}
-            <h2 className="small muted" style={{ margin: "0 0 6px" }}>Passkeys ({data.passkeys.length})</h2>
-            {!data.passkeys.length ? <div className="muted small">None.</div> : (
-              <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                {data.passkeys.map((p: Row) => <li key={p.id}>{p.device_label || "device"} · added {fmtTime(p.created_at)} · last used {fmtTime(p.last_used_at)}</li>)}
-              </ul>
-            )}
-          </Card>
+            </Card>
+          )}
         </div>
       </div>
+    </>
+  );
+}
 
-      <Card title={`Properties (${data.addresses.length} own, ${data.shared.length} shared)`} className="mb">
-        {!data.addresses.length && !data.shared.length ? <div className="muted">None.</div> : (
-          <div className="tablewrap">
-            <table>
-              <thead><tr><th>Name</th><th>Address</th><th>Type</th><th>Rooms</th><th>Auto-dispatch</th><th>Access</th></tr></thead>
-              <tbody>
-                {data.addresses.map((a: Row) => (
-                  <tr key={a.id}>
-                    <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td><td>{a.property_type}</td>
-                    <td className="nowrap">{a.bedrooms ?? "?"} bed · {a.bathrooms ?? "?"} bath</td>
-                    <td>{a.auto_dispatch ? "on" : "off"}</td><td>owner</td>
+// ---------------------------------------------------------------- orders / jobs
+function useScrollTo(order: string | null) {
+  useEffect(() => {
+    if (!order) return;
+    const t = setTimeout(() => document.getElementById(`o-${order}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    return () => clearTimeout(t);
+  }, [order]);
+}
+
+function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; onOpen: (id: string | null) => void }) {
+  useScrollTo(order);
+  if (!data.bookings.length) return <div className="muted">No orders.</div>;
+  return (
+    <Card>
+      <div className="muted small mb">Click an order to see its full life trail.</div>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th /><th>Date</th><th>Property</th><th>Cleaner</th><th className="num">Hours</th><th className="num">Total</th><th>Status</th><th>Placed</th></tr></thead>
+          <tbody>
+            {data.bookings.map((b: Row) => {
+              const open = order === b.id;
+              const r = refundOf(b);
+              return (
+                <Fragment key={b.id}>
+                  <tr id={`o-${b.id}`} className={`click ${open ? "open" : ""}`} onClick={() => onOpen(open ? null : b.id)}>
+                    <td>{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
+                    <td className="nowrap">{fmtDay(b.date, b.time?.slice(0, 5))}</td>
+                    <td>{b.address_nickname || b.address}</td>
+                    <td>{b.cleaner_id && data.people[b.cleaner_id] ? <UserLink u={data.people[b.cleaner_id]} /> : b.cleaner_name}</td>
+                    <td className="num">{b.duration_hours ?? "—"}</td>
+                    <td className="num">{money(b.total)}</td>
+                    <td className="nowrap"><Pill s={b.status} />{r && <> <span className="pill amber">refund {r.status}</span></>}</td>
+                    <td className="nowrap small muted">{fmtTime(b.created_at)}</td>
                   </tr>
-                ))}
-                {data.shared.map((a: Row) => {
-                  const m = data.memberships.find((x: Row) => x.address_id === a.id);
-                  return (
-                    <tr key={a.id}>
-                      <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td><td colSpan={3} className="muted">owner: <UserLink id={a.user_id} /></td>
-                      <td>{m?.role ?? "member"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      <div className="grid two">
-        <Card title={`Bookings as customer (${data.bookings.length})`} right={data.bookings.length > 0 && <Link to={`/bookings?user=${u.id}`} className="small">Open in Bookings</Link>}>
-          {!data.bookings.length ? <div className="muted">None.</div> : (
-            <div className="tablewrap">
-              <table>
-                <thead><tr><th>Date</th><th>Property</th><th>Cleaner</th><th className="num">Total</th><th>Status</th></tr></thead>
-                <tbody>
-                  {data.bookings.map((b: Row) => (
-                    <tr key={b.id} className="click" onClick={() => nav(`/bookings/${b.id}`)}>
-                      <td className="nowrap">{fmtDay(b.date, b.time)}</td><td>{b.address_nickname}</td><td>{b.cleaner_name}</td>
-                      <td className="num">{money(b.total)}</td><td><Pill s={b.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-        <Card title={`Jobs as cleaner (${data.jobs.length})`}>
-          {!data.jobs.length ? <div className="muted">None.</div> : (
-            <div className="tablewrap">
-              <table>
-                <thead><tr><th>Date</th><th>Customer</th><th className="num">Pay</th><th>Status</th></tr></thead>
-                <tbody>
-                  {data.jobs.map((j: Row) => (
-                    <tr key={j.id} className={j.booking_id ? "click" : ""} onClick={() => j.booking_id && nav(`/bookings/${j.booking_id}`)}>
-                      <td className="nowrap">{fmtDay(j.date, j.time)}</td><td>{j.customer_name}<div className="muted small">{j.address}</div></td>
-                      <td className="num">{money(j.cleaner_pay)}</td><td><Pill s={j.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+                  {open && <tr className="expand"><td colSpan={8}><LifeTrail bookingId={b.id} /></td></tr>}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+    </Card>
+  );
+}
 
-      {data.billing.length > 0 && (
-        <Card title={`Billing (${data.billing.length})`} className="mb">
+function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onOpen: (id: string | null) => void }) {
+  useScrollTo(order);
+  if (!data.jobs.length) return <div className="muted">No jobs.</div>;
+  return (
+    <Card>
+      <div className="muted small mb">Jobs this person received as a cleaner. Click one to see its life trail.</div>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th /><th>Date</th><th>Customer</th><th className="num">Hours</th><th className="num">Pay</th><th>Status</th><th>Rated customer</th></tr></thead>
+          <tbody>
+            {data.jobs.map((j: Row) => {
+              const key = j.booking_id ?? j.id;
+              const open = order === key;
+              return (
+                <Fragment key={j.id}>
+                  <tr id={`o-${key}`} className={`click ${open ? "open" : ""}`} onClick={() => onOpen(open ? null : key)}>
+                    <td>{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
+                    <td className="nowrap">{fmtDay(j.date, j.time?.slice(0, 5))}</td>
+                    <td>{j.customer_uid ? <UserLink u={data.people[j.customer_uid]} id={j.customer_uid} /> : j.customer_name}<div className="muted small">{j.address}</div></td>
+                    <td className="num">{j.duration_hours ?? "—"}</td>
+                    <td className="num">{money(j.cleaner_pay)}</td>
+                    <td className="nowrap"><Pill s={j.status} />{j.cleaner_cancelled_at && <> <span className="pill red">cancelled by cleaner</span></>}</td>
+                    <td>{j.agent_rating_of_customer ? stars(j.agent_rating_of_customer) : <span className="muted">—</span>}</td>
+                  </tr>
+                  {open && (
+                    <tr className="expand"><td colSpan={7}>
+                      {j.booking_id ? <LifeTrail bookingId={j.booking_id} /> : <div className="muted">No linked order.</div>}
+                    </td></tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function LifeTrail({ bookingId }: { bookingId: string }) {
+  const { data, error, loading } = useApi<Row>("booking", { id: bookingId });
+  const [minor, setMinor] = useState(false);
+  if (!data) return <Loading error={error} loading={loading} />;
+  if (!data.booking) return <div className="muted">Order not found.</div>;
+  const b = data.booking, r = refundOf(b);
+  const roles: Record<string, string> = { [b.user_id]: "customer" };
+  if (data.cleaner?.id) roles[data.cleaner.id] = "cleaner";
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr", gap: 18 }}>
+      <div>
+        <KV items={[
+          ["Hours", b.duration_hours != null ? `${b.duration_hours} h` : null],
+          ["Rate", b.rate_per_hour != null ? `${money(b.rate_per_hour)}/h` : null],
+          ["Total", money(b.total)],
+          ["Commission", money(b.commission)],
+          ["Cleaner pay", money(b.cleaner_pay)],
+          ["Tip", b.tip ? money(b.tip) : undefined],
+          ["Customer", <UserLink u={data.customer} id={b.user_id} />],
+          ["Cleaner", data.cleaner ? <UserLink u={data.cleaner} /> : b.cleaner_name || null],
+          ["Placed", fmtTime(b.created_at)],
+          ["Confirmed", b.confirmed_at ? fmtTime(b.confirmed_at) : undefined],
+          ["Cancelled", b.cancelled_at ? `${fmtTime(b.cancelled_at)} by ${b.cancelled_by ?? "?"}` : undefined],
+          ["Refund", r ? `${r.status}${r.reason ? ` · ${r.reason}` : ""}` : undefined],
+        ]} />
+        <div style={{ marginTop: 10 }}><Link to={`/bookings/${b.id}`} className="small">Full order details →</Link></div>
+      </div>
+      <div>
+        <div className="between" style={{ marginBottom: 4 }}>
+          <b className="small">Life trail</b>
+          <label className="chk small"><input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} /> Show minor events</label>
+        </div>
+        <Trail audit={data.audit} notifications={data.notifications} geo={data.geo} roles={roles} showMinor={minor} />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- money
+function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; isCustomer: boolean }) {
+  const c = data.money.customer, cl = data.money.cleaner;
+  return (
+    <>
+      <div className="banner">In-app payments are off during the free launch, so these are recorded order values — not money that went through the app.</div>
+      {isCustomer && (
+        <>
+          <div className="section-title">As customer</div>
+          <div className="grid stats">
+            <Stat label="Spent" value={money(c.spent)} sub={`${c.completed} completed cleanings`} />
+            <Stat label="Refunded" value={money(c.refunded)} />
+            <Stat label="Tips given" value={money(c.tipsGiven)} />
+            <Stat label="Commission from them" value={money(c.commission)} sub={`${c.cancelled} cancelled orders`} />
+          </div>
+        </>
+      )}
+      {isAgent && (
+        <>
+          <div className="section-title">As cleaner</div>
+          <div className="grid stats">
+            <Stat label="Earned" value={money(cl.earned)} sub={`${cl.completed} completed jobs`} />
+            <Stat label="Tips received" value={money(cl.tipsReceived)} />
+            <Stat label="Commission on their jobs" value={money(cl.commission)} />
+            <Stat label="Cancelled by them" value={cl.cancelledByCleaner} />
+          </div>
+        </>
+      )}
+      <Card title={`Billing events (${data.billing.length})`}>
+        {!data.billing.length ? <div className="muted">None — no card payments or subscription charges yet.</div> : (
           <div className="tablewrap">
             <table>
               <thead><tr><th>When</th><th>Kind</th><th className="num">Amount</th><th>Ref</th></tr></thead>
@@ -155,12 +318,200 @@ export default function UserDetail() {
               </tbody>
             </table>
           </div>
-        </Card>
-      )}
-
-      <Card title={`Activity (${data.audit.length})`} right={<Link to={`/activity?actor=${u.id}`} className="small">Full feed</Link>}>
-        <AuditList rows={data.audit} />
+        )}
       </Card>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- refunds
+function RefundsTab({ refunds, cancelled, cleanerCancelled, order, go }: {
+  refunds: Row[]; cancelled: Row[]; cleanerCancelled: Row[]; order: string | null; go: (t: string, o?: string | null) => void;
+}) {
+  useScrollTo(order);
+  const empty = !refunds.length && !cancelled.length && !cleanerCancelled.length;
+  if (empty) return <div className="muted">No refunds or cancellations.</div>;
+  return (
+    <>
+      {refunds.length > 0 && (
+        <Card title={`Refund requests (${refunds.length})`} className="mb">
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>Requested</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>Cleaner reply</th></tr></thead>
+              <tbody>
+                {refunds.map((b) => {
+                  const r = refundOf(b)!;
+                  return (
+                    <tr key={b.id} id={`o-${b.id}`} className={`click ${order === b.id ? "open" : ""}`} onClick={() => go("orders", b.id)}>
+                      <td className="nowrap small">{r.date ? fmtTime(r.date) : "—"}</td>
+                      <td>{b.address_nickname || b.address}<div className="muted small">{fmtDay(b.date)}</div></td>
+                      <td className="num">{money(b.total)}</td>
+                      <td><Pill s={r.status} /></td>
+                      <td>{r.reason}{r.note && <div className="muted small">{r.note}</div>}{r.hasPhoto && <div className="muted small">photo attached</div>}</td>
+                      <td className="small">{r.agentResponse ?? <span className="muted">—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {cancelled.length > 0 && (
+        <Card title={`Cancelled orders (${cancelled.length})`} className="mb">
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>Cancelled</th><th>By</th><th>Order</th><th className="num">Total</th></tr></thead>
+              <tbody>
+                {cancelled.map((b) => (
+                  <tr key={b.id} className="click" onClick={() => go("orders", b.id)}>
+                    <td className="nowrap small">{fmtTime(b.cancelled_at)}</td>
+                    <td>{b.cancelled_by ?? "—"}</td>
+                    <td>{b.address_nickname || b.address}<div className="muted small">{fmtDay(b.date, b.time?.slice(0, 5))}</div></td>
+                    <td className="num">{money(b.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {cleanerCancelled.length > 0 && (
+        <Card title={`Jobs they cancelled as cleaner (${cleanerCancelled.length})`}>
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>Cancelled</th><th>Customer</th><th>Job date</th></tr></thead>
+              <tbody>
+                {cleanerCancelled.map((j) => (
+                  <tr key={j.id} className="click" onClick={() => go("jobs", j.booking_id ?? j.id)}>
+                    <td className="nowrap small">{fmtTime(j.cleaner_cancelled_at)}</td>
+                    <td>{j.customer_name}</td>
+                    <td className="nowrap">{fmtDay(j.date, j.time?.slice(0, 5))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- reviews
+function Review({ rating, text, who, when }: { rating: unknown; text?: string; who: ReactNode; when?: string }) {
+  return (
+    <div className="review">
+      <div className="between"><span>{stars(rating)} <span className="small">by {who}</span></span><span className="muted small">{when}</span></div>
+      {text && <div style={{ marginTop: 4 }}>{text}</div>}
+    </div>
+  );
+}
+
+function ReviewsTab({ data }: { data: Row }) {
+  const p = data.people;
+  const given = data.reviewsGiven.length ? null : data.bookings.filter((b: Row) => b.rating);
+  return (
+    <div className="grid two">
+      <Card title={`Received as cleaner (${data.reviewsReceived.length})`}>
+        {!data.reviewsReceived.length ? <div className="muted">None.</div> : data.reviewsReceived.map((r: Row) => (
+          <Review key={r.id} rating={r.rating} text={r.text} when={r.date || fmtTime(r.created_at)}
+            who={r.author_id ? <UserLink u={p[r.author_id]} id={r.author_id} /> : r.author || "customer"} />
+        ))}
+      </Card>
+      <Card title={`Rated by cleaners as customer (${data.ratedAsCustomer.length})`}>
+        {!data.ratedAsCustomer.length ? <div className="muted">None.</div> : data.ratedAsCustomer.map((r: Row) => (
+          <Review key={r.id} rating={r.agent_rating_of_customer} text={r.agent_rating_note} when={r.date}
+            who={<UserLink u={p[r.cleaner_uid]} id={r.cleaner_uid} />} />
+        ))}
+      </Card>
+      <Card title={`Written by them (${data.reviewsGiven.length || given?.length || 0})`}>
+        {data.reviewsGiven.length > 0 ? data.reviewsGiven.map((r: Row) => (
+          <Review key={r.id} rating={r.rating} text={r.text} when={r.date || fmtTime(r.created_at)}
+            who={<>them · for <UserLink u={p[r.cleaner_id]} id={r.cleaner_id} /></>} />
+        )) : given && given.length > 0 ? given.map((b: Row) => (
+          <Review key={b.id} rating={b.rating} text={b.review_text} when={fmtDay(b.date)}
+            who={<>them · for {b.cleaner_id && p[b.cleaner_id] ? <UserLink u={p[b.cleaner_id]} /> : b.cleaner_name}</>} />
+        )) : <div className="muted">None.</div>}
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- activity
+function ActivityTab({ data, go }: { data: Row; go: (t: string, o?: string | null) => void }) {
+  const [minor, setMinor] = useState(false);
+  const uid = data.profile.id;
+  const rows = (data.audit as Row[])
+    .map((r) => ({ r, ev: describe(r) }))
+    .filter((x) => x.ev && (minor || !x.ev.minor));
+  const target = (r: Row): (() => void) | null => {
+    const d: Row = r.new_data ?? r.old_data ?? {};
+    if (r.entity_type === "booking") return () => go("orders", r.entity_id);
+    if (r.entity_type === "job" && d.booking_id) return () => go(d.cleaner_uid === uid ? "jobs" : "orders", d.booking_id);
+    return null;
+  };
+  return (
+    <Card right={<label className="chk small"><input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} /> Show minor events</label>}
+      title={`Activity (${rows.length})`}>
+      <div className="muted small mb">Device and location are recorded from 2 Dec 2026; location is approximate (from IP).</div>
+      {!rows.length ? <div className="muted">No activity.</div> : (
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>When</th><th>Event</th><th>Device</th><th>Location</th><th>IP</th></tr></thead>
+            <tbody>
+              {rows.map(({ r, ev }) => {
+                const onClick = target(r);
+                return (
+                  <tr key={r.id} className={onClick ? "click" : ""} onClick={onClick ?? undefined}>
+                    <td className="nowrap small">{fmtTime(r.at)}</td>
+                    <td>
+                      <b>{ev!.title}</b>
+                      {ev!.detail && <div className="muted small">{ev!.detail}</div>}
+                      {r.actor_uid !== uid && <div className="muted small">by {r.actor_uid ? <UserLink u={r.actor} id={r.actor_uid} /> : "system"}</div>}
+                    </td>
+                    <td className="small nowrap">{parseUA(r.user_agent) || <span className="muted">—</span>}</td>
+                    <td className="small nowrap">{place(data.geo, r.ip) || <span className="muted">—</span>}</td>
+                    <td className="mono small">{r.ip ?? ""}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- properties
+function PropertiesTab({ data }: { data: Row }) {
+  return (
+    <Card>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th>Name</th><th>Address</th><th>Type</th><th>Rooms</th><th>Auto-dispatch</th><th>Access</th></tr></thead>
+          <tbody>
+            {data.addresses.map((a: Row) => (
+              <tr key={a.id}>
+                <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td><td>{a.property_type}</td>
+                <td className="nowrap">{a.bedrooms ?? "?"} bed · {a.bathrooms ?? "?"} bath</td>
+                <td>{a.auto_dispatch ? "on" : "off"}</td><td>owner</td>
+              </tr>
+            ))}
+            {data.shared.map((a: Row) => {
+              const m = data.memberships.find((x: Row) => x.address_id === a.id);
+              return (
+                <tr key={a.id}>
+                  <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td>
+                  <td colSpan={3} className="muted">owner: <UserLink id={a.user_id} /></td>
+                  <td>{m?.role ?? "member"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
