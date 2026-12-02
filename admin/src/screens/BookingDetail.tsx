@@ -25,6 +25,7 @@ export default function BookingDetail() {
   if (!data) return <Loading error={error} loading={loading} />;
   if (!data.booking) return <div className="muted">Booking not found.</div>;
   const b = data.booking, j = data.job;
+  const person = (uid?: string | null) => [data.customer, data.cleaner].find((p: Row | null) => p?.id === uid) ?? null;
 
   return (
     <>
@@ -76,7 +77,7 @@ export default function BookingDetail() {
                 ["Type", data.address.property_type],
                 ["Rooms", `${data.address.bedrooms ?? "?"} bed · ${data.address.bathrooms ?? "?"} bath`],
                 ["Auto-dispatch", data.address.auto_dispatch ? "on" : "off"],
-                ["Owner", <UserLink id={data.address.user_id} />],
+                ["Owner", <UserLink u={person(data.address.user_id)} id={data.address.user_id} />],
               ]} />
             </Card>
           )}
@@ -123,7 +124,7 @@ export default function BookingDetail() {
                   {data.notifications.map((n: Row) => (
                     <tr key={n.id}>
                       <td className="nowrap small">{fmtTime(n.created_at)}</td>
-                      <td><span className="small">{n.audience}</span><br /><UserLink id={n.user_id} /></td>
+                      <td><span className="small">{n.audience}</span><br /><UserLink u={person(n.user_id)} id={n.user_id} /></td>
                       <td><b>{n.title}</b><div className="muted small">{n.body}</div></td>
                       <td>{n.read ? "✓" : ""}</td>
                     </tr>

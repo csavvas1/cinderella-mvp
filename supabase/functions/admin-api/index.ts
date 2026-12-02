@@ -71,7 +71,7 @@ async function overview() {
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
-    q(hideNoise(admin.from("audit_log").select("id, entity_type, entity_id, action, actor_uid, at, changed, new_data")).order("id", { ascending: false }).limit(25)),
+    q(hideNoise(admin.from("audit_log").select("id, entity_type, entity_id, action, actor_uid, at, changed, old_data, new_data")).order("id", { ascending: false }).limit(25)),
   ]) as [Row[], Row[], Row[], Row[], Row[]];
 
   const countBy = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
