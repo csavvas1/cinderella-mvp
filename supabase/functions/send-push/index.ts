@@ -6,10 +6,8 @@
 // POST { userId, title, body, url? }
 //   -> { sent, failed }  |  { error }
 //
-// Auth: the caller must present a valid JWT (any signed-in user). We do NOT let
-// a caller spoof arbitrary sends beyond providing a target userId — payloads are
-// plain notification text, and subscriptions are looked up server-side with the
-// service role. VAPID_PRIVATE / VAPID_PUBLIC are function secrets.
+// Auth: a signed-in user may only push to themselves; the service role key may
+// push to anyone. Cross-user alerts go through notify-user / agent-job-update.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -41,21 +39,28 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return json({ error: "VAPID keys not configured" }, 500);
 
-  // require a valid caller JWT (any signed-in user)
   const auth = req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return json({ error: "not authenticated" }, 401);
-  const { data: userData, error: authErr } = await admin.auth.getUser(auth.slice(7));
-  if (authErr || !userData.user) return json({ error: "not authenticated" }, 401);
+  const token = auth.slice(7);
+  const isService = token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  let callerId = "";
+  if (!isService) {
+    const { data: userData, error: authErr } = await admin.auth.getUser(token);
+    if (authErr || !userData.user) return json({ error: "not authenticated" }, 401);
+    callerId = userData.user.id;
+  }
 
   let userId = "", title = "", body = "", url = "/";
   try {
     const b = await req.json();
     userId = String(b.userId ?? "");
-    title = String(b.title ?? "Σιντερέλλα");
-    body = String(b.body ?? "");
+    title = String(b.title ?? "Σιντερέλλα").slice(0, 120);
+    body = String(b.body ?? "").slice(0, 500);
     url = String(b.url ?? "/");
   } catch { return json({ error: "bad json" }, 400); }
   if (!userId) return json({ error: "userId required" }, 400);
+  if (!isService && userId !== callerId) return json({ error: "can only push to yourself" }, 403);
+  if (!url.startsWith("/")) url = "/";
 
   const { data: subs } = await admin.from("push_subscriptions")
     .select("endpoint, p256dh, auth").eq("user_id", userId);

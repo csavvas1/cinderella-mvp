@@ -15,7 +15,7 @@ import { marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
-import { supabase } from "../../lib/supabase";
+import { uploadUserFile } from "../../lib/supabase";
 import MapPicker from "../../components/MapPicker";
 import { CY_CITIES } from "../../data/addressPresets";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -37,7 +37,8 @@ function DoneTick({ label }: { label?: string }) {
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const YEARS = ["2026", "2025", "2024"];
+const YEARS = [0, 1, 2].map((i) => String(new Date().getFullYear() - i));
+const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_FULL: Record<string, string> = {
   Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday",
@@ -187,13 +188,8 @@ export default function Account() {
   // upload a profile face photo -> Supabase Storage -> save publicUrl to profile
   async function uploadPhoto(f: File) {
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? "anon";
-      const path = `${uid}/profile/${Date.now()}-${f.name.replace(/[^\w.]+/g, "_")}`;
-      const { error } = await supabase.storage.from("proofs").upload(path, f, { upsert: false });
-      if (error) throw error;
-      const { data: pub } = supabase.storage.from("proofs").getPublicUrl(path);
-      setAgentProfile({ ...agentProfile, photoUrl: pub.publicUrl });
+      const { url } = await uploadUserFile("profile", f, f.name);
+      setAgentProfile({ ...agentProfile, photoUrl: url });
     } catch { /* ignore upload failure */ }
   }
   const [idCam, setIdCam] = useState(false);
@@ -1159,7 +1155,7 @@ export default function Account() {
           onClose={() => setDisputeFor(null)}
           onRespond={(stance, note, proofPhotos) => {
             updateBooking(disputeFor.id, {
-              refund: { ...disputeFor.refund!, agentResponse: { stance, note, hasProof: proofPhotos.length > 0, proofPhotos, date: new Date().toISOString().slice(0, 10) } },
+              refund: { ...disputeFor.refund!, agentResponse: { stance, note, hasProof: proofPhotos.length > 0, proofPhotos, date: localISO() } },
             });
             notify({
               audience: "customer", kind: "refund_resolved", bookingId: disputeFor.id,
@@ -1227,13 +1223,8 @@ export default function Account() {
                     const f = e.target.files?.[0]; if (!f) return;
                     setIdErr(""); setIdBusy(true);
                     try {
-                      const { data: sess } = await supabase.auth.getSession();
-                      const uid = sess.session?.user.id ?? "anon";
-                      const path = `${uid}/id/${Date.now()}-${f.name.replace(/[^\w.]+/g, "_")}`;
-                      const { error } = await supabase.storage.from("proofs").upload(path, f, { upsert: false });
-                      if (error) throw error;
-                      const { data: pub } = supabase.storage.from("proofs").getPublicUrl(path);
-                      setIdPhotos([pub.publicUrl]); setIdUp(true); setIdName(f.name);
+                      const { url } = await uploadUserFile("id", f, f.name);
+                      setIdPhotos([url]); setIdUp(true); setIdName(f.name);
                     } catch (err) { setIdErr((err as Error).message || "Upload failed."); }
                     finally { setIdBusy(false); }
                   }} />

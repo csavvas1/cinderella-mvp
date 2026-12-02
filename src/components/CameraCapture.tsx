@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { supabase } from "../lib/supabase";
+import { uploadUserFile } from "../lib/supabase";
 
 export interface CapturedPhoto {
   id: string;
@@ -11,8 +11,8 @@ export interface CapturedPhoto {
 }
 
 // Real in-app camera: getUserMedia (rear camera) -> capture a frame to a canvas
-// -> JPEG blob -> upload to the Supabase Storage `proofs` bucket -> keep the
-// public URL. `folder` namespaces uploads (e.g. "job/<id>", "id", "dispute").
+// -> JPEG blob -> upload via uploadUserFile (private bucket for "id"/"dispute",
+// public `proofs` otherwise). `folder` namespaces uploads (e.g. "job/<id>").
 //
 // `steps` turns it into a guided sequence (e.g. ["Front","Back"]) — one shot per
 // step. Without `steps` it's free multi-capture (used for proof photos).
@@ -95,15 +95,8 @@ export default function CameraCapture({
     setUploading(true);
     setCamErr("");
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? "anon";
-      const path = `${uid}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error } = await supabase.storage.from("proofs").upload(path, blob, {
-        contentType: "image/jpeg", upsert: false,
-      });
-      if (error) throw error;
-      const { data: pub } = supabase.storage.from("proofs").getPublicUrl(path);
-      setPhotos((p) => [...p, { id, takenAt, label, url: pub.publicUrl, path }]);
+      const { url, path } = await uploadUserFile(folder, blob, "photo.jpg");
+      setPhotos((p) => [...p, { id, takenAt, label, url, path }]);
     } catch (e) {
       setCamErr((e as Error).message || "Upload failed. Try again.");
     } finally {

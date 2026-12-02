@@ -14,6 +14,17 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
+// Caller's user id from their JWT; null for missing/anon/invalid bearer.
+// Never trust a userId sent in the request body.
+// deno-lint-ignore no-explicit-any
+export async function requireUser(req: Request, admin: any): Promise<string | null> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return null;
+  const { data, error } = await admin.auth.getUser(auth.slice(7));
+  if (error || !data?.user) return null;
+  return data.user.id as string;
+}
+
 export function preflight(req: Request): Response | null {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   return null;

@@ -3,8 +3,8 @@
 //
 // Recipient modes:
 //   • self  (default) — recipient derived from the verified JWT.
-//   • agent — set target_uid to email ANOTHER user, but ONLY the agent of a job
-//     the caller booked (job.customer_uid = caller, cleaner_uid = target).
+//   • other party — set target_uid + job_id to email the other side of a job
+//     (customer -> its cleaner, or cleaner -> its customer).
 //
 // Structured payload renders the branded template (see _shared/email.ts);
 // legacy { subject, body } still works.
@@ -41,7 +41,11 @@ Deno.serve(async (req) => {
     if (!body.job_id) return json({ error: "job_id required with target_uid" }, 400);
     const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid")
       .eq("id", body.job_id).maybeSingle();
-    if (!job || job.customer_uid !== callerId || job.cleaner_uid !== body.target_uid) {
+    const pair = job && (
+      (job.customer_uid === callerId && job.cleaner_uid === body.target_uid) ||
+      (job.cleaner_uid === callerId && job.customer_uid === body.target_uid)
+    );
+    if (!pair) {
       return json({ error: "not your job / target mismatch" }, 403);
     }
     const { data: target } = await admin.auth.admin.getUserById(body.target_uid);

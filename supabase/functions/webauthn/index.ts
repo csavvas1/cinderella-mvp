@@ -153,11 +153,11 @@ Deno.serve(async (req) => {
       const email = String(body.email ?? "").trim().toLowerCase();
       if (!email) return json({ error: "email required" }, 400);
       // find the user id for this email, then their credentials
+      // same response for unknown email and no passkey, so emails can't be probed
       const { data: userRow } = await admin.from("users").select("id").eq("email", email).maybeSingle();
-      if (!userRow) return json({ error: "no such user" }, 404);
-      const { data: creds } = await admin
-        .from("webauthn_credentials").select("credential_id, transports")
-        .eq("user_id", userRow.id);
+      const { data: creds } = userRow
+        ? await admin.from("webauthn_credentials").select("credential_id, transports").eq("user_id", userRow.id)
+        : { data: null };
       if (!creds || creds.length === 0) return json({ error: "no credentials" }, 404);
 
       const options = await generateAuthenticationOptions({
@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
       if (!expectedChallenge) return json({ error: "challenge expired" }, 400);
 
       const { data: userRow } = await admin.from("users").select("id").eq("email", email).maybeSingle();
-      if (!userRow) return json({ error: "no such user" }, 404);
+      if (!userRow) return json({ error: "unknown credential" }, 404);
 
       const response = body.response as { id?: string };
       const { data: cred } = await admin

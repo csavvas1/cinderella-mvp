@@ -16,7 +16,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Beds24 } from "../_beds24/client.ts";
-import { cors, json, preflight } from "../_shared/http.ts";
+import { json, preflight, requireUser } from "../_shared/http.ts";
 import { bumpPropertyQty } from "../_stripe/stripe.ts";
 
 const admin = createClient(
@@ -30,13 +30,14 @@ Deno.serve(async (req) => {
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
-  let userId = "", addressId = "";
+  const userId = await requireUser(req, admin);
+  if (!userId) return json({ error: "not authenticated" }, 401);
+  let addressId = "";
   try {
     const b = await req.json();
-    userId = String(b.userId ?? "").trim();
     addressId = String(b.addressId ?? "").trim();
   } catch { return json({ error: "bad json" }, 400); }
-  if (!userId || !addressId) return json({ error: "userId and addressId required" }, 400);
+  if (!addressId) return json({ error: "addressId required" }, 400);
 
   // 1. address
   const { data: addr, error: aerr } = await admin

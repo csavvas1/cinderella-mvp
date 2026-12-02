@@ -40,6 +40,27 @@ async function pushToUser(userId: string, title: string, body: string, url = "/"
   if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
 }
 
+const JOB_COLS = [
+  "status", "cleaner_cancelled_at", "responded_at", "response", "outcome", "outcome_at",
+  "seen_by_agent", "dismissed_by_agent", "before_photos", "after_photos",
+  "prev_status", "modified_at", "modified_note", "prev_date", "prev_time", "prev_duration_hours",
+];
+const BOOKING_COLS = ["status", "confirmed_at", "cancelled_by", "cancelled_at"];
+const BOOKING_STATUSES = ["confirmed", "awaiting", "completed", "cancelled", "declined"];
+const JOB_TRANSITIONS: Record<string, string[]> = {
+  pending: ["approved", "declined"],
+  approved: ["completed", "declined"],
+  modified: ["pending", "approved", "completed", "declined"],
+  completed: ["completed"],
+  declined: [],
+  cancelled: [],
+};
+function pick(src: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (k in src) out[k] = src[k];
+  return out;
+}
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
@@ -65,37 +86,61 @@ Deno.serve(async (req) => {
     notification?: Record<string, unknown>;
   };
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
-  const { jobId, jobCols, bookingId, bookingCols, notification } = body;
+  const { jobId, jobCols, bookingCols, notification } = body;
   if (!jobId || !jobCols) return json({ error: "jobId + jobCols required" }, 400);
 
   // verify the caller is the job's assigned cleaner
   const { data: job } = await admin.from("jobs")
-    .select("id, cleaner_uid, customer_uid, booking_id").eq("id", jobId).maybeSingle();
+    .select("id, cleaner_uid, customer_uid, booking_id, status").eq("id", jobId).maybeSingle();
   if (!job) return json({ error: "job not found" }, 404);
   if (job.cleaner_uid !== callerId) return json({ error: "not your job" }, 403);
 
-  // 1. job status/timeline
-  const { error: jErr } = await admin.from("jobs").update(jobCols).eq("id", jobId);
-  if (jErr) return json({ error: jErr.message }, 500);
+  // 1. job: only cleaner-owned columns, only legal status transitions
+  const jobPatch = pick(jobCols, JOB_COLS);
+  if ("status" in jobPatch) {
+    const allowed = JOB_TRANSITIONS[String(job.status)] ?? [];
+    if (!allowed.includes(String(jobPatch.status))) return json({ error: `illegal status ${job.status} -> ${jobPatch.status}` }, 400);
+  }
+  for (const k of ["before_photos", "after_photos"]) {
+    if (k in jobPatch && !(Array.isArray(jobPatch[k]) && (jobPatch[k] as unknown[]).every((u) => typeof u === "string" && u.includes(`/proofs/${callerId}/`)))) {
+      return json({ error: `${k} must be your own proof uploads` }, 400);
+    }
+  }
+  if (Object.keys(jobPatch).length) {
+    const { error: jErr } = await admin.from("jobs").update(jobPatch).eq("id", jobId);
+    if (jErr) return json({ error: jErr.message }, 500);
+  }
 
-  // 2. linked customer booking status (service role — bypasses the customer's RLS)
-  if (bookingId && bookingCols && Object.keys(bookingCols).length) {
-    await admin.from("bookings").update(bookingCols).eq("id", bookingId);
+  // 2. the job's OWN linked booking (never a client-supplied id), status fields only
+  const bookingPatch = pick(bookingCols ?? {}, BOOKING_COLS);
+  if (job.booking_id && Object.keys(bookingPatch).length) {
+    if ("status" in bookingPatch && !BOOKING_STATUSES.includes(String(bookingPatch.status))) {
+      return json({ error: "bad booking status" }, 400);
+    }
+    if ("cancelled_by" in bookingPatch && bookingPatch.cancelled_by !== "cleaner") {
+      return json({ error: "bad cancelled_by" }, 400);
+    }
+    await admin.from("bookings").update(bookingPatch).eq("id", job.booking_id);
   }
 
   // 3. notify the customer (insert into THEIR notifications row) + push
   if (notification && job.customer_uid) {
+    const n = notification as Record<string, unknown>;
+    const title = String(n.title ?? "Σιντερέλλα").slice(0, 120);
+    const text = String(n.body ?? "").slice(0, 500);
     await admin.from("notifications").insert({
-      ...notification,
+      id: n.id,
       user_id: job.customer_uid,
       audience: "customer",
+      kind: n.kind,
+      title,
+      body: text,
+      read: false,
+      booking_id: job.booking_id ?? null,
+      job_id: jobId,
+      created_at: new Date().toISOString(),
     });
-    await pushToUser(
-      job.customer_uid,
-      String((notification as Record<string, unknown>).title ?? "Σιντερέλλα"),
-      String((notification as Record<string, unknown>).body ?? ""),
-      "/bookings",
-    );
+    await pushToUser(job.customer_uid, title, text, "/bookings");
   }
 
   return json({ ok: true });

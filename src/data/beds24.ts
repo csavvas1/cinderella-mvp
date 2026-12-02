@@ -1,5 +1,6 @@
 // Frontend client for the Beds24 channel-manager + billing Edge Functions.
 // Mirrors src/data/ical.ts (same gateway auth: user JWT, falling back to anon).
+// The functions derive the user from the JWT; no user id is sent in the body.
 import { supabase } from "../lib/supabase";
 
 const BASE = String(import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
@@ -27,18 +28,18 @@ export interface ConnectedListingRow {
 }
 
 /** Push a saved property to Beds24 + start per-property billing. */
-export function connectProperty(userId: string, addressId: string) {
-  return callFn<{ listing: ConnectedListingRow }>("connect-property", { userId, addressId });
+export function connectProperty(addressId: string) {
+  return callFn<{ listing: ConnectedListingRow }>("connect-property", { addressId });
 }
 
 /** Set the Beds24 property dormant + stop billing. */
-export function disconnectProperty(userId: string, listingId: string) {
-  return callFn<{ ok: true }>("disconnect-property", { userId, listingId });
+export function disconnectProperty(listingId: string) {
+  return callFn<{ ok: true }>("disconnect-property", { listingId });
 }
 
 /** Start (or resume) the subscription; returns a Stripe client secret to pay. */
-export function startCheckout(userId: string, withPro = false) {
+export function startCheckout(withPro = false) {
   return callFn<{ clientSecret: string | null; subscriptionId: string }>(
-    "stripe-checkout", { userId, withPro },
+    "stripe-checkout", { withPro },
   );
 }

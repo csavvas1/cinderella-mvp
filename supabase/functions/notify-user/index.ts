@@ -5,9 +5,9 @@
 // customer's browser can't write a "you got booked" alert into the agent's row.
 // This function does it server-side with the service role.
 //
-// The caller MUST be signed in (valid Supabase JWT). We only allow inserting an
-// AGENT-audience notification tied to a job the caller actually booked, so a
-// user can't spam arbitrary people.
+// The caller MUST be signed in (valid Supabase JWT). Allowed targets: the other
+// party of a job (customer <-> cleaner) or of a chat thread. Audience is derived
+// server-side, never taken from the body.
 //
 // POST { target_uid, notification: { id, audience, kind, title, body, read,
 //        bookingId?, jobId?, createdAt } }
@@ -70,31 +70,43 @@ Deno.serve(async (req) => {
   const n = body.notification;
   if (!targetUid || !n) return json({ error: "target_uid + notification required" }, 400);
 
-  // guard: only allow delivering an AGENT-audience alert for a job the caller
-  // actually booked (job.customer_uid = caller AND job.cleaner_uid = target).
-  if (n.audience !== "agent" || !n.job_id) return json({ error: "only agent job alerts allowed" }, 403);
-  const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid")
-    .eq("id", n.job_id).maybeSingle();
-  if (!job || job.customer_uid !== callerId || job.cleaner_uid !== targetUid) {
-    return json({ error: "not your job / target mismatch" }, 403);
+  if (!/^[0-9a-f-]{36}$/i.test(targetUid)) return json({ error: "bad target_uid" }, 400);
+  if (targetUid === callerId) return json({ error: "cannot notify yourself" }, 400);
+  let audience: "agent" | "customer";
+  if (n.kind === "message") {
+    // chat: caller and target must be the two parties of one thread
+    const { data: thread } = await admin.from("message_threads").select("customer_id, cleaner_id")
+      .or(`and(customer_id.eq.${callerId},cleaner_id.eq.${targetUid}),and(customer_id.eq.${targetUid},cleaner_id.eq.${callerId})`)
+      .limit(1).maybeSingle();
+    if (!thread) return json({ error: "no thread between caller and target" }, 403);
+    audience = thread.cleaner_id === targetUid ? "agent" : "customer";
+  } else {
+    // job alert: caller and target must be the customer + cleaner of that job
+    if (!n.job_id) return json({ error: "job_id required" }, 400);
+    const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid")
+      .eq("id", n.job_id).maybeSingle();
+    if (job && job.customer_uid === callerId && job.cleaner_uid === targetUid) audience = "agent";
+    else if (job && job.cleaner_uid === callerId && job.customer_uid === targetUid) audience = "customer";
+    else return json({ error: "not your job / target mismatch" }, 403);
   }
 
+  const clip = (v: unknown, max: number) => String(v ?? "").slice(0, max);
   const { error } = await admin.from("notifications").insert({
     id: n.id,
     user_id: targetUid,
-    audience: n.audience,
+    audience,
     kind: n.kind,
-    title: n.title,
-    body: n.body,
-    read: n.read ?? false,
+    title: clip(n.title, 120),
+    body: clip(n.body, 500),
+    read: false,
     booking_id: n.booking_id ?? null,
     job_id: n.job_id ?? null,
-    created_at: n.created_at ?? new Date().toISOString(),
+    created_at: new Date().toISOString(),
   });
   if (error) return json({ error: error.message }, 500);
 
-  // deliver a real push so the agent is alerted even with the app closed
-  await pushToUser(targetUid, String(n.title ?? "Σιντερέλλα"), String(n.body ?? ""), "/agent/jobs");
+  const url = n.kind === "message" ? "/messages" : audience === "agent" ? "/agent/jobs" : "/bookings";
+  await pushToUser(targetUid, clip(n.title, 120) || "Σιντερέλλα", clip(n.body, 500), url);
 
   return json({ ok: true });
 });

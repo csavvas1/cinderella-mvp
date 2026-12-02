@@ -56,7 +56,7 @@ export default function StripePaymentSheet({
     (async () => {
       try {
         if (!userId) throw new Error("Please sign in first.");
-        const { clientSecret } = await startCheckout(userId);
+        const { clientSecret } = await startCheckout();
         if (!alive) return;
         if (!clientSecret) throw new Error("Could not start payment. Try again.");
         setClientSecret(clientSecret);

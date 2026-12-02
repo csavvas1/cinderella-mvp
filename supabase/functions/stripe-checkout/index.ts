@@ -10,7 +10,7 @@
 // the flat Pro item.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, preflight } from "../_shared/http.ts";
+import { json, preflight, requireUser } from "../_shared/http.ts";
 import { ensureCustomer, stripe, stripeEnabled } from "../_stripe/stripe.ts";
 
 const admin = createClient(
@@ -28,13 +28,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (!stripeEnabled) return json({ error: "stripe not configured yet" }, 501);
 
-  let userId = "", withPro = false;
+  const userId = await requireUser(req, admin);
+  if (!userId) return json({ error: "not authenticated" }, 401);
+  let withPro = false;
   try {
     const b = await req.json();
-    userId = String(b.userId ?? "").trim();
     withPro = Boolean(b.withPro);
   } catch { return json({ error: "bad json" }, 400); }
-  if (!userId) return json({ error: "userId required" }, 400);
 
   const customer = await ensureCustomer(admin, userId);
   if (!customer) return json({ error: "could not create customer" }, 500);

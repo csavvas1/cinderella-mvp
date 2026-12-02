@@ -9,7 +9,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Beds24 } from "../_beds24/client.ts";
-import { json, preflight } from "../_shared/http.ts";
+import { json, preflight, requireUser } from "../_shared/http.ts";
 import { bumpPropertyQty } from "../_stripe/stripe.ts";
 
 const admin = createClient(
@@ -23,13 +23,14 @@ Deno.serve(async (req) => {
   if (pf) return pf;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
-  let userId = "", listingId = "";
+  const userId = await requireUser(req, admin);
+  if (!userId) return json({ error: "not authenticated" }, 401);
+  let listingId = "";
   try {
     const b = await req.json();
-    userId = String(b.userId ?? "").trim();
     listingId = String(b.listingId ?? "").trim();
   } catch { return json({ error: "bad json" }, 400); }
-  if (!userId || !listingId) return json({ error: "userId and listingId required" }, 400);
+  if (!listingId) return json({ error: "listingId required" }, 400);
 
   const { data: listing, error } = await admin
     .from("connected_listings").select("*")

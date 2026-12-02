@@ -45,19 +45,90 @@ function value(line: string): string {
   return i === -1 ? "" : line.slice(i + 1).trim();
 }
 
+const MAX_BYTES = 2 * 1024 * 1024;
+const TIMEOUT_MS = 10_000;
+
+function privateIp(ip: string): boolean {
+  const v4 = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  const s = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  if (s.startsWith("::ffff:")) return privateIp(s.slice(7));
+  return s === "::" || s === "::1" || s.startsWith("fc") || s.startsWith("fd") || s.startsWith("fe8") ||
+    s.startsWith("fe9") || s.startsWith("fea") || s.startsWith("feb");
+}
+
+// Only public https hosts: blocks loopback, LAN, link-local and cloud metadata.
+async function safeUrl(raw: string): Promise<URL | null> {
+  let u: URL;
+  try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  if (u.port && u.port !== "443") return null;
+  const host = u.hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return null;
+  if (/^[\d.]+$/.test(host) || host.includes(":")) return privateIp(host) ? null : u;
+  try {
+    const ips = [
+      ...(await Deno.resolveDns(host, "A").catch(() => [] as string[])),
+      ...(await Deno.resolveDns(host, "AAAA").catch(() => [] as string[])),
+    ];
+    if (!ips.length || ips.some(privateIp)) return null;
+  } catch { /* resolver unavailable: hostname checks above still apply */ }
+  return u;
+}
+
+async function fetchFeed(start: string): Promise<{ text?: string; error?: string; status?: number }> {
+  let next = start;
+  for (let hop = 0; hop < 4; hop++) {
+    const u = await safeUrl(next);
+    if (!u) return { error: "url not allowed", status: 400 };
+    const res = await fetch(u, {
+      headers: { "user-agent": "Cinderella-iCal/1.0" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) return { error: "bad redirect", status: 502 };
+      next = new URL(loc, u).toString();
+      continue;
+    }
+    if (!res.ok || !res.body) return { error: `feed fetch failed (${res.status})`, status: 502 };
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value: chunk } = await reader.read();
+      if (done) break;
+      size += chunk.byteLength;
+      if (size > MAX_BYTES) { reader.cancel(); return { error: "feed too large", status: 413 }; }
+      chunks.push(chunk);
+    }
+    const all = new Uint8Array(size);
+    let off = 0;
+    for (const c of chunks) { all.set(c, off); off += c.byteLength; }
+    return { text: new TextDecoder().decode(all) };
+  }
+  return { error: "too many redirects", status: 502 };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   let url = "";
   try { url = String((await req.json()).url ?? "").trim(); } catch { return json({ error: "bad json" }, 400); }
-  if (!/^https?:\/\//i.test(url)) return json({ error: "invalid url" }, 400);
+  if (!/^https:\/\//i.test(url)) return json({ error: "invalid url (https only)" }, 400);
 
   let text: string;
   try {
-    const res = await fetch(url, { headers: { "user-agent": "Cinderella-iCal/1.0" } });
-    if (!res.ok) return json({ error: `feed fetch failed (${res.status})` }, 502);
-    text = await res.text();
+    const r = await fetchFeed(url);
+    if (r.error || r.text === undefined) return json({ error: r.error ?? "feed fetch failed" }, r.status ?? 502);
+    text = r.text;
   } catch (e) {
     return json({ error: `feed unreachable: ${(e as Error).message}` }, 502);
   }
