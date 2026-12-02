@@ -10,7 +10,7 @@
 // POST { name?: string }   // optional display name for the greeting
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, preflight } from "../_shared/http.ts";
+import { json, overLimit, preflight } from "../_shared/http.ts";
 import { sendEmail, BRAND } from "../_shared/email.ts";
 
 const admin = createClient(
@@ -40,6 +40,9 @@ Deno.serve(async (req) => {
   if (authErr || !userData.user?.email) return json({ error: "not authenticated" }, 401);
   const uid = userData.user.id;
   const email = userData.user.email;
+  if (await overLimit(admin, [[`welcome:hr:${uid}`, 3600, 3], [`welcome:day:${uid}`, 86400, 10]])) {
+    return json({ error: "rate limited" }, 429);
+  }
 
   let body: { name?: string };
   try { body = await req.json(); } catch { body = {}; }

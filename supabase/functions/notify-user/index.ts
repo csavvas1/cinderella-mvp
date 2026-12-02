@@ -14,6 +14,7 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { overLimit } from "../_shared/http.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -63,6 +64,9 @@ Deno.serve(async (req) => {
   const { data: userData, error: authErr } = await admin.auth.getUser(auth.slice(7));
   if (authErr || !userData.user) return json({ error: "not authenticated" }, 401);
   const callerId = userData.user.id;
+  if (await overLimit(admin, [[`notify:min:${callerId}`, 60, 30], [`notify:hr:${callerId}`, 3600, 300]])) {
+    return json({ error: "rate limited" }, 429);
+  }
 
   let body: { target_uid?: string; notification?: Record<string, unknown> };
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }

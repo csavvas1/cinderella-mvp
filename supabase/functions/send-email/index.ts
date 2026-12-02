@@ -10,7 +10,7 @@
 // legacy { subject, body } still works.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, preflight } from "../_shared/http.ts";
+import { json, overLimit, preflight } from "../_shared/http.ts";
 import { sendEmail, emailAllowed, type EmailPayload } from "../_shared/email.ts";
 
 const admin = createClient(
@@ -29,6 +29,9 @@ Deno.serve(async (req) => {
   const { data: userData, error: authErr } = await admin.auth.getUser(auth.slice(7));
   if (authErr || !userData.user) return json({ error: "not authenticated" }, 401);
   const callerId = userData.user.id;
+  if (await overLimit(admin, [[`email:min:${callerId}`, 60, 5], [`email:day:${callerId}`, 86400, 40]])) {
+    return json({ error: "rate limited" }, 429);
+  }
 
   let body: EmailPayload & { target_uid?: string; job_id?: string };
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }

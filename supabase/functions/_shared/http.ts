@@ -25,6 +25,17 @@ export async function requireUser(req: Request, admin: any): Promise<string | nu
   return data.user.id as string;
 }
 
+// True when any [key, windowSecs, max] limit is exceeded (fixed window, see
+// supabase/rate_limits.sql). Fails open if the counter RPC errors.
+// deno-lint-ignore no-explicit-any
+export async function overLimit(admin: any, limits: [string, number, number][]): Promise<boolean> {
+  for (const [key, secs, max] of limits) {
+    const { data, error } = await admin.rpc("rate_hit", { p_key: key, p_window_secs: secs, p_max: max });
+    if (!error && data === false) return true;
+  }
+  return false;
+}
+
 export function preflight(req: Request): Response | null {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   return null;

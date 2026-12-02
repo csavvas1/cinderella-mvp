@@ -12,6 +12,7 @@
 //   -> { label, locality }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { overLimit } from "../_shared/http.ts";
 
 const KEY = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
 const admin = createClient(
@@ -47,6 +48,9 @@ Deno.serve(async (req) => {
   if (!auth?.startsWith("Bearer ")) return json({ error: "not authenticated" }, 401);
   const { data: u, error: authErr } = await admin.auth.getUser(auth.slice(7));
   if (authErr || !u.user) return json({ error: "not authenticated" }, 401);
+  if (await overLimit(admin, [[`places:min:${u.user.id}`, 60, 120], [`places:day:${u.user.id}`, 86400, 2000]])) {
+    return json({ error: "rate limited" }, 429);
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
