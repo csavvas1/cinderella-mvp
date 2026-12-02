@@ -17,7 +17,8 @@ import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { uploadUserFile } from "../../lib/supabase";
 import MapPicker from "../../components/MapPicker";
-import { CY_CITIES } from "../../data/addressPresets";
+import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
+import { cityCoords, nearestCity, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
 import ConsentGate from "../../components/ConsentGate";
 import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
@@ -1464,33 +1465,25 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | undefined>(savedPin);
   const [addrFocus, setAddrFocus] = useState(false);
 
-  // live address autocomplete via OpenStreetMap Nominatim, restricted to Cyprus
-  const [suggestions, setSuggestions] = useState<{ label: string; lat: number; lng: number }[]>([]);
+  const [suggestions, setSuggestions] = useState<GeoHit[]>([]);
   const [acLoading, setAcLoading] = useState(false);
+  const [acEmpty, setAcEmpty] = useState(false);
   const acSeq = useRef(0);
+  const picked = useRef<string | null>(editing?.address ?? null);
   useEffect(() => {
     const q = form.address.trim();
-    if (q.length < 3) { setSuggestions([]); setAcLoading(false); return; }
+    setAcEmpty(false);
+    if (q.length < 3 || q === picked.current) { setSuggestions([]); setAcLoading(false); return; }
     const seq = ++acSeq.current;
     setAcLoading(true);
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=cy&q=${encodeURIComponent(q)}`,
-          { headers: { "Accept-Language": "en" } }
-        );
-        const data = await r.json();
+        const hits = await searchAddresses(q);
         if (seq !== acSeq.current) return;
-        type NomAddr = { road?: string; house_number?: string; neighbourhood?: string; suburb?: string; village?: string; town?: string; city?: string; municipality?: string };
-        const shortLabel = (a: NomAddr, full: string) => {
-          const street = [a.road, a.house_number].filter(Boolean).join(" ");
-          const parts = [street, a.neighbourhood || a.suburb || a.village, a.town || a.city || a.municipality].filter(Boolean);
-          return parts.length ? parts.join(", ") : full.split(",").slice(0, 2).join(",").trim();
-        };
-        setSuggestions((data as { display_name: string; lat: string; lon: string; address: NomAddr }[])
-          .map((d) => ({ label: shortLabel(d.address, d.display_name), lat: parseFloat(d.lat), lng: parseFloat(d.lon) })));
+        setSuggestions(hits);
+        setAcEmpty(hits.length === 0);
       } catch {
-        if (seq === acSeq.current) setSuggestions([]);
+        if (seq === acSeq.current) { setSuggestions([]); setAcEmpty(true); }
       } finally {
         if (seq === acSeq.current) setAcLoading(false);
       }
@@ -1498,20 +1491,67 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
     return () => clearTimeout(t);
   }, [form.address]);
 
+  // no pin yet: pan to a city as soon as one is typed, so tapping the right spot is easy
+  const typedCity = pin ? undefined : cityCoords(form.address);
+
+  const [pinInfo, setPinInfo] = useState<{ label: string; city: string } | null>(null);
+  const [pinLoading, setPinLoading] = useState(false);
+  useEffect(() => {
+    if (!pin) { setPinInfo(null); return; }
+    let live = true;
+    setPinLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const info = await reverseGeocode(pin);
+        if (live) setPinInfo(info);
+      } catch {
+        if (live) setPinInfo({ label: "", city: nearestCity(pin) });
+      } finally {
+        if (live) setPinLoading(false);
+      }
+    }, 500);
+    return () => { live = false; clearTimeout(t); };
+  }, [pin?.lat, pin?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [locating, setLocating] = useState(false);
+  const [locErr, setLocErr] = useState("");
+  function locateMe() {
+    if (!navigator.geolocation) { setLocErr("Location isn't available on this device."); return; }
+    setLocating(true); setLocErr("");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating(false);
+        const c = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setPin(c); setMapCenter(c);
+      },
+      () => { setLocating(false); setLocErr("Couldn't get your location. Tap the map instead."); },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
   const apt = form.propertyType === "apartment";
-  const blocked = !form.address.trim() || (apt && !form.apartmentNumber.trim());
+  const missing = !form.address.trim() ? "Enter the address"
+    : !pin ? "Pin the property on the map"
+    : apt && !form.apartmentNumber.trim() ? "Add the apartment number"
+    : "";
+  const blocked = !!missing;
 
   function save() {
-    if (blocked) return;
+    if (blocked || !pin) return;
+    const typed = form.address.trim();
+    const city = pinInfo?.city ?? nearestCity(pin);
+    // cleaner matching reads the city out of the address text
+    const address = cityFromAddress(typed) ? typed : `${typed}, ${city}`;
     const a: PropertyAddress = {
       ...(editing ?? {}),
       id: editing?.id ?? crypto.randomUUID(), ...form,
+      address,
       photoUrl: form.photoUrl || undefined,
-      nickname: form.nickname.trim() || form.address.trim(),
+      nickname: form.nickname.trim() || address,
       apartmentNumber: apt ? form.apartmentNumber.trim() : undefined,
       floor: apt ? (form.floor.trim() || undefined) : undefined,
-      lat: pin?.lat,
-      lng: pin?.lng,
+      lat: pin.lat,
+      lng: pin.lng,
     };
     if (editing) updateAddress(a); else addAddress(a);
     onSaved?.(a);
@@ -1532,13 +1572,14 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
             onChange={(e) => setForm({ ...form, address: e.target.value })}
             onFocus={() => setAddrFocus(true)}
             onBlur={() => setTimeout(() => setAddrFocus(false), 150)} />
-          {addrFocus && (acLoading || suggestions.length > 0) && (
+          {addrFocus && (acLoading || suggestions.length > 0 || acEmpty) && (
             <div className="ac__list">
               {acLoading && suggestions.length === 0 && (
                 <div className="ac__item" style={{ color: "var(--muted)" }}><span className="ac__addr">Searching…</span></div>
               )}
               {suggestions.map((s) => (
                 <button key={s.label} className="ac__item" onMouseDown={() => {
+                  picked.current = s.label;
                   setForm({ ...form, address: s.label });
                   setSuggestions([]); setAddrFocus(false);
                   setPin({ lat: s.lat, lng: s.lng });
@@ -1547,17 +1588,40 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
                   <span className="ac__addr">{s.label}</span>
                 </button>
               ))}
+              {!acLoading && (
+                <div className="ac__hint">
+                  {acEmpty ? "Not listed? No problem." : "Don't see it?"} Type the full address and tap the map below to pin it.
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {(pin || mapCenter) && (
-          <>
-            <div className="label" style={{ marginTop: 12 }}>Pin the exact spot</div>
-            <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>Drag the marker to the entrance. This is what the cleaner sees.</p>
-            <MapPicker value={pin} center={mapCenter} onChange={setPin} />
-          </>
-        )}
+        <div className="pinhead">
+          <div className="label" style={{ margin: 0 }}>Pin the exact spot</div>
+          <button type="button" className="pinhead__loc" onClick={locateMe} disabled={locating}>
+            {locating ? "Locating…" : "Use my location"}
+          </button>
+        </div>
+        <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>
+          {pin ? "Drag the marker or tap the map to adjust. Your cleaner navigates to this pin."
+            : "Tap the map on your building's entrance. Your cleaner navigates to this pin."}
+        </p>
+        <MapPicker value={pin} center={mapCenter} view={typedCity} onChange={setPin} />
+        {locErr && <div className="tiny" style={{ color: "var(--red)", marginTop: 6 }}>{locErr}</div>}
+        <div className={"pinstat" + (pin ? " pinstat--ok" : "")}>
+          {pin ? (
+            <>
+              <Check size={16} className="pinstat__ic" />
+              <span>
+                <b>Pin set{pinInfo ? ` · ${pinInfo.city}` : ""}</b>
+                <span className="pinstat__sub">{pinLoading && !pinInfo ? "Checking location…" : pinInfo?.label || "Location saved"}</span>
+              </span>
+            </>
+          ) : (
+            <span>No pin yet. Search above or tap the map.</span>
+          )}
+        </div>
 
         <div className="label" style={{ marginTop: 12 }}>Nickname <span className="propsheet__opt">optional</span></div>
         <input className="input" value={form.nickname} placeholder="e.g. Seaside Apartment" onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
@@ -1615,6 +1679,7 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
         </div>
 
         <div style={{ height: 16 }} />
+        {missing && <div className="tiny muted" style={{ textAlign: "center", marginBottom: 8 }}>{missing} to continue</div>}
         <button className="btn" disabled={blocked} onClick={save}>
           {editing ? "Save changes" : "Save property"}
         </button>

@@ -20,12 +20,14 @@ const DEFAULT: [number, number] = [34.707, 33.022];
 export default function MapPicker({
   value,
   center,
+  view,
   onChange,
   height = 220,
   readOnly = false,
 }: {
   value?: { lat: number; lng: number };
   center?: { lat: number; lng: number };   // recentre trigger (searched address)
+  view?: { lat: number; lng: number };     // pan only, never moves the pin
   onChange?: (p: { lat: number; lng: number }) => void;
   height?: number;
   readOnly?: boolean;                        // display-only (agent view): no drag/tap
@@ -54,7 +56,8 @@ export default function MapPicker({
       { maxZoom: 20, attribution: "© Esri" },
     );
     L.control.layers({ Map: streets, Satellite: satellite }, undefined, { position: "topright", collapsed: true }).addTo(map);
-    const marker = L.marker(start, { draggable: !readOnly, icon }).addTo(map);
+    const marker = L.marker(start, { draggable: !readOnly, icon });
+    if (value || center || readOnly) marker.addTo(map);
     if (!readOnly) {
       marker.on("dragend", () => {
         const p = marker.getLatLng();
@@ -62,6 +65,8 @@ export default function MapPicker({
       });
       map.on("click", (e: L.LeafletMouseEvent) => {
         marker.setLatLng(e.latlng);
+        if (!map.hasLayer(marker)) marker.addTo(map);
+        if (map.getZoom() < 16) map.setView(e.latlng, 17);
         emit({ lat: e.latlng.lat, lng: e.latlng.lng });
       });
     }
@@ -77,10 +82,16 @@ export default function MapPicker({
   useEffect(() => {
     if (!mapRef.current || !markerRef.current || !center) return;
     const c: [number, number] = [center.lat, center.lng];
-    mapRef.current.setView(c, 16);
+    mapRef.current.setView(c, 17);
     markerRef.current.setLatLng(c);
+    if (!mapRef.current.hasLayer(markerRef.current)) markerRef.current.addTo(mapRef.current);
     emit({ lat: center.lat, lng: center.lng });
   }, [center?.lat, center?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!mapRef.current || !view) return;
+    mapRef.current.setView([view.lat, view.lng], 14);
+  }, [view?.lat, view?.lng]);
 
   return <div ref={elRef} style={{ width: "100%", height, borderRadius: 12, overflow: "hidden" }} />;
 }
