@@ -552,6 +552,10 @@ export default function App() {
   );
 }
 
+// The cold-open intro (wave, hop back, name fades in) plays once per page load;
+// later raises (sign-in, sign-out) show the settled layout straight away.
+let splashIntroPlayed = false;
+
 // Unified full-cover branded curtain. Always mounted on top of the app. It
 // appears INSTANTLY (no slide-in — that read as a weird transition) and only
 // animates on EXIT, sliding down to reveal the app. Covers cold-open, sign-in
@@ -560,6 +564,14 @@ export default function App() {
 function SplashCurtain({ show }: { show: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
+  const [intro] = useState(() => !splashIntroPlayed);
+  const [mood, setMood] = useState<"wave" | "scrub">(intro ? "wave" : "scrub");
+  useEffect(() => {
+    splashIntroPlayed = true;
+    if (!intro) return;
+    const t = setTimeout(() => setMood("scrub"), 2000);
+    return () => clearTimeout(t);
+  }, [intro]);
   useEffect(() => {
     if (show) {
       // appear instantly, fully covering — no slide-in transition
@@ -578,6 +590,7 @@ function SplashCurtain({ show }: { show: boolean }) {
   return (
     <div
       aria-hidden={down}
+      className={intro ? "splash--intro" : undefined}
       onTransitionEnd={(e) => { if (e.target === e.currentTarget && down) setRender(false); }}
       style={{
         pointerEvents: down ? "none" : "auto",
@@ -598,7 +611,7 @@ function SplashCurtain({ show }: { show: boolean }) {
         transform: "translateY(calc(-50% - 4px))",
         display: "flex", justifyContent: "center", pointerEvents: "none",
       }}>
-        <Mascot mood="scrub" size={97} />
+        <span className="splash__hero"><Mascot mood={mood} size={97} shadow={false} /></span>
       </div>
       <div style={{
         position: "absolute", left: 0, right: 0, top: "50%",

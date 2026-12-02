@@ -3317,6 +3317,34 @@ input[type="range"]::-webkit-slider-thumb {
   40% { opacity: 1; transform: scale(1.1); }
 }
 
+/* Cold-open intro: the sponge pops in big and waves, crouches, hops back to
+   its resting size, then the wordmark and dots fade in beneath it. */
+.splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
+.splash--intro .splash__hero { animation: splashHero 2s linear both; }
+.splash--intro .splash__hero .msc__arm { animation: splashWave .95s ease-in-out .25s 1 both; }
+.splash--intro .splash__mark { animation-delay: 1.75s; }
+.splash--intro .splashdots { animation-delay: 2.2s; }
+@keyframes splashHero {
+  0%   { opacity: 0; transform: translateY(24px) scale(.2); animation-timing-function: cubic-bezier(.2,.9,.3,1.2); }
+  10%  { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }
+  15%  { transform: translateY(24px) scale(1.55); }
+  58%  { transform: translateY(24px) scale(1.55); animation-timing-function: ease-in-out; }
+  64%  { transform: translateY(24px) scale(1.72, 1.36); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  79%  { transform: translateY(-46px) scale(.92, 1.05); animation-timing-function: cubic-bezier(.6,0,.8,.4); }
+  90%  { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; }
+  95%  { transform: translateY(0) scale(.97, 1.03); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes splashWave {
+  0%, 100% { transform: rotate(-28deg); }
+  16%, 48%, 80% { transform: rotate(-150deg); }
+  32%, 64% { transform: rotate(-115deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash--intro .splash__hero, .splash--intro .splash__hero .msc__arm { animation: none; }
+  .splash--intro .splash__mark, .splash--intro .splashdots { animation-delay: 0s; }
+}
+
 /* ---- 2-step review flow ---- */
 .revsteps { display: flex; gap: 6px; margin: 2px 0 14px; }
 .revstep { flex: 1; height: 4px; border-radius: 999px; background: var(--border); transition: background .2s; }

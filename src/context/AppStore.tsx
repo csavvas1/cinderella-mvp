@@ -589,6 +589,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //     data has loaded (dataReady), AND
   //   - a minimum on-screen time has elapsed so it never flashes.
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
+  // cold open holds the curtain until the intro animation (see SplashCurtain) has landed
+  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? MIN_SPLASH_MS : 2500;
+  const coldOpen = useRef(true);
   const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
   const [dataReady, setDataReady] = useState<boolean>(false); // agent dir + reviews loaded
@@ -1246,7 +1249,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // lift after MIN_SPLASH_MS. Latched so it schedules at most once per raise.
   const liftArmed = useRef(false);
   useEffect(() => {
-    if (!splashUp) { liftArmed.current = false; authPending.current = false; return; } // reset for next raise
+    if (!splashUp) { liftArmed.current = false; authPending.current = false; coldOpen.current = false; return; } // reset for next raise
     if (liftArmed.current) return;                        // already scheduled
     // mid sign-in, "still logged out" is NOT ready — lifting then reveals the
     // faded Login hero, which reads as a second loading screen
@@ -1254,7 +1257,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!ready) return;
     liftArmed.current = true;
     const elapsed = Date.now() - splashRaisedAt.current;
-    const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
+    const wait = Math.max(0, (coldOpen.current ? COLD_SPLASH_MS : MIN_SPLASH_MS) - elapsed);
     const t = setTimeout(() => setSplashUp(false), wait);
     return () => clearTimeout(t);
   }, [splashUp, authLoading, loggedIn, dataReady]);
