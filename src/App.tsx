@@ -7,7 +7,6 @@ import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import { LogoMark } from "./components/Logo";
 import WordmarkGreek from "./components/WordmarkGreek";
-import Mascot from "./components/Mascot";
 import { useStore } from "./context/AppStore";
 import { prefetchBiometricOptions } from "./lib/webauthn";
 
@@ -193,7 +192,7 @@ function Shell() {
     // Only allow swipe-to-close on the main account view. If a sub-panel is open
     // (Rates & availability, Add property, etc. — rendered as .modal__backdrop
     // over the sheet), don't arm the close gesture.
-    const subViewOpen = !!document.querySelector(".acctsheet .modal__backdrop");
+    const subViewOpen = !!document.querySelector(".acctsheet .modal__backdrop:not(.modal__backdrop--out)");
     scrollArmed.current = !subViewOpen && (scrollElRef.current?.scrollTop ?? 0) <= 0;
     if (scrollArmed.current) onDragStart(e);
   }
@@ -213,7 +212,7 @@ function Shell() {
   // while any overlay is open we hold one extra history entry (same URL, router
   // state kept so react-router sees no navigation) and pop it to close.
   useEffect(() => {
-    const SEL = ".modal__backdrop, .acctsheet__backdrop:not(.closing), .chatview";
+    const SEL = ".modal__backdrop:not(.modal__backdrop--out), .acctsheet__backdrop:not(.closing), .chatview";
     let held = false;
     const sync = () => {
       const open = !!document.querySelector(SEL);
@@ -454,6 +453,70 @@ function RecoveryScreen() {
   );
 }
 
+// App-wide modal behaviour, applied to every .modal__backdrop without touching
+// each screen: dialog semantics, focus moved in and restored, Tab kept inside,
+// and an exit animation (a short-lived inert copy plays the slide-out, since
+// React unmounts the real node instantly).
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function useModalBehaviour() {
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const openers = new WeakMap<Element, Element | null>();
+    const live = () => [...document.querySelectorAll<HTMLElement>(".modal__backdrop:not(.modal__backdrop--out)")];
+    const onAdded = (bd: HTMLElement) => {
+      const dlg = bd.querySelector<HTMLElement>(".modal");
+      if (!dlg) return;
+      if (!dlg.hasAttribute("role")) dlg.setAttribute("role", "dialog");
+      dlg.setAttribute("aria-modal", "true");
+      if (!dlg.hasAttribute("tabindex")) dlg.tabIndex = -1;
+      // an autoFocus field inside the dialog already has focus — keep it there
+      if (dlg.contains(document.activeElement)) return;
+      openers.set(bd, document.activeElement);
+      dlg.focus({ preventScroll: true });
+    };
+    const onRemoved = (bd: HTMLElement, parent: Node, next: Node | null) => {
+      const prev = openers.get(bd);
+      // refocusing a text field would pop the on-screen keyboard back up
+      if (prev instanceof HTMLElement && prev.isConnected && !prev.matches("input, textarea, select, [contenteditable]"))
+        prev.focus({ preventScroll: true });
+      if (reduce.matches || !(parent instanceof HTMLElement) || !parent.isConnected) return;
+      const ghost = bd.cloneNode(true) as HTMLElement;
+      ghost.classList.add("modal__backdrop--out");
+      ghost.setAttribute("inert", "");
+      ghost.setAttribute("aria-hidden", "true");
+      parent.insertBefore(ghost, next && next.parentNode === parent ? next : null);
+      setTimeout(() => ghost.remove(), 240);
+    };
+    const mo = new MutationObserver((muts) => {
+      for (const m of muts) {
+        m.addedNodes.forEach((n) => {
+          if (!(n instanceof HTMLElement) || n.classList.contains("modal__backdrop--out")) return;
+          if (n.classList.contains("modal__backdrop")) onAdded(n);
+          else n.querySelectorAll<HTMLElement>(".modal__backdrop").forEach(onAdded);
+        });
+        m.removedNodes.forEach((n) => {
+          if (n instanceof HTMLElement && n.classList.contains("modal__backdrop") && !n.classList.contains("modal__backdrop--out"))
+            onRemoved(n, m.target, m.nextSibling);
+        });
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const top = live().pop()?.querySelector<HTMLElement>(".modal");
+      if (!top) return;
+      const items = [...top.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!items.length) { e.preventDefault(); top.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (!top.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (document.activeElement === first || document.activeElement === top)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { mo.disconnect(); document.removeEventListener("keydown", onKey); };
+  }, []);
+}
+
 export default function App() {
   const { loggedIn, recovering, biometricEnabled, needsCustomerConsent, splashUp, dark } = useStore();
   // App was closed while signed in + biometric on -> require an auto unlock on reopen.
@@ -465,6 +528,7 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", branded ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef");
   }, [branded, dark]);
+  useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.
   if (recovering) return <PhoneFrame><RecoveryScreen /></PhoneFrame>;
   if (loggedIn && locked) return <PhoneFrame><LockScreen onUnlock={() => setLocked(false)} /></PhoneFrame>;
@@ -520,26 +584,28 @@ function SplashCurtain({ show }: { show: boolean }) {
         padding: "56px 26px 36px",
         // near-black + subtle indigo glow. Matches the login hero exactly so the
         // wordmark position is continuous across the handoff.
-        background: "var(--splash-bg)",
+        // flat colour + centred icon mirror Android's native PWA launch screen,
+        // so the OS splash → curtain handoff is invisible
+        background: "#073a3b",
         transform: down ? "translateY(100%)" : "translateY(0)",
         // only animate the exit slide; entry is instant (no transition)
         transition: down ? "transform .7s cubic-bezier(.5,0,.2,1)" : "none",
       }}
     >
       <div aria-hidden="true" style={{
-        position: "absolute", left: 0, right: 0, top: "42%",
-        transform: "translateY(calc(-50% - 118px))",
+        position: "absolute", left: 0, right: 0, top: "50%",
+        transform: "translateY(-50%)",
         display: "flex", justifyContent: "center", pointerEvents: "none",
       }}>
-        <Mascot mood="scrub" size={96} />
+        <LogoMark size={112} />
       </div>
       <div style={{
-        position: "absolute", left: 0, right: 0, top: "42%",
-        transform: "translateY(-50%)",
+        position: "absolute", left: 0, right: 0, top: "50%",
+        transform: "translateY(76px)",
         textAlign: "center", display: "flex", flexDirection: "column",
-        alignItems: "center", gap: 22,
+        alignItems: "center", gap: 18,
       }}>
-        <span className="splash__mark"><WordmarkGreek height={84} /></span>
+        <span className="splash__mark"><WordmarkGreek height={40} /></span>
         <div className="splashdots" aria-label="Loading">
           <span /><span /><span />
         </div>

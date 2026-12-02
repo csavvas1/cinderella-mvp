@@ -579,7 +579,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //   - either signed out (show Login) OR signed in AND the directory+reviews
   //     data has loaded (dataReady), AND
   //   - a minimum on-screen time has elapsed so it never flashes.
-  const MIN_SPLASH_MS = 1100;
+  const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
   const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
   const [dataReady, setDataReady] = useState<boolean>(false); // agent dir + reviews loaded
