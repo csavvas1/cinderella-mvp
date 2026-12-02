@@ -1764,8 +1764,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setAccounts((p) => {
         const cur = p[uid];
         if (!cur) return p;
-        const threads = cur.messageThreads ?? [];
-        if (threads.some((t) => t.id === thread.id)) return p;
+        // replace any cached copy: the upsert moves job_id to the latest booking
+        const threads = (cur.messageThreads ?? []).filter((t) => t.id !== thread.id);
         return { ...p, [uid]: { ...cur, messageThreads: [thread, ...threads] } };
       });
       return thread.id;

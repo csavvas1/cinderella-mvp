@@ -200,7 +200,13 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   const otherPhoto = otherId ? photoForUid(otherId) : undefined;
   const job = thread.jobId ? jobs.find((j) => j.id === thread.jobId) : undefined;
   const propertyLine = job?.address || thread.property || "";
-  const finished = job ? (job.status === "completed" || job.status === "cancelled" || job.status === "declined") : false;
+  // One thread spans every booking between the pair, so it only closes once
+  // none of their bookings is still active.
+  const isActive = (s: string) => s === "pending" || s === "approved" || s === "modified";
+  const pairJobs = thread.customerId && thread.cleanerUid
+    ? jobs.filter((j) => j.customerUid === thread.customerId && j.cleanerUid === thread.cleanerUid)
+    : job ? [job] : [];
+  const finished = pairJobs.length > 0 && !pairJobs.some((j) => isActive(j.status));
 
   function send(text: string) {
     const body = text.trim();
