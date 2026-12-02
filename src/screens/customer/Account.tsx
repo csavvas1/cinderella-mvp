@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, Check, ChevronRight, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
@@ -16,13 +16,15 @@ import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { uploadUserFile } from "../../lib/supabase";
-import MapPicker from "../../components/MapPicker";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
 import ConsentGate from "../../components/ConsentGate";
 import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
 import type { Booking, Card, PropertyAddress } from "../../types";
+
+// Leaflet is ~150 kB; only the address sheet needs it.
+const MapPicker = lazy(() => import("../../components/MapPicker"));
 
 // "done" indicator for a configured agent setup row (rates, payout, etc) — a
 // filled green verified-seal, matching the identity-verification badge style.
@@ -1677,7 +1679,9 @@ export function PropertySheet({ editing, onClose, onSaved, portal }: {
           {pin ? "Drag the marker or tap the map to adjust. Your cleaner navigates to this pin."
             : "Tap the map on your building's entrance. Your cleaner navigates to this pin."}
         </p>
-        <MapPicker value={pin} center={mapCenter} view={typedCity} onChange={setPin} />
+        <Suspense fallback={<div className="skel" style={{ height: 220, borderRadius: 12 }} />}>
+          <MapPicker value={pin} center={mapCenter} view={typedCity} onChange={setPin} />
+        </Suspense>
         {locErr && <div className="tiny" style={{ color: "var(--red)", marginTop: 6 }}>{locErr}</div>}
         <div className={"pinstat" + (pin ? " pinstat--ok" : "")}>
           {pin ? (

@@ -3547,3 +3547,20 @@ input[type="range"]::-webkit-slider-thumb {
     scroll-behavior: auto !important;
   }
 }
+
+/* Loading placeholders: shimmer over --surface, so dark mode follows the theme. */
+.skel {
+  position: relative; overflow: hidden; border-radius: 10px;
+  background: var(--surface);
+}
+.skel::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
+  animation: skel-sweep 1.3s ease-in-out infinite;
+}
+:root[data-theme="dark"] .skel::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); }
+.skel--title { height: 26px; width: 60%; margin: 6px 0 14px; }
+.skel--line { height: 14px; margin-bottom: 18px; }
+.skel--card { height: 92px; border-radius: 16px; margin-bottom: 12px; }
+@keyframes skel-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skel::after { animation: none; display: none; } }

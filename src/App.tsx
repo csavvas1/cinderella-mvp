@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
@@ -8,7 +8,7 @@ import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
-import { quietBoot } from "./lib/boot";
+import { quietBoot, quietReload } from "./lib/boot";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -25,6 +25,16 @@ function captureJoinCode(): string {
   return sessionStorage.getItem("pendingJoin") || "";
 }
 captureJoinCode();
+
+// A lazy chunk from an older deploy can vanish before the new service worker
+// takes over; reload onto the current build instead of a broken screen.
+window.addEventListener("vite:preloadError", (e) => {
+  const last = Number(sessionStorage.getItem("chunk-reload") || 0);
+  if (Date.now() - last < 30_000) return;
+  e.preventDefault();
+  sessionStorage.setItem("chunk-reload", String(Date.now()));
+  quietReload();
+});
 
 // Tab order per side — swipe navigation cycles within the current side only.
 const CUSTOMER_TABS = ["/book", "/bookings", "/messages"];
@@ -43,18 +53,41 @@ const TAB_PAGE: Record<string, () => JSX.Element> = {
 import Login from "./screens/Login";
 import ConsentScreen from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
-import CleanerList from "./screens/customer/CleanerList";
-import CleanerDetail from "./screens/customer/CleanerDetail";
-import AllReviews from "./screens/customer/AllReviews";
-import Confirmed from "./screens/customer/Confirmed";
 import Bookings from "./screens/customer/Bookings";
 import Account from "./screens/customer/Account";
 import Messages from "./screens/customer/Messages";
 
 import Jobs from "./screens/agent/Jobs";
-import JobDetail from "./screens/agent/JobDetail";
 import Calendar from "./screens/agent/Calendar";
 import Referrals from "./screens/agent/Referrals";
+
+// Detail screens load on demand; Shell warms them once the app is idle so a
+// tap rarely waits on the network.
+const loadCleanerList = () => import("./screens/customer/CleanerList");
+const loadCleanerDetail = () => import("./screens/customer/CleanerDetail");
+const loadAllReviews = () => import("./screens/customer/AllReviews");
+const loadConfirmed = () => import("./screens/customer/Confirmed");
+const loadJobDetail = () => import("./screens/agent/JobDetail");
+const CleanerList = lazy(loadCleanerList);
+const CleanerDetail = lazy(loadCleanerDetail);
+const AllReviews = lazy(loadAllReviews);
+const Confirmed = lazy(loadConfirmed);
+const JobDetail = lazy(loadJobDetail);
+function prefetchScreens() {
+  for (const load of [loadCleanerList, loadCleanerDetail, loadAllReviews, loadConfirmed, loadJobDetail]) load().catch(() => {});
+}
+
+function RouteSkeleton() {
+  return (
+    <div className="pad" aria-busy="true" aria-label="Loading">
+      <div className="skel skel--title" />
+      <div className="skel skel--line" style={{ width: "55%" }} />
+      <div className="skel skel--card" />
+      <div className="skel skel--card" />
+      <div className="skel skel--card" />
+    </div>
+  );
+}
 
 // Soft-gate banner shown under the app bar while the account's email is
 // unverified. "Resend" re-sends the branded welcome/verify email.
@@ -103,6 +136,11 @@ function Shell() {
       });
     })();
   }, [joinProperty, notify]);
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    idle(prefetchScreens);
+  }, []);
 
   // scroll container ref — pull-to-refresh only arms when this is at the top.
   const screenRef = useRef<HTMLDivElement | null>(null);
@@ -333,17 +371,19 @@ function Shell() {
           ) : (
             // Detail / flow pages keep the router + fade transition.
             <div className="fadein" key={pathname}>
-              <Routes>
-                <Route path="/cleaners" element={<CleanerList />} />
-                <Route path="/cleaner/:id" element={<CleanerDetail />} />
-                <Route path="/reviews/:id" element={<AllReviews />} />
-                <Route path="/confirmed/:id" element={<Confirmed />} />
-                <Route path="/agent/job/:id" element={<JobDetail />} />
-                {/* Messages is a customer swipe-tab, but agents reach a specific
-                    thread via this standalone route (e.g. from a JobDetail). */}
-                <Route path="/messages" element={<Messages />} />
-                <Route path="*" element={<Navigate to="/book" replace />} />
-              </Routes>
+              <Suspense fallback={<RouteSkeleton />}>
+                <Routes>
+                  <Route path="/cleaners" element={<CleanerList />} />
+                  <Route path="/cleaner/:id" element={<CleanerDetail />} />
+                  <Route path="/reviews/:id" element={<AllReviews />} />
+                  <Route path="/confirmed/:id" element={<Confirmed />} />
+                  <Route path="/agent/job/:id" element={<JobDetail />} />
+                  {/* Messages is a customer swipe-tab, but agents reach a specific
+                      thread via this standalone route (e.g. from a JobDetail). */}
+                  <Route path="/messages" element={<Messages />} />
+                  <Route path="*" element={<Navigate to="/book" replace />} />
+                </Routes>
+              </Suspense>
             </div>
           )}
         </PullToRefresh>
