@@ -13,7 +13,7 @@ import CameraCapture, { type CapturedPhoto } from "../../components/CameraCaptur
 import LinkedCalendar from "../../components/LinkedCalendar";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import Mascot, { PageHeader } from "../../components/Mascot";
-import { priceJob, monetisationEnabled } from "../../data/platform";
+import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
 
 const PLATFORMS: { v: ListingPlatform; t: string }[] = [
@@ -739,7 +739,8 @@ function RefundModal({ booking, onClose, onSubmit }: {
 function EditModal({ booking, onClose, onSave }: {
   booking: Booking; onClose: () => void; onSave: (patch: Partial<Booking>) => void;
 }) {
-  const { cards, addresses, cancelBooking, slotBookings, cleaners } = useStore();
+  const { cards, addresses, cancelBooking, slotBookings, cleaners, bookings: myBookings } = useStore();
+  const monthHrs = (d: string) => customerMonthHours(myBookings, d, booking.id);
   const [date, setDate] = useState(booking.date);
   const [time, setTime] = useState(booking.time);
   const [duration, setDuration] = useState(booking.durationHours);
@@ -788,7 +789,7 @@ function EditModal({ booking, onClose, onSave }: {
 
   function save() {
     const rate = rateFor(date);
-    const { commission, cleanerPay, customerTotal } = priceJob(+(rate * duration).toFixed(2));
+    const { commission, cleanerPay, customerTotal } = priceJob(+(rate * duration).toFixed(2), "residential", monthHrs(date));
     onSave({
       date, time, durationHours: duration, cardId, cleanerId,
       cleanerName: chosen?.name ?? booking.cleanerName, cleanerPhoto: chosen?.photo ?? booking.cleanerPhoto,
@@ -862,7 +863,7 @@ function EditModal({ booking, onClose, onSave }: {
           {(() => {
             const rate = rateFor(date);
             const subtotal = +(rate * duration).toFixed(2);
-            const priced = priceJob(subtotal);
+            const priced = priceJob(subtotal, "residential", monthHrs(date));
             const newTotal = priced.customerTotal;
             const blocked = !currentAvailable && !alternatives.find((a) => a.id === cleanerId);
             return (

@@ -31,8 +31,8 @@ create trigger audit_platform_settings after insert or update on platform_settin
   for each row execute function audit_row_change('platform_settings');
 
 -- Server-side price is authoritative. Commission (paid by the customer on top of
--- the cleaner's pay) uses the residential tier the cleaner qualifies for by
--- hours already booked in that calendar month. Off / no settings => 0.
+-- the cleaner's pay) uses the residential tier the CUSTOMER qualifies for by
+-- hours they already booked in that calendar month. Off / no settings => 0.
 create or replace function public.enforce_booking_price() returns trigger
 language plpgsql security definer set search_path to 'public' as $function$
 declare
@@ -50,7 +50,7 @@ begin
   select * into s from platform_settings where id = 1;
   if found and s.monetisation_enabled then
     select coalesce(sum(duration_hours), 0) into hrs from bookings b
-     where b.cleaner_id = new.cleaner_id
+     where b.user_id = new.user_id
        and date_trunc('month', b.date::date) = date_trunc('month', new.date::date)
        and b.status not in ('cancelled', 'declined')
        and b.id is distinct from new.id;

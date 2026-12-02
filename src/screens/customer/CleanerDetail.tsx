@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AlertCircle, Check, ChevronRight, Circle, Euro, Heart, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
-import { priceJob, cleanerCancelRate, monetisationEnabled } from "../../data/platform";
+import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import { useStore } from "../../context/AppStore";
 import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
@@ -25,7 +25,7 @@ function addMinutesToTime(hhmm: string, addMins: number): string {
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { addBookings, addJobs, slotBookings: bookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
+  const { addBookings, addJobs, slotBookings: bookings, bookings: myBookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, showSupplyWarning, dismissSupplyWarning, dismissBooking, cleaners } = useStore();
   const cleaner = cleaners.find((c) => c.id === id);
   // a real agent's id is a uuid (present in the fetched real list); mocks are c1/c5
   const isRealAgent = !CLEANERS.some((c) => c.id === id);
@@ -53,7 +53,7 @@ export default function CleanerDetail() {
   const baseRate = weekend ? cleaner.rateWeekend : cleaner.rateWeekday;
   const rate = urgent ? +(baseRate * 1.2).toFixed(2) : baseRate;
   const subtotal = +(rate * hours).toFixed(2);          // cleaner's pay
-  const priced = priceJob(subtotal);                     // adds service fee on top
+  const priced = priceJob(subtotal, "residential", customerMonthHours(myBookings, draft.date || "")); // adds service fee on top
   const total = priced.customerTotal;                    // what the customer pays
   const allReviews = reviewsFor(cleaner.id);
 
@@ -79,6 +79,7 @@ export default function CleanerDetail() {
     const newBookings: Booking[] = [];
     const newJobs: Job[] = [];
 
+    const extraHrs: Record<string, number> = {}; // earlier occurrences of this series count toward the tier
     occDates.forEach((d, i) => {
       const bid = crypto.randomUUID();
       const jid = crypto.randomUUID();
@@ -87,7 +88,9 @@ export default function CleanerDetail() {
       const dec = autoAcceptDecision(cleaner!.id, d, time, hours, bookings, Date.now(), customerRep.rating, customerRep.reviewsCount, cleaner!);
       const auto = dec.decision === "auto";
       const basePay = +(r * hours).toFixed(2);
-      const { commission, cleanerPay, customerTotal } = priceJob(basePay);
+      const mHrs = customerMonthHours(myBookings, d) + (extraHrs[d.slice(0, 7)] ?? 0);
+      extraHrs[d.slice(0, 7)] = (extraHrs[d.slice(0, 7)] ?? 0) + hours;
+      const { commission, cleanerPay, customerTotal } = priceJob(basePay, "residential", mHrs);
 
       newBookings.push({
         id: bid,

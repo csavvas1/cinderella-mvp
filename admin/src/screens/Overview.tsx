@@ -65,7 +65,7 @@ type Form = Record<string, { pct: string; hours: string }>;
 
 const HINT: Record<string, (t: Tier) => string> = {
   "res-base": () => "Every home booking (default)",
-  "res-vol": (t) => `Cleaner already booked ≥ ${t.minMonthlyHours} h that month`,
+  "res-vol": (t) => `Customer already booked ≥ ${t.minMonthlyHours} h that month (lower fee)`,
   "biz-base": () => "Business accounts — none exist yet, so not used today",
 };
 

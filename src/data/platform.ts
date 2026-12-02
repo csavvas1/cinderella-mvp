@@ -21,12 +21,12 @@
 
 export type AccountKind = "residential" | "business";
 
-// A commission tier: applies when the cleaner's qualifying metric meets the
-// threshold. Tiers are objective + published — the cleaner can see why they
+// A commission tier: applies when the customer's qualifying metric meets the
+// threshold. Tiers are objective + published — the customer can see why they
 // qualify. `minMonthlyHours` is the qualifying criterion (volume-based).
 export interface CommissionTier {
   id: string;
-  label: string;            // shown to cleaners, e.g. "Standard", "High volume"
+  label: string;            // shown to customers, e.g. "Standard", "High volume"
   minMonthlyHours: number;  // qualify when month hours >= this (0 = base tier)
   rate: number;             // commission rate, e.g. 0.15
 }
@@ -132,8 +132,8 @@ export function cardExpiryStatus(mmYY?: string): "none" | "ok" | "soon" | "expir
 }
 
 // ---- commission ------------------------------------------------------------
-// Pick the commission rate for a job given the account kind and the cleaner's
-// hours so far this month (for volume tiers). Highest threshold met wins.
+// Pick the commission rate for a job given the account kind and the customer's
+// hours booked so far that month (volume tiers). Highest threshold met wins.
 export function commissionRate(
   accountKind: AccountKind = "residential",
   monthlyHours = 0
@@ -144,7 +144,20 @@ export function commissionRate(
   return tier.rate;
 }
 
-// The next (better = lower-rate) commission tier the cleaner can still unlock
+// Hours the customer already booked in dateISO's month — mirrors the
+// enforce_booking_price trigger so the shown fee matches the charged one.
+export function customerMonthHours(
+  bookings: { id: string; date: string; durationHours: number; status: string }[],
+  dateISO: string,
+  excludeId?: string
+): number {
+  const m = (dateISO || "").slice(0, 7);
+  return bookings
+    .filter((b) => b.id !== excludeId && b.date?.slice(0, 7) === m && b.status !== "cancelled" && b.status !== "declined")
+    .reduce((s, b) => s + (b.durationHours || 0), 0);
+}
+
+// The next (better = lower-rate) commission tier the customer can still unlock
 // this month, plus the current tier. Returns next=null when already at the best.
 export function nextCommissionTier(
   accountKind: AccountKind = "residential",

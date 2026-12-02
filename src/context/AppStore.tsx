@@ -8,7 +8,7 @@ import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type Em
 import { DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
-import { priceJob } from "../data/platform";
+import { priceJob, customerMonthHours } from "../data/platform";
 import { supabase } from "../lib/supabase";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
@@ -835,7 +835,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const wknd = (() => { const d = new Date(date + "T00:00:00").getDay(); return d === 0 || d === 6; })();
     const rate = wknd ? cleaner.rateWeekend : cleaner.rateWeekday;
     const basePay = +(rate * hours).toFixed(2);
-    const { commission, cleanerPay, customerTotal } = priceJob(basePay);
+    const { commission, cleanerPay, customerTotal } = priceJob(basePay, "residential", customerMonthHours(acct.bookings, date));
     const jobSlotIds = new Set(jobs.map((j) => j.bookingId ?? j.id));
     const slots: SlotBooking[] = [
       ...jobs.map((j) => ({
