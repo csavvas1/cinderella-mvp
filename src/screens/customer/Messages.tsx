@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus } from "lucide-react";
+import { X, Plus, ShieldCheck } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
 import { mascotReact, PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
-import { QUICK_REPLIES } from "../../data/messages";
+import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
 
 function timeLabel(at: number) { return new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
@@ -209,7 +209,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   const finished = pairJobs.length > 0 && !pairJobs.some((j) => isActive(j.status));
 
   function send(text: string) {
-    const body = text.trim();
+    const body = maskContact(text.trim());
     if (!body || finished) return;
     addMessage(thread.id, { id: crypto.randomUUID(), threadId: thread.id, from: "host", senderUid: myUid ?? undefined, body, at: Date.now(), channel: thread.kind === "cleaner" ? "airbnb" : "email" });
     setDraft(""); setShowQuick(false);
@@ -276,6 +276,12 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
         <div className="chatfinished">This booking is finished, messaging is closed.</div>
       ) : (
         <>
+          {maskContact(draft) !== draft && (
+            <div className="chatguard" role="status">
+              <ShieldCheck size={15} />
+              <span>Phone numbers, emails and links are hidden to keep you protected. Use the in-app chat and the Call button on the day.</span>
+            </div>
+          )}
           <div className="chatbar chatview__bar">
             <button className="chatbar__quick" onClick={() => setShowQuick((v) => !v)} aria-label="Quick replies">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>

@@ -60,3 +60,42 @@ create policy "thread messages" on messages for all
 -- ---------------------------------------------------------------------------
 alter publication supabase_realtime add table messages;
 alter publication supabase_realtime add table message_threads;
+
+-- ---------------------------------------------------------------------------
+-- Contact masking: phone numbers (7+ digits), emails, links and off-platform
+-- messaging apps are replaced with [hidden] on insert/update, so bookings stay
+-- in the app. Mirrors maskContact() in src/data/messages.ts. Existing rows are
+-- left as they are. Dates like 2026-12-04 / 04.12.2026 are not treated as
+-- phones; 4-6 digit door/key codes pass through.
+-- ---------------------------------------------------------------------------
+create or replace function mask_contact_info(src text) returns text
+language plpgsql immutable as $$
+declare
+  res text := src;
+  m text;
+begin
+  if src is null then return src; end if;
+  res := regexp_replace(res, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[hidden]', 'g');
+  res := regexp_replace(res, '(https?://|www\.)\S+', '[hidden]', 'gi');
+  res := regexp_replace(res, '\y[A-Za-z0-9-]+\.(com|net|org|cy|gr|io|me|co|uk|eu|info|biz|app|link|ly)\y(/\S*)?', '[hidden]', 'gi');
+  for m in select (regexp_matches(res, '\+?\d[\d ().-]{5,}\d', 'g'))[1] loop
+    if length(regexp_replace(m, '\D', '', 'g')) >= 7
+       and m !~ '^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}[.:]\d{2} ?- ?\d{1,2}[.:]\d{2})$' then
+      res := replace(res, m, '[hidden]');
+    end if;
+  end loop;
+  res := regexp_replace(res, '\y(whats ?app|viber|telegram|instagram|snapchat|wechat|imessage|facetime)\y', '[hidden]', 'gi');
+  return res;
+end $$;
+
+create or replace function messages_mask_contact() returns trigger
+language plpgsql as $$
+begin
+  new.body := mask_contact_info(new.body);
+  return new;
+end $$;
+
+drop trigger if exists messages_mask_contact on messages;
+create trigger messages_mask_contact
+  before insert or update of body on messages
+  for each row execute function messages_mask_contact();

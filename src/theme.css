@@ -1043,6 +1043,12 @@ body {
 .chatbar__quick { background: var(--surface); color: var(--muted); }
 .chatbar__send { background: var(--indigo); color: #fff; }
 .chatbar__send:disabled { opacity: .45; cursor: default; }
+.chatguard {
+  flex: none; display: flex; gap: 8px; align-items: flex-start;
+  padding: 9px 14px; font-size: 12px; line-height: 1.35; color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 10%, var(--bg)); border-top: 1px solid var(--border);
+}
+.chatguard svg { flex: none; margin-top: 1px; }
 .chatfinished {
   flex: none; text-align: center; font-size: 12px; color: var(--muted);
   padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border);
