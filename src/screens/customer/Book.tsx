@@ -7,7 +7,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
-import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, House, Moon, Phone, Plus, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, Moon, Phone, Plus, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE } from "../../lib/i18n";
 
@@ -212,8 +212,22 @@ export default function Book() {
   useEffect(() => { if (canSubmit && hasProperty) setDock(true); }, [canSubmit, hasProperty]);
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const [flash, setFlash] = useState(-1);
+  // Accordion: only one step is expanded. null = follow the first unfinished step;
+  // a number = the step the customer tapped open (-1 = all collapsed).
+  const [open, setOpen] = useState<number | null>(null);
+  const shown = open ?? (hasProperty ? current : 0);
+  const advance = () => setOpen(null);
+  const toggleStep = (i: number) => setOpen(shown === i ? -1 : i);
+  const firstShown = useRef(true);
+  useEffect(() => {
+    if (firstShown.current) { firstShown.current = false; return; }
+    if (shown < 0) return;
+    const id = setTimeout(() => stepRefs.current[shown]?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+    return () => clearTimeout(id);
+  }, [shown]);
   function goToMissing() {
     if (current < 0) return;
+    setOpen(null);
     stepRefs.current[current]?.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlash(current);
     setTimeout(() => setFlash(-1), 900);
@@ -277,14 +291,14 @@ export default function Book() {
       </header>
 
       <BookStep n={1} title={t("Where")} hint={t("Which property needs cleaning?")} done={stepDone[0]} summary={addr?.nickname}
-        current={current === 0} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
+        current={current === 0} expanded={shown === 0} onToggle={() => toggleStep(0)} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
         {hasProperty ? (
           <div className="bk-props">
             {addresses.map((a) => {
               const Icon = a.propertyType === "house" ? House : Building2;
               const on = a.id === addrId;
               return (
-                <button key={a.id} type="button" className={"bk-prop" + (on ? " on" : "")} aria-pressed={on} onClick={() => setAddrId(a.id)}>
+                <button key={a.id} type="button" className={"bk-prop" + (on ? " on" : "")} aria-pressed={on} onClick={() => { setAddrId(a.id); advance(); }}>
                   <span className="bk-prop__ic"><Icon size={15} strokeWidth={1.9} /></span>
                   <span className="bk-prop__txt">
                     <b>{a.nickname}</b>
@@ -308,9 +322,9 @@ export default function Book() {
       </BookStep>
 
       <BookStep n={2} title={t("How often")} hint={t("A single clean or a regular routine")} done={stepDone[1]} summary={freqSummary}
-        current={current === 1} flash={flash === 1} innerRef={(el) => { stepRefs.current[1] = el; }}>
+        current={current === 1} expanded={shown === 1} onToggle={() => toggleStep(1)} flash={flash === 1} innerRef={(el) => { stepRefs.current[1] = el; }}>
         <div className="seg">
-          <button className={recurrence === "none" ? "active" : ""} onClick={() => setRecurrence("none")}>{t("One-off")}</button>
+          <button className={recurrence === "none" ? "active" : ""} onClick={() => { setRecurrence("none"); advance(); }}>{t("One-off")}</button>
           <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>{t("Weekly")}</button>
           <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>{t("Every two weeks")}</button>
         </div>
@@ -347,7 +361,7 @@ export default function Book() {
 
       <BookStep n={3} title={t("When")} hint={t("The day and the time the cleaner arrives")} done={stepDone[2]}
         summary={`${recurrence === "none" ? niceDate : fromDate} · ${time}`}
-        current={current === 2} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
+        current={current === 2} expanded={shown === 2} onToggle={() => toggleStep(2)} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
         <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? t("Day") : t("First clean on")}</div>
         <div className="bk-cal">
           <div className="bk-cal__nav">
@@ -395,7 +409,7 @@ export default function Book() {
             </div>
             <div className="bk-chips bk-chips--4">
               {groupSlots[gi].map((t) => (
-                <button key={t} type="button" aria-pressed={t === time} className={"bk-chip" + (t === time ? " on" : "")} onClick={() => setTime(t)}>
+                <button key={t} type="button" aria-pressed={t === time} className={"bk-chip" + (t === time ? " on" : "")} onClick={() => { setTime(t); advance(); }}>
                   {t}
                 </button>
               ))}
@@ -406,14 +420,14 @@ export default function Book() {
 
       <BookStep n={4} title={t("How long")} hint={estimate ? t("Suggested {min}–{max}h for {beds} bed · {baths} bath", { min: estimate.min, max: estimate.max, beds: addr!.bedrooms, baths: addr!.bathrooms }) : t("How many hours the clean takes")} done={stepDone[3]}
         summary={ends ? t("{h}h · ends {time}", { h: duration, time: ends }) : t("{h}h", { h: duration })}
-        current={current === 3} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
+        current={current === 3} expanded={shown === 3} onToggle={() => toggleStep(3)} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
         <div className="bk-chips bk-chips--6">
           {durOptions.map((h) => {
             const sug = estimate?.suggested === h;
             return (
               <button key={h} type="button" aria-pressed={h === duration}
                 className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
-                onClick={() => setDuration(h)}>
+                onClick={() => { setDuration(h); advance(); }}>
                 {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
                 {t("{h}h", { h })}
               </button>
@@ -468,7 +482,7 @@ export default function Book() {
         )}
       </div>
 
-      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => setAddrId(a.id)} />}
+      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => { setAddrId(a.id); advance(); }} />}
 
       {phoneOpen && createPortal(
         <div className="modal__backdrop center" onClick={() => setPhoneOpen(false)}>
@@ -494,21 +508,23 @@ export default function Book() {
   );
 }
 
-function BookStep({ n, title, hint, done, summary, current, flash, innerRef, children }: {
-  n: number; title: string; hint: string; done: boolean; summary?: string; current: boolean; flash: boolean;
-  innerRef: (el: HTMLElement | null) => void; children: ReactNode;
+function BookStep({ n, title, hint, done, summary, current, expanded, onToggle, flash, innerRef, children }: {
+  n: number; title: string; hint: string; done: boolean; summary?: string; current: boolean; expanded: boolean;
+  onToggle: () => void; flash: boolean; innerRef: (el: HTMLElement | null) => void; children: ReactNode;
 }) {
   return (
     <section ref={innerRef}
-      className={"bstep" + (done ? " bstep--done" : "") + (current ? " bstep--cur" : "") + (flash ? " bstep--flash" : "")}>
-      <div className="bstep__head">
+      className={"bstep" + (done ? " bstep--done" : "") + (current ? " bstep--cur" : "") + (expanded ? " bstep--open" : "") + (flash ? " bstep--flash" : "")}>
+      <button type="button" className="bstep__head" aria-expanded={expanded} onClick={onToggle}>
         <span className="bstep__num">{done ? <Check size={15} strokeWidth={3} /> : n}</span>
-        <div className="bstep__ttl">
+        <span className="bstep__ttl">
           <b>{title}</b>
           <span className={done && summary ? "bstep__sum" : "bstep__hint"}>{done && summary ? summary : hint}</span>
-        </div>
-      </div>
-      {children}
+        </span>
+        {!expanded && done && <span className="bstep__edit">{t("Change")}</span>}
+        <ChevronDown size={18} strokeWidth={2.2} className="bstep__chev" />
+      </button>
+      {expanded && <div className="bstep__body">{children}</div>}
     </section>
   );
 }
