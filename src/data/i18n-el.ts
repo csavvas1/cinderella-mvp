@@ -408,7 +408,6 @@ const EL: Record<string, string> = {
   "How many hours the clean takes": "Πόσες ώρες κρατάει ο καθαρισμός",
   "How often": "Πόσο συχνά",
   "Cleaning at": "Καθαρισμός σε",
-  "Swipe for more": "Σύρετε για περισσότερα",
   "Where should we clean?": "Πού να καθαρίσουμε;",
   "pick days": "διάλεξε μέρες",
   "How Refer & earn works": "Πώς λειτουργεί το Σύστησε και κέρδισε",

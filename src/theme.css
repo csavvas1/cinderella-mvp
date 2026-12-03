@@ -1813,7 +1813,7 @@ input[type="range"]::-webkit-slider-thumb {
 .booksum .btn.booksum__todo { background: var(--card); color: var(--text); border: 1.5px solid var(--indigo); }
 .booksum .btn.booksum__todo::before { background: var(--indigo-soft); }
 .bk-buddy {
-  position: absolute; left: 6px; bottom: 13px; display: grid; pointer-events: none;
+  position: absolute; left: 6px; bottom: 7px; display: grid; pointer-events: none;
   transform-origin: 50% 100%; filter: drop-shadow(0 3px 4px rgba(15, 23, 42, .22));
 }
 .bk-buddy--pop { animation: bk-buddy-pop .55s cubic-bezier(.3,1.6,.5,1); }
@@ -1901,7 +1901,6 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-chip.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 .bk-chip--dur.sug { border-color: var(--indigo); border-style: dashed; }
 .bk-chip--dur.sug.on { border-style: solid; }
-.bcard__hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .bk-durwrap { position: relative; margin: 0 -12px; touch-action: pan-x pan-y; }
 .bk-durrow {
   display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;

@@ -7,7 +7,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, MoveHorizontal, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE } from "../../lib/i18n";
 
@@ -41,7 +41,7 @@ const TIME_GROUPS = [
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
-  const { addresses, userPhone, setUserPhone } = useStore();
+  const { addresses, userPhone, setUserPhone, userEmail } = useStore();
   const [propOpen, setPropOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -56,9 +56,19 @@ export default function Book() {
     catch { return null; }
   })();
 
-  // Empty by default to avoid confusion / wrong bookings. Only auto-select the
-  // property when the customer has exactly ONE saved.
-  const [addrId, setAddrId] = useState<string>(saved?.addrId ?? (addresses.length === 1 ? addresses[0].id : ""));
+  // The property the customer last picked is remembered per account and
+  // pre-selected next time; it only changes when they pick another one.
+  const propKey = "book-prop:" + (userEmail || "guest");
+  const remembered = (() => {
+    try { const id = localStorage.getItem(propKey); return id && addresses.some((a) => a.id === id) ? id : ""; }
+    catch { return ""; }
+  })();
+  function pickAddr(id: string) {
+    setAddrId(id);
+    try { localStorage.setItem(propKey, id); } catch { /* ignore */ }
+  }
+
+  const [addrId, setAddrId] = useState<string>(saved?.addrId || remembered || (addresses.length === 1 ? addresses[0].id : ""));
   const [date, setDate] = useState<string>(saved?.date ?? "");
   const [time, setTime] = useState<string>(saved?.time ?? "");
   const [duration, setDuration] = useState<number>(saved?.duration ?? 0); // 0 = not chosen yet
@@ -71,10 +81,14 @@ export default function Book() {
   const [externalBookingId, setExternalBookingId] = useState<string | undefined>(undefined);
   const [tGroup, setTGroup] = useState<number>(() => (saved?.time ? groupOf(saved.time) : 0));
 
-  // If the customer later ends up with exactly one property, default to it.
+  // Properties can arrive after mount (profile hydration): fall back to the
+  // remembered one, or the only one, once they load. Drop a deleted selection.
   useEffect(() => {
-    if (addresses.length === 1 && !addrId) setAddrId(addresses[0].id);
-  }, [addresses, addrId]);
+    if (addrId && !addresses.some((a) => a.id === addrId) && addresses.length > 0) { setAddrId(remembered || (addresses.length === 1 ? addresses[0].id : "")); return; }
+    if (addrId) return;
+    if (remembered) setAddrId(remembered);
+    else if (addresses.length === 1) setAddrId(addresses[0].id);
+  }, [addresses, addrId, remembered]);
 
   // Apply a one-shot calendar preset on every navigation into Book.
   // location.key changes on each nav even when the path is identical, so this
@@ -353,7 +367,7 @@ export default function Book() {
           <b>{t("How long")}</b>
           {timeSet && durSet
             ? <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>
-            : <span className="bcard__hint"><MoveHorizontal size={13} strokeWidth={2.4} /> {t("Swipe for more")}</span>}
+            : null}
         </div>
         <div className={"bk-durwrap" + (durEdge.l ? " l" : "") + (durEdge.r ? " r" : "")} data-noswipe>
           <div ref={durRowRef} className="bk-durrow" onScroll={syncDurEdge}>
@@ -400,7 +414,7 @@ export default function Book() {
         </button>
       </div>
 
-      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => setAddrId(a.id)} />}
+      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => pickAddr(a.id)} />}
 
       {locOpen && createPortal(
         <div className="modal__backdrop" onClick={() => setLocOpen(false)}>
@@ -415,7 +429,7 @@ export default function Book() {
                 const on = a.id === addrId;
                 return (
                   <button key={a.id} type="button" className={"bk-prow" + (on ? " on" : "")} aria-pressed={on}
-                    onClick={() => { setAddrId(a.id); setLocOpen(false); }}>
+                    onClick={() => { pickAddr(a.id); setLocOpen(false); }}>
                     <span className="bk-prop__ic"><Icon size={15} strokeWidth={1.9} /></span>
                     <span className="bk-prow__txt">
                       <b>{a.nickname}</b>
