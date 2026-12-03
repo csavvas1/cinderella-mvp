@@ -8,6 +8,7 @@ import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import Avatar from "../../components/Avatar";
 import Mascot from "../../components/Mascot";
+import { APP_NAME } from "../../data/brand";
 import { t, tn, LOCALE } from "../../lib/i18n";
 
 type Sort = "recommended" | "rating" | "price" | "reviews";
@@ -69,6 +70,16 @@ export default function CleanerList() {
     (useWkday && maxWkday < 20 ? 1 : 0) +
     (useWkend && maxWkend < 20 ? 1 : 0) +
     (verifiedOnly ? 1 : 0);
+  const [invited, setInvited] = useState(false);
+  const inviteCleaner = async () => {
+    const url = window.location.origin;
+    const text = t("Join {app} as a cleaner and get bookings near you.", { app: APP_NAME });
+    try {
+      if (navigator.share) { await navigator.share({ title: APP_NAME, text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setInvited(true); setTimeout(() => setInvited(false), 2000);
+    } catch { /* share sheet dismissed */ }
+  };
   const clearFilters = () => { setMinRating(0); setMaxWkday(20); setMaxWkend(20); setVerifiedOnly(false); setShown(PAGE); };
 
   // When no date/time is chosen yet (browse-only), show ALL cleaners so the user
@@ -256,18 +267,27 @@ export default function CleanerList() {
       )}
 
       {ranked.length === 0 ? (
-        <div className="empty" style={{ padding: "32px 16px 40px" }}>
-          <Mascot mood="worried" size={80} style={{ display: "block", margin: "0 auto 12px" }} />
+        <div className="emptyjobs" style={{ padding: "32px 16px 40px" }}>
+          <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
           {activeFilters > 0 ? (
             <>
-              {t("No cleaners match your filters. Try widening them or picking another time.")}
-              <div style={{ height: 14 }} />
-              <button className="btn sm secondary" onClick={clearFilters}>{t("Clear filters")}</button>
+              <b style={{ fontSize: 16 }}>{t("No matches")}</b>
+              <p className="sub" style={{ marginTop: 4, maxWidth: 280 }}>{t("No cleaners match your filters. Try widening them or picking another time.")}</p>
+              <button className="btn sm secondary" style={{ marginTop: 14 }} onClick={clearFilters}>{t("Clear filters")}</button>
+            </>
+          ) : hasSlot ? (
+            <>
+              <b style={{ fontSize: 16 }}>{t("No one is free then")}</b>
+              <p className="sub" style={{ marginTop: 4, maxWidth: 280 }}>{t("No cleaners available for this city, day and time yet. Availability changes often, so try another day or time.")}</p>
+              <button className="btn" style={{ marginTop: 16, maxWidth: 260 }} onClick={() => nav("/book")}>{t("Change day or time")}</button>
+              <button className="linkbtn" style={{ marginTop: 14, fontWeight: 800 }} onClick={inviteCleaner}>{invited ? t("Link copied") : t("Invite a cleaner you know")}</button>
             </>
           ) : (
-            hasSlot
-              ? t("No cleaners available for this city, day and time yet.")
-              : t("No cleaners available yet.")
+            <>
+              <b style={{ fontSize: 16 }}>{t("No cleaners here yet")}</b>
+              <p className="sub" style={{ marginTop: 4, maxWidth: 280 }}>{t("We're still onboarding cleaners in your area. Know a good one? Invite them to join.")}</p>
+              <button className="btn" style={{ marginTop: 16, maxWidth: 260 }} onClick={inviteCleaner}>{invited ? t("Link copied") : t("Invite a cleaner you know")}</button>
+            </>
           )}
         </div>
       ) : (

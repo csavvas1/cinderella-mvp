@@ -1041,6 +1041,15 @@ const EL: Record<string, string> = {
   "No upcoming jobs": "Καμία επερχόμενη εργασία",
   "New requests show up on the Jobs tab.": "Τα νέα αιτήματα εμφανίζονται στην καρτέλα Εργασίες.",
   "See jobs": "Δείτε εργασίες",
+  "Privacy": "Απόρρητο",
+  "No matches": "Κανένα αποτέλεσμα",
+  "No one is free then": "Κανείς δεν είναι διαθέσιμος τότε",
+  "No cleaners available for this city, day and time yet. Availability changes often, so try another day or time.": "Δεν υπάρχουν ακόμη διαθέσιμοι καθαριστές για αυτή την πόλη, μέρα και ώρα. Η διαθεσιμότητα αλλάζει συχνά, δοκιμάστε άλλη μέρα ή ώρα.",
+  "Change day or time": "Αλλαγή μέρας ή ώρας",
+  "Invite a cleaner you know": "Προσκαλέστε έναν καθαριστή που γνωρίζετε",
+  "No cleaners here yet": "Δεν υπάρχουν ακόμη καθαριστές εδώ",
+  "We're still onboarding cleaners in your area. Know a good one? Invite them to join.": "Προσθέτουμε ακόμη καθαριστές στην περιοχή σας. Γνωρίζετε κάποιον καλό; Προσκαλέστε τον.",
+  "Join {app} as a cleaner and get bookings near you.": "Γίνε καθαριστής στο {app} και πάρε κρατήσεις κοντά σου.",
 };
 
 export default EL;

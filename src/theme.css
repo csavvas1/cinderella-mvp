@@ -499,11 +499,31 @@ body {
 
 /* account section divider heading */
 .acct-sec {
-  font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
-  color: var(--muted); margin: 26px 0 10px; padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+  font-size: 19px; font-weight: 900; letter-spacing: -0.3px;
+  color: var(--text); margin: 30px 0 4px;
 }
 .acct-sec--agent { color: var(--agent); }
+.acct-sec + .card { margin-top: 10px; }
+/* grouped settings list: one card, rows split by hairlines */
+.setgroup { padding: 2px 14px; margin-top: 10px; }
+.setrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 54px; padding: 8px 0;
+}
+.setgroup > .setrow + .setrow { border-top: 1px solid var(--border); }
+.setgroup > .setrow--head + .setrow { border-top: none; }
+.setrow--tap { cursor: pointer; }
+.setrow__label { font-size: 14px; font-weight: 800; min-width: 0; }
+.setrow__cols { display: flex; gap: 12px; flex-shrink: 0; }
+.setrow__cols > * { width: 46px; }
+.setrow__cols .switch { cursor: pointer; }
+.setrow--head { min-height: 0; padding: 12px 0 0; }
+.setrow--head .setrow__cols span {
+  text-align: center; font-size: 11px; font-weight: 800; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .4px;
+}
+/* keep the header scene clear of the sheet's close button */
+.acctsheet .phead { padding-right: 40px; }
 
 .iconbtn {
   border: 1px solid var(--border); background: var(--surface);
@@ -2891,17 +2911,23 @@ input[type="range"]::-webkit-slider-thumb {
 /* proper subheading — distinct from the page title (.h1) and the .h2 accent */
 .subhead { font-size: 14px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
 
-/* Refer & earn hero block — prominent, sells the feature */
+/* Refer & earn block — neutral card, agent colour only as accent */
 .referhero {
-  margin-top: 22px; padding: 16px; border-radius: 16px;
-  background: var(--agent-soft); border: 1px solid var(--agent);
+  margin-top: 22px; padding: 16px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-.referhero__title { font-size: 18px; font-weight: 900; letter-spacing: -0.3px; color: var(--agent); }
-.referhero__sub { font-size: 14px; line-height: 1.5; color: var(--text); margin: 6px 0 0; }
+.referhero__title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 900; letter-spacing: -0.2px; color: var(--text); }
+.referhero__ic {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--agent-soft); color: var(--agent);
+}
+.referhero__sub { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 8px 0 0; }
+.referhero__sub b { color: var(--text); }
 .referhero .invitebtn { width: 100%; }
 .referhero__how {
   display: block; width: 100%; margin-top: 10px; background: none; border: none; cursor: pointer;
-  font-size: 12px; font-weight: 800; color: var(--agent); text-decoration: underline;
+  font-size: 13px; font-weight: 800; color: var(--agent);
 }
 /* worked-example card in the how-it-works modal */
 .examplecard { margin-top: 8px; }

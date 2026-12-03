@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronRight, Circle, Star, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Gift, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
 import { monthlyPerformance, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
@@ -130,7 +130,7 @@ export default function Referrals() {
 
       {/* ---------------- REFER & EARN ---------------- */}
       <div className="referhero">
-        <div className="referhero__title">{t("Refer & earn more")}</div>
+        <div className="referhero__title"><span className="referhero__ic"><Gift size={18} /></span>{t("Refer & earn more")}</div>
         <p className="referhero__sub">
           {(() => {
             const [pre, post] = splitAt(t("Invite cleaners you trust. When someone you invited has a good month, you {both} get a bonus on top of your normal pay, every month they keep it up."), "{both}");

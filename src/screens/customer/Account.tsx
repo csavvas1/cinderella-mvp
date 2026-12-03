@@ -395,7 +395,7 @@ export default function Account() {
   const customerSection = (
     <>
       {/* ===================== CUSTOMER ===================== */}
-      <div className="acct-sec">{t("Customer")}</div>
+      {agentActivated && <div className="acct-sec">{t("Customer")}</div>}
 
       {/* PROPERTIES — inline list of UNLINKED properties (linked ones live in the
           dedicated view opened by the button below) */}
@@ -971,32 +971,68 @@ export default function Account() {
       {/* ===================== SETTINGS (shared) ===================== */}
       <div className="acct-sec">{t("Settings")}</div>
 
-      {agentActivated && (
-        <div className="card row between">
-          <b style={{ fontSize: 14 }}>{t("Open on launch")}</b>
+      <div className="card setgroup">
+        {agentActivated && (
+          <div className="setrow">
+            <span className="setrow__label">{t("Open on launch")}</span>
+            <div className="segmini">
+              {([{ v: "customer", t: t("Customer") }, { v: "agent", t: t("Cleaner") }] as const).map((o) => (
+                <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {bioAvail && (
+          <div className="setrow setrow--tap" style={{ cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
+            onClick={() => { if (!bioBusy) toggleBio(); }}>
+            <span className="setrow__label">{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</span>
+            <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
+          </div>
+        )}
+        <div className="setrow">
+          <span className="setrow__label">{t("Appearance")}</span>
           <div className="segmini">
-            {([{ v: "customer", t: t("Customer") }, { v: "agent", t: t("Cleaner") }] as const).map((o) => (
-              <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
+            {THEME_OPTS.map((o) => (
+              <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>
             ))}
           </div>
         </div>
-      )}
-
-      {bioAvail && (
-        <>
-          <div className="card row between" style={{ marginTop: 12, cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
-            onClick={() => { if (!bioBusy) toggleBio(); }}>
-            <b style={{ fontSize: 14 }}>{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</b>
-            <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
+        <div className="setrow">
+          <span className="setrow__label">{t("Language")}</span>
+          <div className="segmini">
+            {LANG_OPTS.map((o) => (
+              <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => setLang(o.v)}>{o.t}</button>
+            ))}
           </div>
-          {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
-        </>
-      )}
+        </div>
+      </div>
+      {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
 
-      <div className="card row between" style={{ marginTop: 12, cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
-        onClick={() => { if (!pushBusy) togglePush(); }}>
-        <b style={{ fontSize: 14 }}>{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications")}</b>
-        <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+      <div className="label" style={{ marginTop: 20 }}>{t("Notifications")}</div>
+      <div className="card setgroup" style={{ marginTop: 0 }}>
+        <div className="setrow setrow--tap" style={{ cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
+          onClick={() => { if (!pushBusy) togglePush(); }}>
+          <span className="setrow__label">{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications")}</span>
+          <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+        </div>
+        <div className="setrow setrow--head">
+          <span />
+          <div className="setrow__cols"><span>{t("Push")}</span><span>{t("Email")}</span></div>
+        </div>
+        <div className="setrow">
+          <span className="setrow__label">{t("Bookings and activity")}</span>
+          <div className="setrow__cols">
+            <div role="switch" aria-checked={activityPush} aria-label={t("Push")} className={"switch" + (activityPush ? " on" : "")} onClick={() => setActivityPush(!activityPush)}><div className="switch__dot" /></div>
+            <div role="switch" aria-checked={emailNotifications} aria-label={t("Email")} className={"switch" + (emailNotifications ? " on" : "")} onClick={() => setEmailNotifications(!emailNotifications)}><div className="switch__dot" /></div>
+          </div>
+        </div>
+        <div className="setrow">
+          <span className="setrow__label">{t("Offers and promotions")}</span>
+          <div className="setrow__cols">
+            <div role="switch" aria-checked={promoPush} aria-label={t("Push")} className={"switch" + (promoPush ? " on" : "")} onClick={() => setPromoPush(!promoPush)}><div className="switch__dot" /></div>
+            <div role="switch" aria-checked={marketingOptIn} aria-label={t("Email")} className={"switch" + (marketingOptIn ? " on" : "")} onClick={() => setMarketingOptIn(!marketingOptIn)}><div className="switch__dot" /></div>
+          </div>
+        </div>
       </div>
       {pushErr && <div className="loginerr" style={{ marginTop: 8 }}>{pushErr}</div>}
       {typeof Notification !== "undefined" && Notification.permission === "denied" && (
@@ -1021,61 +1057,21 @@ export default function Account() {
         return null;
       })()}
 
-      <div className="card" style={{ marginTop: 12 }}>
-        <b style={{ fontSize: 14 }}>{t("Bookings and activity")}</b>
-        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setActivityPush(!activityPush)}>
-          <span style={{ fontSize: 14 }}>{t("Push")}</span>
-          <div className={"switch" + (activityPush ? " on" : "")}><div className="switch__dot" /></div>
+      <div className="label" style={{ marginTop: 20 }}>{t("Privacy")}</div>
+      <div className="card setgroup" style={{ marginTop: 0 }}>
+        <div className="setrow setrow--tap" onClick={() => setShowLegal(true)}>
+          <span className="setrow__label">{t("Legal & policies")}</span>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setEmailNotifications(!emailNotifications)}>
-          <span style={{ fontSize: 14 }}>{t("Email")}</span>
-          <div className={"switch" + (emailNotifications ? " on" : "")}><div className="switch__dot" /></div>
+        <div className="setrow setrow--tap" onClick={downloadMyData}>
+          <span className="setrow__label">{exporting ? t("Preparing…") : t("Download my data")}</span>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-      </div>
-
-      <div className="card" style={{ marginTop: 12 }}>
-        <b style={{ fontSize: 14 }}>{t("Offers and promotions")}</b>
-        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setPromoPush(!promoPush)}>
-          <span style={{ fontSize: 14 }}>{t("Push")}</span>
-          <div className={"switch" + (promoPush ? " on" : "")}><div className="switch__dot" /></div>
-        </div>
-        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setMarketingOptIn(!marketingOptIn)}>
-          <span style={{ fontSize: 14 }}>{t("Email")}</span>
-          <div className={"switch" + (marketingOptIn ? " on" : "")}><div className="switch__dot" /></div>
+        <div className="setrow setrow--tap" onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
+          <span className="setrow__label" style={{ color: "var(--red)" }}>{t("Delete account")}</span>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
       </div>
-
-      <div className="card row between" style={{ marginTop: 12 }}>
-        <b style={{ fontSize: 14 }}>{t("Appearance")}</b>
-        <div className="segmini">
-          {THEME_OPTS.map((o) => (
-            <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="card row between" style={{ marginTop: 12 }}>
-        <b style={{ fontSize: 14 }}>{t("Language")}</b>
-        <div className="segmini">
-          {LANG_OPTS.map((o) => (
-            <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => setLang(o.v)}>{o.t}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowLegal(true)}>
-        <b style={{ fontSize: 14 }}>{t("Legal & policies")}</b>
-        <span className="dayrow__chev"><ChevronRight size={16} /></span>
-      </div>
-      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={downloadMyData}>
-        <b style={{ fontSize: 14 }}>{exporting ? t("Preparing…") : t("Download my data")}</b>
-        <span className="dayrow__chev"><ChevronRight size={16} /></span>
-      </div>
-      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
-        <b style={{ fontSize: 14, color: "var(--red)" }}>{t("Delete account")}</b>
-        <span className="dayrow__chev"><ChevronRight size={16} /></span>
-      </div>
-
       <div style={{ height: 18 }} />
       <button className="btn danger" onClick={() => logout()}>{t("Sign out")}</button>
 
