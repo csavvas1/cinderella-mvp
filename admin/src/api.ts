@@ -33,6 +33,33 @@ export async function call<T = Row>(action: string, params: Row = {}): Promise<T
   return body as T;
 }
 
+export type Period = { kind: "month" | "year"; month?: number; year: number };
+
+export async function downloadStatement(userId: string, type: "expenses" | "earnings", period: Period, prefix = "") {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new ApiError("Not signed in", 401);
+  const r = await fetch(`${URL}/functions/v1/statements`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${token}` },
+    body: JSON.stringify({ type, period, userId }),
+  });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new ApiError(body.error ?? r.statusText, r.status);
+  }
+  const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `${type}.pdf`;
+  saveBlob(await r.blob(), prefix + name);
+}
+
+export function saveBlob(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = window.URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => window.URL.revokeObjectURL(a.href), 5000);
+}
+
 export function useApi<T = Row>(action: string, params: Row = {}, pollMs = 0) {
   const key = JSON.stringify(params);
   const [data, setData] = useState<T | null>(null);

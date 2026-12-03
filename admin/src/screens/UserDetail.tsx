@@ -1,7 +1,7 @@
 import { FormEvent, Fragment, ReactNode, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, KeyRound, Link2, LogOut, Mail } from "lucide-react";
-import { Row, call, useApi } from "../api";
+import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, Download, KeyRound, Link2, LogOut, Mail } from "lucide-react";
+import { Row, call, downloadStatement, useApi } from "../api";
 import { Trail, describe, parseUA, place } from "../events";
 import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
 
@@ -402,6 +402,7 @@ function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; 
           </div>
         </>
       )}
+      <Statements u={data.profile} isAgent={isAgent} isCustomer={isCustomer} />
       <Card title={`Billing events (${data.billing.length})`}>
         {!data.billing.length ? <div className="muted">None — no card payments or subscription charges yet.</div> : (
           <div className="tablewrap">
@@ -420,6 +421,60 @@ function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; 
         )}
       </Card>
     </>
+  );
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function Statements({ u, isAgent, isCustomer }: { u: Row; isAgent: boolean; isCustomer: boolean }) {
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const first = Math.min(2026, now.getFullYear());
+  const years = Array.from({ length: now.getFullYear() - first + 1 }, (_, i) => now.getFullYear() - i);
+  const [type, setType] = useState<"expenses" | "earnings">(isCustomer ? "expenses" : "earnings");
+  const [kind, setKind] = useState<"month" | "year">("month");
+  const [month, setMonth] = useState(prev.getMonth() + 1);
+  const [year, setYear] = useState(prev.getFullYear());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function go() {
+    setBusy(true); setErr("");
+    try {
+      await downloadStatement(u.id, type, kind === "month" ? { kind, month, year } : { kind, year }, u.account_no ? `${u.account_no}-` : "");
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Statements" className="mb">
+      <div className="muted small mb">Same PDF the {type === "earnings" ? "cleaner" : "customer"} downloads in the app. Completed {type === "earnings" ? "jobs" : "orders"} only.</div>
+      <div className="row">
+        {isCustomer && isAgent && (
+          <select value={type} onChange={(e) => setType(e.target.value as "expenses" | "earnings")}>
+            <option value="expenses">Expenses (customer)</option>
+            <option value="earnings">Earnings (cleaner)</option>
+          </select>
+        )}
+        <select value={kind} onChange={(e) => setKind(e.target.value as "month" | "year")}>
+          <option value="month">Monthly</option>
+          <option value="year">Annual</option>
+        </select>
+        {kind === "month" && (
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </select>
+        )}
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <button className="btn primary" disabled={busy} onClick={go}><Download size={15} /> {busy ? "Preparing…" : `Download ${type === "earnings" ? "earnings" : "expenses"} PDF`}</button>
+      </div>
+      {err && <div className="small err" style={{ marginTop: 8 }}>{err}</div>}
+    </Card>
   );
 }
 

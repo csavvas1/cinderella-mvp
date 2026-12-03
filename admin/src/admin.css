@@ -193,3 +193,14 @@ input.pct { width: 72px; text-align: right; }
 .tx__meta b { color: var(--text); }
 .tx__body { white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
 textarea { font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; background: var(--card); color: var(--text); box-sizing: border-box; }
+
+/* print (Finance → Print / PDF) */
+.printonly { display: none; }
+@media print {
+  .side, .noprint { display: none !important; }
+  .printonly { display: block; }
+  .layout { display: block; }
+  .main { padding: 0; }
+  .card { box-shadow: none; break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

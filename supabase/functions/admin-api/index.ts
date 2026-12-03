@@ -7,7 +7,7 @@
 // POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
-//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog", ...params }
+//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
@@ -235,6 +235,91 @@ async function bookingsList(p: Row) {
       return { ...r, test: test.has(r.user_id), customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null };
     }),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Company finance report for a date range (inclusive, by cleaning date).
+// Commission is the platform's income and is VAT-inclusive at 19% (same rate the
+// customer statements use). Refunds are counted in the period of the cleaning.
+const VAT_RATE = 0.19;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+async function finance(p: Row) {
+  const from = String(p.from ?? ""), to = String(p.to ?? "");
+  if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new Error("bad period");
+  const who = p.who === "test" || p.who === "all" ? p.who : "real";
+  const [bookings, test] = await Promise.all([
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, refund, job_id")
+      .gte("date", from).lte("date", to).order("date").order("time").limit(10000)),
+    testUserIds(),
+  ]) as [Row[], Set<string>];
+  const scoped = bookings.filter((b) => who === "all" || (who === "test") === test.has(b.user_id));
+  const done = scoped.filter((b) => b.status === "completed");
+  const refunded = scoped.filter((b) => refundStatus(b) === "approved");
+
+  const jobIds = [...done, ...refunded].map((b) => b.job_id).filter(isUuid);
+  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, cleaner_uid").in("id", jobIds)) : [];
+  const cleanerOf = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
+  const cleanerId = (b: Row): string | null => (b.job_id && cleanerOf[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
+  const users = await userMap([...scoped.map((b) => b.user_id), ...[...done, ...refunded].map(cleanerId)]);
+
+  const vatIn = (g: number) => round2(g - g / (1 + VAT_RATE));
+  const totals = (bs: Row[], rs: Row[]) => {
+    const commission = sum(bs, "commission"), refunds = sum(rs, "total");
+    const commissionVat = vatIn(commission);
+    return {
+      completed: bs.length, bookingValue: sum(bs, "total"),
+      commission, commissionVat, commissionNet: round2(commission - commissionVat),
+      cleanerPay: sum(bs, "cleaner_pay"), tips: sum(bs, "tip"),
+      refunds, refundCount: rs.length, net: round2(commission - refunds),
+    };
+  };
+
+  const months = [...new Set([...done, ...refunded].map((b) => String(b.date).slice(0, 7)))].sort();
+  const byMonth = months.map((m) => ({
+    month: m,
+    ...totals(done.filter((b) => String(b.date).startsWith(m)), refunded.filter((b) => String(b.date).startsWith(m))),
+  }));
+
+  const agg: Record<string, Row> = {};
+  for (const b of done) {
+    const id = cleanerId(b) ?? `name:${b.cleaner_name ?? "unknown"}`;
+    const u = users[id];
+    const c = agg[id] ??= {
+      id: u ? id : null, name: u?.name || b.cleaner_name || "Unknown cleaner", email: u?.email ?? null, account_no: u?.account_no ?? null,
+      jobs: 0, hours: 0, bookingValue: 0, commission: 0, cleanerPay: 0, tips: 0,
+    };
+    c.jobs++;
+    c.hours += Number(b.duration_hours ?? 0);
+    c.bookingValue += Number(b.total ?? 0);
+    c.commission += Number(b.commission ?? 0);
+    c.cleanerPay += Number(b.cleaner_pay ?? 0);
+    c.tips += Number(b.tip ?? 0);
+  }
+  const cleaners = Object.values(agg).map((c) => ({
+    ...c, hours: round2(c.hours), bookingValue: round2(c.bookingValue), commission: round2(c.commission),
+    cleanerPay: round2(c.cleanerPay), tips: round2(c.tips), toCleaner: round2(c.cleanerPay + c.tips),
+  })).sort((a, b) => b.toCleaner - a.toCleaner);
+
+  const rowIds = new Set<string>();
+  const rows = [...done, ...refunded].filter((b) => !rowIds.has(b.id) && rowIds.add(b.id))
+    .sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`))
+    .map((b) => {
+      const cu = users[b.user_id], cid = cleanerId(b), cl = cid ? users[cid] : null;
+      const commission = Number(b.commission ?? 0);
+      return {
+        id: b.id, date: b.date, time: String(b.time ?? "").slice(0, 5), status: b.status,
+        property: b.address_nickname || b.address || "",
+        customer: cu?.name || cu?.email || "", customerAccount: cu?.account_no ?? "",
+        cleaner: cl?.name || b.cleaner_name || "", cleanerAccount: cl?.account_no ?? "",
+        hours: Number(b.duration_hours ?? 0), total: Number(b.total ?? 0), commission, commissionVat: vatIn(commission),
+        cleanerPay: Number(b.cleaner_pay ?? 0), tip: Number(b.tip ?? 0),
+        refund: refundStatus(b) ?? "", refunded: refundStatus(b) === "approved" ? Number(b.total ?? 0) : 0,
+        test: test.has(b.user_id),
+      };
+    });
+
+  return { from, to, who, vatRate: VAT_RATE, summary: totals(done, refunded), byMonth, cleaners, rows };
 }
 
 // ---------------------------------------------------------------------------
@@ -843,6 +928,11 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "settings": return json(await getSettings());
+      case "finance": {
+        const r = await finance(body);
+        if (body.export) await logAction(uid, "export_finance", null, null, { from: r.from, to: r.to, who: r.who });
+        return json(r);
+      }
       case "saveSettings": {
         const before = await getSettings();
         const after = await saveSettings(body, uid);

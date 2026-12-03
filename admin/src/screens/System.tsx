@@ -10,6 +10,8 @@ const ACTION_LABEL: Record<string, string> = {
   search: "Searched",
   save_settings: "Changed commission settings",
   resolve_report: "Resolved report",
+  download_statement: "Downloaded statement",
+  export_finance: "Exported finance report",
 };
 
 export default function System() {

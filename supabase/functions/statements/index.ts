@@ -8,6 +8,7 @@
 //   type:   "expenses" | "earnings",
 //   period: { kind: "current" | "month" | "year", month?: 1-12, year?: number },
 //   referralTotal?: number   // earnings only: referral-bonus income for the period
+//   userId?: string          // admins only: statement for another account
 // }
 //   ->  application/pdf   |   { error }
 //
@@ -30,6 +31,7 @@ const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "content-disposition",
 };
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
@@ -90,17 +92,33 @@ serve("statements", async (req) => {
   if (!auth?.startsWith("Bearer ")) return json({ error: "not authenticated" }, 401);
   const { data: userData, error: authErr } = await admin.auth.getUser(auth.slice(7));
   if (authErr || !userData.user) return json({ error: "not authenticated" }, 401);
-  const uid = userData.user.id;
+  const caller = userData.user.id;
+  let uid = caller;
 
   let type = "expenses";
   let period: Period = { kind: "current" };
   let referralTotal = 0;
+  let target: unknown = null;
   try {
     const body = await req.json();
     type = body.type === "earnings" ? "earnings" : "expenses";
     if (body.period && typeof body.period === "object") period = body.period as Period;
     referralTotal = Number(body.referralTotal ?? 0) || 0;
+    target = body.userId;
   } catch { return json({ error: "bad json" }, 400); }
+
+  // Admin dashboard: statement for another account. Referral income is not
+  // trusted from the client here; referees are not stored server-side, so it is 0.
+  if (target && target !== caller) {
+    if (typeof target !== "string" || !/^[0-9a-f-]{36}$/i.test(target)) return json({ error: "bad userId" }, 400);
+    const { data: isAdmin } = await admin.from("admins").select("user_id").eq("user_id", caller).maybeSingle();
+    if (!isAdmin) return json({ error: "not an admin" }, 403);
+    uid = target;
+    referralTotal = 0;
+    await admin.from("admin_actions").insert({
+      admin_uid: caller, action: "download_statement", target_type: "user", target_id: uid, detail: { type, period },
+    }).then(() => {}, () => {});
+  }
 
   const win = windowFor(period);
 
