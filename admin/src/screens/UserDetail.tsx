@@ -670,10 +670,10 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
 }
 
 // ---------------------------------------------------------------- reviews
-function Review({ rating, text, who, when }: { rating: unknown; text?: string; who: ReactNode; when?: string }) {
+function Review({ rating, text, who, when, rel = "by" }: { rating: unknown; text?: string; who: ReactNode; when?: string; rel?: string }) {
   return (
     <div className="review">
-      <div className="between"><span>{stars(rating)} <span className="small">by {who}</span></span><span className="muted small">{when}</span></div>
+      <div className="between"><span>{stars(rating)} <span className="small">{rel} {who}</span></span><span className="muted small">{when}</span></div>
       {text && <div style={{ marginTop: 4 }}>{text}</div>}
     </div>
   );
@@ -682,27 +682,28 @@ function Review({ rating, text, who, when }: { rating: unknown; text?: string; w
 function ReviewsTab({ data }: { data: Row }) {
   const p = data.people;
   const given = data.reviewsGiven.length ? null : data.bookings.filter((b: Row) => b.rating);
+  const name = data.profile.name || data.profile.email || "this user";
   return (
     <div className="grid two">
-      <Card title={`Received as cleaner (${data.reviewsReceived.length})`}>
+      <Card title={`Customers' reviews of ${name} as cleaner (${data.reviewsReceived.length})`}>
         {!data.reviewsReceived.length ? <div className="muted">None.</div> : data.reviewsReceived.map((r: Row) => (
           <Review key={r.id} rating={r.rating} text={r.text} when={r.date || fmtTime(r.created_at)}
             who={r.author_id ? <UserLink u={p[r.author_id]} id={r.author_id} /> : r.author || "customer"} />
         ))}
       </Card>
-      <Card title={`Rated by cleaners as customer (${data.ratedAsCustomer.length})`}>
+      <Card title={`Cleaners' reviews of ${name} as customer (${data.ratedAsCustomer.length})`}>
         {!data.ratedAsCustomer.length ? <div className="muted">None.</div> : data.ratedAsCustomer.map((r: Row) => (
           <Review key={r.id} rating={r.agent_rating_of_customer} text={r.agent_rating_note} when={r.date}
             who={<UserLink u={p[r.cleaner_uid]} id={r.cleaner_uid} />} />
         ))}
       </Card>
-      <Card title={`Written by them (${data.reviewsGiven.length || given?.length || 0})`}>
+      <Card title={`${name}'s reviews of cleaners (${data.reviewsGiven.length || given?.length || 0})`}>
         {data.reviewsGiven.length > 0 ? data.reviewsGiven.map((r: Row) => (
-          <Review key={r.id} rating={r.rating} text={r.text} when={r.date || fmtTime(r.created_at)}
-            who={<>them · for <UserLink u={p[r.cleaner_id]} id={r.cleaner_id} /></>} />
+          <Review key={r.id} rating={r.rating} text={r.text} when={r.date || fmtTime(r.created_at)} rel="for"
+            who={<UserLink u={p[r.cleaner_id]} id={r.cleaner_id} />} />
         )) : given && given.length > 0 ? given.map((b: Row) => (
-          <Review key={b.id} rating={b.rating} text={b.review_text} when={fmtDay(b.date)}
-            who={<>them · for {b.cleaner_id && p[b.cleaner_id] ? <UserLink u={p[b.cleaner_id]} /> : b.cleaner_name}</>} />
+          <Review key={b.id} rating={b.rating} text={b.review_text} when={fmtDay(b.date)} rel="for"
+            who={b.cleaner_id && p[b.cleaner_id] ? <UserLink u={p[b.cleaner_id]} /> : b.cleaner_name} />
         )) : <div className="muted">None.</div>}
       </Card>
     </div>
