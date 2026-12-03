@@ -13,7 +13,15 @@ const ACTION_LABEL: Record<string, string> = {
   download_statement: "Downloaded statement",
   export_finance: "Exported finance report",
   update_address: "Edited property",
+  decide_refund: "Decided refund",
+  suspend_user: "Suspended user",
+  unsuspend_user: "Lifted suspension",
+  set_booking_status: "Changed booking status",
+  cancel_booking: "Cancelled booking",
+  reassign_cleaner: "Reassigned cleaner",
+  message_user: "Messaged user",
 };
+const orderRef = (id: unknown) => `#${String(id ?? "").slice(0, 8).toUpperCase()}`;
 
 export default function System() {
   const [tab, setTab] = useState<"errors" | "log">("errors");
@@ -104,6 +112,12 @@ function detailText(r: Row): string {
     const ch = Object.entries(d.changed ?? {}).map(([k, v]) => `${k}: ${(v as Row).from ?? "—"} → ${(v as Row).to ?? "—"}`);
     return `${d.property}${ch.length ? ` · ${ch.join(", ")}` : " · no changes"}`;
   }
+  if (r.action === "decide_refund") return `${orderRef(d.booking_id)} · ${d.status}${d.note ? ` · ${d.note}` : ""}`;
+  if (r.action === "suspend_user") return `${d.email ?? ""}${d.reason ? ` · ${d.reason}` : ""}`;
+  if (r.action === "unsuspend_user") return d.email ?? "";
+  if (r.action === "set_booking_status" || r.action === "cancel_booking") return `${orderRef(d.booking_id)} · ${d.from} → ${d.to}`;
+  if (r.action === "reassign_cleaner") return `${orderRef(d.booking_id)} · ${d.from ?? "—"} → ${d.to ?? "—"}`;
+  if (r.action === "message_user") return `"${d.title}"${d.push ? ` · push (${d.push})` : ""}${d.email === "sent" ? " · email" : ""}`;
   if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
   return JSON.stringify(d);
 }

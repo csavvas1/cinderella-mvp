@@ -26,6 +26,7 @@ export interface AgentProfile {
   displayName?: string; // name shown to customers
   city: string;              // home / primary city
   serviceCities: string[];   // cities the cleaner works in; drives matching
+  languages?: string[];
   restDays: string[];
   workDays: string[];
   workStart: string;
@@ -1165,10 +1166,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     void syncExistingSubscription();
   }
 
+  function signInError(error: { code?: string; message?: string } | null): string {
+    if (error?.code === "user_banned" || /banned/i.test(error?.message ?? "")) return t("This account is suspended. Contact support.");
+    return error?.message ?? t("Sign in failed");
+  }
+
   // real sign-in
   async function doLogin(email: string, password: string): Promise<{ error?: string }> {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error || !data.user) return { error: error?.message ?? t("Sign in failed") };
+    if (error || !data.user) return { error: signInError(error) };
     await hydrateProfile(data.user.id, data.user.email ?? email.trim());
     return {};
   }
@@ -2781,7 +2787,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         // Signed out: exchange the server's one-time token for a fresh session.
         if (!tokenHash) return { error: t("Face ID verification failed.") };
         const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
-        if (error || !data.user) return { error: error?.message ?? t("Sign in failed") };
+        if (error || !data.user) return { error: signInError(error) };
         await hydrateProfile(data.user.id, data.user.email ?? biometricEmail);
         return {};
       } catch (err) {

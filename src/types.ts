@@ -20,6 +20,7 @@ export interface Cleaner {
   city: string;              // home / primary city
   serviceCities: string[];   // cities this cleaner will work in; drives matching
   nationality: string;
+  languages?: string[];
   distanceKm: number;
   bio: string;
   verified: boolean;
@@ -313,7 +314,8 @@ export type NotifKind =
   | "booking_reminder"   // both: upcoming-cleaning reminder (agent 1h, customer 2h)
   | "tip_new"            // agent: customer tipped
   | "property_shared"    // customer: a partner shared a property with you
-  | "message";           // both: a new chat message from the other party
+  | "message"            // both: a new chat message from the other party
+  | "admin_message";     // both: a message from Cinderella support
 
 // ---- legal consent proof ----
 // One acceptance record per legal document the user agreed to. Stores the exact

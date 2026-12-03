@@ -1,6 +1,6 @@
 import { FormEvent, Fragment, ReactNode, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, Download, KeyRound, Link2, LogOut, Mail } from "lucide-react";
+import { ArrowLeft, AtSign, Ban, ChevronDown, ChevronRight, Copy, Download, KeyRound, Link2, LogOut, Mail, Send, ShieldCheck } from "lucide-react";
 import { Row, call, downloadStatement, useApi } from "../api";
 import { Trail, describe, parseUA, place } from "../events";
 import { Card, DateRange, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, inRange, money, uniq } from "../ui";
@@ -70,6 +70,7 @@ export default function UserDetail() {
           <span className={`pill ${isAgent ? "teal" : ""}`}>{role}</span>
           {u.email_verified ? <span className="pill green">verified</span> : <span className="pill amber">unverified</span>}
           {u.pro && <span className="pill purple">pro</span>}
+          {data.auth?.suspended && <span className="pill red">suspended</span>}
         </span>
       </div>
 
@@ -83,7 +84,7 @@ export default function UserDetail() {
       {tab === "orders" && <OrdersTab data={data} order={order} onOpen={(o) => go("orders", o)} />}
       {tab === "jobs" && <JobsTab data={data} order={order} onOpen={(o) => go("jobs", o)} />}
       {tab === "money" && <MoneyTab data={data} isAgent={isAgent} isCustomer={isCustomer} />}
-      {tab === "refunds" && <RefundsTab refunds={refundRows} cancelled={cancelled} cleanerCancelled={cleanerCancelled} order={order} go={go} />}
+      {tab === "refunds" && <RefundsTab refunds={refundRows} cancelled={cancelled} cleanerCancelled={cleanerCancelled} order={order} go={go} reload={reload} />}
       {tab === "reviews" && <ReviewsTab data={data} />}
       {tab === "activity" && <ActivityTab data={data} go={go} />}
       {tab === "properties" && <PropertiesTab data={data} reload={reload} />}
@@ -129,6 +130,7 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
 
         <div className="grid" style={{ alignContent: "start" }}>
           <AccountHelp data={data} reload={reload} />
+          <MessageUser data={data} />
           <Card title="ID verification" right={v && <Pill s={v.status} />}>
             {!v ? <div className="muted">Not submitted.</div> : (
               <>
@@ -222,11 +224,22 @@ function AccountHelp({ data, reload }: { data: Row; reload: () => void }) {
     }
   };
   const copy = (s: string) => navigator.clipboard.writeText(s).then(() => setMsg({ ok: true, text: "Copied." }), () => setMsg({ ok: false, text: "Copy failed. Select the text and copy it." }));
+  const suspend = () => {
+    if (a?.suspended) {
+      if (!confirm(`Lift the suspension on ${u.email}?`)) return;
+      run("setSuspended", { suspended: false }, () => "Suspension lifted.").then(reload);
+      return;
+    }
+    const reason = prompt(`Suspend ${u.email}? They are signed out and cannot sign in.\n\nReason:`);
+    if (reason === null) return;
+    run("setSuspended", { suspended: true, reason }, () => "Account suspended.").then(reload);
+  };
 
   const providers: string[] = a?.providers ?? [];
   return (
     <Card title="Account help">
       <KV items={[
+        ...(a?.suspended ? [["Suspended", <>{fmtTime(a.suspendedAt)}{a.suspendedReason && <span className="muted small"> · {a.suspendedReason}</span>}</>] as [string, ReactNode]] : []),
         ["Signs in with", [...providers.map((p) => PROVIDER[p] ?? p), ...(data.passkeys.length ? ["Face ID / passkey"] : [])].join(", ") || null],
         ["Email confirmed", a?.emailConfirmedAt ? fmtTime(a.emailConfirmedAt) : <span className="pill amber">no</span>],
         ["Last sign-in", a?.lastSignIn ? fmtTime(a.lastSignIn) : "never"],
@@ -240,6 +253,7 @@ function AccountHelp({ data, reload }: { data: Row; reload: () => void }) {
           <button className={`btn ${form === "password" ? "on" : ""}`} disabled={busy} onClick={() => open("password")} title="Set a temporary password and tell them by phone"><KeyRound size={15} /> Set password</button>
           <button className={`btn ${form === "email" ? "on" : ""}`} disabled={busy} onClick={() => open("email")} title="Lost access to their email: move the account to a new one"><AtSign size={15} /> Change email</button>
           <button className="btn" disabled={busy} onClick={signOut} title="Lost phone or someone else signed in"><LogOut size={15} /> Sign out everywhere</button>
+          <button className="btn" disabled={busy} onClick={suspend}>{a?.suspended ? <><ShieldCheck size={15} /> Unsuspend</> : <><Ban size={15} /> Suspend</>}</button>
         </>}
       </div>
       {locked && <div className="muted small">Admin account: only the reset email is available here.</div>}
@@ -258,6 +272,49 @@ function AccountHelp({ data, reload }: { data: Row; reload: () => void }) {
           <button className="btn" onClick={() => copy(link)}><Copy size={15} /> Copy</button>
         </div>
       )}
+      {msg && <div className={`small ${msg.ok ? "okmsg" : "err"}`} style={{ marginTop: 8 }}>{msg.text}</div>}
+    </Card>
+  );
+}
+
+function MessageUser({ data }: { data: Row }) {
+  const u = data.profile;
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [push, setPush] = useState(true);
+  const [email, setEmail] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!confirm(`Send this message to ${u.name || u.email}?`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await call<Row>("messageUser", { id: u.id, title: title.trim(), body: body.trim(), push, email });
+      const parts = ["In-app sent"];
+      if (push) parts.push(r.pushed ? `push sent to ${r.pushed} device${r.pushed === 1 ? "" : "s"}` : "push not delivered (no devices or push off)");
+      if (email) parts.push(`email: ${r.emailed}`);
+      setMsg({ ok: true, text: parts.join(" · ") + "." });
+      setTitle(""); setBody("");
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Message user">
+      <form onSubmit={send} style={{ display: "grid", gap: 8 }}>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={120} required aria-label="Title" />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message" maxLength={1000} rows={3} required aria-label="Message" />
+        <div className="row" style={{ gap: 14 }}>
+          <label className="row small"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} /> Push</label>
+          <label className="row small"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} disabled={!u.email} /> Email</label>
+          <button className="btn primary" disabled={busy} type="submit" style={{ marginLeft: "auto" }}><Send size={15} /> Send</button>
+        </div>
+      </form>
       {msg && <div className={`small ${msg.ok ? "okmsg" : "err"}`} style={{ marginTop: 8 }}>{msg.text}</div>}
     </Card>
   );
@@ -555,10 +612,25 @@ function Statements({ u, isAgent, isCustomer }: { u: Row; isAgent: boolean; isCu
 }
 
 // ---------------------------------------------------------------- refunds
-function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCancelled: allCleanerCancelled, order, go }: {
-  refunds: Row[]; cancelled: Row[]; cleanerCancelled: Row[]; order: string | null; go: (t: string, o?: string | null) => void;
+function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCancelled: allCleanerCancelled, order, go, reload }: {
+  refunds: Row[]; cancelled: Row[]; cleanerCancelled: Row[]; order: string | null; go: (t: string, o?: string | null) => void; reload: () => void;
 }) {
   useScrollTo(order);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const decide = async (b: Row, status: "approved" | "declined") => {
+    const note = prompt(`${status === "approved" ? "Approve" : "Decline"} refund for order ${ref(b.id)}?\n\nNote to customer:`);
+    if (note === null) return;
+    setBusy(true); setErr(null);
+    try {
+      await call("decideRefund", { id: b.id, status, note: note.trim() });
+      reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("");
@@ -601,11 +673,12 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
         {(q || from || to || status) && <button className="btn" onClick={() => { setQ(""); setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
       </div>
       {none && <div className="muted">Nothing matches.</div>}
+      {err && <div className="small err mb">{err}</div>}
       {refunds.length > 0 && (
         <Card title={`Refund requests (${refunds.length})`} className="mb">
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Order</th><th>Requested</th><th>Property</th><th className="num">Amount</th><th>Stage</th><th>Reason</th><th>Cleaner reply</th></tr></thead>
+              <thead><tr><th>Order</th><th>Requested</th><th>Property</th><th className="num">Amount</th><th>Stage</th><th>Reason</th><th>Cleaner reply</th><th>Decision</th></tr></thead>
               <tbody>
                 {refunds.map((b) => {
                   const r = refundOf(b)!, [stage, tone] = refundStage(r);
@@ -618,6 +691,14 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
                       <td className="nowrap"><span className={`pill ${tone}`}>{stage}</span></td>
                       <td>{r.reason}{r.note && <div className="muted small">{r.note}</div>}{r.hasPhoto && <div className="muted small">photo attached</div>}</td>
                       <td className="small">{reply(r.agentResponse)}</td>
+                      <td className="small" onClick={(e) => e.stopPropagation()}>
+                        {r.status === "approved" || r.status === "declined"
+                          ? <>{r.decidedAt ? fmtTime(r.decidedAt) : "—"}{r.adminNote && <div>{r.adminNote}</div>}</>
+                          : <div className="row nowrap">
+                              <button className="btn" disabled={busy} onClick={() => decide(b, "approved")}>Approve</button>
+                              <button className="btn" disabled={busy} onClick={() => decide(b, "declined")}>Decline</button>
+                            </div>}
+                      </td>
                     </tr>
                   );
                 })}

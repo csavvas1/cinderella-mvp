@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { Row, useApi } from "../api";
+import { Row, call, useApi } from "../api";
 import { Trail } from "../events";
 import { AuditList, Card, Json, KV, Loading, Pill, UserLink, fmtDay, fmtTime, money } from "../ui";
 
@@ -20,9 +20,85 @@ function Photos({ list }: { list: unknown }) {
   );
 }
 
+const OPEN = ["awaiting", "confirmed", "upcoming"];
+
+function SupportActions({ b, reload }: { b: Row; reload: () => void }) {
+  const users = useApi<Row>("users");
+  const [status, setStatus] = useState("");
+  const [cleaner, setCleaner] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const open = OPEN.includes(b.status);
+  const pendingRefund = b.refund && typeof b.refund === "object" && b.refund.status !== "approved" && b.refund.status !== "declined";
+  const cleaners = (users.data?.rows ?? []).filter((u: Row) => u.is_agent && u.id !== b.cleaner_id && u.id !== b.user_id);
+
+  async function run(action: string, params: Row, ok: string) {
+    setBusy(true); setMsg(null);
+    try {
+      await call(action, { id: b.id, ...params });
+      setMsg({ ok: true, text: ok });
+      reload();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const setTo = () => {
+    if (!status || !confirm(`Set booking status to ${status}?`)) return;
+    run("setBookingStatus", { status }, `Status set to ${status}.`).then(() => setStatus(""));
+  };
+  const cancel = () => {
+    if (!confirm("Cancel this booking? Customer and cleaner are notified.")) return;
+    run("setBookingStatus", { status: "cancelled" }, "Booking cancelled.");
+  };
+  const reassign = () => {
+    const c = cleaners.find((u: Row) => u.id === cleaner);
+    if (!c || !confirm(`Reassign this booking to ${c.name || c.email}?`)) return;
+    run("reassignCleaner", { cleanerId: c.id }, `Reassigned to ${c.name || c.email}.`).then(() => setCleaner(""));
+  };
+  const decide = (s: "approved" | "declined") => {
+    const note = prompt(`${s === "approved" ? "Approve" : "Decline"} refund?\n\nNote to customer:`);
+    if (note === null) return;
+    run("decideRefund", { status: s, note: note.trim() }, s === "approved" ? "Refund approved." : "Refund declined.");
+  };
+
+  return (
+    <Card title="Support actions" className="mb">
+      <div style={{ display: "grid", gap: 10 }}>
+        <div className="row">
+          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+            <option value="">Set status</option>
+            {["awaiting", "confirmed", "completed", "cancelled"].filter((s) => s !== b.status).map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <button className="btn" disabled={busy || !status} onClick={setTo}>Set</button>
+          {b.status !== "cancelled" && <button className="btn" disabled={busy} onClick={cancel}>Cancel booking</button>}
+        </div>
+        {open && (
+          <div className="row">
+            <select value={cleaner} onChange={(e) => setCleaner(e.target.value)} aria-label="Cleaner">
+              <option value="">Reassign to cleaner</option>
+              {cleaners.map((u: Row) => <option key={u.id} value={u.id}>{u.name || u.email}</option>)}
+            </select>
+            <button className="btn" disabled={busy || !cleaner} onClick={reassign}>Reassign</button>
+          </div>
+        )}
+        {pendingRefund && (
+          <div className="row">
+            <span className="small">Refund</span>
+            <button className="btn" disabled={busy} onClick={() => decide("approved")}>Approve</button>
+            <button className="btn" disabled={busy} onClick={() => decide("declined")}>Decline</button>
+          </div>
+        )}
+      </div>
+      {msg && <div className={`small ${msg.ok ? "okmsg" : "err"}`} style={{ marginTop: 8 }}>{msg.text}</div>}
+    </Card>
+  );
+}
+
 export default function BookingDetail() {
   const { id } = useParams();
-  const { data, error, loading } = useApi<Row>("booking", { id });
+  const { data, error, loading, reload } = useApi<Row>("booking", { id });
   const [minor, setMinor] = useState(false);
 
   if (!data) return <Loading error={error} loading={loading} />;
@@ -39,6 +115,8 @@ export default function BookingDetail() {
         <h1 style={{ margin: 0 }}>{b.address_nickname || b.address} · {fmtDay(b.date, b.time)}</h1>
         <span className="row"><Pill s={b.status} /> {j && <>job <Pill s={j.status} /></>}</span>
       </div>
+
+      <SupportActions b={b} reload={reload} />
 
       <div className="grid two">
         <Card title="Booking">

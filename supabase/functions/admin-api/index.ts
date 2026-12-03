@@ -1,16 +1,19 @@
 // ============================================================================
 // admin-api Edge Function — backend for the admin dashboard (admin/). Read-only
-// except commission settings, resolving chat reports, user/role management and account help.
+// except commission settings, resolving chat reports, user/role management, account help and support fixes.
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 // Mutations and PII views are recorded in public.admin_actions (supabase/monitoring.sql).
 //
 // POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
+//        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
+import { emailAllowed, sendEmail } from "../_shared/email.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -505,6 +508,179 @@ async function signOutEverywhere(p: Row, uid: string) {
   return { id: u.id, email: u.email, sessions: Number(n ?? 0) };
 }
 
+// Suspension = a long auth ban (blocks sign-in and token refresh) + sign-out of live sessions.
+async function setSuspended(p: Row, uid: string) {
+  const u = await targetUser(p, uid, true);
+  const on = !!p.suspended;
+  const reason = on ? String(p.reason ?? "").trim().slice(0, 300) || null : null;
+  const { error } = await admin.auth.admin.updateUserById(u.id, {
+    ban_duration: on ? "876000h" : "none",
+    app_metadata: { suspended_reason: reason, suspended_at: on ? new Date().toISOString() : null },
+  });
+  if (error) throw new Error(error.message);
+  if (on) await q(admin.rpc("admin_sign_out_user", { uid: u.id }));
+  return { id: u.id, email: u.email, suspended: on, reason };
+}
+
+// ---------------------------------------------------------------------------
+// Support fixes: in-app notification rows (the app picks them up via realtime) + web push.
+const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
+const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
+if (VAPID_PUBLIC && VAPID_PRIVATE) {
+  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
+}
+
+async function pushToUser(userId: string, title: string, body: string, url = "/"): Promise<number> {
+  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return 0;
+  const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
+  if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return 0;
+  const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
+  if (!subs?.length) return 0;
+  const payload = JSON.stringify({ title, body, url, tag: `${userId}-${Date.now()}` });
+  const stale: string[] = [];
+  let sent = 0;
+  await Promise.all(subs.map(async (s: Row) => {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); sent++; }
+    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) stale.push(s.endpoint); }
+  }));
+  if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
+  return sent;
+}
+
+async function notify(userId: string | null | undefined, audience: "customer" | "agent", kind: string, title: string, body: string,
+  ids: { booking_id?: string; job_id?: string } = {}, push = true) {
+  if (!isUuid(userId)) return;
+  await admin.from("notifications").insert({ user_id: userId, audience, kind, title, body, read: false, ...ids });
+  if (push) {
+    try { await pushToUser(userId!, title, body, audience === "agent" ? "/agent/jobs" : "/bookings"); } catch { /* push is best-effort */ }
+  }
+}
+
+const orderRef = (id: string) => "#" + id.slice(0, 8).toUpperCase();
+
+async function decideRefund(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const status = p.status === "approved" || p.status === "declined" ? p.status : null;
+  if (!status) throw new Error("bad status");
+  const b: Row | null = await q(admin.from("bookings").select("id, user_id, job_id, refund").eq("id", p.id).maybeSingle());
+  if (!b) throw new Error("Booking not found");
+  if (!b.refund || typeof b.refund !== "object") throw new Error("This booking has no refund request");
+  const note = String(p.note ?? "").trim().slice(0, 500);
+  const refund = { ...b.refund, status, adminNote: note || null, decidedAt: new Date().toISOString() };
+  await q(admin.from("bookings").update({ refund }).eq("id", b.id));
+  const title = status === "approved" ? "Refund approved" : "Refund declined";
+  const msg = `Order ${orderRef(b.id)}.${note ? " " + note : ""}`;
+  await notify(b.user_id, "customer", "refund_resolved", title, msg, { booking_id: b.id });
+  if (isUuid(b.job_id)) {
+    const j: Row | null = await q(admin.from("jobs").select("id, cleaner_uid").eq("id", b.job_id).maybeSingle());
+    if (j?.cleaner_uid) await notify(j.cleaner_uid, "agent", "refund_resolved", title, msg, { job_id: j.id });
+  }
+  return { id: b.id, customer: b.user_id, status, note };
+}
+
+const BOOKING_TO_JOB: Record<string, string> = { awaiting: "pending", confirmed: "approved", completed: "completed", cancelled: "cancelled" };
+
+async function setBookingStatus(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const status = String(p.status ?? "");
+  if (!BOOKING_TO_JOB[status]) throw new Error("bad status");
+  const b: Row | null = await q(admin.from("bookings").select("id, user_id, job_id, status, address_nickname, address, date, time").eq("id", p.id).maybeSingle());
+  if (!b) throw new Error("Booking not found");
+  if (b.status === status) throw new Error(`Booking is already ${status}`);
+  const now = new Date().toISOString();
+  const bPatch: Row = { status, cancelled_by: null, cancelled_at: status === "cancelled" ? now : null };
+  if (status === "confirmed") bPatch.confirmed_at = now;
+  if (status === "awaiting") bPatch.confirmed_at = null;
+  await q(admin.from("bookings").update(bPatch).eq("id", b.id));
+
+  let job: Row | null = null;
+  if (isUuid(b.job_id)) {
+    job = await q(admin.from("jobs").select("id, cleaner_uid, status").eq("id", b.job_id).maybeSingle());
+    if (job) {
+      const jPatch: Row = { status: BOOKING_TO_JOB[status], cancelled_at: status === "cancelled" ? now : null };
+      if (status === "completed") Object.assign(jPatch, { outcome: "completed", outcome_at: now });
+      if (status === "cancelled") Object.assign(jPatch, { outcome: "cancelled", outcome_at: now });
+      if (status === "awaiting" || status === "confirmed") Object.assign(jPatch, { outcome: null, outcome_at: null });
+      await q(admin.from("jobs").update(jPatch).eq("id", job.id));
+    }
+  }
+
+  if (status === "cancelled") {
+    const label = `${b.address_nickname || b.address} ${b.date}`;
+    const msg = `${label} was cancelled by Cinderella support.`;
+    await notify(b.user_id, "customer", "booking_cancelled", "Booking cancelled", msg, { booking_id: b.id });
+    if (job?.cleaner_uid) await notify(job.cleaner_uid, "agent", "booking_cancelled", "Booking cancelled", msg, { job_id: job.id });
+  }
+  return { id: b.id, customer: b.user_id, from: b.status, to: status };
+}
+
+// Mirrors the app's cleaner swap: old job cancelled, a fresh pending request goes to the new cleaner.
+const JOB_RESET_KEYS = ["created_at", "before_photos", "after_photos", "seen_by_agent", "dismissed_by_agent"];
+
+async function reassignCleaner(p: Row) {
+  if (!isUuid(p.id) || !isUuid(p.cleanerId)) throw new Error("bad id");
+  const b: Row | null = await q(admin.from("bookings").select("*").eq("id", p.id).maybeSingle());
+  if (!b) throw new Error("Booking not found");
+  if (["completed", "cancelled", "declined"].includes(b.status)) throw new Error("Only open bookings can be reassigned");
+  if (b.cleaner_id === p.cleanerId) throw new Error("Already assigned to this cleaner");
+  if (b.user_id === p.cleanerId) throw new Error("The customer cannot clean their own booking");
+  const c: Row | null = await q(admin.from("users").select("id, name, is_agent, agent_profile").eq("id", p.cleanerId).maybeSingle());
+  if (!c?.is_agent) throw new Error("Not a cleaner account");
+  const cur: Row | null = isUuid(b.job_id) ? await q(admin.from("jobs").select("*").eq("id", b.job_id).maybeSingle()) : null;
+  if (!cur) throw new Error("This booking has no job to reassign");
+
+  const now = new Date().toISOString();
+  const nj: Row = { ...cur };
+  for (const k of JOB_RESET_KEYS) delete nj[k];
+  Object.assign(nj, {
+    id: crypto.randomUUID(), cleaner_id: c.id, cleaner_uid: c.id, status: "pending", alerted_at: now, auto_accepted: false,
+    response: null, responded_at: null, prev_status: null, prev_date: null, prev_time: null, prev_duration_hours: null,
+    modified_at: null, modified_note: null, cancelled_at: null, cleaner_cancelled_at: null, outcome: null, outcome_at: null,
+    agent_rating_of_customer: null, agent_rating_note: null,
+  });
+  await q(admin.from("jobs").insert(nj));
+  if (!["completed", "cancelled", "declined"].includes(cur.status)) {
+    await q(admin.from("jobs").update({ status: "cancelled", cancelled_at: now }).eq("id", cur.id));
+  }
+  await q(admin.from("bookings").update({
+    cleaner_id: c.id, cleaner_name: c.name ?? null, cleaner_photo: c.agent_profile?.photoUrl ?? null,
+    status: "awaiting", job_id: nj.id, confirmed_at: null,
+  }).eq("id", b.id));
+
+  const nick = b.address_nickname || b.address;
+  if (cur.cleaner_uid) {
+    await notify(cur.cleaner_uid, "agent", "booking_cancelled", "Booking reassigned", `${nick} ${b.date} was moved to another cleaner.`, { job_id: cur.id });
+  }
+  await notify(c.id, "agent", "booking_new", "New cleaning request", `${nick} · ${b.date} ${b.time}.`, { job_id: nj.id });
+  await notify(b.user_id, "customer", "booking_modified", "Cleaner changed", `${nick} ${b.date} is now with ${c.name ?? "a new cleaner"}.`, { booking_id: b.id });
+  return { id: b.id, customer: b.user_id, from: b.cleaner_id ?? null, fromName: b.cleaner_name ?? null, to: c.id, toName: c.name ?? null, jobId: nj.id };
+}
+
+async function messageUser(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const u: Row | null = await q(admin.from("users").select("id, name, email, is_agent").eq("id", p.id).maybeSingle());
+  if (!u) throw new Error("Account not found");
+  const title = String(p.title ?? "").trim().slice(0, 120);
+  const body = String(p.body ?? "").trim().slice(0, 1000);
+  if (!title || !body) throw new Error("Title and message are required");
+  await notify(u.id, "customer", "admin_message", title, body, {}, false);
+  if (u.is_agent) await notify(u.id, "agent", "admin_message", title, body, {}, false);
+  let pushed = 0;
+  if (p.push) {
+    try { pushed = await pushToUser(u.id, title, body, "/"); } catch { /* push is best-effort */ }
+  }
+  let emailed: string | null = null;
+  if (p.email) {
+    if (!u.email) emailed = "no email on account";
+    else if (!(await emailAllowed(admin, u.id))) emailed = "user turned off email";
+    else {
+      const r = await sendEmail(u.email, title, { greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body });
+      emailed = r.ok ? "sent" : r.skipped ? "skipped" : r.error ?? "failed";
+    }
+  }
+  return { id: u.id, title, pushed, emailed };
+}
+
 // ---------------------------------------------------------------------------
 // Approximate city per public IP, cached in ip_geo; misses are looked up (bounded) via ipwho.is.
 function isPublicIp(ip: string): boolean {
@@ -609,6 +785,9 @@ async function userDetail(p: Row) {
       createdAt: authUser.created_at ?? null,
       lastSignIn: authUser.last_sign_in_at ?? null,
       recoverySentAt: authUser.recovery_sent_at ?? null,
+      suspended: !!authUser.banned_until && new Date(authUser.banned_until).getTime() > Date.now(),
+      suspendedReason: authUser.app_metadata?.suspended_reason ?? null,
+      suspendedAt: authUser.app_metadata?.suspended_at ?? null,
     } : null,
     audit: (audit as Row[]).map((r) => ({ ...r, actor: r.actor_uid ? people[r.actor_uid] ?? null : null })),
   };
@@ -992,6 +1171,31 @@ serve("admin-api", async (req) => {
       case "updateAddress": {
         const r = await updateAddress(body);
         await logAction(uid, "update_address", "user", r.address.user_id, { property: r.address.nickname || r.address.address, address_id: r.address.id, changed: r.changed });
+        return json(r);
+      }
+      case "setSuspended": {
+        const r = await setSuspended(body, uid);
+        await logAction(uid, r.suspended ? "suspend_user" : "unsuspend_user", "user", r.id, { email: r.email, reason: r.reason });
+        return json(r);
+      }
+      case "decideRefund": {
+        const r = await decideRefund(body);
+        await logAction(uid, "decide_refund", "user", r.customer, { booking_id: r.id, status: r.status, note: r.note || null });
+        return json(r);
+      }
+      case "setBookingStatus": {
+        const r = await setBookingStatus(body);
+        await logAction(uid, r.to === "cancelled" ? "cancel_booking" : "set_booking_status", "user", r.customer, { booking_id: r.id, from: r.from, to: r.to });
+        return json(r);
+      }
+      case "reassignCleaner": {
+        const r = await reassignCleaner(body);
+        await logAction(uid, "reassign_cleaner", "user", r.customer, { booking_id: r.id, from: r.fromName, to: r.toName, to_id: r.to });
+        return json(r);
+      }
+      case "messageUser": {
+        const r = await messageUser(body);
+        await logAction(uid, "message_user", "user", r.id, { title: r.title, push: r.pushed, email: r.emailed });
         return json(r);
       }
       case "errors": return json(await errorsList(body));
