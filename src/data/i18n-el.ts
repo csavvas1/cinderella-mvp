@@ -945,6 +945,18 @@ const EL: Record<string, string> = {
   "Your response": "Η απάντησή σου",
   "Your review for {name} has been sent.": "Η αξιολόγησή σου για τον/την {name} στάλθηκε.",
   "Your reviews": "Οι αξιολογήσεις σου",
+  "Recommended": "Προτεινόμενοι",
+  "Rating, reviews & price": "Βαθμολογία, κριτικές & τιμή",
+  "wkday avg": "μ.ό. καθημερινές",
+  "wknd avg": "μ.ό. Σαββατοκύριακο",
+  "/hr": "/ώρα",
+  "avg": "μ.ό.",
+  "typical": "συνήθης",
+  "Top pick": "Κορυφαία επιλογή",
+  "Wkday": "Καθημ.",
+  "Wknd": "Σ/Κ",
+  "Show {n} cleaner": "Εμφάνιση {n} καθαρίστριας",
+  "Show {n} cleaners": "Εμφάνιση {n} καθαριστριών",
 };
 
 export default EL;

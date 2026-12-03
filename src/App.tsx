@@ -333,7 +333,7 @@ function Shell() {
 
   return (
     <>
-      <AppBar />
+      {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}>
