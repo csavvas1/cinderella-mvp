@@ -95,7 +95,7 @@ function captureReferral(): string {
 
 export default function Login() {
   const { login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up">(() => (captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const fullName = `${name.trim()} ${surname.trim()}`.trim();
