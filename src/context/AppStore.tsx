@@ -432,7 +432,7 @@ interface AppState {
   biometricEmail: string | null;     // account tied to biometric unlock
   enableBiometric: (email: string) => Promise<{ error?: string }>;   // registers this device (real prompt)
   disableBiometric: () => void;
-  loginWithBiometric: () => Promise<{ error?: string }>; // unlock with the real Face ID prompt
+  loginWithBiometric: () => Promise<{ error?: string; noPasskey?: boolean }>; // unlock with the real Face ID prompt
   offerBiometric: boolean;           // just signed up on a device that supports Face ID
   dismissBiometricOffer: () => void;
   refresh: () => Promise<void>;
@@ -594,10 +594,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //   - a minimum on-screen time has elapsed so it never flashes.
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
   // cold open holds the curtain until the intro (see SplashCurtain) has landed and
-  // the name has been readable for ~2 s (it is fully in at ~2.45 s)
-  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 2000 : 4600;
+  // the name has been readable for ~1 s (it is fully in at ~1.9 s)
+  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1500 : 2900;
   const coldOpen = useRef(!quietBoot);
-  const MAX_SPLASH_MS = 7500; // hard cap — curtain always lifts by now, even if data hangs
+  const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
   // admin changed commission settings since the cached copy: re-render with them
   const [, setConfigTick] = useState(0);
@@ -2782,7 +2782,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await hydrateProfile(data.user.id, data.user.email ?? biometricEmail);
         return {};
       } catch (err) {
-        return { error: (err as Error).message };
+        const e = err as { name?: string; message?: string };
+        const msg = e.message ?? "";
+        // server no longer has a passkey for this account (or this device's passkey isn't on file)
+        if (/no credentials|unknown credential/i.test(msg)) {
+          return { error: t("Fingerprint / Face ID isn't set up for this account on this device. Sign in with your password, then turn it on again in Settings."), noPasskey: true };
+        }
+        // user cancelled, timed out, or the device has no matching passkey
+        if (e.name === "NotAllowedError" || e.name === "AbortError") {
+          return { error: t("Fingerprint / Face ID was cancelled or no passkey was found on this device. Try again or sign in with your password.") };
+        }
+        if (/challenge expired/i.test(msg)) return { error: t("That took too long. Please try again.") };
+        return { error: msg || t("Face ID verification failed.") };
       }
     },
     offerBiometric,

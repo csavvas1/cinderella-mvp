@@ -3358,10 +3358,10 @@ input[type="range"]::-webkit-slider-thumb {
 /* Cold-open intro: the sponge pops in big and waves, crouches, hops back to
    its resting size, then the wordmark and dots fade in beneath it. */
 .splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
-.splash--intro .splash__hero { animation: splashHero 2s linear both; }
-.splash--intro .splash__hero .msc__arm { animation: splashWave .95s ease-in-out .25s 1 both; }
-.splash--intro .splash__mark { animation-delay: 1.75s; }
-.splash--intro .splashdots { animation-delay: 2.2s; }
+.splash--intro .splash__hero { animation: splashHero 1.5s linear both; }
+.splash--intro .splash__hero .msc__arm { animation: splashWave .75s ease-in-out .18s 1 both; }
+.splash--intro .splash__mark { animation-delay: 1.25s; }
+.splash--intro .splashdots { animation-delay: 1.6s; }
 @keyframes splashHero {
   0%   { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3,.8,.4,1.15); }
   10%  { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }

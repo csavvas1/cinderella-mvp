@@ -94,7 +94,7 @@ function captureReferral(): string {
 }
 
 export default function Login() {
-  const { login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
+  const { login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
@@ -202,7 +202,15 @@ export default function Login() {
     beginAuthTransition(); // curtain covers instantly
     const res = await loginWithBiometric(); // triggers the real biometric prompt
     setScanning(false);
-    if (res.error) { endAuthTransition(); setErr(res.error); } // failed — back to form
+    if (res.error) {
+      endAuthTransition(); // failed — back to form
+      if (res.noPasskey) {
+        // stale flag: drop it and go straight to the password form for the same account
+        disableBiometric();
+        setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? "");
+      }
+      setErr(res.error);
+    }
     // on success App.tsx swaps to the app
   }
 
@@ -258,7 +266,8 @@ export default function Login() {
             <BiometricIcon size={52} />
           </button>
           <div className="biotap__lbl">{bioLabel}</div>
-          <button className="acctile__other" onClick={() => { setUseDifferent(true); setMode("in"); setEmail(""); }}>
+          {err && <div className="loginerr" style={{ marginTop: 12, textAlign: "center" }}>{err}</div>}
+          <button className="acctile__other" onClick={() => { setErr(""); setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? ""); }}>
             {t("Sign in with password")}
           </button>
         </div>
