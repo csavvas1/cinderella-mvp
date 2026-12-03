@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 // Instagram-style horizontal pager. Renders the previous / current / next tab
 // side by side in a track and lets the user drag the track WITH their thumb in
@@ -42,8 +42,10 @@ export default function SwipePager({
 
   function baseX() { return 0; }
 
-  // keep the track parked on the current page whenever index changes / on mount
-  useEffect(() => {
+  // Park the track on the current page whenever index changes. Layout effect so
+  // it lands before paint: otherwise one frame shows the new slot layout with
+  // the old -width offset (the page after next flashes in, then snaps back).
+  useLayoutEffect(() => {
     const el = trackRef.current;
     if (!el) return;
     width.current = viewportRef.current?.clientWidth ?? window.innerWidth;
