@@ -1951,8 +1951,14 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-cal__arrow:active { transform: scale(.94); }
 .bk-cal__arrow:disabled { opacity: .35; cursor: default; transform: none; }
 .bk-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.bk-cal__swipe { touch-action: pan-y; }
 .bk-cal__grid--hd { margin-bottom: 5px; }
+.bk-cal__strip {
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 30px) / 7); gap: 5px;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory; touch-action: pan-x pan-y;
+}
+.bk-cal__strip::-webkit-scrollbar { display: none; }
+.bk-cal__strip > .bk-day:nth-child(7n + 1) { scroll-snap-align: start; }
 .bk-cal__wd { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding-bottom: 2px; }
 .bk-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center;

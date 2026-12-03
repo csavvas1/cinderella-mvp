@@ -26,6 +26,7 @@ const WD_SHORT: Record<string, string> = {
   Mon: t("Mo"), Tue: t("Tu"), Wed: t("We"), Thu: t("Th"), Fri: t("Fr"), Sat: t("Sa"), Sun: t("Su"),
 };
 const MAX_PAGE = 25;
+const DAY_GAP = 5; // px, must match .bk-cal__strip gap
 const DURATIONS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -242,89 +243,37 @@ export default function Book() {
     if (!durSet) setTimeout(() => durRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
   }
 
-  // ---- date grid: one Mon–Sun week per page, arrows page forward/back ----
+  // ---- date strip: every bookable week in one native horizontal scroller that
+  // snaps to Mondays (same feel as the duration row); arrows scroll one week ----
   const weekStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
-  const pageOf = (iso: string) => Math.max(0, Math.floor((new Date(iso + "T00:00:00").getTime() - weekStart.getTime()) / (7 * 86400000)));
-  const [page, setPage] = useState(() => (saved?.date ? Math.min(MAX_PAGE, pageOf(saved.date)) : 0));
+  const pageOf = (iso: string) => Math.min(MAX_PAGE, Math.max(0, Math.floor((new Date(iso + "T00:00:00").getTime() - weekStart.getTime()) / (7 * 86400000))));
+  const [page, setPage] = useState(() => (saved?.date ? pageOf(saved.date) : 0));
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const pageW = (el: HTMLDivElement) => el.clientWidth + DAY_GAP;
+  function scrollToPage(p: number, smooth = true) {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollTo({ left: Math.max(0, Math.min(MAX_PAGE, p)) * pageW(el), behavior: smooth ? "smooth" : "auto" });
+  }
+  function syncPage() {
+    const el = stripRef.current;
+    if (el) setPage(Math.max(0, Math.min(MAX_PAGE, Math.round(el.scrollLeft / pageW(el)))));
+  }
+  useLayoutEffect(() => { scrollToPage(page, false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (date) setPage(Math.min(MAX_PAGE, pageOf(date)));
+    if (date && pageOf(date) !== page) scrollToPage(pageOf(date));
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
-  const gridDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart); d.setDate(weekStart.getDate() + page * 7 + i);
+  const stripDays = Array.from({ length: (MAX_PAGE + 1) * 7 }, (_, i) => {
+    const d = new Date(weekStart); d.setDate(weekStart.getDate() + i);
     return d;
   });
   const gridLabel = (() => {
-    const a = gridDays[0], z = gridDays[6];
+    const a = stripDays[page * 7], z = stripDays[page * 7 + 6];
     const yr = z.getFullYear() !== new Date().getFullYear() ? ` ${z.getFullYear()}` : "";
     if (a.getMonth() === z.getMonth()) return a.toLocaleDateString(LOCALE, { month: "long" }) + yr;
     return `${a.toLocaleDateString(LOCALE, { month: "short" })} – ${z.toLocaleDateString(LOCALE, { month: "short" })}${yr}`;
   })();
   const dayAllowed = (d: Date) => recurrence === "none" || days.length === 0 || days.includes(DOW[d.getDay()]);
-
-  // Week swipe on the day grid; data-noswipe keeps the tab pager out, axis is locked here.
-  const daysRef = useRef<HTMLDivElement | null>(null);
-  const calSwipeRef = useRef<HTMLDivElement | null>(null);
-  const sw = useRef<{ x: number; y: number; axis: "h" | "v" | null } | null>(null);
-  const slideDir = useRef(0);
-  useEffect(() => {
-    const el = calSwipeRef.current;
-    if (!el) return;
-    const block = (e: TouchEvent) => { if (sw.current?.axis === "h" && e.cancelable) e.preventDefault(); };
-    el.addEventListener("touchmove", block, { passive: false });
-    return () => el.removeEventListener("touchmove", block);
-  }, []);
-  useLayoutEffect(() => {
-    const el = daysRef.current;
-    const dir = slideDir.current;
-    slideDir.current = 0;
-    if (!el || !dir) return;
-    el.style.transition = "none";
-    el.style.transform = `translateX(${dir * 40}px)`;
-    el.style.opacity = "0";
-    void el.offsetWidth;
-    el.style.transition = "transform .22s cubic-bezier(.25,.46,.2,1), opacity .22s";
-    el.style.transform = "translateX(0)";
-    el.style.opacity = "1";
-  }, [page]);
-  function goWeek(dir: 1 | -1) {
-    if (dir < 0 ? page === 0 : page >= MAX_PAGE) return;
-    slideDir.current = dir;
-    setPage((p) => p + dir);
-  }
-  function wStart(e: React.TouchEvent) {
-    sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null };
-  }
-  function wMove(e: React.TouchEvent) {
-    const s = sw.current;
-    if (!s) return;
-    const dx = e.touches[0].clientX - s.x;
-    const dy = e.touches[0].clientY - s.y;
-    if (!s.axis) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "h" : "v";
-    }
-    const el = daysRef.current;
-    if (s.axis !== "h" || !el) return;
-    const atEdge = (dx > 0 && page === 0) || (dx < 0 && page >= MAX_PAGE);
-    const eff = atEdge ? dx * 0.15 : dx;
-    el.style.transition = "none";
-    el.style.transform = `translateX(${eff}px)`;
-    el.style.opacity = String(1 - Math.min(Math.abs(eff) / 500, 0.4));
-  }
-  function wEnd(e: React.TouchEvent) {
-    const s = sw.current;
-    sw.current = null;
-    if (!s || s.axis !== "h") return;
-    const dx = e.changedTouches[0].clientX - s.x;
-    const el = daysRef.current;
-    if (dx <= -50 && page < MAX_PAGE) goWeek(1);
-    else if (dx >= 50 && page > 0) goWeek(-1);
-    else if (el) {
-      el.style.transition = "transform .2s ease-out, opacity .2s";
-      el.style.transform = "translateX(0)";
-      el.style.opacity = "1";
-    }
-  }
 
   // ---- time chips: grouped by part of day; past slots hidden when booking today ----
   const bookable = (t: string) => !minTime || t > minTime;
@@ -374,22 +323,20 @@ export default function Book() {
               <ChevronDown size={14} strokeWidth={2.4} />
             </button>
             <div className="bk-cal__pager">
-              <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => goWeek(-1)}>
+              <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => scrollToPage(page - 1)}>
                 <ChevronLeft size={16} strokeWidth={2.2} />
               </button>
               <span className="bk-cal__lbl">{gridLabel}</span>
-              <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => goWeek(1)}>
+              <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => scrollToPage(page + 1)}>
                 <ChevronRight size={16} strokeWidth={2.2} />
               </button>
             </div>
           </div>
-          <div className="bk-cal__swipe" ref={calSwipeRef} data-noswipe
-            onTouchStart={wStart} onTouchMove={wMove} onTouchEnd={wEnd} onTouchCancel={wEnd}>
           <div className="bk-cal__grid bk-cal__grid--hd">
             {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{WD_SHORT[w]}</span>)}
           </div>
-          <div className="bk-cal__grid" ref={daysRef}>
-            {gridDays.map((d) => {
+          <div className="bk-cal__strip" ref={stripRef} onScroll={syncPage} data-noswipe>
+            {stripDays.map((d) => {
               const iso = toISO(d);
               const past = iso < todayISO;
               const on = iso === date;
@@ -404,7 +351,6 @@ export default function Book() {
                 </button>
               );
             })}
-          </div>
           </div>
         </div>
 
