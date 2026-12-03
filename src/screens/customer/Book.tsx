@@ -7,7 +7,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, MoveHorizontal, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE } from "../../lib/i18n";
 
@@ -211,6 +211,18 @@ export default function Book() {
     if (!row || !el) return;
     row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
   }, [durFocus]);
+  const [durEdge, setDurEdge] = useState({ l: false, r: true });
+  function syncDurEdge() {
+    const row = durRowRef.current;
+    if (!row) return;
+    const l = row.scrollLeft > 4, r = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
+    setDurEdge((p) => (p.l === l && p.r === r ? p : { l, r }));
+  }
+  useEffect(syncDurEdge);
+  function nudgeDur(dir: number) {
+    const row = durRowRef.current;
+    row?.scrollBy({ left: dir * row.clientWidth * 0.6, behavior: "smooth" });
+  }
   function pickTime(v: string) {
     setTime(v);
     if (!durSet) setTimeout(() => durRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
@@ -249,61 +261,48 @@ export default function Book() {
   const durOptions = Array.from(new Set([...DURATIONS, ...(estimate ? [estimate.suggested] : []), ...(durSet ? [duration] : [])]))
     .sort((a, b) => a - b);
 
-  const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }) : "";
   const freqLabel = recurrence === "none" ? t("One-off")
     : `${recurrence === "weekly" ? t("Weekly") : t("Every two weeks")} · ${orderedDays.length ? orderedDays.map((d) => WD_SHORT[d]).join(", ") : t("pick days")}`;
   const sheetHost = document.querySelector(".phone") ?? document.body;
   const LocIcon = addr?.propertyType === "house" ? House : addr ? Building2 : MapPin;
-  const fromDate = t("From {date}", { date: niceDate });
-  const barSummary = [
-    niceDate && (recurrence === "none" ? niceDate : fromDate),
-    timeSet && (durSet ? `${time}–${ends}` : time),
-    addr?.nickname,
-  ].filter(Boolean).join(" · ");
-
-  const buddyMood: MascotMood = doneCount >= 4 ? "happy" : doneCount >= 2 ? "wave" : "idle";
-  const buddyLine = !hasProperty ? t("Browse cleaners while you set up")
-    : doneCount >= 4 ? t("All set, let's find your cleaner")
-    : doneCount === 3 ? t("One more to go")
-    : doneCount === 2 ? t("Halfway there")
-    : t("Let's get your home sparkling");
+  const buddyMood: MascotMood = canSubmit ? "happy" : doneCount >= 2 ? "wave" : "idle";
 
   return (
     <div className="pad">
       <header className="bk-head">
         <h1 className="h1">{t("Book a cleaner")}</h1>
-        <button type="button" className={"bk-loc" + (addr ? "" : " bk-loc--empty")}
-          onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
-          <span className="bk-loc__ic"><LocIcon size={16} strokeWidth={2} /></span>
-          <span className="bk-loc__txt">
-            <small>{t("Cleaning at")}</small>
-            <b>
-              <span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span>
-              {hasProperty ? <ChevronDown size={16} strokeWidth={2.4} /> : <Plus size={15} strokeWidth={2.4} />}
-            </b>
-          </span>
-        </button>
-        {!hasProperty && <p className="bk-browse">{t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}</p>}
       </header>
 
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
-        <div className="bcard__head">
-          <b>{t("When")}</b>
-          <button type="button" className={"bk-freq" + (recurrence !== "none" ? " on" : "") + (recurInvalid ? " warn" : "")} onClick={() => setFreqOpen(true)}>
-            <Repeat size={13} strokeWidth={2.4} />
-            <span>{freqLabel}</span>
-            <ChevronDown size={14} strokeWidth={2.4} />
-          </button>
-        </div>
+        <button type="button" className={"bk-where" + (addr ? "" : " bk-where--empty")}
+          onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
+          <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
+          <span className="bk-loc__txt">
+            <small>{t("Cleaning at")}</small>
+            <b><span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span></b>
+          </span>
+          <span className="bk-where__chg">
+            {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <Plus size={16} strokeWidth={2.6} />}
+          </span>
+        </button>
+        {!hasProperty && <p className="bk-browse">{t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}</p>}
+        <div className="bk-sep" role="presentation" />
         <div className="bk-cal">
           <div className="bk-cal__nav">
-            <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft size={16} strokeWidth={2.2} />
+            <button type="button" className={"bk-freq" + (recurrence !== "none" ? " on" : "") + (recurInvalid ? " warn" : "")} onClick={() => setFreqOpen(true)}>
+              <Repeat size={13} strokeWidth={2.4} />
+              <span>{freqLabel}</span>
+              <ChevronDown size={14} strokeWidth={2.4} />
             </button>
-            <span className="bk-cal__lbl">{recurrence !== "none" && <span className="bk-cal__pre">{t("First clean on")} · </span>}{gridLabel}</span>
-            <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
-              <ChevronRight size={16} strokeWidth={2.2} />
-            </button>
+            <div className="bk-cal__pager">
+              <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                <ChevronLeft size={16} strokeWidth={2.2} />
+              </button>
+              <span className="bk-cal__lbl">{gridLabel}</span>
+              <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
+                <ChevronRight size={16} strokeWidth={2.2} />
+              </button>
+            </div>
           </div>
           <div className="bk-cal__grid">
             {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{WD_SHORT[w]}</span>)}
@@ -352,20 +351,30 @@ export default function Book() {
       <section ref={durRef} className={"bcard" + (flash === 3 ? " bcard--flash" : "")}>
         <div className="bcard__head">
           <b>{t("How long")}</b>
-          {timeSet && durSet && <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>}
+          {timeSet && durSet
+            ? <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>
+            : <span className="bcard__hint"><MoveHorizontal size={13} strokeWidth={2.4} /> {t("Swipe for more")}</span>}
         </div>
-        <div ref={durRowRef} className="bk-durrow">
-          {durOptions.map((h) => {
-            const sug = estimate?.suggested === h;
-            return (
-              <button key={h} type="button" data-h={h} aria-pressed={h === duration}
-                className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
-                onClick={() => setDuration(h)}>
-                {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
-                {t("{h}h", { h })}
-              </button>
-            );
-          })}
+        <div className={"bk-durwrap" + (durEdge.l ? " l" : "") + (durEdge.r ? " r" : "")} data-noswipe>
+          <div ref={durRowRef} className="bk-durrow" onScroll={syncDurEdge}>
+            {durOptions.map((h) => {
+              const sug = estimate?.suggested === h;
+              return (
+                <button key={h} type="button" data-h={h} aria-pressed={h === duration}
+                  className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
+                  onClick={() => setDuration(h)}>
+                  {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
+                  {t("{h}h", { h })}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className="bk-durnudge bk-durnudge--l" tabIndex={-1} aria-hidden onClick={() => nudgeDur(-1)}>
+            <ChevronLeft size={15} strokeWidth={2.6} />
+          </button>
+          <button type="button" className="bk-durnudge bk-durnudge--r" tabIndex={-1} aria-hidden onClick={() => nudgeDur(1)}>
+            <ChevronRight size={15} strokeWidth={2.6} />
+          </button>
         </div>
       </section>
 
@@ -376,29 +385,19 @@ export default function Book() {
       )}
 
       <div className="booksum">
-        <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
-          <Mascot mood={buddyMood} size={46} shadow={false} look={doneCount <= 1 ? { x: -0.6, y: 1 } : undefined} />
-        </span>
-        <div className="booksum__info">
-          <span className="booksum__line">{buddyLine}</span>
-          {hasProperty && (
-            <span className="booksum__meta">
-              <span className="booksum__prog" aria-label={t("{n} of 4 steps done", { n: doneCount })}>
-                {stepDone.map((d, i) => <span key={i} className={d ? "on" : ""} />)}
-              </span>
-              {barSummary && <span className="booksum__txt">{barSummary}</span>}
-            </span>
-          )}
-        </div>
-        {canSubmit ? (
-          <button className="btn booksum__go" onClick={findCleaners}>
-            {hasProperty ? t("See available cleaners") : t("Browse cleaners & rates")} <ArrowRight size={17} />
-          </button>
-        ) : (
-          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing}>
-            <span className="booksum__n">{current + 1}</span>{t("Next: {step}", { step: missingLabel.toLowerCase() })}
-          </button>
-        )}
+        <button className={"btn booksum__go" + (canSubmit ? "" : " booksum__todo")} onClick={canSubmit ? findCleaners : goToMissing}>
+          <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")} aria-hidden>
+            <Mascot mood={buddyMood} size={50} shadow={false} look={canSubmit ? undefined : { x: 0.8, y: 0.2 }} />
+          </span>
+          <span className="booksum__lbl">
+            {canSubmit
+              ? (hasProperty ? t("See available cleaners") : t("Browse cleaners & rates"))
+              : t("Next: {step}", { step: missingLabel.toLowerCase() })}
+          </span>
+          {canSubmit
+            ? <ArrowRight size={18} strokeWidth={2.4} className="booksum__end" />
+            : <span className="booksum__end booksum__cnt" aria-label={t("{n} of 4 steps done", { n: doneCount })}>{doneCount}/4</span>}
+        </button>
       </div>
 
       {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => setAddrId(a.id)} />}
