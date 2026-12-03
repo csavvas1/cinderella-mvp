@@ -129,7 +129,7 @@ type Form = Record<string, { pct: string; hours: string }>;
 
 const HINT: Record<string, (t: Tier) => string> = {
   "res-base": () => "All bookings",
-  "res-vol": (t) => `${t.minMonthlyHours}+ h this month`,
+  "res-vol": (t) => `${t.minMonthlyHours}h > bookings (customer)`,
   "biz-base": () => "Business accounts",
 };
 
