@@ -1,7 +1,6 @@
 import { FormEvent, Fragment, ReactNode, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Activity as ActivityIcon, ArrowLeft, AtSign, ChevronDown, ChevronRight, ClipboardList, Copy, Download, House, KeyRound, Link2, LogOut, Mail, RotateCcw, Sparkles, Star, UserRound, Wallet } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, Download, KeyRound, Link2, LogOut, Mail } from "lucide-react";
 import { Row, call, downloadStatement, useApi } from "../api";
 import { Trail, describe, parseUA, place } from "../events";
 import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
@@ -11,10 +10,7 @@ const today = new Date().toISOString().slice(0, 10);
 const refundOf = (b: Row): Row | null => (b.refund && typeof b.refund === "object" ? b.refund : null);
 const mask = (s: unknown) => (s ? `•••• ${String(s).replace(/\s/g, "").slice(-4)}` : null);
 
-const CLOSED = ["completed", "cancelled", "declined"];
-const shortDay = (s?: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", { timeZone: "Europe/Nicosia", day: "2-digit", month: "short", year: "numeric" }) : "—");
-
-type Tab = { key: string; label: string; icon: LucideIcon; sub: string; alert?: string };
+type Tab = { key: string; label: string };
 
 export default function UserDetail() {
   const { id } = useParams();
@@ -31,28 +27,16 @@ export default function UserDetail() {
   const refundRows = data.bookings.filter((b: Row) => refundOf(b));
   const cancelled = data.bookings.filter((b: Row) => b.status === "cancelled");
   const cleanerCancelled = data.jobs.filter((j: Row) => j.cleaner_cancelled_at);
-  const nReviews = data.reviewsReceived.length + data.reviewsGiven.length + data.ratedAsCustomer.length;
-
-  const m = data.money, rt = data.ratings;
-  const ahead = (x: Row) => !CLOSED.includes(x.status) && !x.cleaner_cancelled_at && String(x.date) >= today;
-  const pendingRefunds = refundRows.filter((b: Row) => refundOf(b)!.status === "pending").length;
-  const v = data.verification;
-  const idAlert = isAgent && (!v ? "no ID" : v.status === "submitted" ? "ID to review" : v.status === "rejected" ? "ID rejected" : v.expiry && String(v.expiry) < today ? "ID expired" : undefined);
-  const avg = isAgent ? rt.asCleaner : rt.asCustomer;
-  const moneySub = [isCustomer && `Spent ${money(m.customer.spent)}`, isAgent && `Earned ${money(m.cleaner.earned)}`].filter(Boolean).join(" · ");
 
   const tabs: Tab[] = [
-    { key: "profile", label: "Profile", icon: UserRound, sub: `Joined ${shortDay(u.created_at)}`, alert: idAlert || undefined },
-    ...(isCustomer ? [{ key: "orders", label: "Orders", icon: ClipboardList, sub: `${m.customer.completed} done · ${data.bookings.filter(ahead).length} upcoming` }] : []),
-    ...(isAgent ? [{ key: "jobs", label: "Jobs", icon: Sparkles, sub: `${m.cleaner.completed} done · ${data.jobs.filter(ahead).length} upcoming` }] : []),
-    { key: "money", label: "Money", icon: Wallet, sub: `${moneySub} · statements` },
-    { key: "refunds", label: "Refunds & cancellations", icon: RotateCcw,
-      sub: `${refundRows.length} refund${refundRows.length === 1 ? "" : "s"} · ${cancelled.length + cleanerCancelled.length} cancelled`,
-      alert: pendingRefunds ? `${pendingRefunds} pending` : undefined },
-    { key: "reviews", label: "Reviews", icon: Star,
-      sub: `${Number(avg.avg) > 0 ? `${Number(avg.avg).toFixed(1)}★ avg · ` : ""}${nReviews} review${nReviews === 1 ? "" : "s"}` },
-    { key: "activity", label: "Activity", icon: ActivityIcon, sub: data.lastSignIn ? `Last sign-in ${shortDay(data.lastSignIn)}` : "Never signed in" },
-    ...(data.addresses.length + data.shared.length ? [{ key: "properties", label: "Properties", icon: House, sub: `${data.addresses.length} own · ${data.shared.length} shared` }] : []),
+    { key: "profile", label: "Profile" },
+    ...(isCustomer ? [{ key: "orders", label: "Orders" }] : []),
+    ...(isAgent ? [{ key: "jobs", label: "Jobs" }] : []),
+    { key: "money", label: "Money" },
+    { key: "refunds", label: "Refunds & cancellations" },
+    { key: "reviews", label: "Reviews" },
+    { key: "activity", label: "Activity" },
+    ...(data.addresses.length + data.shared.length ? [{ key: "properties", label: "Properties" }] : []),
   ];
   const tab = tabs.some((t) => t.key === sp.get("tab")) ? sp.get("tab")! : "profile";
   const order = sp.get("order");
@@ -77,14 +61,7 @@ export default function UserDetail() {
 
       <div className="utabs">
         {tabs.map((t) => (
-          <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => go(t.key)}>
-            <span className="ico"><t.icon size={18} /></span>
-            <span className="txt">
-              <span className="lbl">{t.label}</span>
-              <span className="sub">{t.sub}</span>
-              {t.alert && <span className="pill amber">{t.alert}</span>}
-            </span>
-          </button>
+          <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => go(t.key)}>{t.label}</button>
         ))}
       </div>
 

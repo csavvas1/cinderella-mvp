@@ -145,15 +145,10 @@ pre.json { background: var(--surface); border-radius: 8px; padding: 10px; overfl
 .tabs button:hover { color: var(--text); }
 .tabs button.on { color: var(--indigo-dark); border-bottom-color: var(--indigo); font-weight: 700; }
 .tabs .n { font-size: 11px; background: var(--surface); border-radius: 999px; padding: 1px 6px; margin-left: 5px; }
-.utabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 18px; }
-.utabs button { display: flex; align-items: flex-start; gap: 10px; text-align: left; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; cursor: pointer; box-shadow: var(--shadow); transition: border-color .15s, background .15s; }
-.utabs button:hover { border-color: var(--indigo); }
-.utabs button.on { background: var(--indigo-soft); border-color: var(--indigo); box-shadow: 0 0 0 1px var(--indigo) inset; }
-.utabs .ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); color: var(--indigo); }
-.utabs button.on .ico { background: var(--indigo); color: #fff; }
-.utabs .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
-.utabs .lbl { font-weight: 700; }
-.utabs .sub { color: var(--muted); font-size: 12px; }
+.utabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.utabs button { border: 0; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; padding: 8px 14px; border-radius: 999px; background: var(--indigo-soft); color: var(--indigo-dark); transition: background .15s, color .15s; }
+.utabs button:hover { background: #cdeae7; }
+.utabs button.on { background: var(--indigo); color: #fff; }
 
 .banner { background: #fdf0dc; color: var(--amber); border: 1px solid #f3dcb5; border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
 .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 4px 0 8px; font-weight: 700; }
