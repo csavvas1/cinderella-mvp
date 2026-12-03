@@ -21,7 +21,7 @@ const csvLine = (cells: unknown[]) => cells.map(csvCell).join(",");
 function buildCsv(d: Row): string {
   const s = d.summary;
   const lines = [
-    csvLine(["Cinderella finance report", `${d.from} to ${d.to}`, d.who === "real" ? "Real clients" : d.who === "test" ? "Test accounts" : "All accounts"]),
+    csvLine(["Cinderella company finance report", `${d.from} to ${d.to}`, d.who === "real" ? "Real clients" : d.who === "test" ? "Test accounts" : "All accounts"]),
     "",
     csvLine(["Completed cleanings", s.completed]),
     csvLine(["Booking value (EUR)", s.bookingValue]),
@@ -79,7 +79,7 @@ export default function Finance() {
   return (
     <>
       <div className="between mb">
-        <h1 style={{ margin: 0 }}>Finance</h1>
+        <h1 style={{ margin: 0 }}>Company finance</h1>
         <div className="row noprint">
           {err && <span className="err">{err}</span>}
           <button className="btn" disabled={!d} onClick={() => window.print()}><Printer size={15} /> Print / PDF</button>

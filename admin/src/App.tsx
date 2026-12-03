@@ -83,7 +83,7 @@ export default function App() {
         <NavLink to="/" end><LayoutDashboard size={17} /> Overview</NavLink>
         <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings</NavLink>
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
-        <NavLink to="/finance"><Wallet size={17} /> Finance</NavLink>
+        <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
         <NavLink to="/reports"><Flag size={17} /> Reports</NavLink>
         <NavLink to="/system"><Activity size={17} /> System</NavLink>
         <div className="spacer" />
