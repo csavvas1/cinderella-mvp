@@ -890,6 +890,17 @@ async function geoFor(ips: string[]): Promise<Record<string, Row>> {
   return out;
 }
 
+// Stored evidence URLs are long-lived signed links; hand admins a fresh short one.
+const EVIDENCE_RE = /\/storage\/v1\/object\/(?:sign|public)\/evidence\/([^?]+)/;
+async function signEvidence(urls: unknown[]): Promise<string[]> {
+  return Promise.all(urls.map(async (u) => {
+    const m = typeof u === "string" ? u.match(EVIDENCE_RE) : null;
+    if (!m) return String(u);
+    const { data } = await admin.storage.from("evidence").createSignedUrl(decodeURIComponent(m[1]), 3600);
+    return data?.signedUrl ?? String(u);
+  }));
+}
+
 async function userDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
@@ -960,7 +971,7 @@ async function userDetail(p: Row) {
       asCustomer: { avg: custRatings.length ? round2(custRatings.reduce((a, n) => a + n, 0) / custRatings.length) : 0, count: custRatings.length },
     },
     reviewsReceived, reviewsGiven, ratedAsCustomer,
-    verification: verification ? { ...verification, photos: Array.isArray(verification.photos) ? verification.photos : [] } : null,
+    verification: verification ? { ...verification, photos: await signEvidence(Array.isArray(verification.photos) ? verification.photos : []) } : null,
     pushSubs: (subs as Row[]).map((s) => ({ host: (() => { try { return new URL(s.endpoint).host; } catch { return "?"; } })(), created_at: s.created_at })),
     sessions: sessions ?? [],
     lastSignIn: authUser?.last_sign_in_at ?? null,
