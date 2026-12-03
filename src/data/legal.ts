@@ -262,8 +262,8 @@ Contact: ${c.email}
 const CLEANER_AGREEMENT: LegalDoc = {
   id: "cleaner_agreement",
   title: "Cleaner (Service Provider) Agreement",
-  version: 1,
-  effectiveDate: "2026-01-01",
+  version: 2,
+  effectiveDate: "2026-12-03",
   audience: "cleaner",
   summary: "Your terms as an independent, self-employed service provider using the Platform.",
   body: `# Cleaner (Service Provider) Agreement
@@ -278,8 +278,8 @@ _Between ${c.companyName} ("the Platform") and you, the service provider ("you",
 1.3 You control **how** you perform your services. You decide **whether, when, and where** to accept jobs, set your own rates within the Platform, and may work for others, including competitors.
 1.4 You provide your own equipment and materials unless you agree otherwise directly with a Customer.
 1.5 You may (subject to Platform quality rules and any lawful vetting) send a substitute where permitted.
-
-_Reality check for the operator: to support this status, avoid controlling the Cleaner's prices, hours, methods, and discipline. The more the Platform dictates these, the greater the risk a court reclassifies the Cleaner as an employee regardless of this clause._
+1.6 There is no minimum number of jobs, hours, or availability. You may stop using the Platform at any time and are free to find and serve clients outside it.
+1.7 The Platform only lets Customers find you and book you. It does not supervise, direct, or schedule your work.
 
 ## 2. Your tax and social-insurance responsibilities
 2.1 You are **solely responsible** for:
@@ -289,7 +289,7 @@ _Reality check for the operator: to support this status, avoid controlling the C
 - issuing any receipts/invoices and keeping records the law requires;
 - submitting your own **income statements / tax returns**.
 2.2 The Platform does **not** deduct income tax or social insurance from your payouts. Amounts you receive are gross of your personal taxes.
-2.3 The Platform may be legally required to report information about payments made to you to the tax authorities, and you consent to such lawful reporting.
+2.3 The Platform does not prepare or file any tax return, declaration, or registration on your behalf. As an online platform it may be required by law (including Council Directive (EU) 2021/514, "DAC7") to report the payments you received through it to the tax authorities. You agree to provide accurate identification details when requested for that purpose, and you consent to such lawful reporting.
 2.4 You indemnify the Platform against tax, social-insurance, penalties, or claims arising from your failure to meet these obligations.
 
 ## 3. Your responsibilities as a provider
@@ -299,7 +299,7 @@ _Reality check for the operator: to support this status, avoid controlling the C
 3.4 Treat Customers and their property with care. You are responsible for loss or damage you cause.
 
 ## 4. Payments to you
-4.1 The Platform collects payment from the Customer, deducts its service fee/commission (as disclosed), and remits the balance to you.
+4.1 The Customer pays your rate plus a separate Platform service fee shown to them at booking. The Platform collects the payment on your behalf and remits your full rate and any tips to you. The service fee is the Platform's charge to the Customer and is not deducted from your rate.
 4.2 Commission tiers, where offered, are based on **objective, published criteria** and never on protected characteristics.
 
 ## 5. Liability & indemnity
