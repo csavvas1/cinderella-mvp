@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { Activity, CalendarCheck, Flag, LayoutDashboard, LogOut, Search as SearchIcon, Users } from "lucide-react";
-import { setOnForbidden, supabase } from "./api";
+import { ApiError, call, setOnForbidden, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
 import Bookings from "./screens/Bookings";
@@ -24,28 +24,51 @@ function SearchBox() {
   );
 }
 
+const NO_ACCESS = "This account has no access to the admin dashboard.";
+
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [forbidden, setForbidden] = useState(false);
+  const [access, setAccess] = useState<"checking" | "ok" | "error">("checking");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const uid = session?.user.id;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) setForbidden(false); });
-    setOnForbidden(() => setForbidden(true));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    setOnForbidden(() => { setNotice(NO_ACCESS); supabase.auth.signOut(); });
     return () => { data.subscription.unsubscribe(); setOnForbidden(null); };
   }, []);
+
+  // Nothing renders for a signed-in user until the server confirms they are an admin.
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    setAccess("checking");
+    call("whoami")
+      .then(() => { if (live) { setAccess("ok"); setNotice(null); } })
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { setNotice(NO_ACCESS); supabase.auth.signOut(); }
+        else setAccess("error");
+      });
+    return () => { live = false; };
+  }, [uid, retry]);
 
   const signOut = () => supabase.auth.signOut();
 
   if (session === undefined) return <div className="center muted">Loading…</div>;
-  if (!session) return <Login />;
-  if (forbidden) {
+  if (!session) return <Login notice={notice} clearNotice={() => setNotice(null)} />;
+  if (access === "checking") return <div className="center muted">Checking access…</div>;
+  if (access === "error") {
     return (
       <div className="center">
         <div className="card login">
-          <h1>Not an admin</h1>
-          <p className="muted">{session.user.email} is not on the admin list.</p>
-          <button className="btn" onClick={signOut}><LogOut size={16} /> Sign out</button>
+          <h1>Can't reach the server</h1>
+          <div className="row">
+            <button className="btn primary" onClick={() => setRetry((r) => r + 1)}>Try again</button>
+            <button className="btn" onClick={signOut}><LogOut size={16} /> Sign out</button>
+          </div>
         </div>
       </div>
     );

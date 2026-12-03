@@ -1,10 +1,11 @@
 // ============================================================================
 // admin-api Edge Function — backend for the admin dashboard (admin/). Read-only
-// except commission settings and resolving chat reports.
+// except commission settings, resolving chat reports and user/role management.
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 // Mutations and PII views are recorded in public.admin_actions (supabase/monitoring.sql).
 //
-// POST { action: "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings" | "saveSettings"
+// POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
+//        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -169,6 +170,8 @@ async function bookingsList(p: Row) {
   if (p.from) query = query.gte("date", String(p.from));
   if (p.to) query = query.lte("date", String(p.to));
   if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
+  if (p.refund === "any") query = query.not("refund->>status", "is", null);
+  else if (p.refund === "approved" || p.refund === "pending") query = query.eq("refund->>status", p.refund);
   const s = cleanSearch(p.q);
   if (s) {
     const us: Row[] = await q(admin.from("users").select("id").or(`name.ilike.%${s}%,email.ilike.%${s}%`));
@@ -233,20 +236,93 @@ async function bookingDetail(p: Row) {
 
 // ---------------------------------------------------------------------------
 async function usersList() {
-  const [users, bookings, jobs, subs, verifs, addrs] = await Promise.all([
-    q(admin.from("users").select("id, account_no, name, email, phone, is_agent, launch_side, created_at").order("created_at", { ascending: false })),
+  const [users, bookings, jobs, subs, verifs, addrs, admins] = await Promise.all([
+    q(admin.from("users").select("id, account_no, name, email, phone, is_agent, launch_side, email_verified, created_at").order("created_at", { ascending: false })),
     q(admin.from("bookings").select("user_id, status").limit(10000)),
     q(admin.from("jobs").select("cleaner_uid, status").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("identity_verifications").select("user_id, status")),
     q(admin.from("addresses").select("user_id")),
+    q(admin.from("admins").select("user_id")),
   ]) as Row[][];
   const tally = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { if (r[k]) a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
   const b = tally(bookings, "user_id"), j = tally(jobs, "cleaner_uid"), s = tally(subs, "user_id"), a = tally(addrs, "user_id");
   const v = Object.fromEntries(verifs.map((x) => [x.user_id, x.status]));
+  const adm = new Set(admins.map((x) => x.user_id));
   return {
-    rows: users.map((u) => ({ ...u, bookings: b[u.id] ?? 0, jobs: j[u.id] ?? 0, pushSubs: s[u.id] ?? 0, properties: a[u.id] ?? 0, verification: v[u.id] ?? null })),
+    rows: users.map((u) => ({ ...u, is_admin: adm.has(u.id), bookings: b[u.id] ?? 0, jobs: j[u.id] ?? 0, pushSubs: s[u.id] ?? 0, properties: a[u.id] ?? 0, verification: v[u.id] ?? null })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// User management. Accounts are created without sending any email; the person
+// signs in later with a magic link or "forgot password". Admin = row in public.admins,
+// which also marks the email and ID as verified.
+const EMAIL_RE = /^[^\s@,;()<>"']+@[^\s@,;()<>"']+\.[a-z]{2,}$/i;
+const ROLES = ["customer", "cleaner"];
+
+async function grantAdmin(id: string) {
+  await q(admin.from("admins").upsert({ user_id: id }, { onConflict: "user_id", ignoreDuplicates: true }));
+  await q(admin.from("users").update({ email_verified: true }).eq("id", id));
+  const idv: Row | null = await q(admin.from("identity_verifications").select("user_id").eq("user_id", id).maybeSingle());
+  if (idv) await q(admin.from("identity_verifications").update({ status: "verified", updated_at: new Date().toISOString() }).eq("user_id", id));
+  else await q(admin.from("identity_verifications").insert({ user_id: id, doc_type: "admin", status: "verified" }));
+}
+
+async function addUser(p: Row) {
+  const email = String(p.email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 200) throw new Error("Enter a valid email");
+  const role = ROLES.includes(p.role) ? p.role : "customer";
+  const name = String(p.name ?? "").trim().slice(0, 80) || email.split("@")[0];
+  const exists: Row[] = await q(admin.from("users").select("id").ilike("email", email).limit(1));
+  if (exists.length) throw new Error("This email already has an account. Change its role in the list.");
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { name } });
+  if (error || !data?.user) throw new Error(error?.message ?? "Could not create the account");
+  const id = data.user.id;
+  await q(admin.from("users").update({ is_agent: role === "cleaner", launch_side: role === "cleaner" ? "agent" : "customer" }).eq("id", id));
+  if (p.admin === true) await grantAdmin(id);
+  return { id, email, role, admin: p.admin === true };
+}
+
+async function setRole(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  if (!ROLES.includes(p.role)) throw new Error("bad role");
+  if (p.role === "customer") {
+    const { count } = await admin.from("jobs").select("id", { count: "exact", head: true })
+      .eq("cleaner_uid", p.id).in("status", LIVE_JOB).gte("date", nicosiaDate(0));
+    if (count) throw new Error(`This cleaner has ${count} upcoming job${count === 1 ? "" : "s"}. Reassign or cancel them first.`);
+  }
+  await q(admin.from("users").update({ is_agent: p.role === "cleaner" }).eq("id", p.id));
+  return { id: p.id, role: p.role };
+}
+
+async function setAdmin(p: Row, uid: string) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  if (p.admin === true) {
+    await grantAdmin(p.id);
+    return { id: p.id, admin: true };
+  }
+  if (p.id === uid) throw new Error("You can't remove your own admin access.");
+  const { count } = await admin.from("admins").select("user_id", { count: "exact", head: true });
+  if ((count ?? 0) <= 1) throw new Error("At least one admin must remain.");
+  await q(admin.from("admins").delete().eq("user_id", p.id));
+  return { id: p.id, admin: false };
+}
+
+async function removeUser(p: Row, uid: string) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  if (p.id === uid) throw new Error("You can't remove your own account.");
+  const isAdm: Row | null = await q(admin.from("admins").select("user_id").eq("user_id", p.id).maybeSingle());
+  if (isAdm) throw new Error("Remove admin access first.");
+  const counts = await Promise.all([
+    admin.from("bookings").select("id", { count: "exact", head: true }).or(`user_id.eq.${p.id},cleaner_id.eq.${p.id}`),
+    admin.from("jobs").select("id", { count: "exact", head: true }).or(`customer_uid.eq.${p.id},cleaner_uid.eq.${p.id}`),
+  ]);
+  if (counts.some((c) => c.count)) throw new Error("This account has booking history and can't be removed.");
+  const u: Row | null = await q(admin.from("users").select("email, name").eq("id", p.id).maybeSingle());
+  const { error } = await admin.auth.admin.deleteUser(p.id);
+  if (error) throw new Error(error.message);
+  return { id: p.id, email: u?.email ?? null, name: u?.name ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -604,7 +680,28 @@ serve("admin-api", async (req) => {
         if (r.booking) await logAction(uid, "view_booking", "booking", body.id);
         return json(r);
       }
+      case "whoami": return json({ uid });
       case "users": return json(await usersList());
+      case "addUser": {
+        const r = await addUser(body);
+        await logAction(uid, "add_user", "user", r.id, { email: r.email, role: r.role, admin: r.admin });
+        return json(r);
+      }
+      case "setRole": {
+        const r = await setRole(body);
+        await logAction(uid, "set_role", "user", r.id, { role: r.role });
+        return json(r);
+      }
+      case "setAdmin": {
+        const r = await setAdmin(body, uid);
+        await logAction(uid, r.admin ? "grant_admin" : "revoke_admin", "user", r.id);
+        return json(r);
+      }
+      case "removeUser": {
+        const r = await removeUser(body, uid);
+        await logAction(uid, "remove_user", "user", r.id, { email: r.email, name: r.name });
+        return json(r);
+      }
       case "user": {
         const r = await userDetail(body);
         if (r.profile) await logAction(uid, "view_user", "user", body.id);

@@ -23,18 +23,18 @@ export default function Overview() {
         <>
           <div className="section-title">Company</div>
           <div className="grid stats">
-            <Stat label="Company commission" value={money(all.commission)} sub={`${money(mo.commission)} this month · service fee paid by customers`} />
-            <Stat label="Refunds given back" value={money(all.refunds)}
+            <Stat to="/bookings?status=completed" label="Company commission" value={money(all.commission)} sub={`${money(mo.commission)} this month · service fee paid by customers`} />
+            <Stat to="/bookings?refund=any" label="Refunds given back" value={money(all.refunds)}
               sub={`${all.refundCount} refund${all.refundCount === 1 ? "" : "s"}${s.refundsPending.count ? ` · ${s.refundsPending.count} pending (${money(s.refundsPending.value)})` : ""}`} />
-            <Stat label="Net (commission − refunds)" value={money(all.net)} sub={`${money(mo.net)} this month`} />
+            <Stat to="/bookings?status=completed" label="Net (commission − refunds)" value={money(all.net)} sub={`${money(mo.net)} this month`} />
           </div>
 
           <div className="section-title">Marketplace</div>
           <div className="grid stats">
-            <Stat label="Users" value={s.users} sub={`${s.agents} cleaners · ${s.newUsers7d} new (7d)`} />
-            <Stat label="Completed cleanings" value={all.completed} sub={`${money(all.bookingValue)} booking value`} />
-            <Stat label="Paid to cleaners" value={money(all.cleanerPay)} sub={`+ ${money(all.tips)} tips`} />
-            <Stat label="Cleanings today" value={s.today} sub={data.today} />
+            <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners · ${s.newUsers7d} new (7d)`} />
+            <Stat to="/bookings?status=completed" label="Completed cleanings" value={all.completed} sub={`${money(all.bookingValue)} booking value`} />
+            <Stat to="/bookings?status=completed" label="Paid to cleaners" value={money(all.cleanerPay)} sub={`+ ${money(all.tips)} tips`} />
+            <Stat to={`/bookings?from=${data.today}&to=${data.today}`} label="Cleanings today" value={s.today} sub={data.today} />
           </div>
 
           <Card title={`Issues (${data.issues.length})`} className="mb">
@@ -64,9 +64,9 @@ type Tier = { id: string; label: string; minMonthlyHours: number; rate: number }
 type Form = Record<string, { pct: string; hours: string }>;
 
 const HINT: Record<string, (t: Tier) => string> = {
-  "res-base": () => "Every home booking (default)",
-  "res-vol": (t) => `Customer already booked ≥ ${t.minMonthlyHours} h that month (lower fee)`,
-  "biz-base": () => "Business accounts — none exist yet, so not used today",
+  "res-base": () => "All bookings",
+  "res-vol": (t) => `${t.minMonthlyHours}+ h this month`,
+  "biz-base": () => "Business accounts",
 };
 
 function CommissionSettings() {
@@ -115,17 +115,12 @@ function CommissionSettings() {
 
   return (
     <Card
-      title="Commission (service fee customers pay on top)"
-      right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`} style={{ textTransform: "none" }}>{cur.monetisation_enabled ? "Paid mode on" : "Free — 0% charged"}</span>}
+      title="Commission"
+      right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`} style={{ textTransform: "none" }}>{cur.monetisation_enabled ? "On" : "Off (free)"}</span>}
     >
-      {!cur.monetisation_enabled && (
-        <div className="muted small mb">
-          Rates are saved but not charged while paid mode is off. Saving any rate above 0% turns it on for everyone immediately.
-        </div>
-      )}
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Tier</th><th>When it applies</th><th className="num">Rate</th><th className="num">Min hours / month</th></tr></thead>
+          <thead><tr><th>Tier</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
           <tbody>
             {tiers.map((t) => (
               <tr key={t.id}>
@@ -146,7 +141,7 @@ function CommissionSettings() {
       </div>
       <div className="between" style={{ marginTop: 12 }}>
         <span className="muted small">
-          Last changed {fmtTime(cur.updated_at)}. Existing bookings keep their price.
+          Changed {fmtTime(cur.updated_at)}
         </span>
         <div className="row">
           {msg && <span className={msg.ok ? "okmsg" : "err"}>{msg.text}</span>}

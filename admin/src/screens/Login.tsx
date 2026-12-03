@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { supabase } from "../api";
 
-export default function Login() {
+export default function Login({ notice, clearNotice }: { notice: string | null; clearNotice: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -11,6 +11,7 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setErr(null);
+    clearNotice();
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) setErr(error.message);
     setBusy(false);
@@ -23,10 +24,10 @@ export default function Login() {
         <form onSubmit={submit}>
           <input type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <input type="password" placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {err && <div className="err small">{err}</div>}
+          {(err || notice) && <div className="err small">{err || notice}</div>}
           <button className="btn primary" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
-        <p className="muted small">Same account as the app. Only listed admins can see data.</p>
+        <p className="muted small">Admins only.</p>
       </div>
     </div>
   );

@@ -14,21 +14,31 @@ export default function Bookings() {
   const userId = sp.get("user") ?? undefined;
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [status, setStatus] = useState(sp.get("status") ?? "");
+  const [refund, setRefund] = useState(sp.get("refund") ?? "");
+  const [from, setFrom] = useState(sp.get("from") ?? "");
+  const [to, setTo] = useState(sp.get("to") ?? "");
   const [sort, setSort] = useState("date");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Row | null>(null);
 
   useEffect(() => {
+    setStatus(sp.get("status") ?? "");
+    setRefund(sp.get("refund") ?? "");
+    setFrom(sp.get("from") ?? "");
+    setTo(sp.get("to") ?? "");
+  }, [sp]);
+  useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 300);
     return () => clearTimeout(t);
   }, [text]);
-  useEffect(() => setPage(0), [q, status, from, to, sort, userId]);
+  useEffect(() => setPage(0), [q, status, refund, from, to, sort, userId]);
+
+  const filtered = !!(text || status || refund || from || to || userId);
+  const clear = () => { setText(""); setStatus(""); setRefund(""); setFrom(""); setTo(""); nav("/bookings"); };
 
   const { data, error, loading } = useApi<Row>("bookings", {
-    q: q || undefined, status: status || undefined, from: from || undefined, to: to || undefined, sort, userId, page, pageSize: PAGE,
+    q: q || undefined, status: status || undefined, refund: refund || undefined, from: from || undefined, to: to || undefined, sort, userId, page, pageSize: PAGE,
   });
 
   return (
@@ -40,13 +50,19 @@ export default function Bookings() {
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             {STATUSES.map((s) => <option key={s} value={s}>{s || "All statuses"}</option>)}
           </select>
+          <select value={refund} onChange={(e) => setRefund(e.target.value)}>
+            <option value="">All refunds</option>
+            <option value="any">With refund</option>
+            <option value="approved">Refund approved</option>
+            <option value="pending">Refund pending</option>
+          </select>
           <label className="row small muted">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="row small muted">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="date">Sort: cleaning date</option>
             <option value="created">Sort: created</option>
           </select>
-          {userId && <button className="btn" onClick={() => nav("/bookings")}>Clear user filter</button>}
+          {filtered && <button className="btn" onClick={clear}>Clear filters</button>}
         </div>
         <Loading error={error} loading={loading && !data} />
         {data && (

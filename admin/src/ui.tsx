@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import type { Row } from "./api";
 
 const TZ = "Europe/Nicosia";
@@ -42,14 +43,15 @@ export function Card({ title, right, children, className = "" }: { title?: React
   );
 }
 
-export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
-  return (
-    <div className="card stat">
-      <div className="label">{label}</div>
+export function Stat({ label, value, sub, to }: { label: string; value: ReactNode; sub?: ReactNode; to?: string }) {
+  const body = (
+    <>
+      <div className="label">{label}{to && <ChevronRight size={14} className="go" />}</div>
       <div className="value">{value}</div>
       {sub != null && <div className="sub">{sub}</div>}
-    </div>
+    </>
   );
+  return to ? <Link to={to} className="card stat click">{body}</Link> : <div className="card stat">{body}</div>;
 }
 
 export function KV({ items }: { items: [string, ReactNode][] }) {

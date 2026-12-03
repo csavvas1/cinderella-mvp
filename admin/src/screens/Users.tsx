@@ -1,33 +1,73 @@
-import { useMemo, useState } from "react";
+import { FormEvent, MouseEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Row, useApi } from "../api";
+import { ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Row, call, useApi } from "../api";
 import { Card, Loading, Pill, fmtTime } from "../ui";
+
+type Msg = { ok: boolean; text: string } | null;
+const stop = (e: MouseEvent) => e.stopPropagation();
 
 export default function Users() {
   const nav = useNavigate();
-  const { data, error, loading } = useApi<Row>("users");
+  const { data, error, loading, reload } = useApi<Row>("users");
   const [role, setRole] = useState("all");
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
 
   const rows: Row[] = useMemo(() => {
     const t = text.trim().toLowerCase();
     return (data?.rows ?? []).filter((u: Row) =>
-      (role === "all" || (role === "cleaners" ? u.is_agent : !u.is_agent)) &&
+      (role === "all" || (role === "admins" ? u.is_admin : role === "cleaners" ? u.is_agent : !u.is_agent)) &&
       (!t || [u.account_no, u.name, u.email, u.phone, u.id].some((v) => String(v ?? "").toLowerCase().includes(t))));
   }, [data, role, text]);
 
+  async function act(id: string, action: string, params: Row, ok: string) {
+    setBusy(id); setMsg(null);
+    try {
+      await call(action, { id, ...params });
+      setMsg({ ok: true, text: ok });
+      reload();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const label = (u: Row) => u.name || u.email;
+  const changeRole = (u: Row, r: string) => act(u.id, "setRole", { role: r }, `${label(u)} is now a ${r}.`);
+  const toggleAdmin = (u: Row) => {
+    const grant = !u.is_admin;
+    if (!confirm(grant
+      ? `Make ${u.email} an admin?\n\nThey get full access to this dashboard, and their email and ID are marked verified.`
+      : `Remove admin access from ${u.email}?`)) return;
+    act(u.id, "setAdmin", { admin: grant }, grant ? `${label(u)} is now an admin.` : `${label(u)} is no longer an admin.`);
+  };
+  const remove = (u: Row) => {
+    if (!confirm(`Delete the account ${u.email}?\n\nThis can't be undone.`)) return;
+    act(u.id, "removeUser", {}, `${u.email} removed.`);
+  };
+
   return (
     <>
-      <h1>Users</h1>
+      <div className="between mb">
+        <h1 style={{ margin: 0 }}>Users</h1>
+        <button className="btn primary" onClick={() => { setAdding((a) => !a); setMsg(null); }}><UserPlus size={15} /> Add user</button>
+      </div>
+      {adding && <AddUser onDone={(m) => { setMsg(m); if (m.ok) { setAdding(false); reload(); } }} onCancel={() => setAdding(false)} />}
       <Card>
         <div className="row mb">
           <input type="search" placeholder="Account no, name, email, phone…" value={text} onChange={(e) => setText(e.target.value)} />
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="all">All</option>
+            <option value="admins">Admins</option>
             <option value="cleaners">Cleaners</option>
             <option value="customers">Customers only</option>
           </select>
           {data && <span className="muted small">{rows.length} of {data.rows.length}</span>}
+          {msg && <span className={msg.ok ? "okmsg" : "err"}>{msg.text}</span>}
         </div>
         <Loading error={error} loading={loading && !data} />
         {data && (
@@ -35,9 +75,9 @@ export default function Users() {
             <table>
               <thead>
                 <tr>
-                  <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th>
+                  <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Admin</th>
                   <th className="num">Bookings</th><th className="num">Jobs</th><th className="num">Properties</th>
-                  <th className="num">Push</th><th>ID check</th><th>Joined</th>
+                  <th className="num">Push</th><th>ID check</th><th>Joined</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -47,21 +87,78 @@ export default function Users() {
                     <td><b>{u.name || "—"}</b></td>
                     <td>{u.email}</td>
                     <td className="nowrap">{u.phone || <span className="muted">—</span>}</td>
-                    <td>{u.is_agent ? <span className="pill teal">cleaner</span> : <span className="pill">customer</span>}</td>
+                    <td onClick={stop}>
+                      <select className="rolesel" value={u.is_agent ? "cleaner" : "customer"} disabled={busy === u.id}
+                        onChange={(e) => changeRole(u, e.target.value)}>
+                        <option value="customer">customer</option>
+                        <option value="cleaner">cleaner</option>
+                      </select>
+                    </td>
+                    <td onClick={stop}>
+                      <button className={`pill admintog ${u.is_admin ? "teal" : ""}`} disabled={busy === u.id} onClick={() => toggleAdmin(u)}
+                        title={u.is_admin ? "Remove admin access" : "Make admin"}>
+                        {u.is_admin ? <><ShieldCheck size={12} /> admin</> : "—"}
+                      </button>
+                    </td>
                     <td className="num">{u.bookings}</td>
                     <td className="num">{u.jobs}</td>
                     <td className="num">{u.properties}</td>
                     <td className="num">{u.pushSubs || <span className="err">0</span>}</td>
                     <td><Pill s={u.verification} /></td>
                     <td className="nowrap muted small">{fmtTime(u.created_at)}</td>
+                    <td onClick={stop}>
+                      <button className="iconbtn" disabled={busy === u.id} onClick={() => remove(u)} title="Delete account" aria-label="Delete account">
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={11} className="muted">No users match.</td></tr>}
+                {!rows.length && <tr><td colSpan={13} className="muted">No users match.</td></tr>}
               </tbody>
             </table>
           </div>
         )}
       </Card>
     </>
+  );
+}
+
+function AddUser({ onDone, onCancel }: { onDone: (m: { ok: boolean; text: string }) => void; onCancel: () => void }) {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("customer");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    try {
+      const r = await call<Row>("addUser", { email: email.trim(), name: name.trim(), role, admin: isAdmin });
+      onDone({ ok: true, text: `${r.email} added as ${r.role}${r.admin ? " and admin" : ""}. They set a password with "Forgot password" in the app.` });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Add user" className="mb">
+      <form className="row" onSubmit={submit}>
+        <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ minWidth: 240 }} />
+        <input placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+        <select value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="customer">Customer</option>
+          <option value="cleaner">Cleaner</option>
+        </select>
+        <label className="chk"><input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} /> Admin</label>
+        <button className="btn primary" disabled={busy} type="submit">{busy ? "Adding…" : "Add"}</button>
+        <button className="btn" type="button" onClick={onCancel}>Cancel</button>
+        {err && <span className="err">{err}</span>}
+      </form>
+      <div className="muted small" style={{ marginTop: 8 }}>No email is sent.</div>
+    </Card>
   );
 }
