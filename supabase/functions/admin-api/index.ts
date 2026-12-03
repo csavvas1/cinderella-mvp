@@ -912,7 +912,12 @@ async function userDetail(p: Row) {
     q(admin.rpc("admin_user_sessions", { uid: id })),
     admin.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null),
   ]) as Row[];
-  const isAdm: Row | null = await q(admin.from("admins").select("user_id").eq("user_id", id).maybeSingle());
+  const refCols = "id, name, email, is_agent, account_no, referral_code, created_at";
+  const [isAdm, referrer, referrals] = await Promise.all([
+    q(admin.from("admins").select("user_id").eq("user_id", id).maybeSingle()),
+    profile.referred_by_code ? q(admin.from("users").select(refCols).eq("referral_code", String(profile.referred_by_code).toUpperCase()).limit(1).maybeSingle()) : null,
+    profile.referral_code ? q(admin.from("users").select(refCols).eq("referred_by_code", String(profile.referral_code).toUpperCase()).order("created_at", { ascending: false })) : [],
+  ]) as [Row | null, Row | null, Row[]];
 
   const memberAddrIds = (memberships as Row[]).map((m) => m.address_id).filter(isUuid);
   const jobBookingIds = (jobs as Row[]).map((j) => j.booking_id).filter(isUuid);
@@ -949,7 +954,7 @@ async function userDetail(p: Row) {
   };
 
   return {
-    profile, addresses, shared, memberships, bookings, jobs: jobsOut, billing, passkeys, people, geo, money,
+    profile, addresses, shared, memberships, bookings, jobs: jobsOut, billing, passkeys, people, geo, money, referrer, referrals,
     ratings: {
       asCleaner: { avg: Number(profile.customer_rating ?? 0), count: Number(profile.customer_reviews_count ?? 0) },
       asCustomer: { avg: custRatings.length ? round2(custRatings.reduce((a, n) => a + n, 0) / custRatings.length) : 0, count: custRatings.length },

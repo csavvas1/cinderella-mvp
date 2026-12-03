@@ -50,6 +50,7 @@ export default function UserDetail() {
     { key: "refunds", label: "Refunds & cancellations" },
     { key: "reviews", label: "Reviews" },
     { key: "activity", label: "Activity" },
+    { key: "referrals", label: `Referrals${data.referrals.length ? ` (${data.referrals.length})` : ""}` },
     ...(data.addresses.length + data.shared.length ? [{ key: "properties", label: "Properties" }] : []),
   ];
   const tab = tabs.some((t) => t.key === sp.get("tab")) ? sp.get("tab")! : "profile";
@@ -87,6 +88,7 @@ export default function UserDetail() {
       {tab === "refunds" && <RefundsTab refunds={refundRows} cancelled={cancelled} cleanerCancelled={cleanerCancelled} order={order} go={go} reload={reload} />}
       {tab === "reviews" && <ReviewsTab data={data} />}
       {tab === "activity" && <ActivityTab data={data} go={go} />}
+      {tab === "referrals" && <ReferralsTab data={data} />}
       {tab === "properties" && <PropertiesTab data={data} reload={reload} />}
     </>
   );
@@ -121,7 +123,7 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
             ["Opens app as", u.launch_side],
             ["Subscription", u.subscription_status || u.pro ? <>{u.subscription_status && <Pill s={u.subscription_status} />} {u.pro && <span className="pill purple">pro</span>}</> : null],
             ["Referral code", u.referral_code],
-            ["Referred by", u.referred_by_code],
+            ["Referred by", data.referrer ? <UserLink u={data.referrer} /> : u.referred_by_code],
             ["Notifications", `email ${u.email_notifications === false ? "off" : "on"} · push ${u.push_notifications === false ? "off" : "on"}`],
             ["Push devices", data.pushSubs.length ? data.pushSubs.map((p: Row) => p.host).join(", ") : <span className="err">none — gets no push alerts</span>],
             ["Face ID / passkeys", data.passkeys.length ? data.passkeys.map((p: Row) => p.device_label || "device").join(", ") : "none"],
@@ -163,6 +165,46 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- referrals
+function ReferralsTab({ data }: { data: Row }) {
+  const u = data.profile, by: Row | null = data.referrer, refs: Row[] = data.referrals;
+  return (
+    <>
+      <Card title="Referred by" className="mb">
+        {by ? (
+          <KV items={[
+            ["Account", <UserLink u={by} />],
+            ["Account no.", by.account_no != null ? `#${by.account_no}` : null],
+            ["Role", by.is_agent ? "Cleaner" : "Customer"],
+            ["Code used", u.referred_by_code],
+            ["Joined", fmtTime(by.created_at)],
+          ]} />
+        ) : u.referred_by_code ? (
+          <KV items={[["Code used", <>{u.referred_by_code} <span className="pill amber">no matching account</span></>]]} />
+        ) : <div className="muted">Not referred.</div>}
+      </Card>
+      <Card title={`Referred (${refs.length})`}>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Account</th><th>Account no.</th><th>Role</th><th>Joined</th></tr></thead>
+            <tbody>
+              {!refs.length && <tr><td colSpan={4} className="muted">No referrals.</td></tr>}
+              {refs.map((r) => (
+                <tr key={r.id}>
+                  <td><UserLink u={r} /><div className="muted small">{r.email}</div></td>
+                  <td className="mono nowrap">{r.account_no != null ? `#${r.account_no}` : "—"}</td>
+                  <td>{r.is_agent ? "Cleaner" : "Customer"}</td>
+                  <td className="nowrap small">{fmtTime(r.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </>
   );
 }

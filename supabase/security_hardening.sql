@@ -295,7 +295,7 @@ begin
 
   update users set
     name = 'Deleted user', email = null, phone = null, is_agent = false, launch_side = 'customer',
-    agent_profile = null, favourites = '[]'::jsonb, referral_code = null,
+    agent_profile = null, favourites = '[]'::jsonb,
     email_verify_token = null, email_notifications = false, push_notifications = false,
     marketing_opt_in = false, promo_push = false
   where id = uid;
