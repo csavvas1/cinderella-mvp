@@ -1033,6 +1033,14 @@ const EL: Record<string, string> = {
   "VAT number (only if registered)": "Αριθμός ΦΠΑ (μόνο αν είστε εγγεγραμμένοι)",
   "A Cyprus tax ID has 8 digits and a letter, e.g. 12345678A.": "Ο κυπριακός ΑΦΜ έχει 8 ψηφία και ένα γράμμα, π.χ. 12345678A.",
   "Enter a valid tax ID.": "Εισαγάγετε έγκυρο ΑΦΜ.",
+  "Greets your guest when a cleaning is booked": "Καλωσορίζει τον επισκέπτη σας όταν κλείνεται καθαρισμός",
+  "No messages yet": "Δεν υπάρχουν μηνύματα ακόμα",
+  "When you accept a job, you can chat with the client here.": "Όταν αποδεχτείτε μια εργασία, μπορείτε να συνομιλήσετε με τον πελάτη εδώ.",
+  "Once you book a cleaner, you can chat with them here, before and on the day.": "Μόλις κλείσετε καθαριστή, μπορείτε να συνομιλήσετε μαζί του εδώ, πριν και την ημέρα του καθαρισμού.",
+  "No chats match your search.": "Καμία συνομιλία δεν ταιριάζει με την αναζήτησή σας.",
+  "No upcoming jobs": "Καμία επερχόμενη εργασία",
+  "New requests show up on the Jobs tab.": "Τα νέα αιτήματα εμφανίζονται στην καρτέλα Εργασίες.",
+  "See jobs": "Δείτε εργασίες",
 };
 
 export default EL;

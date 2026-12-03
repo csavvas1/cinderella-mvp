@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban } from "lucide-react";
+import { X, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban, Zap, ChevronRight, Search } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useLocation, useNavigate } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
-import { mascotReact, PageHeader } from "../../components/Mascot";
+import Mascot, { mascotReact, PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
@@ -92,7 +92,8 @@ export default function Messages() {
 }
 
 function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs } = useStore();
+  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role } = useStore();
+  const nav = useNavigate();
   const lastMsg = useMemo(() => {
     const m = new Map<string, ChatMessage>();
     for (const x of messages) { const p = m.get(x.threadId); if (!p || x.at > p.at) m.set(x.threadId, x); }
@@ -141,15 +142,37 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <>
       {pro && (
-        <div className="between" style={{ marginBottom: 8 }}>
-          <span />
-          <button className="btn sm secondary" onClick={() => setAutoOpen(true)}><Plus size={14} /> {t("Automation")}</button>
-        </div>
+        <button type="button" className="autorow" onClick={() => setAutoOpen(true)}>
+          <span className="autorow__ic"><Zap size={18} /></span>
+          <span className="autorow__txt">
+            <b>{t("Auto message on booking")}</b>
+            <span>{t("Greets your guest when a cleaning is booked")}</span>
+          </span>
+          <ChevronRight size={18} className="autorow__chev" />
+        </button>
       )}
       {showSearch && (
-        <input className="input" placeholder={t("Search messages")} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
+        <div className="msgsearch">
+          <Search size={16} aria-hidden="true" />
+          <input className="input" placeholder={t("Search messages")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
       )}
-      {list.length === 0 && <div className="note">{t("No messages yet.")}</div>}
+      {messageThreads.length === 0 ? (
+        <div className="emptyjobs">
+          <Mascot mood="wave" size={96} style={{ marginBottom: 14 }} />
+          <b style={{ fontSize: 16 }}>{t("No messages yet")}</b>
+          <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>
+            {role === "agent"
+              ? t("When you accept a job, you can chat with the client here.")
+              : t("Once you book a cleaner, you can chat with them here, before and on the day.")}
+          </p>
+          {role !== "agent" && (
+            <button className="btn" style={{ width: "auto", padding: "12px 22px", marginTop: 6 }} onClick={() => nav("/book")}>{t("Book a cleaner")}</button>
+          )}
+        </div>
+      ) : list.length === 0 && (
+        <div className="note">{t("No chats match your search.")}</div>
+      )}
       <div className="threadlist">
         {list.map((th) => {
           const name = nameOf(th);

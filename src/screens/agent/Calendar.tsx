@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
-import { PageHeader } from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 import type { Job } from "../../types";
 import { t, tn, LOCALE } from "../../lib/i18n";
 
@@ -130,12 +130,18 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
     .sort((a, b) => a.date.localeCompare(b.date) || toMin(a.time) - toMin(b.time))
     .slice(0, 5), [jobs, today]);
 
+  const isCurrentMonth = y === now.getFullYear() && m === now.getMonth();
+
   return (
-    <div style={{ marginTop: 8 }}>
-      <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
-        <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
+    <div style={{ marginTop: 4 }}>
+     <div className="ccal">
+      <div className="ccal__nav">
+        <b className="ccal__month">{monthName}</b>
+        {!isCurrentMonth && (
+          <button className="ccal__today" onClick={() => { setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelected(today); }}>{t("Today")}</button>
+        )}
+        <button className="ccal__arrow" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
+        <button className="ccal__arrow" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
         {DOW_INITIALS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
@@ -147,8 +153,6 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
           const list = (byDate[date] ?? []).filter((j) => j.status !== "declined");
           const count = list.length;
           const isPast = date < today;
-          // up to 3 status dots under the day number (Apple Calendar pill style):
-          // pending -> wait (amber), completed -> done (green), else up (indigo).
           const dotStatuses = list.slice(0, 3).map((j) =>
             j.status === "pending" ? "wait" : j.status === "completed" ? "done" : "up");
           const cls =
@@ -162,52 +166,64 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
               aria-pressed={selected === date}
               onClick={() => { if (!(isPast && count === 0)) setSelected(selected === date ? null : date); }}>
               <span className="calnum">{day}</span>
-              {dotStatuses.length > 0 && (
-                <span className="caldots" aria-label={tn(count, "{n} job", "{n} jobs")}>
-                  <span
-                    className="cdot-pill"
-                    data-count={dotStatuses.length}
-                    style={pillStyle(dotStatuses)}
-                  />
-                </span>
-              )}
+              <span className="caldots" aria-label={count ? tn(count, "{n} job", "{n} jobs") : undefined}>
+                {dotStatuses.length > 0 && (
+                  <span className="cdot-pill" data-count={dotStatuses.length} style={pillStyle(dotStatuses)} />
+                )}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="callegend">
-        <div className="callegend__grp">
-          <span className="callegend__lbl">{t("Job status")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> {t("Accepted")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> {t("Pending")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> {t("Completed")}</span>
-        </div>
+      <div className="ccal__legend">
+        <span><i style={{ background: DOT_COLOR.up }} />{t("Accepted")}</span>
+        <span><i style={{ background: DOT_COLOR.wait }} />{t("Pending")}</span>
+        <span><i style={{ background: DOT_COLOR.done }} />{t("Completed")}</span>
       </div>
+     </div>
 
       {!selected && (
-        <>
-          <div className="h2">{t("Upcoming")}</div>
-          {upcoming.length === 0 && <p className="sub">{t("No upcoming jobs. New requests show up on the Jobs tab.")}</p>}
-          {upcoming.map((j) => (
-            <div key={j.id} className="card" onClick={() => nav("/agent/job/" + j.id)} style={{ cursor: "pointer" }}>
-              <div className="between">
-                <b style={{ fontSize: 14 }}>
-                  {new Date(j.date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })} · {j.time} – {addHours(j.time, j.durationHours)}
-                </b>
-                <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? t("Pending") : t("Accepted")}</span>
-              </div>
-              <div className="tiny muted" style={{ marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{j.customerName} · {j.address}</div>
-              <div className="tiny muted">{j.durationHours}h · €{jobEarn(j).toFixed(0)}</div>
+        <div className="dayp">
+          <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
+          {upcoming.length === 0 ? (
+            <div className="emptyday">
+              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
+              <b style={{ fontSize: 14 }}>{t("No upcoming jobs")}</b>
+              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("New requests show up on the Jobs tab.")}</p>
+              <button className="btn sm" style={{ marginTop: 12 }} onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>
             </div>
-          ))}
-        </>
+          ) : upcoming.map((j) => {
+            const d = new Date(j.date + "T00:00:00");
+            const tone = j.status === "pending" ? "wait" : "up";
+            return (
+              <button key={j.id} className={"upnext upnext--" + tone} onClick={() => nav("/agent/job/" + j.id)}>
+                <span className="upnext__date">
+                  <span>{d.toLocaleDateString(LOCALE, { weekday: "short" })}</span>
+                  <b>{d.getDate()}</b>
+                  <span>{d.toLocaleDateString(LOCALE, { month: "short" })}</span>
+                </span>
+                <span className="upnext__body">
+                  <span className="upnext__top">
+                    <b className="daycard__name">{j.customerName}</b>
+                    <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? t("Pending") : t("Accepted")}</span>
+                  </span>
+                  <span className="daycard__meta"><Clock size={14} /><span>{j.time}–{addHours(j.time, j.durationHours)} · €{jobEarn(j).toFixed(0)}</span></span>
+                  <span className="daycard__meta"><MapPin size={14} /><span>{j.address}</span></span>
+                </span>
+                <ChevronRight size={16} className="upnext__chev" />
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {selected && (
-        <>
-          <div className="h2">
-            {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
+        <div className="dayp">
+          <div className="dayp__head">
+            <div className="dayp__date">
+              {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
+            </div>
           </div>
 
           {/* working hours for this weekday (context from the agent's schedule) */}
@@ -229,7 +245,12 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
             </div>
           )}
 
-          {selJobs.length === 0 && <p className="sub">{t("No jobs this day.")}</p>}
+          {selJobs.length === 0 && (
+            <div className="emptyday">
+              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
+              <b style={{ fontSize: 14 }}>{t("No jobs this day.")}</b>
+            </div>
+          )}
           {selJobs.map((j, idx) => {
             const prev = idx > 0 ? selJobs[idx - 1] : null;
             const warn = prev ? turnaroundWarn(prev, j) : null;
@@ -249,7 +270,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
               </div>
             );
           })}
-        </>
+        </div>
       )}
     </div>
   );
