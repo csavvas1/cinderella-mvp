@@ -1,6 +1,8 @@
 // Greek UI strings, keyed by the exact English text passed to t()/tn().
 const EL: Record<string, string> = {
   "Day off on {day}": "Ρεπό την {day}",
+  "{n}h cleaning": "Καθαρισμός {n} ωρών",
+  "Message": "Μήνυμα",
   "Outside hours ({start}–{end})": "Εκτός ωραρίου ({start}–{end})",
   "(including any recurring schedule). Removing it will": "(μαζί με τυχόν επαναλαμβανόμενο πρόγραμμα). Αν το αφαιρέσεις, θα",
   "(optional)": "(προαιρετικό)",

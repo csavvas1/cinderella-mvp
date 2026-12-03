@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Plus, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
 import { mascotReact, PageHeader } from "../../components/Mascot";
@@ -63,8 +63,21 @@ export default function Messages() {
   const initial = new URLSearchParams(loc.search).get("thread");
   const [openId, setOpenId] = useState<string | null>(initial);
   const openThread = messageThreads.find((t) => t.id === openId) || null;
+  const nav = useNavigate();
+
+  // The pager keeps this page mounted as a neighbour tab, so a later
+  // /messages?thread=ID navigation must open the thread here (not just on mount).
+  useEffect(() => {
+    if (initial) { markThreadRead(initial); setOpenId(initial); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   function open(id: string) { markThreadRead(id); setOpenId(id); }
+  function close() {
+    setOpenId(null);
+    // drop ?thread= so the same deep link can reopen it next time
+    if (initial) nav("/messages", { replace: true });
+  }
 
   return (
     <div className="pad">
@@ -73,7 +86,7 @@ export default function Messages() {
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
           escapes the tab pager / pull-to-refresh height chain, the header pins,
           only messages scroll, composer sits at the very bottom. */}
-      {openThread && <Thread thread={openThread} onBack={() => setOpenId(null)} />}
+      {openThread && <Thread thread={openThread} onBack={close} />}
     </div>
   );
 }

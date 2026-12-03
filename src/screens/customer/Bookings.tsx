@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Clock, MapPin, MessageCircle, Pencil, Plus, Star, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
@@ -48,13 +48,14 @@ function statusLabel(s: string) {
 function statusBadge(s: string) {
   return s === "completed" ? "green"
     : s === "awaiting" ? "amber"
-    : "sky";
+    : "indigo";
 }
 
 export default function Bookings() {
   const { bookings, addresses, cancelBooking, addReview, updateBooking, updateSeries, cancelSeries,
     externalBookings, connectedListings, notify, sendEmail, openAccount, dismissBooking, addManualStay, removeExternalBooking,
-    setBookingLate, assignDispatchCleaner, jobs, createThread, myUid, userName,
+    setBookingLate, assignDispatchCleaner, jobs, createThread, ensureThread, myUid, userName,
+    cleaners: realCleaners,
     } = useStore();
   const [manualOpen, setManualOpen] = useState(false);
   const [editManual, setEditManual] = useState<import("../../types").ExternalBooking | null>(null);
@@ -210,7 +211,7 @@ export default function Bookings() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Calendar")} sub={t("Your cleans and guest stays")} scene="calendar" />
+      <PageHeader title={t("Calendar")} scene="calendar" />
       {(manualOpen || editManual) && (
         <ManualStayModal
           addresses={addresses}
@@ -285,12 +286,20 @@ export default function Bookings() {
                     (j.id === b.jobId || j.bookingId === b.id) &&
                     j.customerUid === myUid &&
                     !!j.cleanerUid && j.cleanerUid !== myUid);
-                  const cleanerUid = job?.cleanerUid;
+                  // no linked job loaded yet: a real cleaner's id IS their uid
+                  const cleanerUid = job?.cleanerUid
+                    ?? (realCleaners.some((c) => c.id === b.cleanerId) ? b.cleanerId : undefined);
                   if (myUid && cleanerUid && cleanerUid !== myUid) {
-                    const tid = await createThread(myUid, cleanerUid, job?.id, `Cleaning · ${b.date}`);
+                    const tid = await createThread(myUid, cleanerUid, job?.id ?? b.jobId, `Cleaning · ${b.date}`);
                     if (tid) { nav("/messages?thread=" + tid); return; }
                   }
-                  nav("/messages");
+                  // demo cleaner: open (or start) the local per-cleaner thread
+                  const tid = ensureThread({
+                    id: "tc_" + b.cleanerId, kind: "cleaner", guest: b.cleanerName, cleanerId: b.cleanerId,
+                    property: b.addressNickname, platform: "other",
+                    subject: "About your cleaning", dateRange: "", lastAt: Date.now(), unread: false,
+                  });
+                  nav("/messages?thread=" + tid);
                 }}
                 onReview={(b) => setReviewFor(b)}
                 onRefund={(b) => setRefundFor(b)}
@@ -974,6 +983,13 @@ function CalendarView({
 }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    const id = requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    return () => cancelAnimationFrame(id);
+  }, [selected]);
 
   // Deep-link from a notification: jump to the tapped booking's day + month.
   useEffect(() => {
@@ -1023,11 +1039,15 @@ function CalendarView({
   const selBookings = selected ? byDate[selected] ?? [] : [];
 
   return (
-    <div style={{ marginTop: 8 }}>
-      <div className="between" style={{ marginBottom: 10 }}>
-        <button className="iconbtn" disabled={isCurrentMonth} style={isCurrentMonth ? { opacity: 0.35 } : undefined} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
-        <b>{monthName}</b>
-        <button className="iconbtn" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
+    <div style={{ marginTop: 4 }}>
+     <div className="ccal">
+      <div className="ccal__nav">
+        <b className="ccal__month">{monthName}</b>
+        {!isCurrentMonth && (
+          <button className="ccal__today" onClick={() => { setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelected(today); }}>{t("Today")}</button>
+        )}
+        <button className="ccal__arrow" disabled={isCurrentMonth} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
+        <button className="ccal__arrow" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
       <div className="calgrid calhead dotcal">
         {DOW_INITIALS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
@@ -1055,81 +1075,86 @@ function CalendarView({
           return (
             <button key={i} className={cls} disabled={!clickable} onClick={() => { if (clickable) setSelected((cur) => (cur === date ? null : date)); }}>
               <span className="calnum">{day}</span>
-              {dotStatuses.length > 0 && (
-                <span className="caldots" aria-label={tn(dotStatuses.length, "{n} booking", "{n} bookings")}>
+              <span className="caldots" aria-label={dotStatuses.length ? tn(dotStatuses.length, "{n} booking", "{n} bookings") : undefined}>
+                {dotStatuses.length > 0 && (
                   <span
                     className="cdot-pill"
                     data-count={dotStatuses.length}
                     style={pillStyle(dotStatuses)}
                   />
-                </span>
-              )}
+                )}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="callegend">
-        <div className="callegend__grp">
-          <span className="callegend__lbl">{t("Cleaning status")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.up }} /> {t("Confirmed")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.wait }} /> {t("Awaiting")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.done }} /> {t("Completed")}</span>
-          <span><span className="cdot-pill" data-count="1" style={{ background: DOT_COLOR.cancelled }} /> {t("Cancelled")}</span>
-        </div>
+      <div className="ccal__legend">
+        <span><i style={{ background: DOT_COLOR.up }} />{t("Confirmed")}</span>
+        <span><i style={{ background: DOT_COLOR.wait }} />{t("Awaiting")}</span>
+        <span><i style={{ background: DOT_COLOR.done }} />{t("Completed")}</span>
+        <span><i style={{ background: DOT_COLOR.cancelled }} />{t("Cancelled")}</span>
       </div>
+     </div>
 
       {selected && (
-        <>
-          <div className="between" style={{ marginTop: 18, marginBottom: 6 }}>
-            <div className="h2" style={{ margin: 0 }}>
-              {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
+        <div ref={panelRef} className="dayp">
+          <div className="dayp__head">
+            <div>
+              <div className="dayp__date">
+                {new Date(selected + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}
+              </div>
+              {selBookings.length > 0 && (
+                <div className="dayp__count">{tn(selBookings.length, "{n} cleaning", "{n} cleanings")}</div>
+              )}
             </div>
-            <button className="btn sm" onClick={() => onAddForDay(selected)}>{t("+ Add")}</button>
+            {selected >= today && selBookings.length > 0 && (
+              <button className="dayp__add" onClick={() => onAddForDay(selected)}><Plus size={15} />{t("Add")}</button>
+            )}
           </div>
 
           {selBookings.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={64} style={{ marginBottom: 12 }} />
+              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
               <b style={{ fontSize: 14 }}>{t("Nothing booked")}</b>
               <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("This day is free. Book a cleaner whenever you're ready.")}</p>
-              <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>{t("Book a cleaner")}</button>
+              {selected >= today && (
+                <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>{t("Book a cleaner")}</button>
+              )}
             </div>
           )}
 
-          {selBookings.length > 0 && <div className="label" style={{ marginTop: 4 }}>{t("Cleanings")}</div>}
-          {selBookings.map((b) => (
-            <div key={b.id} className="card">
-              <div className="row">
-                <div className="avatar">{(b.cleanerName || "C").trim().charAt(0).toUpperCase()}</div>
-                <div className="grow">
-                  <div className="between">
-                    <b style={{ fontSize: 14 }}>{b.cleanerName}</b>
+          {selBookings.map((b) => {
+            // Always show the fee split. Older bookings/seed may lack the
+            // commission field — derive it from cleaner pay (or rate×hours).
+            const base = +(b.cleanerPay ?? b.ratePerHour * b.durationHours).toFixed(2) || 0;
+            const fee = b.commission ?? priceJob(base).commission;
+            const total = b.total ?? priceJob(base).customerTotal;
+            const tone = b.status === "awaiting" ? "wait" : b.status === "completed" ? "done" : "up";
+            return (
+            <div key={b.id} className={"daycard daycard--" + tone}>
+              <div className="daycard__main">
+                <div className="daycard__time">
+                  <b>{b.time}</b>
+                  <span>{endTime(b.time, b.durationHours)}</span>
+                </div>
+                <div className="daycard__body">
+                  <div className="daycard__top">
+                    {b.cleanerPhoto
+                      ? <img className="daycard__av" src={b.cleanerPhoto} alt="" />
+                      : <span className="daycard__av">{(b.cleanerName || "C").trim().charAt(0).toUpperCase()}</span>}
+                    <b className="daycard__name">{b.cleanerName}</b>
                     <span className={"badge " + statusBadge(b.status)}>{statusLabel(b.status)}</span>
                   </div>
-                  <div className="tiny muted">{b.addressNickname}</div>
-                  {(() => {
-                    // Always show the fee split. Older bookings/seed may lack the
-                    // commission field — derive it from cleaner pay (or rate×hours)
-                    // so the breakdown is consistent everywhere.
-                    const base = +(b.cleanerPay ?? b.ratePerHour * b.durationHours).toFixed(2) || 0;
-                    const fee = b.commission ?? priceJob(base).commission;
-                    const total = b.total ?? priceJob(base).customerTotal;
-                    return (
-                      <>
-                        <div className="tiny muted">{b.time} · {t("{n}h", { n: b.durationHours })}</div>
-                        {monetisationEnabled() ? (
-                          <>
-                            <div className="tiny muted">{t("Cleaning €{base} + service fee €{fee}", { base: base.toFixed(2), fee: fee.toFixed(2) })}</div>
-                            <div className="tiny" style={{ fontWeight: 700 }}>{t("Total €{total}", { total: total.toFixed(2) })}</div>
-                          </>
-                        ) : (
-                          <div className="tiny" style={{ fontWeight: 700 }}>€{base.toFixed(2)}</div>
-                        )}
-                      </>
-                    );
-                  })()}
+                  <div className="daycard__meta"><MapPin size={14} /><span>{b.addressNickname}</span></div>
+                  <div className="daycard__meta"><Clock size={14} /><span>{t("{n}h cleaning", { n: b.durationHours })}</span></div>
                 </div>
+              </div>
+              <div className="daycard__price">
+                <span>{monetisationEnabled()
+                  ? t("Cleaning €{base} + service fee €{fee}", { base: base.toFixed(2), fee: fee.toFixed(2) })
+                  : t("Cleaning")}</span>
+                <b>€{(monetisationEnabled() ? total : base).toFixed(2)}</b>
               </div>
               {(() => {
                 // A booking is "past" once its day has gone by. Modify + Message
@@ -1141,11 +1166,9 @@ function CalendarView({
 
                 if (active && !isPast) {
                   return (
-                    <div className="row" style={{ gap: 8, marginTop: 10 }}>
-                      <button className="btn sm secondary grow" onClick={() => onEdit(b)}>{t("Modify")}</button>
-                      {/* Messaging is available for any active, upcoming booking.
-                          It closes once the day has passed or the job is done. */}
-                      <button className="btn sm agent grow" onClick={() => onMessage(b)}>{t("Message cleaner")}</button>
+                    <div className="daycard__actions">
+                      <button className="dcbtn" onClick={() => onEdit(b)}><Pencil size={15} />{t("Modify")}</button>
+                      <button className="dcbtn dcbtn--msg" onClick={() => onMessage(b)}><MessageCircle size={15} />{t("Message")}</button>
                     </div>
                   );
                 }
@@ -1207,12 +1230,19 @@ function CalendarView({
                 return null;
               })()}
             </div>
-          ))}
-
-        </>
+            );
+          })}
+        </div>
       )}
     </div>
   );
+}
+
+function endTime(time: string, hrs: number) {
+  const [h, mm] = time.split(":").map(Number);
+  if (isNaN(h)) return "";
+  const total = h * 60 + (mm || 0) + Math.round(hrs * 60);
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 // Add a booked stay by hand (e.g. a direct guest, not via Airbnb/Booking).
