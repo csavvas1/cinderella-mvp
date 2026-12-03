@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useStore } from "../../context/AppStore";
@@ -7,7 +7,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, Moon, Phone, Plus, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE } from "../../lib/i18n";
 
@@ -210,27 +210,22 @@ export default function Book() {
     return () => sc.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => { if (canSubmit && hasProperty) setDock(true); }, [canSubmit, hasProperty]);
-  const stepRefs = useRef<(HTMLElement | null)[]>([]);
+  const [locOpen, setLocOpen] = useState(false);
+  const [freqOpen, setFreqOpen] = useState(false);
+  const whenRef = useRef<HTMLElement>(null);
+  const durRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState(-1);
-  // Accordion: only one step is expanded. null = follow the first unfinished step;
-  // a number = the step the customer tapped open (-1 = all collapsed).
-  const [open, setOpen] = useState<number | null>(null);
-  const shown = open ?? (hasProperty ? current : 0);
-  const advance = () => setOpen(null);
-  const toggleStep = (i: number) => setOpen(shown === i ? -1 : i);
-  const firstShown = useRef(true);
-  useEffect(() => {
-    if (firstShown.current) { firstShown.current = false; return; }
-    if (shown < 0) return;
-    const id = setTimeout(() => stepRefs.current[shown]?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
-    return () => clearTimeout(id);
-  }, [shown]);
   function goToMissing() {
     if (current < 0) return;
-    setOpen(null);
-    stepRefs.current[current]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (current === 0) { setLocOpen(true); return; }
+    if (current === 1) { setFreqOpen(true); return; }
+    (current === 2 ? whenRef : durRef).current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlash(current);
     setTimeout(() => setFlash(-1), 900);
+  }
+  function pickTime(v: string) {
+    setTime(v);
+    if (!durSet) setTimeout(() => durRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
   }
 
   // ---- date grid: one Mon–Sun week per page, arrows page forward/back ----
@@ -267,8 +262,10 @@ export default function Book() {
     .sort((a, b) => a - b);
 
   const niceDate = date ? new Date(date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }) : "";
-  const freqSummary = recurrence === "none" ? t("One-off")
-    : `${recurrence === "weekly" ? t("Weekly") : t("Every two weeks")} · ${orderedDays.map((d) => t(d)).join(", ")}`;
+  const freqLabel = recurrence === "none" ? t("One-off")
+    : `${recurrence === "weekly" ? t("Weekly") : t("Every two weeks")} · ${orderedDays.length ? orderedDays.map((d) => WD_SHORT[d]).join(", ") : t("pick days")}`;
+  const sheetHost = document.querySelector(".phone") ?? document.body;
+  const LocIcon = addr?.propertyType === "house" ? House : addr ? Building2 : MapPin;
   const fromDate = t("From {date}", { date: niceDate });
   const barSummary = [
     niceDate && (recurrence === "none" ? niceDate : fromDate),
@@ -286,91 +283,38 @@ export default function Book() {
   return (
     <div className="pad">
       <header className="bk-head">
+        <button type="button" className={"bk-loc" + (addr ? "" : " bk-loc--empty")}
+          onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
+          <span className="bk-loc__ic"><LocIcon size={16} strokeWidth={2} /></span>
+          <span className="bk-loc__txt">
+            <small>{t("Cleaning at")}</small>
+            <b>
+              <span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span>
+              {hasProperty ? <ChevronDown size={16} strokeWidth={2.4} /> : <Plus size={15} strokeWidth={2.4} />}
+            </b>
+          </span>
+        </button>
         <h1 className="h1">{t("Book a cleaner")}</h1>
-        <p className="phead__sub">{t("Four quick taps")}</p>
+        {!hasProperty && <p className="bk-browse">{t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}</p>}
       </header>
 
-      <BookStep n={1} title={t("Where")} hint={t("Which property needs cleaning?")} done={stepDone[0]} summary={addr?.nickname}
-        current={current === 0} expanded={shown === 0} onToggle={() => toggleStep(0)} flash={flash === 0} innerRef={(el) => { stepRefs.current[0] = el; }}>
-        {hasProperty ? (
-          <div className="bk-props">
-            {addresses.map((a) => {
-              const Icon = a.propertyType === "house" ? House : Building2;
-              const on = a.id === addrId;
-              return (
-                <button key={a.id} type="button" className={"bk-prop" + (on ? " on" : "")} aria-pressed={on} onClick={() => { setAddrId(a.id); advance(); }}>
-                  <span className="bk-prop__ic"><Icon size={15} strokeWidth={1.9} /></span>
-                  <span className="bk-prop__txt">
-                    <b>{a.nickname}</b>
-                    <span>{t("{beds} bed · {baths} bath", { beds: a.bedrooms, baths: a.bathrooms })}</span>
-                  </span>
-                </button>
-              );
-            })}
-            <button type="button" className="bk-prop bk-prop--add" onClick={() => setPropOpen(true)}>
-              <span className="bk-prop__ic"><Plus size={15} strokeWidth={2} /></span>
-              <span className="bk-prop__txt"><b>{t("Add property")}</b></span>
-            </button>
-          </div>
-        ) : (
-          <div className="note">
-            {t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}
-            <div style={{ height: 10 }} />
-            <button className="btn sm" onClick={() => setPropOpen(true)}><Plus size={15} style={{ verticalAlign: "-3px" }} /> {t("Add a property")}</button>
-          </div>
-        )}
-      </BookStep>
-
-      <BookStep n={2} title={t("How often")} hint={t("A single clean or a regular routine")} done={stepDone[1]} summary={freqSummary}
-        current={current === 1} expanded={shown === 1} onToggle={() => toggleStep(1)} flash={flash === 1} innerRef={(el) => { stepRefs.current[1] = el; }}>
-        <div className="seg">
-          <button className={recurrence === "none" ? "active" : ""} onClick={() => { setRecurrence("none"); advance(); }}>{t("One-off")}</button>
-          <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>{t("Weekly")}</button>
-          <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>{t("Every two weeks")}</button>
+      <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
+        <div className="bcard__head">
+          <b>{t("When")}</b>
+          <button type="button" className={"bk-freq" + (recurrence !== "none" ? " on" : "") + (recurInvalid ? " warn" : "")} onClick={() => setFreqOpen(true)}>
+            <Repeat size={13} strokeWidth={2.4} />
+            <span>{freqLabel}</span>
+            <ChevronDown size={14} strokeWidth={2.4} />
+          </button>
         </div>
-        {recurrence !== "none" && (
-          <>
-            <div className="bstep__lbl">{t("Repeats on (pick one or more)")}</div>
-            <div className="daypick">
-            {WEEKDAYS.map((d) => {
-              const weekend = d === "Sat" || d === "Sun";
-              return (
-                <button
-                  key={d}
-                  className={"daypick__chip" + (weekend ? " wknd" : "") + (days.includes(d) ? " active" : "")}
-                  onClick={() => toggleDay(d)}
-                >
-                  {WD_SHORT[d]}
-                </button>
-              );
-            })}
-            </div>
-            <div className="bstep__lbl">{t("Ends")}</div>
-            <div className="seg">
-              <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>{t("Never")}</button>
-              <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>{t("On a date")}</button>
-            </div>
-            {hasEnd && (
-              <div style={{ marginTop: 8 }}>
-                <DatePicker value={endDate || date} onChange={setEndDate} allowedDays={days} openUp />
-              </div>
-            )}
-          </>
-        )}
-      </BookStep>
-
-      <BookStep n={3} title={t("When")} hint={t("The day and the time the cleaner arrives")} done={stepDone[2]}
-        summary={`${recurrence === "none" ? niceDate : fromDate} · ${time}`}
-        current={current === 2} expanded={shown === 2} onToggle={() => toggleStep(2)} flash={flash === 2} innerRef={(el) => { stepRefs.current[2] = el; }}>
-        <div className="bstep__lbl bstep__lbl--first">{recurrence === "none" ? t("Day") : t("First clean on")}</div>
         <div className="bk-cal">
           <div className="bk-cal__nav">
             <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft size={18} strokeWidth={2.2} />
+              <ChevronLeft size={16} strokeWidth={2.2} />
             </button>
-            <span className="bk-cal__lbl">{gridLabel}</span>
+            <span className="bk-cal__lbl">{recurrence !== "none" && <span className="bk-cal__pre">{t("First clean on")} · </span>}{gridLabel}</span>
             <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => setPage((p) => p + 1)}>
-              <ChevronRight size={18} strokeWidth={2.2} />
+              <ChevronRight size={16} strokeWidth={2.2} />
             </button>
           </div>
           <div className="bk-cal__grid">
@@ -393,62 +337,51 @@ export default function Book() {
           </div>
         </div>
 
-        <div className="bstep__lbl">{t("Start time")}</div>
         {firstOpen < 0 ? (
-          <div className="note">{t("No start times left today. Pick another day.")}</div>
+          <div className="note" style={{ marginTop: 10 }}>{t("No start times left today. Pick another day.")}</div>
         ) : (
           <>
-            <div className="bk-tgroups" role="tablist">
+            <div className="bk-tgroups" role="tablist" aria-label={t("Start time")}>
               {TIME_GROUPS.map((g, i) => (
                 <button key={g.label} type="button" role="tab" aria-selected={gi === i} disabled={!groupSlots[i].length}
                   className={"bk-tgroup" + (gi === i ? " on" : "") + (time && groupOf(time) === i ? " has" : "")}
                   onClick={() => setTGroup(i)}>
-                  <g.Icon size={15} strokeWidth={2} /> {g.label}
+                  <g.Icon size={14} strokeWidth={2} /> {g.label}
                 </button>
               ))}
             </div>
             <div className="bk-chips bk-chips--4">
-              {groupSlots[gi].map((t) => (
-                <button key={t} type="button" aria-pressed={t === time} className={"bk-chip" + (t === time ? " on" : "")} onClick={() => { setTime(t); advance(); }}>
-                  {t}
+              {groupSlots[gi].map((s) => (
+                <button key={s} type="button" aria-pressed={s === time} className={"bk-chip" + (s === time ? " on" : "")} onClick={() => pickTime(s)}>
+                  {s}
                 </button>
               ))}
             </div>
           </>
         )}
-      </BookStep>
+      </section>
 
-      <BookStep n={4} title={t("How long")} hint={estimate ? t("Suggested {min}–{max}h for {beds} bed · {baths} bath", { min: estimate.min, max: estimate.max, beds: addr!.bedrooms, baths: addr!.bathrooms }) : t("How many hours the clean takes")} done={stepDone[3]}
-        summary={ends ? t("{h}h · ends {time}", { h: duration, time: ends }) : t("{h}h", { h: duration })}
-        current={current === 3} expanded={shown === 3} onToggle={() => toggleStep(3)} flash={flash === 3} innerRef={(el) => { stepRefs.current[3] = el; }}>
+      <section ref={durRef} className={"bcard" + (flash === 3 ? " bcard--flash" : "")}>
+        <div className="bcard__head">
+          <b>{t("How long")}</b>
+          {timeSet && durSet
+            ? <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>
+            : estimate && <span className="bcard__hint">{t("Suggested {min}–{max}h for {beds} bed · {baths} bath", { min: estimate.min, max: estimate.max, beds: addr!.bedrooms, baths: addr!.bathrooms })}</span>}
+        </div>
         <div className="bk-chips bk-chips--6">
           {durOptions.map((h) => {
             const sug = estimate?.suggested === h;
             return (
               <button key={h} type="button" aria-pressed={h === duration}
                 className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
-                onClick={() => { setDuration(h); advance(); }}>
+                onClick={() => setDuration(h)}>
                 {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
                 {t("{h}h", { h })}
               </button>
             );
           })}
         </div>
-        {timeSet && durSet && (
-          <div className="timerange">
-            <div className="timerange__leg">
-              <span className="timerange__lbl">{t("Start")}</span>
-              <span className="timerange__val">{time}</span>
-            </div>
-            <span className="timerange__arrow"><ArrowRight size={14} /></span>
-            <div className="timerange__leg">
-              <span className="timerange__lbl">{t("End")}</span>
-              <span className="timerange__val">{ends}</span>
-            </div>
-            <div className="timerange__dur">{t("{h}h", { h: duration })}</div>
-          </div>
-        )}
-      </BookStep>
+      </section>
 
       {hasProperty && !incomplete && !userPhone.trim() && (
         <div className="note amber" style={{ marginTop: 12 }}>
@@ -482,7 +415,82 @@ export default function Book() {
         )}
       </div>
 
-      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => { setAddrId(a.id); advance(); }} />}
+      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => setAddrId(a.id)} />}
+
+      {locOpen && createPortal(
+        <div className="modal__backdrop" onClick={() => setLocOpen(false)}>
+          <div className="modal bk-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 10 }}>
+              <b style={{ fontSize: 16 }}>{t("Where should we clean?")}</b>
+              <button className="iconbtn" onClick={() => setLocOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="bk-plist">
+              {addresses.map((a) => {
+                const Icon = a.propertyType === "house" ? House : Building2;
+                const on = a.id === addrId;
+                return (
+                  <button key={a.id} type="button" className={"bk-prow" + (on ? " on" : "")} aria-pressed={on}
+                    onClick={() => { setAddrId(a.id); setLocOpen(false); }}>
+                    <span className="bk-prop__ic"><Icon size={15} strokeWidth={1.9} /></span>
+                    <span className="bk-prow__txt">
+                      <b>{a.nickname}</b>
+                      <span>{t("{beds} bed · {baths} bath", { beds: a.bedrooms, baths: a.bathrooms })}{a.address ? ` · ${a.address}` : ""}</span>
+                    </span>
+                    {on && <Check size={18} strokeWidth={2.6} className="bk-prow__ok" />}
+                  </button>
+                );
+              })}
+              <button type="button" className="bk-prow bk-prow--add" onClick={() => { setLocOpen(false); setPropOpen(true); }}>
+                <span className="bk-prop__ic"><Plus size={15} strokeWidth={2} /></span>
+                <span className="bk-prow__txt"><b>{t("Add property")}</b></span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        sheetHost,
+      )}
+
+      {freqOpen && createPortal(
+        <div className="modal__backdrop" onClick={() => setFreqOpen(false)}>
+          <div className="modal bk-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 10 }}>
+              <b style={{ fontSize: 16 }}>{t("How often")}</b>
+              <button className="iconbtn" onClick={() => setFreqOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="seg">
+              <button className={recurrence === "none" ? "active" : ""} onClick={() => { setRecurrence("none"); setFreqOpen(false); }}>{t("One-off")}</button>
+              <button className={recurrence === "weekly" ? "active" : ""} onClick={() => setRecurrence("weekly")}>{t("Weekly")}</button>
+              <button className={recurrence === "biweekly" ? "active" : ""} onClick={() => setRecurrence("biweekly")}>{t("Every two weeks")}</button>
+            </div>
+            {recurrence !== "none" && (
+              <>
+                <div className="bstep__lbl">{t("Repeats on (pick one or more)")}</div>
+                <div className="daypick">
+                  {WEEKDAYS.map((d) => (
+                    <button key={d} className={"daypick__chip" + (d === "Sat" || d === "Sun" ? " wknd" : "") + (days.includes(d) ? " active" : "")}
+                      onClick={() => toggleDay(d)}>
+                      {WD_SHORT[d]}
+                    </button>
+                  ))}
+                </div>
+                <div className="bstep__lbl">{t("Ends")}</div>
+                <div className="seg">
+                  <button className={!hasEnd ? "active" : ""} onClick={() => setHasEnd(false)}>{t("Never")}</button>
+                  <button className={hasEnd ? "active" : ""} onClick={() => setHasEnd(true)}>{t("On a date")}</button>
+                </div>
+                {hasEnd && (
+                  <div style={{ marginTop: 8 }}>
+                    <DatePicker value={endDate || date} onChange={setEndDate} allowedDays={days} />
+                  </div>
+                )}
+                <div style={{ height: 16 }} />
+                <button className="btn" disabled={recurInvalid} onClick={() => setFreqOpen(false)}>{t("Done")}</button>
+              </>
+            )}
+          </div>
+        </div>,
+        sheetHost,
+      )}
 
       {phoneOpen && createPortal(
         <div className="modal__backdrop center" onClick={() => setPhoneOpen(false)}>
@@ -502,29 +510,9 @@ export default function Book() {
               onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>{t("Save")}</button>
           </div>
         </div>,
-        document.querySelector(".phone") ?? document.body,
+        sheetHost,
       )}
     </div>
   );
 }
 
-function BookStep({ n, title, hint, done, summary, current, expanded, onToggle, flash, innerRef, children }: {
-  n: number; title: string; hint: string; done: boolean; summary?: string; current: boolean; expanded: boolean;
-  onToggle: () => void; flash: boolean; innerRef: (el: HTMLElement | null) => void; children: ReactNode;
-}) {
-  return (
-    <section ref={innerRef}
-      className={"bstep" + (done ? " bstep--done" : "") + (current ? " bstep--cur" : "") + (expanded ? " bstep--open" : "") + (flash ? " bstep--flash" : "")}>
-      <button type="button" className="bstep__head" aria-expanded={expanded} onClick={onToggle}>
-        <span className="bstep__num">{done ? <Check size={15} strokeWidth={3} /> : n}</span>
-        <span className="bstep__ttl">
-          <b>{title}</b>
-          <span className={done && summary ? "bstep__sum" : "bstep__hint"}>{done && summary ? summary : hint}</span>
-        </span>
-        {!expanded && done && <span className="bstep__edit">{t("Change")}</span>}
-        <ChevronDown size={18} strokeWidth={2.2} className="bstep__chev" />
-      </button>
-      {expanded && <div className="bstep__body">{children}</div>}
-    </section>
-  );
-}

@@ -273,7 +273,6 @@ export default function Login() {
           <button className="acctile__other" onClick={() => { setErr(""); setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? ""); }}>
             {t("Sign in with password")}
           </button>
-          <div style={{ marginTop: 14, fontSize: 10, color: "rgba(255,255,255,.28)", letterSpacing: ".04em" }}>v{__BUILD__}</div>
         </div>
       ) : resetMode ? (
         /* ---- forgot password: email a reset link ---- */
