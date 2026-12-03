@@ -10,6 +10,9 @@
 -- ============================================================================
 
 -- ---- 1. public agent directory without payout fields ----------------------
+-- is_test accounts (Playwright e2e) are only visible to other is_test accounts.
+alter table users add column if not exists is_test boolean not null default false;
+
 create or replace view public_agents as
 select
   u.id,
@@ -33,8 +36,14 @@ where u.is_agent = true
   and exists (
     select 1 from identity_verifications iv
     where iv.user_id = u.id and iv.status = 'verified'
-  );
-grant select on public_agents to authenticated;
+  )
+  and (not u.is_test or exists (
+    select 1 from users me where me.id = auth.uid() and me.is_test
+  ));
+-- The view is owner-privileged and auto-updatable: writes through it would
+-- bypass users RLS, so it must stay read-only for API roles.
+revoke insert, update, delete, truncate, trigger, references on public_agents from anon, authenticated;
+grant select on public_agents to anon, authenticated;
 
 -- ---- helper: is this statement running with server privileges? ------------
 create or replace function is_server_role() returns boolean
@@ -57,8 +66,10 @@ begin
     new.customer_rating := 0;
     new.customer_reviews_count := 0;
     new.customer_cancellations := 0;
+    new.is_test := false;
     return new;
   end if;
+  new.is_test := old.is_test;
   new.pro := old.pro;
   new.stripe_customer_id := old.stripe_customer_id;
   new.stripe_subscription_id := old.stripe_subscription_id;
