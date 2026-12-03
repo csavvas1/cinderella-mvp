@@ -16,6 +16,28 @@ export function fmtDay(d?: string | null, t?: string | null): string {
   return t ? `${day} · ${t}` : day;
 }
 
+const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
+export function dayOf(s?: string | null): string {
+  if (!s) return "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : dayFmt.format(new Date(s));
+}
+export const inRange = (s: string | null | undefined, from: string, to: string) => {
+  if (!from && !to) return true;
+  const d = dayOf(s);
+  return !!d && (!from || d >= from) && (!to || d <= to);
+};
+
+export function DateRange({ from, to, setFrom, setTo }: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
+  return (
+    <>
+      <label className="row small muted">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label className="row small muted">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+    </>
+  );
+}
+
+export const uniq = (vals: unknown[]): string[] => [...new Set(vals.filter((v): v is string => typeof v === "string" && v !== ""))].sort();
+
 export function money(n: unknown): string {
   if (n == null || n === "") return "—";
   return `€${Number(n).toFixed(2)}`;

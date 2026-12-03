@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { Row, call, useApi } from "../api";
-import { Card, Loading, UserLink, fmtTime } from "../ui";
+import { Card, DateRange, Loading, UserLink, fmtTime, inRange } from "../ui";
 
 const TABS = [["open", "Open"], ["actioned", "Actioned"], ["dismissed", "Dismissed"], ["", "All"]] as const;
 
@@ -24,8 +24,12 @@ function StatusPill({ s }: { s: string }) {
 export default function Reports() {
   const [sp, setSp] = useSearchParams();
   const [status, setStatus] = useState("open");
+  const [reason, setReason] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const openId = sp.get("id");
   const { data, error, loading, reload } = useApi<Row>("reports", { status: status || undefined }, 60_000);
+  const rows: Row[] = (data?.rows ?? []).filter((r: Row) => (!reason || r.reason === reason) && inRange(r.created_at, from, to));
 
   const setOpen = (id: string | null) => {
     const next = new URLSearchParams(sp);
@@ -44,6 +48,14 @@ export default function Reports() {
             </button>
           ))}
         </div>
+        <div className="row mb">
+          <select value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">All reasons</option>
+            {Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+          {(reason || from || to) && <button className="btn" onClick={() => { setReason(""); setFrom(""); setTo(""); }}>Clear filters</button>}
+        </div>
         <Loading error={error} loading={loading && !data} />
         {data && (
           <div className="tablewrap">
@@ -52,7 +64,7 @@ export default function Reports() {
                 <tr><th>Filed</th><th>Reason</th><th>Reported</th><th className="num">Reporters</th><th>By</th><th>Details</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {data.rows.map((r: Row) => (
+                {rows.map((r: Row) => (
                   <tr key={r.id} className="click" onClick={() => setOpen(r.id)}>
                     <td className="nowrap muted small">{fmtTime(r.created_at)}</td>
                     <td className="nowrap">{REASON[r.reason] ?? r.reason}</td>
@@ -63,7 +75,7 @@ export default function Reports() {
                     <td><StatusPill s={r.status} /></td>
                   </tr>
                 ))}
-                {!data.rows.length && <tr><td colSpan={7} className="muted">No reports.</td></tr>}
+                {!rows.length && <tr><td colSpan={7} className="muted">No reports.</td></tr>}
               </tbody>
             </table>
           </div>

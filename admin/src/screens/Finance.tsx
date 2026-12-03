@@ -130,7 +130,7 @@ export default function Finance() {
             <Stat label={`VAT in commission`} value={money(s.commissionVat)} sub={`${Math.round(d.vatRate * 100)}% of commission`} />
             <Stat label="Commission ex VAT" value={money(s.commissionNet)} />
             <Stat label="Refunds" value={money(s.refunds)} sub={`${s.refundCount} booking${s.refundCount === 1 ? "" : "s"}`} />
-            <Stat label="Net" value={money(s.net)} sub="Commission − refunds" />
+            <Stat label="Net" value={money(s.net)} />
           </div>
           <div className="section-title">Volume</div>
           <div className="grid stats">
@@ -139,9 +139,6 @@ export default function Finance() {
             <Stat label="Paid to cleaners" value={money(s.cleanerPay)} />
             <Stat label="Tips to cleaners" value={money(s.tips)} />
           </div>
-          <p className="muted small mb">
-            Completed cleanings and approved refunds with a cleaning date in the period. Prices are VAT-inclusive.
-          </p>
 
           {d.byMonth.length > 1 && (
             <Card title="By month" className="mb">

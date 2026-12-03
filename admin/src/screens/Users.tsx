@@ -2,7 +2,7 @@ import { FormEvent, MouseEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Row, call, useApi } from "../api";
-import { Card, Loading, Pill, fmtTime } from "../ui";
+import { Card, DateRange, Loading, Pill, fmtTime, inRange } from "../ui";
 
 type Msg = { ok: boolean; text: string } | null;
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -12,6 +12,9 @@ export default function Users() {
   const { data, error, loading, reload } = useApi<Row>("users");
   const [role, setRole] = useState("all");
   const [text, setText] = useState("");
+  const [idCheck, setIdCheck] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
@@ -20,8 +23,10 @@ export default function Users() {
     const t = text.trim().toLowerCase();
     return (data?.rows ?? []).filter((u: Row) =>
       (role === "all" || (role === "admins" ? u.is_admin : role === "cleaners" ? u.is_agent : !u.is_agent)) &&
+      (!idCheck || (idCheck === "none" ? !u.verification : u.verification === idCheck)) &&
+      inRange(u.created_at, from, to) &&
       (!t || [u.account_no, u.name, u.email, u.phone, u.id].some((v) => String(v ?? "").toLowerCase().includes(t))));
-  }, [data, role, text]);
+  }, [data, role, text, idCheck, from, to]);
 
   async function act(id: string, action: string, params: Row, ok: string) {
     setBusy(id); setMsg(null);
@@ -66,6 +71,15 @@ export default function Users() {
             <option value="cleaners">Cleaners</option>
             <option value="customers">Customers only</option>
           </select>
+          <select value={idCheck} onChange={(e) => setIdCheck(e.target.value)}>
+            <option value="">Any ID check</option>
+            <option value="none">No ID check</option>
+            <option value="submitted">Submitted</option>
+            <option value="verified">Verified</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+          {(text || role !== "all" || idCheck || from || to) && <button className="btn" onClick={() => { setText(""); setRole("all"); setIdCheck(""); setFrom(""); setTo(""); }}>Clear filters</button>}
           {data && <span className="muted small">{rows.length} of {data.rows.length}</span>}
           {msg && <span className={msg.ok ? "okmsg" : "err"}>{msg.text}</span>}
         </div>
@@ -136,7 +150,7 @@ function AddUser({ onDone, onCancel }: { onDone: (m: { ok: boolean; text: string
     setBusy(true); setErr(null);
     try {
       const r = await call<Row>("addUser", { email: email.trim(), name: name.trim(), role, admin: isAdmin });
-      onDone({ ok: true, text: `${r.email} added as ${r.role}${r.admin ? " and admin" : ""}. They set a password with "Forgot password" in the app.` });
+      onDone({ ok: true, text: `${r.email} added as ${r.role}${r.admin ? " and admin" : ""}.` });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -158,7 +172,6 @@ function AddUser({ onDone, onCancel }: { onDone: (m: { ok: boolean; text: string
         <button className="btn" type="button" onClick={onCancel}>Cancel</button>
         {err && <span className="err">{err}</span>}
       </form>
-      <div className="muted small" style={{ marginTop: 8 }}>No email is sent.</div>
     </Card>
   );
 }

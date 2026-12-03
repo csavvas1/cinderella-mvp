@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Row, useApi } from "../api";
-import { Card, Loading, UserLink, fmtTime } from "../ui";
+import { Card, DateRange, Loading, UserLink, fmtTime, inRange, uniq } from "../ui";
 
 const ACTION_LABEL: Record<string, string> = {
   view_user: "Viewed user",
@@ -33,9 +33,11 @@ export default function System() {
 function Errors() {
   const [fn, setFn] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const { data, error, loading } = useApi<Row>("errors", { fn: fn || undefined }, 60_000);
   const summary: Row[] = data?.summary ?? [];
-  const rows: Row[] = data?.rows ?? [];
+  const rows: Row[] = (data?.rows ?? []).filter((r: Row) => inRange(r.at, from, to));
   return (
     <>
       <Loading error={error} loading={loading && !data} />
@@ -60,6 +62,14 @@ function Errors() {
           </div>
           <div className="section-title">
             Recent errors{fn ? <> in <span className="mono">{fn}</span> <a href="#" onClick={(e) => { e.preventDefault(); setFn(""); }}>show all</a></> : null}
+          </div>
+          <div className="row mb">
+            <select value={fn} onChange={(e) => setFn(e.target.value)}>
+              <option value="">All functions</option>
+              {summary.map((s) => <option key={s.fn} value={s.fn}>{s.fn}</option>)}
+            </select>
+            <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+            {(fn || from || to) && <button className="btn" onClick={() => { setFn(""); setFrom(""); setTo(""); }}>Clear filters</button>}
           </div>
           <div className="tablewrap">
             <table>
@@ -95,11 +105,30 @@ function detailText(r: Row): string {
 
 function AdminLog() {
   const { data, error, loading } = useApi<Row>("adminLog", {}, 60_000);
-  const rows: Row[] = data?.rows ?? [];
+  const [action, setAction] = useState("");
+  const [admin, setAdmin] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const all: Row[] = data?.rows ?? [];
+  const admins = [...new Map(all.filter((r) => r.admin_uid).map((r) => [r.admin_uid, r.admin?.name || r.admin?.email || r.admin_uid.slice(0, 8)])).entries()];
+  const rows = all.filter((r) => (!action || r.action === action) && (!admin || r.admin_uid === admin) && inRange(r.at, from, to));
   return (
     <>
       <Loading error={error} loading={loading && !data} />
       {data && (
+        <>
+        <div className="row mb">
+          <select value={action} onChange={(e) => setAction(e.target.value)}>
+            <option value="">All actions</option>
+            {uniq(all.map((r) => r.action)).map((a) => <option key={a} value={a}>{ACTION_LABEL[a] ?? a}</option>)}
+          </select>
+          <select value={admin} onChange={(e) => setAdmin(e.target.value)}>
+            <option value="">All admins</option>
+            {admins.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+          {(action || admin || from || to) && <button className="btn" onClick={() => { setAction(""); setAdmin(""); setFrom(""); setTo(""); }}>Clear filters</button>}
+        </div>
         <div className="tablewrap">
           <table>
             <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
@@ -118,10 +147,11 @@ function AdminLog() {
                   <td className="small" style={{ maxWidth: 420 }}>{detailText(r)}</td>
                 </tr>
               ))}
-              {!rows.length && <tr><td colSpan={5} className="muted">No admin actions yet.</td></tr>}
+              {!rows.length && <tr><td colSpan={5} className="muted">No admin actions match.</td></tr>}
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

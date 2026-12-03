@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, Download, KeyRound, Link2, LogOut, Mail } from "lucide-react";
 import { Row, call, downloadStatement, useApi } from "../api";
 import { Trail, describe, parseUA, place } from "../events";
-import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
+import { Card, DateRange, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, inRange, money, uniq } from "../ui";
 
 const stars = (n: unknown) => (Number(n) > 0 ? <span className="stars">{Number(n).toFixed(1)}★</span> : <span className="muted">—</span>);
 const today = new Date().toISOString().slice(0, 10);
@@ -260,15 +260,38 @@ function useScrollTo(order: string | null) {
 
 function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; onOpen: (id: string | null) => void }) {
   useScrollTo(order);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [status, setStatus] = useState("");
+  const [refund, setRefund] = useState("");
   if (!data.bookings.length) return <div className="muted">No orders.</div>;
+  const rows = (data.bookings as Row[]).filter((b) =>
+    inRange(b.date, from, to) && (!status || b.status === status) &&
+    (!refund || (refund === "any" ? !!refundOf(b) : refundOf(b)?.status === refund)));
+  const filtered = !!(from || to || status || refund);
   return (
     <Card>
-      <div className="muted small mb">Click an order to see its full life trail.</div>
+      <div className="row mb">
+        <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {uniq(data.bookings.map((b: Row) => b.status)).map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select value={refund} onChange={(e) => setRefund(e.target.value)}>
+          <option value="">All refunds</option>
+          <option value="any">With refund</option>
+          <option value="approved">Refund approved</option>
+          <option value="pending">Refund pending</option>
+          <option value="declined">Refund declined</option>
+        </select>
+        {filtered && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); setRefund(""); }}>Clear filters</button>}
+      </div>
       <div className="tablewrap">
         <table>
           <thead><tr><th /><th>Date</th><th>Property</th><th>Cleaner</th><th className="num">Hours</th><th className="num">Total</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody>
-            {data.bookings.map((b: Row) => {
+            {!rows.length && <tr><td colSpan={8} className="muted">No orders match.</td></tr>}
+            {rows.map((b: Row) => {
               const open = order === b.id;
               const r = refundOf(b);
               return (
@@ -296,15 +319,30 @@ function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; o
 
 function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onOpen: (id: string | null) => void }) {
   useScrollTo(order);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [status, setStatus] = useState("");
   if (!data.jobs.length) return <div className="muted">No jobs.</div>;
+  const rows = (data.jobs as Row[]).filter((j) =>
+    inRange(j.date, from, to) && (!status || (status === "cleaner_cancelled" ? !!j.cleaner_cancelled_at : j.status === status)));
+  const filtered = !!(from || to || status);
   return (
     <Card>
-      <div className="muted small mb">Jobs this person received as a cleaner. Click one to see its life trail.</div>
+      <div className="row mb">
+        <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {uniq(data.jobs.map((j: Row) => j.status)).map((s) => <option key={s} value={s}>{s}</option>)}
+          <option value="cleaner_cancelled">Cancelled by cleaner</option>
+        </select>
+        {filtered && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
+      </div>
       <div className="tablewrap">
         <table>
           <thead><tr><th /><th>Date</th><th>Customer</th><th className="num">Hours</th><th className="num">Pay</th><th>Status</th><th>Rated customer</th></tr></thead>
           <tbody>
-            {data.jobs.map((j: Row) => {
+            {!rows.length && <tr><td colSpan={7} className="muted">No jobs match.</td></tr>}
+            {rows.map((j: Row) => {
               const key = j.booking_id ?? j.id;
               const open = order === key;
               return (
@@ -399,13 +437,34 @@ function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; 
         </>
       )}
       <Statements u={data.profile} isAgent={isAgent} isCustomer={isCustomer} />
-      <Card title={`Billing events (${data.billing.length})`}>
-        {!data.billing.length ? <div className="muted">None — no card payments or subscription charges yet.</div> : (
+      <Billing rows={data.billing} />
+    </>
+  );
+}
+
+function Billing({ rows: all }: { rows: Row[] }) {
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [kind, setKind] = useState("");
+  const rows = all.filter((e) => inRange(e.created_at, from, to) && (!kind || e.kind === kind));
+  return (
+    <Card title={`Billing events (${all.length})`}>
+        {!all.length ? <div className="muted">None.</div> : (
+          <>
+          <div className="row mb">
+            <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">All kinds</option>
+              {uniq(all.map((e) => e.kind)).map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+            {(from || to || kind) && <button className="btn" onClick={() => { setFrom(""); setTo(""); setKind(""); }}>Clear filters</button>}
+          </div>
           <div className="tablewrap">
             <table>
               <thead><tr><th>When</th><th>Kind</th><th className="num">Amount</th><th>Ref</th></tr></thead>
               <tbody>
-                {data.billing.map((e: Row) => (
+                {!rows.length && <tr><td colSpan={4} className="muted">No billing events match.</td></tr>}
+                {rows.map((e: Row) => (
                   <tr key={e.id}>
                     <td className="nowrap small">{fmtTime(e.created_at)}</td><td>{e.kind}</td>
                     <td className="num">{money(e.amount)}</td><td className="mono">{e.stripe_ref}</td>
@@ -414,9 +473,9 @@ function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; 
               </tbody>
             </table>
           </div>
+          </>
         )}
-      </Card>
-    </>
+    </Card>
   );
 }
 
@@ -447,7 +506,6 @@ function Statements({ u, isAgent, isCustomer }: { u: Row; isAgent: boolean; isCu
 
   return (
     <Card title="Statements" className="mb">
-      <div className="muted small mb">Same PDF the {type === "earnings" ? "cleaner" : "customer"} downloads in the app. Completed {type === "earnings" ? "jobs" : "orders"} only.</div>
       <div className="row">
         {isCustomer && isAgent && (
           <select value={type} onChange={(e) => setType(e.target.value as "expenses" | "earnings")}>
@@ -475,14 +533,32 @@ function Statements({ u, isAgent, isCustomer }: { u: Row; isAgent: boolean; isCu
 }
 
 // ---------------------------------------------------------------- refunds
-function RefundsTab({ refunds, cancelled, cleanerCancelled, order, go }: {
+function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCancelled: allCleanerCancelled, order, go }: {
   refunds: Row[]; cancelled: Row[]; cleanerCancelled: Row[]; order: string | null; go: (t: string, o?: string | null) => void;
 }) {
   useScrollTo(order);
-  const empty = !refunds.length && !cancelled.length && !cleanerCancelled.length;
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [status, setStatus] = useState("");
+  const empty = !allRefunds.length && !allCancelled.length && !allCleanerCancelled.length;
   if (empty) return <div className="muted">No refunds or cancellations.</div>;
+  const refunds = allRefunds.filter((b) => { const r = refundOf(b)!; return inRange(r.date, from, to) && (!status || r.status === status); });
+  const cancelled = status ? [] : allCancelled.filter((b) => inRange(b.cancelled_at, from, to));
+  const cleanerCancelled = status ? [] : allCleanerCancelled.filter((j) => inRange(j.cleaner_cancelled_at, from, to));
+  const none = !refunds.length && !cancelled.length && !cleanerCancelled.length;
   return (
     <>
+      <div className="row mb">
+        <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option>
+          <option value="pending">Refund pending</option>
+          <option value="approved">Refund approved</option>
+          <option value="declined">Refund declined</option>
+        </select>
+        {(from || to || status) && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
+      </div>
+      {none && <div className="muted">Nothing matches.</div>}
       {refunds.length > 0 && (
         <Card title={`Refund requests (${refunds.length})`} className="mb">
           <div className="tablewrap">
@@ -591,8 +667,11 @@ function ReviewsTab({ data }: { data: Row }) {
 // ---------------------------------------------------------------- activity
 function ActivityTab({ data, go }: { data: Row; go: (t: string, o?: string | null) => void }) {
   const [minor, setMinor] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const uid = data.profile.id;
   const rows = (data.audit as Row[])
+    .filter((r) => inRange(r.at, from, to))
     .map((r) => ({ r, ev: describe(r) }))
     .filter((x) => x.ev && (minor || !x.ev.minor));
   const target = (r: Row): (() => void) | null => {
@@ -604,7 +683,10 @@ function ActivityTab({ data, go }: { data: Row; go: (t: string, o?: string | nul
   return (
     <Card right={<label className="chk small"><input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} /> Show minor events</label>}
       title={`Activity (${rows.length})`}>
-      <div className="muted small mb">Device and location are recorded from 2 Dec 2026; location is approximate (from IP).</div>
+      <div className="row mb">
+        <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        {(from || to) && <button className="btn" onClick={() => { setFrom(""); setTo(""); }}>Clear filters</button>}
+      </div>
       {!rows.length ? <div className="muted">No activity.</div> : (
         <div className="tablewrap">
           <table>

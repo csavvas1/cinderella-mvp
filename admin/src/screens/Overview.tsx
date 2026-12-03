@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { CheckCircle2, ChevronRight, Info, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
@@ -32,7 +32,7 @@ export default function Overview() {
             {s.refundsPending.count > 0 && (
               <Stat to="/bookings?refund=pending&who=real" label="Refunds pending" value={s.refundsPending.count} sub={money(s.refundsPending.value)} />
             )}
-            <Stat label="Net" value={money(all.net)} sub="Commission − refunds" />
+            <Stat label="Net" value={money(all.net)} />
           </div>
 
           <div className="section-title">Activity</div>
@@ -42,11 +42,6 @@ export default function Overview() {
             <Stat to={allDone} label="Paid to cleaners" value={money(all.cleanerPay)} />
             <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners`} />
           </div>
-          {s.testBookings > 0 && (
-            <p className="muted small mb">
-              Real clients only. <Link to="/bookings?who=test">{s.testBookings} test bookings</Link> from admin/test accounts are excluded.
-            </p>
-          )}
 
           <Card
             title={`Issues (${data.issues.length})`}
@@ -116,9 +111,6 @@ function IssuesHelp({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
         </div>
-        <p className="muted small" style={{ marginBottom: 0 }}>
-          Sorted red (high), amber (medium), grey (low). Includes test/admin bookings, unlike the money cards.
-        </p>
       </div>
     </div>
   );
