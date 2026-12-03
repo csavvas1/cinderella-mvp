@@ -80,6 +80,7 @@ export default function JobDetail() {
           {STATUS_LABEL[j.status] ?? j.status}
         </span>
       </div>
+      <div className="muted" style={{ fontSize: 12, fontFamily: "monospace" }}>{t("Order")} #{(j.bookingId ?? j.id).slice(0, 8).toUpperCase()}</div>
 
       {j.status === "modified" && (
         <div className="card jd__card" style={{ borderLeft: "3px solid var(--indigo)" }}>

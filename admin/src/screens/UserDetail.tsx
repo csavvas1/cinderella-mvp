@@ -9,6 +9,20 @@ const stars = (n: unknown) => (Number(n) > 0 ? <span className="stars">{Number(n
 const today = new Date().toISOString().slice(0, 10);
 const refundOf = (b: Row): Row | null => (b.refund && typeof b.refund === "object" ? b.refund : null);
 const mask = (s: unknown) => (s ? `•••• ${String(s).replace(/\s/g, "").slice(-4)}` : null);
+const ref = (id: unknown) => (id ? `#${String(id).slice(0, 8).toUpperCase()}` : "—");
+const idMatch = (q: string, ...ids: unknown[]) => {
+  const t = q.trim().replace(/^#/, "").toLowerCase();
+  return !t || ids.some((v) => !!v && String(v).toLowerCase().startsWith(t));
+};
+const refundStage = (r: Row): [string, string] =>
+  r.status === "approved" ? ["Approved", "green"]
+    : r.status === "declined" ? ["Declined", ""]
+    : r.agentResponse?.stance === "accept" ? ["Cleaner accepted", "amber"]
+    : r.agentResponse?.stance === "dispute" ? ["Cleaner disputed", "red"]
+    : ["Requested", "amber"];
+function IdSearch({ q, setQ }: { q: string; setQ: (s: string) => void }) {
+  return <input type="search" className="mono" placeholder="Order ID" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 130 }} />;
+}
 
 type Tab = { key: string; label: string };
 
@@ -72,7 +86,7 @@ export default function UserDetail() {
       {tab === "refunds" && <RefundsTab refunds={refundRows} cancelled={cancelled} cleanerCancelled={cleanerCancelled} order={order} go={go} />}
       {tab === "reviews" && <ReviewsTab data={data} />}
       {tab === "activity" && <ActivityTab data={data} go={go} />}
-      {tab === "properties" && <PropertiesTab data={data} />}
+      {tab === "properties" && <PropertiesTab data={data} reload={reload} />}
     </>
   );
 }
@@ -264,14 +278,16 @@ function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; o
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("");
   const [refund, setRefund] = useState("");
+  const [q, setQ] = useState("");
   if (!data.bookings.length) return <div className="muted">No orders.</div>;
   const rows = (data.bookings as Row[]).filter((b) =>
-    inRange(b.date, from, to) && (!status || b.status === status) &&
+    idMatch(q, b.id) && inRange(b.date, from, to) && (!status || b.status === status) &&
     (!refund || (refund === "any" ? !!refundOf(b) : refundOf(b)?.status === refund)));
-  const filtered = !!(from || to || status || refund);
+  const filtered = !!(q || from || to || status || refund);
   return (
     <Card>
       <div className="row mb">
+        <IdSearch q={q} setQ={setQ} />
         <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
@@ -284,13 +300,13 @@ function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; o
           <option value="pending">Refund pending</option>
           <option value="declined">Refund declined</option>
         </select>
-        {filtered && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); setRefund(""); }}>Clear filters</button>}
+        {filtered && <button className="btn" onClick={() => { setQ(""); setFrom(""); setTo(""); setStatus(""); setRefund(""); }}>Clear filters</button>}
       </div>
       <div className="tablewrap">
         <table>
-          <thead><tr><th /><th>Date</th><th>Property</th><th>Cleaner</th><th className="num">Hours</th><th className="num">Total</th><th>Status</th><th>Placed</th></tr></thead>
+          <thead><tr><th /><th>Order</th><th>Date</th><th>Property</th><th>Cleaner</th><th className="num">Hours</th><th className="num">Total</th><th>Status</th><th>Placed</th></tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={8} className="muted">No orders match.</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="muted">No orders match.</td></tr>}
             {rows.map((b: Row) => {
               const open = order === b.id;
               const r = refundOf(b);
@@ -298,15 +314,16 @@ function OrdersTab({ data, order, onOpen }: { data: Row; order: string | null; o
                 <Fragment key={b.id}>
                   <tr id={`o-${b.id}`} className={`click ${open ? "open" : ""}`} onClick={() => onOpen(open ? null : b.id)}>
                     <td>{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
+                    <td className="mono nowrap">{ref(b.id)}</td>
                     <td className="nowrap">{fmtDay(b.date, b.time?.slice(0, 5))}</td>
                     <td>{b.address_nickname || b.address}</td>
                     <td>{b.cleaner_id && data.people[b.cleaner_id] ? <UserLink u={data.people[b.cleaner_id]} /> : b.cleaner_name}</td>
                     <td className="num">{b.duration_hours ?? "—"}</td>
                     <td className="num">{money(b.total)}</td>
-                    <td className="nowrap"><Pill s={b.status} />{r && <> <span className="pill amber">refund {r.status}</span></>}</td>
+                    <td className="nowrap"><Pill s={b.status} />{r && <> <span className={`pill ${refundStage(r)[1]}`}>refund: {refundStage(r)[0].toLowerCase()}</span></>}</td>
                     <td className="nowrap small muted">{fmtTime(b.created_at)}</td>
                   </tr>
-                  {open && <tr className="expand"><td colSpan={8}><LifeTrail bookingId={b.id} /></td></tr>}
+                  {open && <tr className="expand"><td colSpan={9}><LifeTrail bookingId={b.id} /></td></tr>}
                 </Fragment>
               );
             })}
@@ -322,26 +339,29 @@ function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onO
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
   if (!data.jobs.length) return <div className="muted">No jobs.</div>;
   const rows = (data.jobs as Row[]).filter((j) =>
-    inRange(j.date, from, to) && (!status || (status === "cleaner_cancelled" ? !!j.cleaner_cancelled_at : j.status === status)));
-  const filtered = !!(from || to || status);
+    idMatch(q, j.booking_id, j.id) && inRange(j.date, from, to) &&
+    (!status || (status === "cleaner_cancelled" ? !!j.cleaner_cancelled_at : j.status === status)));
+  const filtered = !!(q || from || to || status);
   return (
     <Card>
       <div className="row mb">
+        <IdSearch q={q} setQ={setQ} />
         <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           {uniq(data.jobs.map((j: Row) => j.status)).map((s) => <option key={s} value={s}>{s}</option>)}
           <option value="cleaner_cancelled">Cancelled by cleaner</option>
         </select>
-        {filtered && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
+        {filtered && <button className="btn" onClick={() => { setQ(""); setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
       </div>
       <div className="tablewrap">
         <table>
-          <thead><tr><th /><th>Date</th><th>Customer</th><th className="num">Hours</th><th className="num">Pay</th><th>Status</th><th>Rated customer</th></tr></thead>
+          <thead><tr><th /><th>Order</th><th>Date</th><th>Customer</th><th className="num">Hours</th><th className="num">Pay</th><th>Status</th><th>Rated customer</th></tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={7} className="muted">No jobs match.</td></tr>}
+            {!rows.length && <tr><td colSpan={8} className="muted">No jobs match.</td></tr>}
             {rows.map((j: Row) => {
               const key = j.booking_id ?? j.id;
               const open = order === key;
@@ -349,6 +369,7 @@ function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onO
                 <Fragment key={j.id}>
                   <tr id={`o-${key}`} className={`click ${open ? "open" : ""}`} onClick={() => onOpen(open ? null : key)}>
                     <td>{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
+                    <td className="mono nowrap">{ref(key)}</td>
                     <td className="nowrap">{fmtDay(j.date, j.time?.slice(0, 5))}</td>
                     <td>{j.customer_uid ? <UserLink u={data.people[j.customer_uid]} id={j.customer_uid} /> : j.customer_name}<div className="muted small">{j.address}</div></td>
                     <td className="num">{j.duration_hours ?? "—"}</td>
@@ -357,7 +378,7 @@ function JobsTab({ data, order, onOpen }: { data: Row; order: string | null; onO
                     <td>{j.agent_rating_of_customer ? stars(j.agent_rating_of_customer) : <span className="muted">—</span>}</td>
                   </tr>
                   {open && (
-                    <tr className="expand"><td colSpan={7}>
+                    <tr className="expand"><td colSpan={8}>
                       {j.booking_id ? <LifeTrail bookingId={j.booking_id} /> : <div className="muted">No linked order.</div>}
                     </td></tr>
                   )}
@@ -383,6 +404,7 @@ export function LifeTrail({ bookingId }: { bookingId: string }) {
     <div className="grid" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr", gap: 18 }}>
       <div>
         <KV items={[
+          ["Order", <span className="mono">{ref(b.id)}</span>],
           ["Hours", b.duration_hours != null ? `${b.duration_hours} h` : null],
           ["Rate", b.rate_per_hour != null ? `${money(b.rate_per_hour)}/h` : null],
           ["Total", money(b.total)],
@@ -394,7 +416,7 @@ export function LifeTrail({ bookingId }: { bookingId: string }) {
           ["Placed", fmtTime(b.created_at)],
           ["Confirmed", b.confirmed_at ? fmtTime(b.confirmed_at) : undefined],
           ["Cancelled", b.cancelled_at ? `${fmtTime(b.cancelled_at)} by ${b.cancelled_by ?? "?"}` : undefined],
-          ["Refund", r ? `${r.status}${r.reason ? ` · ${r.reason}` : ""}` : undefined],
+          ["Refund", r ? `${refundStage(r)[0]}${r.reason ? ` · ${r.reason}` : ""}` : undefined],
         ]} />
         <div style={{ marginTop: 10 }}><Link to={`/bookings/${b.id}`} className="small">Full order details →</Link></div>
       </div>
@@ -540,41 +562,62 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
   const empty = !allRefunds.length && !allCancelled.length && !allCleanerCancelled.length;
   if (empty) return <div className="muted">No refunds or cancellations.</div>;
-  const refunds = allRefunds.filter((b) => { const r = refundOf(b)!; return inRange(r.date, from, to) && (!status || r.status === status); });
-  const cancelled = status ? [] : allCancelled.filter((b) => inRange(b.cancelled_at, from, to));
-  const cleanerCancelled = status ? [] : allCleanerCancelled.filter((j) => inRange(j.cleaner_cancelled_at, from, to));
+  const refundFilter = status && status !== "cancelled";
+  const refunds = status === "cancelled" ? [] : allRefunds.filter((b) => {
+    const r = refundOf(b)!, stage = refundStage(r)[0];
+    return idMatch(q, b.id) && inRange(r.date, from, to) &&
+      (!status || (status === "unresolved" ? r.status === "pending" : status === "resolved" ? r.status !== "pending" : stage === status));
+  });
+  const cancelled = refundFilter ? [] : allCancelled.filter((b) => idMatch(q, b.id) && inRange(b.cancelled_at, from, to));
+  const cleanerCancelled = refundFilter ? [] : allCleanerCancelled.filter((j) => idMatch(q, j.booking_id, j.id) && inRange(j.cleaner_cancelled_at, from, to));
   const none = !refunds.length && !cancelled.length && !cleanerCancelled.length;
+  const reply = (a: Row | undefined) => !a ? <span className="muted">—</span> : (
+    <>
+      <b>{a.stance === "accept" ? "Accepted" : a.stance === "dispute" ? "Disputed" : a.stance}</b>
+      {a.date && <span className="muted"> · {fmtTime(a.date)}</span>}
+      {a.note && <div>{a.note}</div>}
+      {a.hasProof && <div className="muted">proof attached</div>}
+    </>
+  );
   return (
     <>
       <div className="row mb">
+        <IdSearch q={q} setQ={setQ} />
         <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option>
-          <option value="pending">Refund pending</option>
-          <option value="approved">Refund approved</option>
-          <option value="declined">Refund declined</option>
+          <option value="unresolved">Refunds unresolved</option>
+          <option value="resolved">Refunds resolved</option>
+          <option value="Requested">Requested</option>
+          <option value="Cleaner accepted">Cleaner accepted</option>
+          <option value="Cleaner disputed">Cleaner disputed</option>
+          <option value="Approved">Approved</option>
+          <option value="Declined">Declined</option>
+          <option value="cancelled">Cancellations</option>
         </select>
-        {(from || to || status) && <button className="btn" onClick={() => { setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
+        {(q || from || to || status) && <button className="btn" onClick={() => { setQ(""); setFrom(""); setTo(""); setStatus(""); }}>Clear filters</button>}
       </div>
       {none && <div className="muted">Nothing matches.</div>}
       {refunds.length > 0 && (
         <Card title={`Refund requests (${refunds.length})`} className="mb">
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Requested</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>Cleaner reply</th></tr></thead>
+              <thead><tr><th>Order</th><th>Requested</th><th>Property</th><th className="num">Amount</th><th>Stage</th><th>Reason</th><th>Cleaner reply</th></tr></thead>
               <tbody>
                 {refunds.map((b) => {
-                  const r = refundOf(b)!;
+                  const r = refundOf(b)!, [stage, tone] = refundStage(r);
                   return (
                     <tr key={b.id} id={`o-${b.id}`} className={`click ${order === b.id ? "open" : ""}`} onClick={() => go("orders", b.id)}>
+                      <td className="mono nowrap">{ref(b.id)}</td>
                       <td className="nowrap small">{r.date ? fmtTime(r.date) : "—"}</td>
                       <td>{b.address_nickname || b.address}<div className="muted small">{fmtDay(b.date)}</div></td>
                       <td className="num">{money(b.total)}</td>
-                      <td><Pill s={r.status} /></td>
+                      <td className="nowrap"><span className={`pill ${tone}`}>{stage}</span></td>
                       <td>{r.reason}{r.note && <div className="muted small">{r.note}</div>}{r.hasPhoto && <div className="muted small">photo attached</div>}</td>
-                      <td className="small">{r.agentResponse ?? <span className="muted">—</span>}</td>
+                      <td className="small">{reply(r.agentResponse)}</td>
                     </tr>
                   );
                 })}
@@ -587,10 +630,11 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
         <Card title={`Cancelled orders (${cancelled.length})`} className="mb">
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Cancelled</th><th>By</th><th>Order</th><th className="num">Total</th></tr></thead>
+              <thead><tr><th>Order</th><th>Cancelled</th><th>By</th><th>Property</th><th className="num">Total</th></tr></thead>
               <tbody>
                 {cancelled.map((b) => (
                   <tr key={b.id} className="click" onClick={() => go("orders", b.id)}>
+                    <td className="mono nowrap">{ref(b.id)}</td>
                     <td className="nowrap small">{fmtTime(b.cancelled_at)}</td>
                     <td>{b.cancelled_by ?? "—"}</td>
                     <td>{b.address_nickname || b.address}<div className="muted small">{fmtDay(b.date, b.time?.slice(0, 5))}</div></td>
@@ -606,10 +650,11 @@ function RefundsTab({ refunds: allRefunds, cancelled: allCancelled, cleanerCance
         <Card title={`Jobs they cancelled as cleaner (${cleanerCancelled.length})`}>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Cancelled</th><th>Customer</th><th>Job date</th></tr></thead>
+              <thead><tr><th>Order</th><th>Cancelled</th><th>Customer</th><th>Job date</th></tr></thead>
               <tbody>
                 {cleanerCancelled.map((j) => (
                   <tr key={j.id} className="click" onClick={() => go("jobs", j.booking_id ?? j.id)}>
+                    <td className="mono nowrap">{ref(j.booking_id ?? j.id)}</td>
                     <td className="nowrap small">{fmtTime(j.cleaner_cancelled_at)}</td>
                     <td>{j.customer_name}</td>
                     <td className="nowrap">{fmtDay(j.date, j.time?.slice(0, 5))}</td>
@@ -717,19 +762,31 @@ function ActivityTab({ data, go }: { data: Row; go: (t: string, o?: string | nul
 }
 
 // ---------------------------------------------------------------- properties
-function PropertiesTab({ data }: { data: Row }) {
+function PropertiesTab({ data, reload }: { data: Row; reload: () => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
-    <Card>
+    <Card right={msg && <span className={`small ${msg.ok ? "okmsg" : "err"}`}>{msg.text}</span>}>
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Name</th><th>Address</th><th>Type</th><th>Rooms</th><th>Auto-dispatch</th><th>Access</th></tr></thead>
+          <thead><tr><th>Name</th><th>Address</th><th>Type</th><th>Rooms</th><th>Auto-book on checkout</th><th>Access</th><th /></tr></thead>
           <tbody>
             {data.addresses.map((a: Row) => (
-              <tr key={a.id}>
-                <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td><td>{a.property_type}</td>
-                <td className="nowrap">{a.bedrooms ?? "?"} bed · {a.bathrooms ?? "?"} bath</td>
-                <td>{a.auto_dispatch ? "on" : "off"}</td><td>owner</td>
-              </tr>
+              <Fragment key={a.id}>
+                <tr>
+                  <td><b>{a.nickname || "—"}</b></td>
+                  <td>{a.address}{(a.apartment_number || a.floor) && <div className="muted small">{[a.apartment_number && `Apt ${a.apartment_number}`, a.floor && `Floor ${a.floor}`].filter(Boolean).join(" · ")}</div>}</td>
+                  <td>{a.property_type}</td>
+                  <td className="nowrap">{a.bedrooms ?? "?"} bed · {a.bathrooms ?? "?"} bath{a.kitchens || a.common_rooms ? ` · ${a.kitchens ?? 0} kitchen · ${a.common_rooms ?? 0} living` : ""}</td>
+                  <td>{a.auto_dispatch ? "on" : "off"}</td><td>owner</td>
+                  <td><button className={`btn ${editing === a.id ? "on" : ""}`} onClick={() => { setEditing(editing === a.id ? null : a.id); setMsg(null); }}>Edit</button></td>
+                </tr>
+                {editing === a.id && (
+                  <tr className="expand"><td colSpan={7}>
+                    <PropertyForm a={a} onCancel={() => setEditing(null)} onSaved={(text) => { setEditing(null); setMsg({ ok: true, text }); reload(); }} />
+                  </td></tr>
+                )}
+              </Fragment>
             ))}
             {data.shared.map((a: Row) => {
               const m = data.memberships.find((x: Row) => x.address_id === a.id);
@@ -737,7 +794,7 @@ function PropertiesTab({ data }: { data: Row }) {
                 <tr key={a.id}>
                   <td><b>{a.nickname || "—"}</b></td><td>{a.address}</td>
                   <td colSpan={3} className="muted">owner: <UserLink id={a.user_id} /></td>
-                  <td>{m?.role ?? "member"}</td>
+                  <td>{m?.role ?? "member"}</td><td />
                 </tr>
               );
             })}
@@ -745,5 +802,62 @@ function PropertiesTab({ data }: { data: Row }) {
         </table>
       </div>
     </Card>
+  );
+}
+
+const ROOMS = [["bedrooms", "Bedrooms"], ["bathrooms", "Bathrooms"], ["kitchens", "Kitchens"], ["common_rooms", "Living rooms"]] as const;
+
+function PropertyForm({ a, onCancel, onSaved }: { a: Row; onCancel: () => void; onSaved: (text: string) => void }) {
+  const [f, setF] = useState<Row>({
+    nickname: a.nickname ?? "", address: a.address ?? "", property_type: a.property_type ?? "apartment",
+    apartment_number: a.apartment_number ?? "", floor: a.floor ?? "",
+    bedrooms: String(a.bedrooms ?? 0), bathrooms: String(a.bathrooms ?? 0), kitchens: String(a.kitchens ?? 0), common_rooms: String(a.common_rooms ?? 0),
+    auto_dispatch: !!a.auto_dispatch,
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const fields: Row = {
+      ...f,
+      apartment_number: f.apartment_number.trim() || null, floor: f.floor.trim() || null,
+      ...Object.fromEntries(ROOMS.map(([k]) => [k, Number(f[k])])),
+    };
+    setBusy(true); setErr(null);
+    try {
+      const r = await call<Row>("updateAddress", { id: a.id, fields });
+      const n = Object.keys(r.changed ?? {}).length;
+      onSaved(n ? `Saved ${r.address.nickname || r.address.address}.` : "No changes.");
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <div className="row mb">
+        <input placeholder="Name" maxLength={80} value={f.nickname} onChange={(e) => set("nickname", e.target.value)} aria-label="Name" />
+        <input placeholder="Address" required maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} aria-label="Address" style={{ minWidth: 320 }} />
+        <select value={f.property_type} onChange={(e) => set("property_type", e.target.value)} aria-label="Type">
+          <option value="apartment">apartment</option>
+          <option value="house">house</option>
+        </select>
+        <input placeholder="Apt no." maxLength={20} value={f.apartment_number} onChange={(e) => set("apartment_number", e.target.value)} aria-label="Apartment number" style={{ width: 90 }} />
+        <input placeholder="Floor" maxLength={20} value={f.floor} onChange={(e) => set("floor", e.target.value)} aria-label="Floor" style={{ width: 80 }} />
+      </div>
+      <div className="row">
+        {ROOMS.map(([k, label]) => (
+          <label key={k} className="chk small">{label} <input className="pct" type="number" min={0} max={50} step={1} required value={f[k]} onChange={(e) => set(k, e.target.value)} /></label>
+        ))}
+        <label className="chk small"><input type="checkbox" checked={f.auto_dispatch} onChange={(e) => set("auto_dispatch", e.target.checked)} /> Auto-book on checkout</label>
+        <button className="btn primary" disabled={busy} type="submit">{busy ? "Saving…" : "Save"}</button>
+        <button className="btn" type="button" onClick={onCancel}>Cancel</button>
+        {err && <span className="err small">{err}</span>}
+      </div>
+    </form>
   );
 }

@@ -12,6 +12,7 @@ const ACTION_LABEL: Record<string, string> = {
   resolve_report: "Resolved report",
   download_statement: "Downloaded statement",
   export_finance: "Exported finance report",
+  update_address: "Edited property",
 };
 
 export default function System() {
@@ -99,6 +100,10 @@ function detailText(r: Row): string {
   if (!d) return "";
   if (r.action === "search") return `"${d.q}" (${d.hits} hits)`;
   if (r.action === "resolve_report") return `${d.status}${d.note ? ` · ${d.note}` : ""}`;
+  if (r.action === "update_address") {
+    const ch = Object.entries(d.changed ?? {}).map(([k, v]) => `${k}: ${(v as Row).from ?? "—"} → ${(v as Row).to ?? "—"}`);
+    return `${d.property}${ch.length ? ` · ${ch.join(", ")}` : " · no changes"}`;
+  }
   if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
   return JSON.stringify(d);
 }

@@ -1286,6 +1286,7 @@ function CalendarView({
                   </div>
                   <div className="daycard__meta"><MapPin size={14} /><span>{b.addressNickname}</span></div>
                   <div className="daycard__meta"><Clock size={14} /><span>{t("{n}h cleaning", { n: b.durationHours })}</span></div>
+                  <div className="daycard__meta" style={{ fontSize: 11, fontFamily: "monospace" }}>{t("Order")} #{b.id.slice(0, 8).toUpperCase()}</div>
                 </div>
               </div>
               <div className="daycard__price">

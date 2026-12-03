@@ -63,6 +63,7 @@ export default function Bookings() {
             <option value="any">With refund</option>
             <option value="approved">Refund approved</option>
             <option value="pending">Refund pending</option>
+            <option value="declined">Refund declined</option>
           </select>
           <label className="row small muted">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="row small muted">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
@@ -93,7 +94,7 @@ export default function Bookings() {
                 <tbody>
                   {data.rows.map((b: Row) => (
                     <tr key={b.id} className="click" onClick={() => setOpen(b)}>
-                      <td className="mono small nowrap">#{b.id.slice(0, 8)}</td>
+                      <td className="mono small nowrap">#{b.id.slice(0, 8).toUpperCase()}</td>
                       <td className="nowrap">{fmtDay(b.date, b.time)}</td>
                       <td>{b.address_nickname || b.address}{b.urgent && <span className="pill red" style={{ marginLeft: 6 }}>urgent</span>}{b.recurring && <span className="pill purple" style={{ marginLeft: 6 }}>recurring</span>}{b.test && <span className="pill" style={{ marginLeft: 6 }}>test</span>}</td>
                       <td className="mono small nowrap">{b.customer?.account_no ? `#${b.customer.account_no}` : <span className="muted">—</span>}</td>
@@ -133,7 +134,7 @@ function OrderModal({ b, onClose }: { b: Row; onClose: () => void }) {
           <div>
             <div style={{ fontWeight: 700, fontSize: 16 }}>{b.address_nickname || b.address}</div>
             <div className="muted small">
-              <span className="mono">#{b.id.slice(0, 8)}</span>
+              <span className="mono">#{b.id.slice(0, 8).toUpperCase()}</span>
               {b.customer?.account_no && <> · account <span className="mono">#{b.customer.account_no}</span></>}
               {" · "}{fmtDay(b.date, b.time)}
             </div>

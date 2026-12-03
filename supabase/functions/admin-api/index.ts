@@ -205,7 +205,7 @@ async function bookingsList(p: Row) {
     if (p.to) query = query.lte("date", String(p.to));
     if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
     if (p.refund === "any") query = query.not("refund->>status", "is", null);
-    else if (p.refund === "approved" || p.refund === "pending") query = query.eq("refund->>status", p.refund);
+    else if (p.refund === "approved" || p.refund === "pending" || p.refund === "declined") query = query.eq("refund->>status", p.refund);
     if (p.who === "real" && test.size) query = query.not("user_id", "in", testList);
     else if (p.who === "test") query = test.size ? query.in("user_id", [...test]) : query.is("id", null);
     if (s) query = query.or(ors.join(","));
@@ -540,7 +540,7 @@ async function userDetail(p: Row) {
   if (!profile) return { profile: null };
   delete profile.email_verify_token;
   const [addresses, memberships, bookings, jobs, ratedAsCustomer, verification, billing, subs, audit, passkeys, reviewsReceived, reviewsGiven, sessions, authUser] = await Promise.all([
-    q(admin.from("addresses").select("id, nickname, address, property_type, bedrooms, bathrooms, auto_dispatch, share_code, created_at").eq("user_id", id).order("created_at")),
+    q(admin.from("addresses").select("id, nickname, address, property_type, apartment_number, floor, bedrooms, bathrooms, kitchens, common_rooms, auto_dispatch, share_code, created_at").eq("user_id", id).order("created_at")),
     q(admin.from("property_members").select("id, address_id, role, created_at").eq("user_id", id)),
     q(admin.from("bookings").select("id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, rate_per_hour, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, rating, review_text, cancelled_by, cancelled_at, confirmed_at, created_at, job_id").eq("user_id", id).order("date", { ascending: false }).limit(300)),
     q(admin.from("jobs").select("id, booking_id, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status, agent_rating_of_customer, agent_rating_note, cancelled_at, cleaner_cancelled_at, modified_at, created_at").eq("cleaner_uid", id).order("date", { ascending: false }).limit(300)),
@@ -794,6 +794,42 @@ async function resolveReport(p: Row, uid: string) {
   }).eq("id", p.id).select("*").single());
 }
 
+const ADDRESS_FIELDS = "id, user_id, nickname, address, property_type, apartment_number, floor, bedrooms, bathrooms, kitchens, common_rooms, auto_dispatch";
+
+async function updateAddress(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const f: Row = p.fields ?? {};
+  const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  const count = (v: unknown, min: number) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > 50) throw new Error("room counts must be whole numbers 0-50");
+    return n;
+  };
+  const patch: Row = {};
+  if ("nickname" in f) patch.nickname = text(f.nickname, 80);
+  if ("address" in f) {
+    patch.address = text(f.address, 300);
+    if (!patch.address) throw new Error("address is required");
+  }
+  if ("property_type" in f) {
+    if (!["apartment", "house"].includes(f.property_type)) throw new Error("bad property type");
+    patch.property_type = f.property_type;
+  }
+  if ("apartment_number" in f) patch.apartment_number = text(f.apartment_number, 20) || null;
+  if ("floor" in f) patch.floor = text(f.floor, 20) || null;
+  if ("bedrooms" in f) patch.bedrooms = count(f.bedrooms, 0);
+  if ("bathrooms" in f) patch.bathrooms = count(f.bathrooms, 0);
+  if ("kitchens" in f) patch.kitchens = count(f.kitchens, 0);
+  if ("common_rooms" in f) patch.common_rooms = count(f.common_rooms, 0);
+  if ("auto_dispatch" in f) patch.auto_dispatch = !!f.auto_dispatch;
+  const before: Row | null = await q(admin.from("addresses").select(ADDRESS_FIELDS).eq("id", p.id).maybeSingle());
+  if (!before) throw new Error("property not found");
+  const after: Row = await q(admin.from("addresses").update(patch).eq("id", p.id).select(ADDRESS_FIELDS).single());
+  const changed: Row = {};
+  for (const k of Object.keys(patch)) if (before[k] !== after[k]) changed[k] = { from: before[k], to: after[k] };
+  return { address: after, changed };
+}
+
 // ---------------------------------------------------------------------------
 // Monitoring: edge function errors (30-day retention) and the admin action log.
 async function errorsList(p: Row) {
@@ -951,6 +987,11 @@ serve("admin-api", async (req) => {
       case "resolveReport": {
         const r = await resolveReport(body, uid);
         await logAction(uid, "resolve_report", "report", body.id, { status: r.status, note: r.admin_note, reported_id: r.reported_id });
+        return json(r);
+      }
+      case "updateAddress": {
+        const r = await updateAddress(body);
+        await logAction(uid, "update_address", "user", r.address.user_id, { property: r.address.nickname || r.address.address, address_id: r.address.id, changed: r.changed });
         return json(r);
       }
       case "errors": return json(await errorsList(body));

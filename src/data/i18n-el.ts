@@ -591,6 +591,7 @@ const EL: Record<string, string> = {
   "Open on launch": "Άνοιγμα κατά την εκκίνηση",
   "Opened": "Ανοίχτηκε",
   "optional": "προαιρετικό",
+  "Order": "Παραγγελία",
   "Other": "Άλλο",
   "Our team weighs both sides + the time-stamped photos, then decides.": "Η ομάδα μας εξετάζει και τις δύο πλευρές και τις φωτογραφίες με χρονοσήμανση και μετά αποφασίζει.",
   "overlaps by {n}m": "επικαλύπτεται κατά {n} λ.",
