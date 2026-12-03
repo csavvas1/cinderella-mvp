@@ -81,7 +81,9 @@ interface AccountData {
   accountNo?: number;                      // friendly display number (read-only; UUID is the real id)
   emailNotifications?: boolean;            // master email alert channel (default on)
   pushNotifications?: boolean;             // master push alert channel (default on)
-  marketingOptIn?: boolean;                // promotions/offers consent (default off)
+  marketingOptIn?: boolean;                // promotions email
+  promoPush?: boolean;                     // promotions push
+  prefsConfirmed?: boolean;                // saw the notification preferences popup
 }
 
 // One cleaner this account referred, with their monthly performance jobs.
@@ -415,11 +417,17 @@ interface AppState {
   pushEnabled: boolean;
   requestPushPermission: () => Promise<{ granted: boolean; error?: string }>;
   disablePushNotifications: () => Promise<{ error?: string }>;
-  // master email alert channel (persisted per user)
+  // per-category channel prefs (persisted per user)
   emailNotifications: boolean;
   setEmailNotifications: (on: boolean) => void;
+  activityPush: boolean;
+  setActivityPush: (on: boolean) => void;
   marketingOptIn: boolean;
   setMarketingOptIn: (on: boolean) => void;
+  promoPush: boolean;
+  setPromoPush: (on: boolean) => void;
+  needsPrefs: boolean;
+  confirmPrefs: (promos: boolean) => void;
 
   dark: boolean;              // resolved theme (system pref applied)
   toggleDark: () => void;     // quick flip between light/dark (sets explicit pref)
@@ -1126,6 +1134,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           favourites: profile?.favourites ?? base.favourites,
           pro: profile?.pro ?? base.pro,
           autoMessageTemplate: profile?.autoMessageTemplate ?? base.autoMessageTemplate,
+          emailNotifications: profile?.emailNotifications ?? base.emailNotifications,
+          pushNotifications: profile?.pushNotifications ?? base.pushNotifications,
+          marketingOptIn: profile?.marketingOptIn ?? base.marketingOptIn,
+          promoPush: profile?.promoPush ?? base.promoPush,
+          prefsConfirmed: profile?.prefsConfirmed ?? base.prefsConfirmed,
           messageThreads: base.messageThreads,
           messages: base.messages,
           consents: consents.length ? consents : (base.consents ?? []),
@@ -1224,7 +1237,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setAccounts((p) => {
         const old = p[leaving];
         if (!old) return p;
-        return { ...p, [leaving]: { ...emptyAccount(""), emailNotifications: old.emailNotifications, pushNotifications: old.pushNotifications, marketingOptIn: old.marketingOptIn } };
+        return { ...p, [leaving]: { ...emptyAccount(""), emailNotifications: old.emailNotifications, pushNotifications: old.pushNotifications, marketingOptIn: old.marketingOptIn, promoPush: old.promoPush, prefsConfirmed: old.prefsConfirmed } };
       });
       setJobs([]);
     }
@@ -2722,10 +2735,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       patchAcct({ emailNotifications: on });
       writeProfile({ emailNotifications: on });
     },
+    activityPush: acct.pushNotifications ?? true,
+    setActivityPush: (on: boolean) => {
+      patchAcct({ pushNotifications: on });
+      writeProfile({ pushNotifications: on });
+    },
     marketingOptIn: acct.marketingOptIn ?? false,
     setMarketingOptIn: (on: boolean) => {
       patchAcct({ marketingOptIn: on });
       writeProfile({ marketingOptIn: on });
+    },
+    promoPush: acct.promoPush ?? true,
+    setPromoPush: (on: boolean) => {
+      patchAcct({ promoPush: on });
+      writeProfile({ promoPush: on });
+    },
+    needsPrefs: isRealUser && acct.prefsConfirmed === false,
+    confirmPrefs: (promos: boolean) => {
+      patchAcct({ marketingOptIn: promos, promoPush: promos, prefsConfirmed: true });
+      writeProfile({ marketingOptIn: promos, promoPush: promos, prefsConfirmed: true });
     },
     requestPushPermission: async () => {
       // ask permission, subscribe to Web Push, and persist the subscription so

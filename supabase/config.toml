@@ -79,3 +79,7 @@ verify_jwt = false
 [functions.admin-api]
 # Read-only admin dashboard backend. Checks JWT + admins table itself.
 verify_jwt = false
+
+[functions.unsubscribe]
+# Public promo-email unsubscribe link; HMAC token in URL is the credential.
+verify_jwt = false

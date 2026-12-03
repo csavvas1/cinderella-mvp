@@ -7,13 +7,13 @@
 // POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
-//        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast"
+//        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
-import { emailAllowed, sendEmail } from "../_shared/email.ts";
+import { emailAllowed, sendEmail, unsubscribeUrl } from "../_shared/email.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -530,10 +530,13 @@ if (VAPID_PUBLIC && VAPID_PRIVATE) {
   webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
 }
 
-async function pushToUser(userId: string, title: string, body: string, url = "/"): Promise<number> {
+// checkPref=false when the caller already applied the right category toggle (broadcasts).
+async function pushToUser(userId: string, title: string, body: string, url = "/", checkPref = true): Promise<number> {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return 0;
-  const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
-  if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return 0;
+  if (checkPref) {
+    const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
+    if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return 0;
+  }
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
   if (!subs?.length) return 0;
   const payload = JSON.stringify({ title, body, url, tag: `${userId}-${Date.now()}` });
@@ -681,27 +684,33 @@ async function messageUser(p: Row) {
   return { id: u.id, title, pushed, emailed };
 }
 
-// Promotions email only users who opted in (marketing_opt_in) AND kept email on; service notices respect email/push toggles only.
-async function broadcastAudience(p: Row) {
+// Two categories, each with its own push + email toggle: notices use push_notifications/email_notifications,
+// promos use promo_push/marketing_opt_in. A test send targets only the calling admin and skips the toggles.
+async function broadcastAudience(p: Row, testUid?: string) {
   const type = p.type === "promo" ? "promo" : "notice";
   const audience = ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all";
   const [users, subs, authList] = await Promise.all([
-    q(admin.from("users").select("id, name, email, is_agent, email_notifications, push_notifications, marketing_opt_in")),
+    q(admin.from("users").select("id, name, email, is_agent, email_notifications, push_notifications, marketing_opt_in, promo_push")),
     q(admin.from("push_subscriptions").select("user_id")),
     admin.auth.admin.listUsers({ perPage: 1000 }),
   ]) as [Row[], Row[], { data: { users: Row[] } }];
   const now = Date.now();
   const banned = new Set((authList.data?.users ?? []).filter((a) => a.banned_until && new Date(a.banned_until).getTime() > now).map((a) => a.id));
   const hasPush = new Set(subs.map((s) => s.user_id));
+  const promo = type === "promo";
+  if (testUid) {
+    const list = users.filter((u) => u.id === testUid);
+    return { type, audience, list, pushable: list.filter((u) => hasPush.has(u.id)), emailable: list.filter((u) => u.email) };
+  }
   const list = users.filter((u) => !banned.has(u.id)
     && (audience === "all" || (audience === "cleaners" ? !!u.is_agent : !u.is_agent)));
-  const pushable = list.filter((u) => hasPush.has(u.id) && u.push_notifications !== false);
-  const emailable = list.filter((u) => u.email && u.email_notifications !== false && (type === "notice" || u.marketing_opt_in === true));
+  const pushable = list.filter((u) => hasPush.has(u.id) && (promo ? u.promo_push !== false : u.push_notifications !== false));
+  const emailable = list.filter((u) => u.email && (promo ? u.marketing_opt_in === true : u.email_notifications !== false));
   return { type, audience, list, pushable, emailable };
 }
 
-async function broadcast(p: Row, dryRun: boolean) {
-  const a = await broadcastAudience(p);
+async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
+  const a = await broadcastAudience(p, testUid);
   const ch = { inapp: !!p.inapp, push: !!p.push, email: !!p.email };
   const counts = { recipients: a.list.length, inapp: ch.inapp ? a.list.length : 0, push: ch.push ? a.pushable.length : 0, email: ch.email ? a.emailable.length : 0 };
   if (dryRun) return { ...counts, type: a.type, audience: a.audience };
@@ -725,9 +734,12 @@ async function broadcast(p: Row, dryRun: boolean) {
     }
     return n;
   };
-  const pushed = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/")) > 0) : 0;
+  const pushed = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : 0;
   const emailed = ch.email ? await inChunks(a.emailable, async (u) =>
-    (await sendEmail(u.email, title, { greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body })).ok) : 0;
+    (await sendEmail(u.email, title, {
+      greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body,
+      unsubscribeUrl: a.type === "promo" ? await unsubscribeUrl(u.id) : undefined,
+    })).ok) : 0;
   return { ...counts, type: a.type, audience: a.audience, title, body, channels: ch, pushed, emailed };
 }
 
@@ -1250,6 +1262,7 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "broadcastPreview": return json(await broadcast(body, true));
+      case "broadcastTest": return json(await broadcast(body, false, uid));
       case "broadcast": {
         const r = await broadcast(body, false);
         await logAction(uid, "broadcast", null, null, {

@@ -52,7 +52,7 @@ const TAB_PAGE: Record<string, () => JSX.Element> = {
 };
 
 import Login from "./screens/Login";
-import ConsentScreen from "./screens/ConsentScreen";
+import ConsentScreen, { PrefsModal } from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
 import Bookings from "./screens/customer/Bookings";
 import Account from "./screens/customer/Account";
@@ -565,7 +565,7 @@ function useModalBehaviour() {
 }
 
 export default function App() {
-  const { loggedIn, recovering, needsCustomerConsent, splashUp, dark } = useStore();
+  const { loggedIn, recovering, needsCustomerConsent, needsPrefs, splashUp, dark } = useStore();
   const branded = (splashUp || !loggedIn) && !recovering;
   useEffect(() => {
     const root = document.documentElement;
@@ -585,12 +585,32 @@ export default function App() {
     ? <Login />
     : needsCustomerConsent
       ? <ConsentScreen />
-      : <><Shell /><BiometricOffer /></>;
+      : <><Shell />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
   return (
     <PhoneFrame>
       {content}
+      <UnsubToast />
       <SplashCurtain show={splashUp} />
     </PhoneFrame>
+  );
+}
+
+// Landing from the promo-email unsubscribe link (?unsubscribed=1|0).
+function UnsubToast() {
+  const [v, setV] = useState(() => new URLSearchParams(window.location.search).get("unsubscribed"));
+  useEffect(() => {
+    if (v == null) return;
+    const sp = new URLSearchParams(window.location.search);
+    sp.delete("unsubscribed");
+    window.history.replaceState({}, "", window.location.pathname + (sp.toString() ? `?${sp}` : "") + window.location.hash);
+    const id = setTimeout(() => setV(null), 6000);
+    return () => clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (v == null) return null;
+  return (
+    <div className={"verifytoast" + (v === "1" ? " verifytoast--ok" : " verifytoast--fail")} onClick={() => setV(null)}>
+      {v === "1" ? t("You're unsubscribed from offers and promotions.") : t("That unsubscribe link is invalid.")}
+    </div>
   );
 }
 

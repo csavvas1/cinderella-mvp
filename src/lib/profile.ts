@@ -567,9 +567,11 @@ export interface ProfileFields {
   favourites?: string[]; // saved cleaner ids
   pro?: boolean;         // paid Pro tier (channel-manager access)
   autoMessageTemplate?: string; // template auto-sent on booking create
-  emailNotifications?: boolean; // master email alert channel (default on)
-  pushNotifications?: boolean;  // master push alert channel (default on)
-  marketingOptIn?: boolean;     // promotions/offers consent (default off)
+  emailNotifications?: boolean; // activity email (bookings, messages, notices)
+  pushNotifications?: boolean;  // activity push
+  marketingOptIn?: boolean;     // promotions email
+  promoPush?: boolean;          // promotions push
+  prefsConfirmed?: boolean;     // saw the notification preferences popup
 }
 
 // Shape of a row from public.users (snake_case columns).
@@ -594,6 +596,8 @@ export interface UsersRow {
   email_notifications: boolean | null;
   push_notifications: boolean | null;
   marketing_opt_in: boolean | null;
+  promo_push: boolean | null;
+  prefs_confirmed_at: string | null;
 }
 
 // Postgres row -> local profile fields.
@@ -619,6 +623,8 @@ export function rowToProfile(row: UsersRow): ProfileFields {
     emailNotifications: row.email_notifications ?? true,
     pushNotifications: row.push_notifications ?? true,
     marketingOptIn: row.marketing_opt_in ?? false,
+    promoPush: row.promo_push ?? true,
+    prefsConfirmed: !!row.prefs_confirmed_at,
   };
 }
 
@@ -648,5 +654,7 @@ export function profileToRow(patch: Partial<ProfileFields>): Record<string, unkn
     out.marketing_opt_in = patch.marketingOptIn;
     out.marketing_opt_in_at = patch.marketingOptIn ? new Date().toISOString() : null;
   }
+  if (patch.promoPush !== undefined) out.promo_push = patch.promoPush;
+  if (patch.prefsConfirmed) out.prefs_confirmed_at = new Date().toISOString();
   return out;
 }

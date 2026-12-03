@@ -57,6 +57,20 @@ function Composer({ onSent }: { onSent: () => void }) {
     }
   };
 
+  const sendTest = async () => {
+    if (!title.trim() || !body.trim()) { setMsg({ ok: false, text: "Title and message are required." }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      const r = await call<Row>("broadcastTest", { type, audience, inapp, push, email, title: title.trim(), body: body.trim() });
+      const out = [inapp && `in-app ${r.inapp}`, push && `push ${r.pushed}`, email && `email ${r.emailed}`].filter(Boolean).join(" · ");
+      setMsg({ ok: true, text: `Test sent to you: ${out}.` });
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Card title="New broadcast">
       <form onSubmit={send} style={{ display: "grid", gap: 10, maxWidth: 640 }}>
@@ -77,7 +91,8 @@ function Composer({ onSent }: { onSent: () => void }) {
           <label className="row small"><input type="checkbox" checked={inapp} onChange={(e) => setInapp(e.target.checked)} /> In-app {preview && `(${preview.inapp})`}</label>
           <label className="row small"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} /> Push {preview && `(${preview.push})`}</label>
           <label className="row small"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email {preview && `(${preview.email})`}</label>
-          <button className="btn primary" disabled={busy || !preview || (!inapp && !push && !email)} type="submit" style={{ marginLeft: "auto" }}>
+          <button className="btn" disabled={busy || (!inapp && !push && !email)} type="button" onClick={sendTest} style={{ marginLeft: "auto" }}>Send test to me</button>
+          <button className="btn primary" disabled={busy || !preview || (!inapp && !push && !email)} type="submit">
             <Send size={15} /> Send
           </button>
         </div>

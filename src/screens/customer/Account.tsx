@@ -90,7 +90,7 @@ export default function Account() {
     connectedListings, disconnectPropertyFromBeds24,
     recordConsent, consents, hasAcceptedCurrent,
     agentProfile, setAgentProfile,
-    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn,
+    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
     verification, submitVerification,
     reviewsFor, myUid, role,
   } = useStore();
@@ -963,16 +963,28 @@ export default function Account() {
         return null;
       })()}
 
-      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }}
-        onClick={() => setEmailNotifications(!emailNotifications)}>
-        <b style={{ fontSize: 14 }}>{t("Email notifications")}</b>
-        <div className={"switch" + (emailNotifications ? " on" : "")}><div className="switch__dot" /></div>
+      <div className="card" style={{ marginTop: 12 }}>
+        <b style={{ fontSize: 14 }}>{t("Bookings and activity")}</b>
+        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setActivityPush(!activityPush)}>
+          <span style={{ fontSize: 14 }}>{t("Push")}</span>
+          <div className={"switch" + (activityPush ? " on" : "")}><div className="switch__dot" /></div>
+        </div>
+        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setEmailNotifications(!emailNotifications)}>
+          <span style={{ fontSize: 14 }}>{t("Email")}</span>
+          <div className={"switch" + (emailNotifications ? " on" : "")}><div className="switch__dot" /></div>
+        </div>
       </div>
 
-      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }}
-        onClick={() => setMarketingOptIn(!marketingOptIn)}>
-        <b style={{ fontSize: 14 }}>{t("Offers and promotions by email")}</b>
-        <div className={"switch" + (marketingOptIn ? " on" : "")}><div className="switch__dot" /></div>
+      <div className="card" style={{ marginTop: 12 }}>
+        <b style={{ fontSize: 14 }}>{t("Offers and promotions")}</b>
+        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setPromoPush(!promoPush)}>
+          <span style={{ fontSize: 14 }}>{t("Push")}</span>
+          <div className={"switch" + (promoPush ? " on" : "")}><div className="switch__dot" /></div>
+        </div>
+        <div className="row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setMarketingOptIn(!marketingOptIn)}>
+          <span style={{ fontSize: 14 }}>{t("Email")}</span>
+          <div className={"switch" + (marketingOptIn ? " on" : "")}><div className="switch__dot" /></div>
+        </div>
       </div>
 
       <div className="card row between" style={{ marginTop: 12 }}>

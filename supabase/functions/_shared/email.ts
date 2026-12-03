@@ -27,6 +27,27 @@ export interface EmailPayload {
   rows?: { label?: string; value?: string }[];
   cta?: { label?: string; url?: string };
   note?: string;
+  unsubscribeUrl?: string;     // promo mail only
+}
+
+async function unsubSig(uid: string): Promise<string> {
+  const secret = Deno.env.get("UNSUBSCRIBE_SECRET") ?? "";
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`unsub:${uid}`));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function unsubscribeUrl(uid: string): Promise<string> {
+  return `${Deno.env.get("SUPABASE_URL")}/functions/v1/unsubscribe?u=${encodeURIComponent(uid)}&t=${await unsubSig(uid)}`;
+}
+
+export async function verifyUnsub(uid: string, token: string): Promise<boolean> {
+  if (!Deno.env.get("UNSUBSCRIBE_SECRET") || !uid || !token) return false;
+  const want = await unsubSig(uid);
+  if (want.length !== token.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ token.charCodeAt(i);
+  return diff === 0;
 }
 
 export function escapeHtml(s: string): string {
@@ -79,7 +100,7 @@ export function renderHtml(p: EmailPayload): string {
           ${note}
           <p style="margin:0;font-size:12px;color:#9aa0ad;line-height:1.5;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif">
             ${BRAND} · Cyprus<br>
-            You’re receiving this because you have an account with ${BRAND}.
+            You’re receiving this because you have an account with ${BRAND}.${p.unsubscribeUrl ? `<br><a href="${escapeHtml(p.unsubscribeUrl)}" style="color:#9aa0ad;text-decoration:underline">Unsubscribe from offers and promotions</a>` : ""}
           </p>
         </td></tr>
       </table>
@@ -98,6 +119,7 @@ export function renderText(p: EmailPayload): string {
   if (p.cta?.url) lines.push("", `${p.cta.label ?? "Open"}: ${p.cta.url}`);
   if (p.note) lines.push("", p.note);
   lines.push("", `${BRAND} · Cyprus`);
+  if (p.unsubscribeUrl) lines.push(`Unsubscribe from offers and promotions: ${p.unsubscribeUrl}`);
   return lines.join("\n");
 }
 
@@ -122,7 +144,10 @@ export async function sendEmail(to: string, subject: string, p: EmailPayload): P
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, text, html }),
+      body: JSON.stringify({
+        from, to, subject, text, html,
+        ...(p.unsubscribeUrl ? { headers: { "List-Unsubscribe": `<${p.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
+      }),
     });
     if (res.ok) return { ok: true };
     // fall through to Gmail only if Resend actually failed
