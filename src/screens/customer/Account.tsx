@@ -11,7 +11,7 @@ import { PageHeader } from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import { APP_NAME } from "../../data/brand";
-import { marketStats } from "../../data/cleaners";
+import { LANGUAGES, marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
@@ -276,6 +276,12 @@ export default function Account() {
   function toggleCity(city: string) {
     const next = serviceCities.includes(city) ? serviceCities.filter((c) => c !== city) : [...serviceCities, city];
     setAgentProfile({ ...agentProfile, serviceCities: next });
+  }
+
+  const languages = agentProfile.languages ?? [];
+  function toggleLanguage(lang: string) {
+    const next = languages.includes(lang) ? languages.filter((l) => l !== lang) : [...languages, lang];
+    setAgentProfile({ ...agentProfile, languages: next });
   }
 
   const sched = agentProfile.daySchedule ?? {};
@@ -1097,6 +1103,17 @@ export default function Account() {
             {serviceCities.length === 0 && (
               <div className="note amber" style={{ marginTop: 8 }}>{t("Pick at least one city, or customers won't find you.")}</div>
             )}
+
+            <div className="label" style={{ marginTop: 16 }}>{t("Languages you speak")}</div>
+            <div className="citychips">
+              {LANGUAGES.map((lang) => (
+                <button key={lang} type="button"
+                  className={"citychip" + (languages.includes(lang) ? " active" : "")}
+                  onClick={() => toggleLanguage(lang)}>
+                  {t(lang)}
+                </button>
+              ))}
+            </div>
 
             <div className="label" style={{ marginTop: 16 }}>{t("Work schedule")}</div>
             <div className="card" style={{ padding: "2px 0" }}>

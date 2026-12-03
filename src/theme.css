@@ -1720,6 +1720,19 @@ input[type="range"]::-webkit-slider-thumb {
 .clcard__meta .minibadge, .clcard__meta .busytag { margin-top: 0; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .clcard__heart { flex: none; align-self: stretch; display: grid; place-items: center; padding: 0 0 0 4px; margin-right: -4px; }
 .minibadge.pick { background: var(--indigo-soft); color: var(--indigo-ink); }
+.minibadge.new { background: var(--indigo-soft); color: var(--indigo-ink); }
+
+/* languages line + confirmation pill on the cleaner detail */
+.cdlangs { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.cdlangs svg { flex: none; }
+.confbadge {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+}
+.confbadge.ok { background: #dcfce7; color: #15803d; }
+.confbadge.wait { background: #fff7ed; color: #c2410c; }
+:root[data-theme="dark"] .confbadge.ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
+:root[data-theme="dark"] .confbadge.wait { background: rgba(249, 115, 22, .16); color: #fb923c; }
 
 /* ---------- cleaner list: header, booking summary, controls ---------- */
 .clhead { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; }

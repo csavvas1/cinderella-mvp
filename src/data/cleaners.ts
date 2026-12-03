@@ -52,6 +52,7 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     city: p.city || "Limassol",
     serviceCities: p.serviceCities?.length ? p.serviceCities : (p.city ? [p.city] : []),
     nationality: "",
+    languages: p.languages ?? [],
     distanceKm: 0,
     bio: p.bio || "",
     verified: true,            // agents are verified before they can take jobs
@@ -63,6 +64,14 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     daySchedule: scheduledDays.length ? ds : undefined,
     extras: [],
   };
+}
+
+function mockLanguages(nationality: string): string[] {
+  const native: Record<string, string> = {
+    Cypriot: "Greek", Greek: "Greek", Russian: "Russian", Filipino: "Tagalog", Bulgarian: "Bulgarian",
+    Romanian: "Romanian", Ukrainian: "Ukrainian", Georgian: "Georgian",
+  };
+  return native[nationality] ? [native[nationality], "English"] : ["English"];
 }
 
 export const CLEANERS: Cleaner[] = [
@@ -79,6 +88,7 @@ export const CLEANERS: Cleaner[] = [
     city: "Limassol",
     serviceCities: ["Limassol"],
     nationality: "Cypriot",
+    languages: mockLanguages("Cypriot"),
     distanceKm: 1.2,
     bio: "Detail-obsessed, 6 years cleaning homes & short-lets. I bring my own eco supplies. Airbnb turnaround specialist.",
     verified: true,
@@ -106,6 +116,7 @@ export const CLEANERS: Cleaner[] = [
     city: "Limassol",
     serviceCities: ["Limassol"],
     nationality: "Greek",
+    languages: mockLanguages("Greek"),
     distanceKm: 3.5,
     bio: "Friendly and efficient. Happy to do laundry & ironing as extras. Flexible hours.",
     verified: true,
@@ -131,6 +142,7 @@ export const CLEANERS: Cleaner[] = [
     city: "Nicosia",
     serviceCities: ["Nicosia"],
     nationality: "Russian",
+    languages: mockLanguages("Russian"),
     distanceKm: 5.0,
     bio: "Hard worker, great for big jobs and post-renovation cleans. Cheapest rate in the area.",
     verified: false,
@@ -156,6 +168,7 @@ export const CLEANERS: Cleaner[] = [
     city: "Larnaca",
     serviceCities: ["Larnaca"],
     nationality: "Cypriot",
+    languages: mockLanguages("Cypriot"),
     distanceKm: 2.1,
     bio: "Premium service. Hotel-trained, perfect for luxury short-lets and high-standard homes. Worth every cent.",
     verified: true,
@@ -181,6 +194,7 @@ export const CLEANERS: Cleaner[] = [
     city: "Paphos",
     serviceCities: ["Paphos"],
     nationality: "Filipino",
+    languages: mockLanguages("Filipino"),
     distanceKm: 4.3,
     bio: "Reliable weekly-clean specialist. Build a routine with me and your place stays fresh.",
     verified: true,
@@ -239,6 +253,7 @@ function makeMockCleaners(): Cleaner[] {
       city: homeCity,
       serviceCities,
       nationality: nationalities[i % nationalities.length],
+      languages: mockLanguages(nationalities[i % nationalities.length]),
       distanceKm,
       bio: `Experienced cleaner available across ${serviceCities.join(" & ")}.`,
       verified: i % 4 !== 0,
@@ -528,10 +543,13 @@ export function cleanerBadges(c: Cleaner): { label: string; cls: string }[] {
   // Verified is a hard requirement to work on the platform, so it carries no
   // signal in the list — omitted. Reliability lives on the detail page as a
   // plain cancellation-rate figure, not a badge.
-  if (c.rating >= 4.8) out.push({ label: "Top rated", cls: "amber" });
+  if (c.rating >= 4.8 && c.reviewsCount >= 5) out.push({ label: "Top rated", cls: "amber" });
   if (c.reviewsCount >= 100) out.push({ label: "100+ jobs", cls: "sky" });
+  if (c.jobsDone === 0 && c.reviewsCount < 5) out.push({ label: "New", cls: "new" });
   return out;
 }
+
+export const LANGUAGES = ["Greek", "English", "Russian", "Ukrainian", "Bulgarian", "Romanian", "Georgian", "Tagalog", "Arabic", "Hindi", "Polish", "French", "German", "Italian", "Spanish"];
 
 // Market pricing snapshot over a pool of cleaners. Pass the live cleaner list
 // (real agents) so the figures reflect actual availability; falls back to the

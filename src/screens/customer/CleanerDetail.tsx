@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AlertCircle, Check, ChevronRight, Circle, Euro, Heart, Star, Undo2, X } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, Circle, Clock, Euro, Heart, Languages, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours } from "../../data/platform";
@@ -57,6 +57,10 @@ export default function CleanerDetail() {
   const priced = priceJob(subtotal, "residential", customerMonthHours(myBookings, draft.date || "")); // adds service fee on top
   const total = priced.customerTotal;                    // what the customer pays
   const allReviews = reviewsFor(cleaner.id);
+  // users.customer_reviews_count is trigger-maintained from the reviews table, but
+  // the rows need an auth session to load (RLS) — take the larger so both agree.
+  const reviewCount = Math.max(allReviews.length, cleaner.reviewsCount);
+  const languages = cleaner.languages ?? [];
 
   const decision = autoAcceptDecision(
     cleaner.id, draft.date || "", draft.time || "11:00", hours, bookings,
@@ -281,11 +285,24 @@ export default function CleanerDetail() {
             <button className={"heart" + (favourites.includes(cleaner.id) ? " on" : "")} style={{ fontSize: 22 }}
               onClick={() => toggleFavourite(cleaner.id)}>{favourites.includes(cleaner.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
           </div>
-          <div className="tiny muted" style={{ marginTop: 2 }}>{cleaner.nationality}</div>
+          {languages.length > 0 && (
+            <div className="cdlangs">
+              <Languages size={13} aria-hidden="true" />
+              <span>{t("Speaks {langs}", { langs: languages.map((l) => t(l)).join(", ") })}</span>
+            </div>
+          )}
           <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-            <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-            <span className="tiny muted">· {tn(cleaner.reviewsCount, "{n} review", "{n} reviews")}</span>
-            <span className="tiny muted">· {tn(cleaner.jobsDone, "{n} cleaning", "{n} cleanings", { n: cleaner.jobsDone.toLocaleString(LOCALE) })}</span>
+            {reviewCount > 0 ? (
+              <>
+                <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
+                <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
+              </>
+            ) : (
+              <span className="tiny muted">{t("No reviews yet")}</span>
+            )}
+            {cleaner.jobsDone > 0 && (
+              <span className="tiny muted">· {tn(cleaner.jobsDone, "{n} cleaning", "{n} cleanings", { n: cleaner.jobsDone.toLocaleString(LOCALE) })}</span>
+            )}
           </div>
           {(() => {
             const cr = cleanerCancelRate(cleaner.jobsDone, cleaner.cancellations ?? 0);
@@ -310,7 +327,7 @@ export default function CleanerDetail() {
       <button className="reviewbar" onClick={() => setShowReviews(true)}>
         <span className="reviewbar__score">
           <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-          <span className="tiny muted">{tn(allReviews.length, "{n} review", "{n} reviews")}</span>
+          <span className="tiny muted">{tn(reviewCount, "{n} review", "{n} reviews")}</span>
         </span>
         <span className="reviewbar__cta">{t("See reviews")} <span className="reviewbar__chev"><ChevronRight size={14} /></span></span>
       </button>
@@ -334,6 +351,9 @@ export default function CleanerDetail() {
                 <b>{t("+ shown at checkout")}</b>
               </div>
             )}
+            <div style={{ marginTop: 10 }}>{(decision.decision === "auto"
+              ? <span className="confbadge ok"><Check size={12} aria-hidden="true" />{t("Instant confirmation")}</span>
+              : <span className="confbadge wait"><Clock size={12} aria-hidden="true" />{t("Needs approval")}</span>)}</div>
           </>
         ) : (
           <>
@@ -345,7 +365,15 @@ export default function CleanerDetail() {
               </div>
             )}
             <div className="divider" />
-            <div className="between"><b>{t("Total")}</b><span className="price">€{total.toFixed(2)}</span></div>
+            <div className="between">
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <b>{t("Total")}</b>
+                {(decision.decision === "auto"
+              ? <span className="confbadge ok"><Check size={12} aria-hidden="true" />{t("Instant confirmation")}</span>
+              : <span className="confbadge wait"><Clock size={12} aria-hidden="true" />{t("Needs approval")}</span>)}
+              </div>
+              <span className="price">€{total.toFixed(2)}</span>
+            </div>
           </>
         )}
       </div>
@@ -360,12 +388,7 @@ export default function CleanerDetail() {
       {canBook ? (
         <>
           <div className="infolines">
-            {decision.decision === "auto" ? (
-              <div className="infoline">
-                <span className="infoline__ic ok"><Check size={16} /></span>
-                <span>{t("Instant confirmation")}</span>
-              </div>
-            ) : (
+            {decision.decision !== "auto" && (
               <div className="infoline">
                 <span className="infoline__ic wait"><Circle size={16} /></span>
                 <span>{t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
@@ -444,7 +467,7 @@ export default function CleanerDetail() {
             </div>
             <div className="row" style={{ gap: 8, marginBottom: 10 }}>
               <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-              <span className="tiny muted">· {tn(allReviews.length, "{n} review", "{n} reviews")}</span>
+              <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
             </div>
             <div className="reviewlist">
               {allReviews.map((r) => {
