@@ -190,26 +190,6 @@ export default function Book() {
     : !timeSet ? t("Pick a start time")
     : t("Pick how long");
 
-  // Dock shows while scrolling down, hides while scrolling up so the form reads clean;
-  // always shown at the page end, on short pages and the moment every step is done.
-  const dockRef = useRef<HTMLDivElement>(null);
-  const [dock, setDock] = useState(false);
-  useEffect(() => {
-    const sc = dockRef.current?.closest(".screen") as HTMLElement | null;
-    if (!sc) return;
-    let last = sc.scrollTop;
-    const onScroll = () => {
-      const y = sc.scrollTop;
-      if (y + sc.clientHeight >= sc.scrollHeight - 48) setDock(true);
-      else if (y > last + 6) setDock(true);
-      else if (y < last - 6) setDock(false);
-      last = y;
-    };
-    if (sc.scrollHeight <= sc.clientHeight + 48) setDock(true);
-    sc.addEventListener("scroll", onScroll, { passive: true });
-    return () => sc.removeEventListener("scroll", onScroll);
-  }, []);
-  useEffect(() => { if (canSubmit && hasProperty) setDock(true); }, [canSubmit, hasProperty]);
   const [locOpen, setLocOpen] = useState(false);
   const [freqOpen, setFreqOpen] = useState(false);
   const whenRef = useRef<HTMLElement>(null);
@@ -223,6 +203,14 @@ export default function Book() {
     setFlash(current);
     setTimeout(() => setFlash(-1), 900);
   }
+  const durRowRef = useRef<HTMLDivElement>(null);
+  const durFocus = durSet ? duration : estimate?.suggested;
+  useEffect(() => {
+    const row = durRowRef.current;
+    const el = row?.querySelector<HTMLElement>(`[data-h="${durFocus}"]`);
+    if (!row || !el) return;
+    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+  }, [durFocus]);
   function pickTime(v: string) {
     setTime(v);
     if (!durSet) setTimeout(() => durRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
@@ -283,6 +271,7 @@ export default function Book() {
   return (
     <div className="pad">
       <header className="bk-head">
+        <h1 className="h1">{t("Book a cleaner")}</h1>
         <button type="button" className={"bk-loc" + (addr ? "" : " bk-loc--empty")}
           onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
           <span className="bk-loc__ic"><LocIcon size={16} strokeWidth={2} /></span>
@@ -294,7 +283,6 @@ export default function Book() {
             </b>
           </span>
         </button>
-        <h1 className="h1">{t("Book a cleaner")}</h1>
         {!hasProperty && <p className="bk-browse">{t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}</p>}
       </header>
 
@@ -364,15 +352,13 @@ export default function Book() {
       <section ref={durRef} className={"bcard" + (flash === 3 ? " bcard--flash" : "")}>
         <div className="bcard__head">
           <b>{t("How long")}</b>
-          {timeSet && durSet
-            ? <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>
-            : estimate && <span className="bcard__hint">{t("Suggested {min}–{max}h for {beds} bed · {baths} bath", { min: estimate.min, max: estimate.max, beds: addr!.bedrooms, baths: addr!.bathrooms })}</span>}
+          {timeSet && durSet && <span className="bcard__val">{time} <ArrowRight size={12} strokeWidth={2.6} /> {ends}</span>}
         </div>
-        <div className="bk-chips bk-chips--6">
+        <div ref={durRowRef} className="bk-durrow">
           {durOptions.map((h) => {
             const sug = estimate?.suggested === h;
             return (
-              <button key={h} type="button" aria-pressed={h === duration}
+              <button key={h} type="button" data-h={h} aria-pressed={h === duration}
                 className={"bk-chip bk-chip--dur" + (h === duration ? " on" : "") + (sug ? " sug" : "")}
                 onClick={() => setDuration(h)}>
                 {sug && <span className="bk-chip__tag">{t("Best fit")}</span>}
@@ -389,7 +375,7 @@ export default function Book() {
         </div>
       )}
 
-      <div ref={dockRef} className={"booksum" + (dock ? "" : " booksum--hide")} aria-hidden={!dock}>
+      <div className="booksum">
         <span key={doneCount} className={"bk-buddy" + (doneCount > 1 ? " bk-buddy--pop" : "")}>
           <Mascot mood={buddyMood} size={46} shadow={false} look={doneCount <= 1 ? { x: -0.6, y: 1 } : undefined} />
         </span>
@@ -405,11 +391,11 @@ export default function Book() {
           )}
         </div>
         {canSubmit ? (
-          <button className="btn booksum__go" onClick={findCleaners} tabIndex={dock ? 0 : -1}>
+          <button className="btn booksum__go" onClick={findCleaners}>
             {hasProperty ? t("See available cleaners") : t("Browse cleaners & rates")} <ArrowRight size={17} />
           </button>
         ) : (
-          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing} tabIndex={dock ? 0 : -1}>
+          <button className="btn secondary booksum__go booksum__todo" onClick={goToMissing}>
             <span className="booksum__n">{current + 1}</span>{t("Next: {step}", { step: missingLabel.toLowerCase() })}
           </button>
         )}
