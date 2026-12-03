@@ -1733,6 +1733,21 @@ input[type="range"]::-webkit-slider-thumb {
 .confbadge.wait { background: #fff7ed; color: #c2410c; }
 :root[data-theme="dark"] .confbadge.ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
 :root[data-theme="dark"] .confbadge.wait { background: rgba(249, 115, 22, .16); color: #fb923c; }
+.pad.pad--cta { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.cdreviews { display: flex; flex-direction: column; gap: 8px; }
+.cdreviews__all { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; color: var(--indigo-ink); padding: 4px 2px; background: none; border: 0; cursor: pointer; }
+.cdprop { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); color: var(--muted); }
+.cdprop__txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.cdprop__txt b { color: var(--text); font-size: 13.5px; }
+.cdprop__txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdprice { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.cdprice .divider { margin: 4px 0; }
+.cdprice__series { margin-top: 2px; }
+.cdcta { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; margin-top: 18px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
+.cdcta__sum { display: flex; flex-direction: column; min-width: 0; }
+.cdcta__total { font-size: 20px; font-weight: 900; letter-spacing: -.3px; color: var(--text); white-space: nowrap; }
+.cdcta__sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.cdcta .btn { flex: 1; width: auto; margin: 0; }
 
 /* ---------- cleaner list: header, booking summary, controls ---------- */
 .clhead { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; }

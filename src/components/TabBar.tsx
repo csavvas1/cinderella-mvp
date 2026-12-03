@@ -152,6 +152,8 @@ export default function TabBar() {
   // current island: rise up when the account sheet closes
   const enterAnim = islandAnim ? " woltrise" : "";
 
+  if (pathname.startsWith("/cleaner/")) return null;
+
   return (
     <nav className={"wolt" + enterAnim} aria-label={t("Main")}>
       {agent ? agentContent() : customerContent()}
