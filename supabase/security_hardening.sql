@@ -215,3 +215,117 @@ create trigger bookings_enforce_price
   for each row execute function public.enforce_booking_price();
 
 revoke execute on function public.agent_rate_for(uuid, date) from anon;
+
+-- ---------------------------------------------------------------------------
+-- GDPR self-service: data export (Art. 15/20) and account deletion (Art. 17).
+-- Deletion anonymises rather than hard-deletes: bookings, jobs, payouts and
+-- tax_details are kept for tax/accounting retention and the other party's
+-- records. Returns the caller's private storage paths so the client can
+-- remove them with its own session.
+-- ---------------------------------------------------------------------------
+create or replace function public.export_my_data() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_signed_in'; end if;
+  return jsonb_build_object(
+    'exported_at', now(),
+    'profile', (select to_jsonb(u) - 'email_verify_token' - 'stripe_customer_id' - 'stripe_subscription_id' from users u where u.id = uid),
+    'consents', coalesce((select jsonb_agg(to_jsonb(x) order by x.accepted_at) from consents x where x.user_id = uid), '[]'),
+    'addresses', coalesce((select jsonb_agg(to_jsonb(x) - 'export_token' - 'share_code') from addresses x where x.user_id = uid), '[]'),
+    'shared_properties', coalesce((select jsonb_agg(to_jsonb(x)) from property_members x where x.user_id = uid), '[]'),
+    'payment_cards', coalesce((select jsonb_agg(to_jsonb(x) - 'jcc_token') from cards x where x.user_id = uid), '[]'),
+    'bookings', coalesce((select jsonb_agg(to_jsonb(x) order by x.date) from bookings x where x.user_id = uid), '[]'),
+    'jobs', coalesce((select jsonb_agg(to_jsonb(x) order by x.date) from jobs x where x.cleaner_uid = uid), '[]'),
+    'reviews_written', coalesce((select jsonb_agg(to_jsonb(x)) from reviews x where x.author_id = uid), '[]'),
+    'reviews_received', coalesce((select jsonb_agg(to_jsonb(x) - 'author_id') from reviews x where x.cleaner_id = uid::text), '[]'),
+    'message_threads', coalesce((select jsonb_agg(to_jsonb(t) || jsonb_build_object('messages',
+        coalesce((select jsonb_agg(jsonb_build_object('from_me', m.from_user_id = uid, 'body', m.body, 'created_at', m.created_at) order by m.created_at)
+                  from messages m where m.thread_id = t.id), '[]')))
+      from message_threads t where t.customer_id = uid or t.cleaner_id = uid), '[]'),
+    'notifications', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at) from notifications x where x.user_id = uid), '[]'),
+    'connected_listings', coalesce((select jsonb_agg(to_jsonb(x)) from connected_listings x where x.user_id = uid), '[]'),
+    'external_bookings', coalesce((select jsonb_agg(to_jsonb(x)) from external_bookings x where x.user_id = uid), '[]'),
+    'billing_events', coalesce((select jsonb_agg(to_jsonb(x) - 'stripe_ref') from billing_events x where x.user_id = uid), '[]'),
+    'tax_details', (select to_jsonb(x) - 'user_id' from tax_details x where x.user_id = uid),
+    'identity_verification', (select to_jsonb(x) - 'user_id' - 'photos' from identity_verifications x where x.user_id = uid),
+    'blocked_users', coalesce((select jsonb_agg(jsonb_build_object('blocked_id', x.blocked_id, 'created_at', x.created_at)) from user_blocks x where x.blocker_id = uid), '[]'),
+    'reports_made', coalesce((select jsonb_agg(to_jsonb(x) - 'admin_note' - 'resolved_by') from user_reports x where x.reporter_id = uid), '[]'),
+    'passkeys', coalesce((select jsonb_agg(jsonb_build_object('device_label', x.device_label, 'created_at', x.created_at, 'last_used_at', x.last_used_at)) from webauthn_credentials x where x.user_id = uid), '[]')
+  );
+end $$;
+
+create or replace function public.delete_my_account() returns jsonb
+language plpgsql security definer set search_path = public, auth, storage as $$
+declare
+  uid uuid := auth.uid();
+  files jsonb;
+begin
+  if uid is null then raise exception 'not_signed_in'; end if;
+  if exists (select 1 from admins where user_id = uid) then raise exception 'is_admin'; end if;
+  if exists (select 1 from bookings where user_id = uid and status in ('confirmed','awaiting','upcoming') and date >= current_date)
+     or exists (select 1 from jobs where cleaner_uid = uid and status in ('pending','approved','modified') and date >= current_date) then
+    raise exception 'active_bookings';
+  end if;
+  if exists (select 1 from connected_listings where user_id = uid and billing_active)
+     or exists (select 1 from users where id = uid and subscription_status in ('active','trialing','past_due')) then
+    raise exception 'active_subscription';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('bucket', bucket_id, 'path', name)), '[]') into files
+    from storage.objects
+   where (bucket_id = 'evidence' and name like uid::text || '/id/%')
+      or (bucket_id = 'proofs' and name like uid::text || '/profile/%');
+
+  delete from cards where user_id = uid;
+  delete from push_subscriptions where user_id = uid;
+  delete from webauthn_credentials where user_id = uid;
+  delete from identity_verifications where user_id = uid;
+  delete from property_members where user_id = uid;
+  delete from user_blocks where blocker_id = uid or blocked_id = uid;
+  delete from notifications where user_id = uid;
+  delete from tax_reminders where user_id = uid;
+  delete from external_bookings where user_id = uid;
+  delete from connected_listings where user_id = uid;
+  delete from addresses where user_id = uid;
+
+  update jobs set customer_phone = null where customer_uid = uid;
+  update bookings set cleaner_photo = null where cleaner_id = uid::text;
+  update reviews set author = 'Former customer' where author_id = uid;
+
+  update users set
+    name = 'Deleted user', email = null, phone = null, is_agent = false, launch_side = 'customer',
+    agent_profile = null, favourites = '[]'::jsonb, referral_code = null,
+    email_verify_token = null, email_notifications = false, push_notifications = false,
+    marketing_opt_in = false, promo_push = false
+  where id = uid;
+
+  delete from auth.mfa_factors where user_id = uid;
+  delete from auth.identities where user_id = uid;
+  delete from auth.sessions where user_id = uid;
+  delete from auth.refresh_tokens where user_id = uid::text;
+  update auth.users set
+    email = 'deleted-' || uid || '@deleted.invalid', phone = null, encrypted_password = '',
+    raw_user_meta_data = '{}'::jsonb, banned_until = now() + interval '100 years'
+  where id = uid;
+
+  update audit_log set
+    old_data = old_data - array['name','email','phone','agent_profile','favourites','referral_code','email_verify_token'],
+    new_data = new_data - array['name','email','phone','agent_profile','favourites','referral_code','email_verify_token']
+  where entity_type = 'user' and entity_id = uid::text;
+  update audit_log set
+    old_data = old_data - array['address','apartment_number','floor','lat','lng','photo_url','nickname'],
+    new_data = new_data - array['address','apartment_number','floor','lat','lng','photo_url','nickname']
+  where entity_type = 'address' and coalesce(new_data ->> 'user_id', old_data ->> 'user_id') = uid::text;
+  update audit_log set ip = null, user_agent = null where actor_uid = uid;
+
+  insert into audit_log (entity_type, entity_id, action, actor_uid)
+  values ('user', uid::text, 'account_deleted', uid);
+
+  return files;
+end $$;
+
+revoke execute on function public.export_my_data() from public, anon;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.export_my_data() to authenticated;
+grant execute on function public.delete_my_account() to authenticated;

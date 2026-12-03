@@ -16,7 +16,7 @@ import { LANGUAGES, marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
-import { uploadUserFile } from "../../lib/supabase";
+import { supabase, uploadUserFile } from "../../lib/supabase";
 import { lang, setLang, t, tn, LOCALE, type Lang } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
@@ -174,6 +174,48 @@ export default function Account() {
   const [showReferHint, setShowReferHint] = useState(false);
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [showLegal, setShowLegal] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState("");
+
+  async function downloadMyData() {
+    if (exporting) return;
+    setExporting(true);
+    const { data, error } = await supabase.rpc("export_my_data");
+    setExporting(false);
+    if (error) { alert(t("Could not export your data. Please try again.")); return; }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cinderella-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function deleteMyAccount() {
+    setDeleting(true);
+    setDeleteErr("");
+    const { data, error } = await supabase.rpc("delete_my_account");
+    if (error) {
+      setDeleting(false);
+      const m = error.message || "";
+      setDeleteErr(
+        m.includes("active_bookings") ? t("Cancel or complete your upcoming bookings and jobs first.")
+        : m.includes("active_subscription") ? t("Cancel your active subscription first.")
+        : m.includes("is_admin") ? t("Admin accounts can't be deleted here.")
+        : t("Could not delete your account. Please try again.")
+      );
+      return;
+    }
+    const byBucket: Record<string, string[]> = {};
+    for (const f of (data as { bucket: string; path: string }[]) || []) (byBucket[f.bucket] ||= []).push(f.path);
+    await Promise.all(Object.entries(byBucket).map(([b, paths]) => supabase.storage.from(b).remove(paths)));
+    setDeleting(false);
+    setShowDelete(false);
+    logout({ forget: true });
+  }
 
   // cleaner: earnings / payout / rates / disputes / verification
   const [showPayout, setShowPayout] = useState(false);
@@ -1025,9 +1067,31 @@ export default function Account() {
         <b style={{ fontSize: 14 }}>{t("Legal & policies")}</b>
         <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
+      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={downloadMyData}>
+        <b style={{ fontSize: 14 }}>{exporting ? t("Preparing…") : t("Download my data")}</b>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
+      </div>
+      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
+        <b style={{ fontSize: 14, color: "var(--red)" }}>{t("Delete account")}</b>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
+      </div>
 
       <div style={{ height: 18 }} />
-      <button className="btn danger" onClick={logout}>{t("Sign out")}</button>
+      <button className="btn danger" onClick={() => logout()}>{t("Sign out")}</button>
+
+      {showDelete && (
+        <div className="modal__backdrop" onClick={() => !deleting && setShowDelete(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("Delete account?")}</b></div>
+            <p className="sub" style={{ textAlign: "center" }}>{t("Your profile, properties, cards and ID documents are removed and you can't sign in again. Booking, payment and tax records are kept as required by law. This can't be undone.")}</p>
+            {deleteErr && <p className="sub" style={{ textAlign: "center", color: "var(--red)" }}>{deleteErr}</p>}
+            <div style={{ height: 12 }} />
+            <button className="btn danger" disabled={deleting} onClick={deleteMyAccount}>{deleting ? t("Deleting…") : t("Delete account")}</button>
+            <div style={{ height: 8 }} />
+            <button className="btn secondary" disabled={deleting} onClick={() => setShowDelete(false)}>{t("Cancel")}</button>
+          </div>
+        </div>
+      )}
 
       {/* ===================== MODALS ===================== */}
 

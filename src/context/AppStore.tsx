@@ -273,7 +273,7 @@ interface AppState {
   login: (email: string, password: string) => Promise<{ error?: string }>;   // Supabase sign-in
   signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string) => Promise<{ error?: string }>;   // Supabase sign-up
   loginDemo: () => void;                             // local-only seeded demo account
-  logout: () => void;
+  logout: (opts?: { forget?: boolean }) => void;
   changePassword: (newPassword: string) => Promise<{ error?: string }>;  // Supabase password update
   resetPassword: (email: string) => Promise<{ error?: string }>;         // send a password-reset email
   recovering: boolean;                                                    // arrived via a reset link -> show set-new-password screen
@@ -1259,9 +1259,20 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return {};
   }
 
-  async function doLogout() {
+  async function doLogout(opts?: { forget?: boolean }) {
     const leaving = currentKey;
     await supabase.auth.signOut();
+    if (opts?.forget && leaving) {
+      setAccounts((p) => { const { [leaving]: _gone, ...rest } = p; return rest; });
+      setJobs([]);
+      setLastAccount(null);
+      if (biometricEmail === currentEmail?.toLowerCase()) { setBiometricEnabled(false); setBiometricEmail(null); }
+      setLoggedIn(false);
+      setCurrentKey(null);
+      setCurrentEmail(null);
+      setAccountOpen(false);
+      return;
+    }
     // don't leave a real user's addresses/bookings/cards on a shared device;
     // everything is re-hydrated from Supabase on next sign-in
     if (leaving && leaving !== DEMO_EMAIL) {
