@@ -351,7 +351,7 @@ body {
 @keyframes pool-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @keyframes pool-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
 
-/* calendar scene: a desk calendar whose sheet flips over to today */
+/* calendar scene: a static desk calendar showing today */
 .scene__cal {
   position: absolute; left: 6px; top: 14px; width: 58px; height: 66px;
   border-radius: 12px; background: var(--card); border: 1px solid var(--border);
@@ -365,18 +365,8 @@ body {
   display: block; text-align: center; font-family: var(--font-display); font-weight: 800;
   font-size: 26px; line-height: 46px; color: var(--text);
 }
-.scene__calsheet {
-  position: absolute; left: 0; right: 0; top: 19px; bottom: 0; border-radius: 0 0 11px 11px;
-  background: var(--card); transform-origin: 50% 0; opacity: 0; backface-visibility: hidden;
-}
-.scene--go .scene__calsheet { animation: scene-flip 1s cubic-bezier(.5, 0, .3, 1) forwards; }
 .scene__calrings { position: absolute; left: 0; right: 0; top: -5px; display: flex; justify-content: center; gap: 22px; }
 .scene__calrings i { width: 6px; height: 11px; border-radius: 3px; background: #2bb3a8; box-shadow: 0 0 0 2px var(--card); }
-@keyframes scene-flip {
-  0% { transform: rotateX(0); opacity: 1; }
-  30% { transform: rotateX(0); opacity: 1; }
-  100% { transform: rotateX(-105deg); opacity: 0; }
-}
 
 /* chat scene: a typing bubble, a reply pops in */
 .scene__bubble {

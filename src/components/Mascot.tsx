@@ -596,7 +596,6 @@ function Props({ kind }: { kind: PropKind }) {
         <span className="scene__cal">
           <span className="scene__calhead">{d.toLocaleDateString(LOCALE, { month: "short" })}</span>
           <span className="scene__calday">{d.getDate()}</span>
-          <span className="scene__calsheet"><span className="scene__calday">{d.getDate()}</span></span>
           <span className="scene__calrings"><i /><i /></span>
         </span>
       );
