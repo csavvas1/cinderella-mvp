@@ -329,3 +329,29 @@ revoke execute on function public.export_my_data() from public, anon;
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.export_my_data() to authenticated;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Referrer's view of the accounts they referred: short name, ID status, rating and
+-- the last 13 months of completed / cleaner-cancelled jobs (feeds the monthly bonus).
+create or replace function public.my_referees() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', r.id,
+    'name', trim(split_part(coalesce(r.name, ''), ' ', 1) || ' ' ||
+            coalesce(nullif(left(split_part(r.name, ' ', 2), 1), '') || '.', '')),
+    'joined', r.created_at,
+    'verified', exists (select 1 from identity_verifications v where v.user_id = r.id and v.status = 'verified'),
+    'avg_rating', coalesce(r.customer_rating, 0),
+    'jobs', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', j.id, 'date', j.date, 'duration_hours', j.duration_hours, 'rate_per_hour', j.rate_per_hour,
+        'cleaner_pay', j.cleaner_pay, 'status', j.status, 'cleaner_cancelled_at', j.cleaner_cancelled_at))
+      from jobs j
+      where j.cleaner_uid = r.id and j.date >= (current_date - interval '13 months')
+        and (j.status = 'completed' or j.cleaner_cancelled_at is not null)), '[]'::jsonb)
+  ) order by r.created_at desc), '[]'::jsonb)
+  from users me
+  join users r on r.referred_by_code = me.referral_code and r.id <> me.id
+  where me.id = auth.uid() and me.referral_code is not null;
+$$;
+revoke execute on function public.my_referees() from public, anon;
+grant execute on function public.my_referees() to authenticated;

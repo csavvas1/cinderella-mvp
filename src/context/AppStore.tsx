@@ -87,8 +87,8 @@ interface AccountData {
 }
 
 // One cleaner this account referred, with their monthly performance jobs.
-// (In a real backend this is derived server-side; mocked here for the dashboard.)
 export interface Referee {
+  id?: string;
   name: string;
   verified: boolean;
   avgRating: number;
@@ -547,6 +547,25 @@ function demoReferees(): Referee[] {
   ];
 }
 
+interface RefereeRow {
+  id: string; name: string; verified: boolean; avg_rating: number;
+  jobs: { id: string; date: string; duration_hours: number; rate_per_hour: number; cleaner_pay: number | null;
+          status: Job["status"]; cleaner_cancelled_at: string | null }[];
+}
+
+function rowToReferee(r: RefereeRow): Referee {
+  return {
+    id: r.id, name: r.name || "—", verified: r.verified, avgRating: Number(r.avg_rating) || 0,
+    jobs: r.jobs.map((j) => ({
+      id: j.id, customerName: "Customer", type: "Residential", address: "—", date: j.date, time: "10:00",
+      durationHours: Number(j.duration_hours), ratePerHour: Number(j.rate_per_hour),
+      cleanerPay: j.cleaner_pay ?? undefined, bedrooms: 0, bathrooms: 0, kitchens: 0, commonRooms: 0,
+      distanceFromHomeKm: 0, distanceFromPrevKm: null, status: j.status,
+      cleanerCancelledAt: j.cleaner_cancelled_at ? new Date(j.cleaner_cancelled_at).getTime() : undefined,
+    })),
+  };
+}
+
 interface Persisted {
   accounts: Record<string, AccountData>;
   // Map key for the active account: the Supabase user id (uid) for real users,
@@ -640,6 +659,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // real agent accounts adapted into Cleaner objects, merged with the mock list.
   const [realCleaners, setRealCleaners] = useState<Cleaner[]>([]);
   const [busySlots, setBusySlots] = useState<SlotBooking[]>([]);
+  const [realReferees, setRealReferees] = useState<Referee[]>([]);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   // reviews loaded from the shared public.reviews table, grouped by cleaner id.
   // Reviews are globally readable, so this is app-wide (not per-account).
@@ -1033,8 +1053,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (data) {
         profile = rowToProfile(data as UsersRow);
         setEmailVerified(!!(data as { email_verified?: boolean }).email_verified);
+        // accounts created before referral codes existed: mint + persist one so invite links resolve
+        if (!profile.referralCode) {
+          const code = makeReferralCode(uid);
+          const { error: rcErr } = await supabase.from("users").update({ referral_code: code }).eq("id", uid);
+          if (!rcErr) profile.referralCode = code;
+        }
       }
     } catch (e) { /* eslint-disable-next-line no-console */ console.error(e); }
+
+    try {
+      const { data } = await supabase.rpc("my_referees");
+      setRealReferees(Array.isArray(data) ? (data as RefereeRow[]).map(rowToReferee) : []);
+    } catch { setRealReferees([]); }
 
     // load consent proof rows
     let consents: ConsentRecord[] = [];
@@ -2667,7 +2698,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     customerRep: acct.customerRep ?? { rating: 0, reviewsCount: 0 },
     referralCode: acct.referralCode ?? makeReferralCode(acct.name),
     referredByCode: acct.referredByCode,
-    referees: currentKey === DEMO_EMAIL ? demoReferees() : [],
+    referees: currentKey === DEMO_EMAIL ? demoReferees() : realReferees,
     agentActivated: !!acct.agentActivated,
     activateAgent: () => { patchAcct({ agentActivated: true }); writeProfile({ agentActivated: true }); },
     deactivateAgent: () => {

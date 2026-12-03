@@ -153,7 +153,7 @@ export default function Referrals() {
         const pct = Math.min(100, Math.round((perf.hours / REFERRAL.minHours) * 100));
         const color = reward.eligible ? "#1faa59" : "#e6a700";
         return (
-          <button key={referee.name} className="refrow refrow--tap" onClick={() => setOpenReferee({ referee, perf, reward })}>
+          <button key={referee.id ?? referee.name} className="refrow refrow--tap" onClick={() => setOpenReferee({ referee, perf, reward })}>
             <span className="refavatar">{referee.name[0]}</span>
             <div className="refrow__mid">
               <div className="refrow__name">
