@@ -20,7 +20,6 @@ export type StatementPeriod =
 export async function downloadStatementPdf(
   type: StatementType,
   period: StatementPeriod,
-  extra?: { referralTotal?: number },
 ): Promise<{ error?: string }> {
   const { data: sess } = await supabase.auth.getSession();
   const token = sess.session?.access_token;
@@ -34,7 +33,7 @@ export async function downloadStatementPdf(
         apikey: ANON,
         authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ type, period, ...extra }),
+      body: JSON.stringify({ type, period }),
     });
     if (!res.ok) {
       const msg = await res.json().catch(() => ({}));
