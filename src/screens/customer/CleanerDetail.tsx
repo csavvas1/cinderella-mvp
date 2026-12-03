@@ -265,7 +265,7 @@ export default function CleanerDetail() {
         : `Thanks for your request. We've sent it to ${cleaner!.name} and you'll be notified as soon as they respond. Here are the details:`,
       rows: custRows,
       cta: { label: "View booking", url: `${origin}/bookings` },
-      note: anyAuto ? undefined : "You won't be charged until the cleaner accepts.",
+      note: anyAuto ? undefined : "You're only charged after the cleaning is done. If the cleaner declines, any hold on your card is released.",
     });
     // branded email to the AGENT that a new job landed (real send, guarded server-side)
     if (isRealAgent && cleaner!.id) {
@@ -320,6 +320,15 @@ export default function CleanerDetail() {
   const draftAddrValid = !!draft.address && addresses.some((a) => a.id === draft.addrId);
   const canBook = hasProperty && draftAddrValid;
   const ctaLabel = decision.decision === "auto" ? t("Confirm booking") : t("Request booking");
+  // Card holds expire after ~7 days, so a clean further out is reserved
+  // HOLD_DAYS before instead of at booking (card is verified now).
+  const HOLD_DAYS = 6;
+  const daysUntilFirst = occDates[0] ? Math.ceil((new Date(occDates[0] + "T00:00:00").getTime() - Date.now()) / 86400000) : 0;
+  const holdCopy = recurring
+    ? t("Each clean is reserved on your card {n} days before and charged only after it's done", { n: HOLD_DAYS })
+    : daysUntilFirst <= HOLD_DAYS
+      ? t("€{amt} reserved on your card now, charged only after the clean", { amt: total.toFixed(2) })
+      : t("Card verified now · €{amt} reserved {n} days before, charged only after the clean", { amt: total.toFixed(2), n: HOLD_DAYS });
   const ctaSub = openEnded ? (recurrence === "biweekly" ? t("per 2 weeks") : t("per week")) : recurring ? tn(occDates.length, "{n} cleaning", "{n} cleanings") : tn(hours, "{n} hour", "{n} hours");
 
   return (
@@ -475,13 +484,17 @@ export default function CleanerDetail() {
               {decision.decision !== "auto" && (
                 <div className="cdconfirm__row">
                   <span className="cdconfirm__ic wait"><Clock size={15} /></span>
-                  <span>{t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
+                  <span>{monetisationEnabled()
+                    ? t("Needs {name}'s approval · if they decline, the hold is released", { name: cleaner.name.split(" ")[0] })
+                    : t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
                 </div>
               )}
-              <div className="cdconfirm__row">
-                <span className="cdconfirm__ic"><Euro size={15} /></span>
-                <span>{recurring ? t("Charged after each clean, never upfront") : t("Charged on the day, after the clean is done")}</span>
-              </div>
+              {monetisationEnabled() && (
+                <div className="cdconfirm__row">
+                  <span className="cdconfirm__ic"><Euro size={15} /></span>
+                  <span>{holdCopy}</span>
+                </div>
+              )}
               {urgent && (
                 <div className="cdconfirm__row">
                   <span className="cdconfirm__ic wait"><AlertCircle size={15} /></span>

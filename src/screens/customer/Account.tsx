@@ -1,8 +1,9 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Check, ChevronRight, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
-import { BrandIcon } from "../../components/PaymentPicker";
+import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
+import AddCardSheet from "../../components/AddCardSheet";
 import DetailsModal from "../../components/DetailsModal";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
@@ -22,7 +23,7 @@ import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode
 import LegalDocModal from "../../components/LegalDocModal";
 import ConsentGate from "../../components/ConsentGate";
 import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
-import type { Booking, Card, PropertyAddress } from "../../types";
+import type { Booking, PropertyAddress } from "../../types";
 import type { TaxDetails } from "../../context/AppStore";
 
 const EU_COUNTRIES = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
@@ -86,7 +87,7 @@ export default function Account() {
   const {
     userName, userEmail, userPhone, setUserPhone, accountNo,
     addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember, joinProperty,
-    cards, addCard, deleteCard, logout, themePref, setThemePref,
+    cards, deleteCard, logout, themePref, setThemePref,
     agentActivated, activateAgent, deactivateAgent, bookings, updateBooking, notify,
     launchSide, setLaunchSide, setRole, changePassword,
     biometricEnabled, biometricEmail, enableBiometric, disableBiometric, lastAccount,
@@ -138,7 +139,6 @@ export default function Account() {
   const [showListings, setShowListings] = useState(false); // full-screen My Listings view
   const [showReviews, setShowReviews] = useState(false); // full-screen customer reviews of me
   const [showAddCard, setShowAddCard] = useState(false);
-  const [cardForm, setCardForm] = useState({ nickname: "", number: "" });
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
   const [beds24Busy, setBeds24Busy] = useState<string | null>(null);
   const [beds24Err, setBeds24Err] = useState<string | null>(null);
@@ -283,17 +283,6 @@ export default function Account() {
     }
     try { await navigator.clipboard?.writeText(url); setShareCopied(true); setTimeout(() => setShareCopied(false), 1500); } catch { /* ignore */ }
   }
-  function addCardViaJCC() {
-    if (!cardForm.nickname) return;
-    const jccToken = "jcc_tok_" + Math.random().toString(36).slice(2, 14);
-    const last4 = String(Math.floor(1000 + Math.random() * 9000));
-    const brand = Math.random() > 0.5 ? "Mastercard" : "Visa";
-    const c: Card = { id: crypto.randomUUID(), nickname: cardForm.nickname, last4, brand, jccToken };
-    addCard(c);
-    setShowAddCard(false);
-    setCardForm({ nickname: "", number: "" });
-  }
-
   // ---- cleaner-side derived data + helpers ----
   const wkdayStats = marketStats("weekday");
   const wkendStats = marketStats("weekend");
@@ -686,29 +675,15 @@ export default function Account() {
       </div>
       )}
 
-      {monetisationEnabled() && showAddCard && (
-        <div className="modal__backdrop" onClick={() => setShowAddCard(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 12 }}>
-              <b style={{ fontSize: 16 }}>{t("Add a card")}</b>
-              <button className="iconbtn" onClick={() => setShowAddCard(false)} aria-label={t("Close")}><X size={16} /></button>
-            </div>
-            <div className="label">{t("Card nickname")}</div>
-            <input className="input" value={cardForm.nickname} placeholder={t("e.g. Personal")} onChange={(e) => setCardForm({ ...cardForm, nickname: e.target.value })} />
-            <p className="tiny muted" style={{ marginTop: 10, lineHeight: 1.4 }}>{t("You'll enter your card on JCC's secure page. Charged only after a completed cleaning.")}</p>
-            <div style={{ height: 14 }} />
-            <button className="btn" onClick={addCardViaJCC}>{t("Continue to secure checkout")} <ArrowRight size={16} style={{ verticalAlign: "-3px" }} /></button>
-          </div>
-        </div>
-      )}
+      {monetisationEnabled() && showAddCard && <AddCardSheet onClose={() => setShowAddCard(false)} />}
 
       {monetisationEnabled() && cards.map((c) => (
         <div key={c.id} className="card row between">
           <div className="row">
             <BrandIcon brand={c.brand} />
             <div>
-              <b style={{ fontSize: 14 }}>{c.nickname}</b>
-              <div className="tiny muted">•••• {c.last4}</div>
+              <b style={{ fontSize: 14 }}>{cardLabel(c)}</b>
+              {cardExpiry(c) && <div className="tiny muted">{cardExpiry(c)}</div>}
             </div>
           </div>
           <button className="iconbtn" title={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>

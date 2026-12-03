@@ -23,6 +23,15 @@ export function normalizePayId(id: string | undefined): string | undefined {
   return id === "applepay" || id === "googlepay" ? walletId() : id;
 }
 
+export function cardLabel(c: Card): string {
+  return `${c.brand} •••• ${c.last4}`;
+}
+
+export function cardExpiry(c: Card): string | undefined {
+  if (!c.expMonth || !c.expYear) return undefined;
+  return t("Exp {date}", { date: `${String(c.expMonth).padStart(2, "0")}/${String(c.expYear).slice(-2)}` });
+}
+
 export function BrandIcon({ brand }: { brand: string }) {
   if (brand === "applepay") {
     return (
@@ -87,7 +96,7 @@ export default function PaymentPicker({
   const wallet = walletId();
   const options: Option[] = [
     { id: wallet, brand: wallet, label: WALLET_LABEL[wallet] },
-    ...cards.map((c) => ({ id: c.id, brand: c.brand, label: c.nickname, sub: "•••• " + c.last4 })),
+    ...cards.map((c) => ({ id: c.id, brand: c.brand, label: cardLabel(c), sub: cardExpiry(c) })),
   ];
   const sel = options.find((o) => o.id === normalizePayId(value)) ?? options[0];
 

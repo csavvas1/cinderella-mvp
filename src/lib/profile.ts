@@ -463,18 +463,27 @@ export function jobToRow(j: Job): Record<string, unknown> {
 export interface CardRow {
   id: string;
   user_id: string;
-  nickname: string;
   last4: string;
   brand: string;
+  exp_month: number | null;
+  exp_year: number | null;
   jcc_token: string | null;
 }
 
 export function rowToCard(r: CardRow): Card {
-  return { id: r.id, nickname: r.nickname, last4: r.last4, brand: r.brand, jccToken: r.jcc_token ?? undefined };
+  return {
+    id: r.id, last4: r.last4, brand: r.brand,
+    expMonth: r.exp_month ?? undefined, expYear: r.exp_year ?? undefined,
+    jccToken: r.jcc_token ?? undefined,
+  };
 }
 
 export function cardToRow(c: Card): Record<string, unknown> {
-  return { id: c.id, nickname: c.nickname, last4: c.last4, brand: c.brand, jcc_token: c.jccToken ?? null };
+  return {
+    id: c.id, last4: c.last4, brand: c.brand,
+    exp_month: c.expMonth ?? null, exp_year: c.expYear ?? null,
+    jcc_token: c.jccToken ?? null,
+  };
 }
 
 // ---- addresses: PropertyAddress <-> public.addresses row --------------------

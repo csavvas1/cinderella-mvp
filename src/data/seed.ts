@@ -31,8 +31,8 @@ export const SEED_EXTERNAL_BOOKINGS: ExternalBooking[] = [
 ];
 
 export const SEED_CARDS: Card[] = [
-  { id: "card1", nickname: "Personal", last4: "4242", brand: "Visa" },
-  { id: "card2", nickname: "Airbnb business", last4: "8210", brand: "Mastercard" },
+  { id: "card1", last4: "4242", brand: "Visa", expMonth: 8, expYear: 2028 },
+  { id: "card2", last4: "8210", brand: "Mastercard", expMonth: 3, expYear: 2027 },
 ];
 
 export const SEED_ADDRESSES: PropertyAddress[] = [

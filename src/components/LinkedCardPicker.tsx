@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import type { Card } from "../types";
-import { BrandIcon, WALLET_LABEL, walletId } from "./PaymentPicker";
+import { BrandIcon, WALLET_LABEL, walletId, cardLabel, cardExpiry } from "./PaymentPicker";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { t } from "../lib/i18n";
 
@@ -29,7 +29,7 @@ export default function LinkedCardPicker({
           </span>
         )}
         <span className="paypick__txt">
-          {isWallet ? WALLET_LABEL[wallet] : sel ? <>{sel.nickname} <span className="muted tiny">···· {sel.last4}</span></> : t("No default card")}
+          {isWallet ? WALLET_LABEL[wallet] : sel ? cardLabel(sel) : t("No default card")}
         </span>
         <span className="paypick__chev">{open ? "▲" : "▼"}</span>
       </button>
@@ -48,7 +48,7 @@ export default function LinkedCardPicker({
           {cards.map((c) => (
             <button key={c.id} type="button" className={"paypick__opt" + (c.id === value ? " sel" : "")} onClick={() => { onChange(c.id); setOpen(false); }}>
               <BrandIcon brand={c.brand} />
-              <span className="paypick__txt">{c.nickname} <span className="muted tiny">···· {c.last4}</span></span>
+              <span className="paypick__txt">{cardLabel(c)}{cardExpiry(c) && <> <span className="muted tiny">· {cardExpiry(c)}</span></>}</span>
               {c.id === value && <span className="paypick__tick"><Check size={16} /></span>}
             </button>
           ))}

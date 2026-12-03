@@ -42,9 +42,10 @@ export interface Cleaner {
 
 export interface Card {
   id: string;
-  nickname: string;
   last4: string;
   brand: string;
+  expMonth?: number;
+  expYear?: number;
   // JCC tokenisation: the raw PAN is entered ONLY on JCC's hosted page and never
   // touches this app or our storage. We keep the opaque token JCC returns and
   // charge against it. Storing a real PAN here would breach PCI-DSS.
