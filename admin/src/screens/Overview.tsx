@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronRight, Info, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 
 export default function Overview() {
   const nav = useNavigate();
   const { data, error, updatedAt } = useApi<Row>("overview", {}, 10000);
+  const [help, setHelp] = useState(false);
   const s = data?.stats;
   const all = s?.allTime, mo = s?.month;
   const allDone = "/bookings?status=completed&who=real";
@@ -47,7 +48,11 @@ export default function Overview() {
             </p>
           )}
 
-          <Card title={`Issues (${data.issues.length})`} className="mb">
+          <Card
+            title={`Issues (${data.issues.length})`}
+            right={<button className="iconbtn" title="What can appear here" aria-label="What can appear here" onClick={() => setHelp(true)}><Info size={18} /></button>}
+            className="mb"
+          >
             {data.issues.length === 0 ? (
               <div className="ok"><CheckCircle2 size={18} /> No issues detected</div>
             ) : (
@@ -66,7 +71,56 @@ export default function Overview() {
         </>
       )}
       <CommissionSettings />
+      {help && <IssuesHelp onClose={() => setHelp(false)} />}
     </>
+  );
+}
+
+const ISSUE_TYPES: [string, string, string, string][] = [
+  ["high", "Awaiting cleaner reply > 24h", "Booking still awaiting more than 24h after it was created.", "Customer's order"],
+  ["high", "Status mismatch", "Booking status and its cleaner job disagree (e.g. booking confirmed, job cancelled).", "Customer's order"],
+  ["high", "Cleaner hasn't accepted", "Job still pending and the cleaning is today or tomorrow.", "Cleaner's job"],
+  ["high", "Chat report", "A user reported someone in chat and the report is still open.", "Reports"],
+  ["medium", "Refund requested", "Customer asked for a refund that is still pending.", "Customer's refunds"],
+  ["medium", "Live job with no cleaner account", "Active job with no cleaner account linked.", "Customer's order"],
+  ["medium", "Cleaner won't get alerts", "Cleaner has upcoming jobs but push notifications are off on every device.", "Cleaner's profile"],
+  ["medium", "Edge function errors", "A server function failed in the last 24h (top 5 shown).", "System"],
+  ["low", "Past date but not completed", "Cleaning date has passed but the booking is still confirmed/upcoming.", "Customer's order"],
+];
+
+function IssuesHelp({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
+        <div className="between mb">
+          <h2 style={{ margin: 0 }}>What can appear in Issues</h2>
+          <button className="btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
+        </div>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Issue</th><th>When</th><th>Click opens</th></tr></thead>
+            <tbody>
+              {ISSUE_TYPES.map(([sev, title, when, opens]) => (
+                <tr key={title}>
+                  <td className="nowrap"><span className={`dot ${sev}`} style={{ display: "inline-block", marginRight: 8 }} /><b>{title}</b></td>
+                  <td>{when}</td>
+                  <td className="muted nowrap">{opens}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          Sorted red (high), amber (medium), grey (low). Includes test/admin bookings, unlike the money cards.
+        </p>
+      </div>
+    </div>
   );
 }
 
