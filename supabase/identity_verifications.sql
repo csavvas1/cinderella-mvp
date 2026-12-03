@@ -18,3 +18,26 @@ alter table identity_verifications enable row level security;
 drop policy if exists "own verification" on identity_verifications;
 create policy "own verification" on identity_verifications
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Seller tax details for DAC7 (Council Directive (EU) 2021/514) reporting.
+-- Entered by the cleaner; the platform only reports them, it files nothing for them.
+create table if not exists tax_details (
+  user_id      uuid primary key references users(id) on delete cascade,
+  legal_name   text not null,
+  birth_date   date not null,
+  tin          text not null,
+  tin_country  text not null default 'CY',
+  address      text not null,
+  city         text not null,
+  postcode     text not null,
+  country      text not null default 'CY',
+  vat_number   text,
+  updated_at   timestamptz not null default now()
+);
+
+alter table tax_details enable row level security;
+
+drop policy if exists "own tax details" on tax_details;
+create policy "own tax details" on tax_details
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on tax_details from anon;

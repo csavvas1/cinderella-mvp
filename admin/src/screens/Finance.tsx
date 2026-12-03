@@ -44,6 +44,20 @@ function buildCsv(d: Row): string {
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
 
+function buildDac7Csv(d: Row): string {
+  const lines = [
+    csvLine([`DAC7 reportable sellers ${d.year}`, "Platform fees are charged to customers; no fees withheld from sellers"]),
+    csvLine(["Account", "Email", "Legal name", "Date of birth", "TIN", "TIN issued by", "Address", "City", "Postcode", "Country", "VAT number",
+      "Q1 consideration", "Q2 consideration", "Q3 consideration", "Q4 consideration", "Total consideration",
+      "Q1 activities", "Q2 activities", "Q3 activities", "Q4 activities", "Total activities",
+      "Q1 fees", "Q2 fees", "Q3 fees", "Q4 fees", "Tax details missing"]),
+    ...d.sellers.map((s: Row) => csvLine([s.account_no ?? "", s.email ?? "", s.name, s.birth_date ?? "", s.tin ?? "", s.tin_country ?? "",
+      s.address ?? "", s.city ?? "", s.postcode ?? "", s.country ?? "", s.vat_number ?? "",
+      ...s.amount, s.total, ...s.count, s.activities, ...s.fees, s.missing ? "yes" : ""])),
+  ];
+  return "﻿" + lines.join("\r\n") + "\r\n";
+}
+
 export default function Finance() {
   const [kind, setKind] = useState<"month" | "year" | "custom">("month");
   const [year, setYear] = useState(TY);
@@ -63,6 +77,22 @@ export default function Finance() {
   const s = d?.summary;
   const years: number[] = [];
   for (let y = TY; y >= Math.min(2026, TY); y--) years.push(y);
+
+  const [dacYear, setDacYear] = useState(TY - 1);
+  const [dacBusy, setDacBusy] = useState(false);
+  const [dacInfo, setDacInfo] = useState<string | null>(null);
+  async function exportDac7() {
+    setDacBusy(true); setDacInfo(null);
+    try {
+      const r = await call<Row>("dac7", { year: dacYear });
+      saveBlob(new Blob([buildDac7Csv(r)], { type: "text/csv;charset=utf-8" }), `cinderella-dac7-${r.year}.csv`);
+      setDacInfo(`${r.sellers.length} seller${r.sellers.length === 1 ? "" : "s"}, ${r.missing} missing tax details`);
+    } catch (e) {
+      setDacInfo((e as Error).message);
+    } finally {
+      setDacBusy(false);
+    }
+  }
 
   async function exportCsv() {
     setBusy(true); setErr(null);
@@ -115,6 +145,15 @@ export default function Finance() {
           <option value="all">All accounts</option>
         </select>
         {!valid && <span className="err">From must be on or before To.</span>}
+      </div>
+
+      <div className="row mb noprint">
+        <b className="small">DAC7 report</b>
+        <select value={dacYear} onChange={(e) => setDacYear(Number(e.target.value))}>
+          {[TY, TY - 1].map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <button className="btn" disabled={dacBusy} onClick={exportDac7}><FileSpreadsheet size={15} /> {dacBusy ? "Exporting…" : "Export DAC7 CSV"}</button>
+        {dacInfo && <span className="muted small">{dacInfo}</span>}
       </div>
 
       <p className="muted small mb printonly">

@@ -253,6 +253,18 @@ export interface IdentityVerification {
   status: "submitted" | "verified" | "rejected";
 }
 
+export interface TaxDetails {
+  legalName: string;
+  birthDate: string;   // YYYY-MM-DD
+  tin: string;
+  tinCountry: string;  // ISO 3166-1 alpha-2
+  address: string;
+  city: string;
+  postcode: string;
+  country: string;     // ISO 3166-1 alpha-2
+  vatNumber?: string;
+}
+
 interface AppState {
   role: Role;
   setRole: (r: Role) => void;
@@ -365,6 +377,8 @@ interface AppState {
   saveJobPhotos: (jobId: string, kind: "before" | "after", urls: string[]) => void;
   verification: IdentityVerification | null;
   submitVerification: (v: { docType: "id" | "passport"; docNumber: string; expiry: string; photos: string[] }) => Promise<{ error?: string }>;
+  taxDetails: TaxDetails | null;
+  saveTaxDetails: (d: TaxDetails) => Promise<{ error?: string }>;
   dismissJob: (id: string) => void;          // agent hides a cancelled row from the Jobs list (record kept)
   acknowledgeJob: (id: string) => void;      // agent acknowledges a modified job -> restores its prior status
   markJobSeen: (id: string) => void;         // agent opened an auto-accepted job -> clears its "new" badge
@@ -638,6 +652,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [lastAccount, setLastAccount] = useState<{ email: string; name: string } | null>(init.current.lastAccount);
   const [offerBiometric, setOfferBiometric] = useState(false);
   const [verification, setVerification] = useState<IdentityVerification | null>(null);
+  const [taxDetails, setTaxDetails] = useState<TaxDetails | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(
     typeof Notification !== "undefined" && Notification.permission === "granted"
@@ -1065,6 +1080,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         .select("doc_type, doc_number, expiry, photos, status").eq("user_id", uid).maybeSingle();
       setVerification(v
         ? { docType: v.doc_type as "id" | "passport", docNumber: v.doc_number ?? undefined, expiry: v.expiry ?? undefined, photos: v.photos ?? [], status: v.status as IdentityVerification["status"] }
+        : null);
+    } catch { /* ignore */ }
+
+    try {
+      const { data: tx } = await supabase.from("tax_details")
+        .select("legal_name, birth_date, tin, tin_country, address, city, postcode, country, vat_number").eq("user_id", uid).maybeSingle();
+      setTaxDetails(tx
+        ? { legalName: tx.legal_name, birthDate: tx.birth_date, tin: tx.tin, tinCountry: tx.tin_country, address: tx.address, city: tx.city, postcode: tx.postcode, country: tx.country, vatNumber: tx.vat_number ?? undefined }
         : null);
     } catch { /* ignore */ }
 
@@ -2484,6 +2507,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from("identity_verifications").upsert(row);
       if (error) return { error: error.message };
       setVerification({ docType, docNumber, expiry, photos, status: "submitted" });
+      return {};
+    },
+    taxDetails,
+    saveTaxDetails: async (d) => {
+      const { error } = await supabase.from("tax_details").upsert({
+        user_id: currentKey, legal_name: d.legalName, birth_date: d.birthDate, tin: d.tin, tin_country: d.tinCountry,
+        address: d.address, city: d.city, postcode: d.postcode, country: d.country, vat_number: d.vatNumber || null,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) return { error: error.message };
+      setTaxDetails(d);
       return {};
     },
     setJobStatus: (id, status) => {

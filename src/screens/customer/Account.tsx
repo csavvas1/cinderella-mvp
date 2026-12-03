@@ -23,6 +23,9 @@ import LegalDocModal from "../../components/LegalDocModal";
 import ConsentGate from "../../components/ConsentGate";
 import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
 import type { Booking, Card, PropertyAddress } from "../../types";
+import type { TaxDetails } from "../../context/AppStore";
+
+const EU_COUNTRIES = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
 
 // Leaflet is ~150 kB; only the address sheet needs it.
 const MapPicker = lazy(() => import("../../components/MapPicker"));
@@ -91,7 +94,7 @@ export default function Account() {
     recordConsent, consents, hasAcceptedCurrent,
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
-    verification, submitVerification,
+    verification, submitVerification, taxDetails, saveTaxDetails,
     reviewsFor, myUid, role,
   } = useStore();
 
@@ -184,6 +187,36 @@ export default function Account() {
   const [showDisputes, setShowDisputes] = useState(false);
   const [disputeFor, setDisputeFor] = useState<Booking | null>(null);
   const [showVerify, setShowVerify] = useState(false);
+  // DAC7 seller tax details, entered by the cleaner
+  const [showTax, setShowTax] = useState(false);
+  const [tax, setTax] = useState<TaxDetails>({ legalName: "", birthDate: "", tin: "", tinCountry: "CY", address: "", city: "", postcode: "", country: "CY", vatNumber: "" });
+  const [taxBusy, setTaxBusy] = useState(false);
+  const [taxErr, setTaxErr] = useState("");
+  const regionNames = new Intl.DisplayNames([LOCALE], { type: "region" });
+  const euOptions = EU_COUNTRIES.map((c) => ({ c, n: regionNames.of(c) || c })).sort((a, b) => a.n.localeCompare(b.n, LOCALE));
+  const countryName = (c: string) => euOptions.find((o) => o.c === c)?.n || c;
+  const countryCode = (n: string) => euOptions.find((o) => o.n === n)?.c || "CY";
+  function openTax() {
+    setTaxErr("");
+    setTax(taxDetails ? { ...taxDetails, vatNumber: taxDetails.vatNumber || "" }
+      : { legalName: agentProfile.displayName || userName || "", birthDate: "", tin: "", tinCountry: "CY", address: "", city: "", postcode: "", country: "CY", vatNumber: "" });
+    setShowTax(true);
+  }
+  async function submitTax() {
+    setTaxErr("");
+    const tin = tax.tin.replace(/[\s-]/g, "").toUpperCase();
+    if (tax.tinCountry === "CY" && !/^\d{8}[A-Z]$/.test(tin)) { setTaxErr(t("A Cyprus tax ID has 8 digits and a letter, e.g. 12345678A.")); return; }
+    if (tin.length < 5) { setTaxErr(t("Enter a valid tax ID.")); return; }
+    setTaxBusy(true);
+    const res = await saveTaxDetails({
+      legalName: tax.legalName.trim(), birthDate: tax.birthDate, tin, tinCountry: tax.tinCountry,
+      address: tax.address.trim(), city: tax.city.trim(), postcode: tax.postcode.trim(), country: tax.country,
+      vatNumber: (tax.vatNumber || "").replace(/\s/g, "").toUpperCase() || undefined,
+    });
+    setTaxBusy(false);
+    if (res.error) { setTaxErr(res.error); return; }
+    setShowTax(false);
+  }
   // verification status is server-backed (store); "none" when no submission
   const verifyStatus: "none" | "submitted" | "verified" =
     verification?.status === "verified" ? "verified" : verification?.status === "submitted" ? "submitted" : "none";
@@ -822,6 +855,14 @@ export default function Account() {
             })()}
           </div>
 
+          {/* TAX DETAILS (DAC7) */}
+          <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={openTax}>
+            <b style={{ fontSize: 14 }}>{t("Tax details")}</b>
+            {taxDetails
+              ? <DoneTick label={t("Tax details added")} />
+              : <span className="statuspill statuspill--warn">{t("Add")}</span>}
+          </div>
+
           {/* DISPUTES */}
           <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowDisputes(true)}>
             <b style={{ fontSize: 14 }}>{t("Disputes")}</b>
@@ -1242,6 +1283,55 @@ export default function Account() {
           </div>
         </div>
       )}
+
+      {/* tax details (DAC7) */}
+      {showTax && (() => {
+        const d = new Date(); d.setFullYear(d.getFullYear() - 16);
+        const maxBirth = d.toISOString().slice(0, 10);
+        const valid = tax.legalName.trim() && tax.birthDate && tax.tin.trim() && tax.address.trim() && tax.city.trim() && tax.postcode.trim();
+        const names = euOptions.map((o) => o.n);
+        return (
+          <div className="modal__backdrop" onClick={() => setShowTax(false)}>
+            <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+              <div className="between" style={{ marginBottom: 12 }}>
+                <b style={{ fontSize: 16 }}>{t("Tax details")}</b>
+                <button className="iconbtn" onClick={() => setShowTax(false)} aria-label={t("Close")}><X size={16} /></button>
+              </div>
+              <div className="note">{t("EU law (DAC7) requires the platform to report the payments you receive here to the tax authorities once a year. We do not file any tax return for you.")}</div>
+              <div className="label">{t("Full legal name")}</div>
+              <input className="input" value={tax.legalName} onChange={(e) => setTax({ ...tax, legalName: e.target.value })} />
+              <div className="label">{t("Date of birth")}</div>
+              <input className="input" type="date" max={maxBirth} value={tax.birthDate} onChange={(e) => setTax({ ...tax, birthDate: e.target.value })} />
+              <div className="label">{t("Tax ID (TIN)")}</div>
+              <input className="input" value={tax.tin} autoCapitalize="characters" placeholder={tax.tinCountry === "CY" ? "12345678A" : ""}
+                onChange={(e) => setTax({ ...tax, tin: e.target.value })} />
+              <div className="label">{t("Country that issued your tax ID")}</div>
+              <Dropdown value={countryName(tax.tinCountry)} options={names} onChange={(v) => setTax({ ...tax, tinCountry: countryCode(v) })} />
+              <div className="label">{t("Home address")}</div>
+              <input className="input" value={tax.address} onChange={(e) => setTax({ ...tax, address: e.target.value })} />
+              <div className="row" style={{ gap: 10 }}>
+                <div className="grow">
+                  <div className="label">{t("City")}</div>
+                  <input className="input" value={tax.city} onChange={(e) => setTax({ ...tax, city: e.target.value })} />
+                </div>
+                <div style={{ width: 120 }}>
+                  <div className="label">{t("Postcode")}</div>
+                  <input className="input" value={tax.postcode} inputMode="numeric" onChange={(e) => setTax({ ...tax, postcode: e.target.value })} />
+                </div>
+              </div>
+              <div className="label">{t("Country")}</div>
+              <Dropdown value={countryName(tax.country)} options={names} onChange={(v) => setTax({ ...tax, country: countryCode(v) })} />
+              <div className="label">{t("VAT number (only if registered)")}</div>
+              <input className="input" value={tax.vatNumber || ""} autoCapitalize="characters" onChange={(e) => setTax({ ...tax, vatNumber: e.target.value })} />
+              {taxErr && <div className="loginerr" style={{ marginTop: 10 }}>{taxErr}</div>}
+              <div style={{ height: 14 }} />
+              <button className="btn" disabled={!valid || taxBusy} style={{ opacity: valid && !taxBusy ? 1 : 0.5 }} onClick={submitTax}>
+                {taxBusy ? t("Saving…") : t("Save")}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* disputes list */}
       {showDisputes && (

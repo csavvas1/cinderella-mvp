@@ -249,6 +249,7 @@ serve("statements", async (req) => {
   const lines: Line[] = [];
   let bonuses: Bonus[] = [];
   let verifiedDoc = "";
+  let taxRow: Record<string, unknown> | null = null;
 
   if (!isEarn) {
     const { data, error } = await admin.from("bookings")
@@ -310,11 +311,13 @@ serve("statements", async (req) => {
         total: earned + tip - refund,
       });
     }
-    const [bon, ver] = await Promise.all([
+    const [bon, ver, tax] = await Promise.all([
       referralBonuses(uid, me, win, now),
       admin.from("identity_verifications").select("doc_type").eq("user_id", uid).eq("status", "verified").limit(1),
+      admin.from("tax_details").select("legal_name, tin, tin_country, address, city, postcode, country, vat_number").eq("user_id", uid).maybeSingle(),
     ]);
     bonuses = bon;
+    taxRow = (tax.data as Record<string, unknown> | null) ?? null;
     const dt = ver.data?.[0]?.doc_type;
     if (dt) {
       const d = String(dt).toLowerCase();
@@ -438,16 +441,20 @@ serve("statements", async (req) => {
     CO.email,
   ].filter(Boolean) as string[];
   const payout = String(ap.payoutNumber ?? "");
+  const tx = isEarn ? taxRow : null;
   const recRows = [
+    tx ? [tx.address, [tx.postcode, tx.city].filter(Boolean).join(" "), tx.country].filter(Boolean).join(", ") : "",
+    tx ? `Tax ID (TIN) ${tx.tin} (${tx.tin_country})` : "",
+    tx?.vat_number ? `VAT reg. no. ${tx.vat_number}` : "",
     `Account no. ${accNo}`,
     String(me.email ?? ""),
     String(me.phone ?? ""),
-    isEarn && ap.city ? String(ap.city) : "",
+    isEarn && !tx && ap.city ? String(ap.city) : "",
     isEarn ? (verifiedDoc ? `Identity verified (${verifiedDoc})` : "Identity not verified") : "",
     isEarn && payout ? `Payout: ${ap.payoutType === "card" ? "card" : "bank account"} ${payout}` : "",
   ].filter(Boolean);
   const yL = block(M, "ISSUED BY", ISSUER, issuerRows);
-  const yR = block(M + colW + 24, isEarn ? "SERVICE PROVIDER" : "CUSTOMER", String(me.name || "Account holder"), recRows);
+  const yR = block(M + colW + 24, isEarn ? "SERVICE PROVIDER" : "CUSTOMER", String(tx?.legal_name || me.name || "Account holder"), recRows);
   y = Math.min(yL, yR) - 12;
 
   // ---- meta strip ----

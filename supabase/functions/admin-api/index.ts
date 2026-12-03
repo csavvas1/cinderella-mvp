@@ -8,7 +8,7 @@
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
-//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance", ...params }
+//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -323,6 +323,55 @@ async function finance(p: Row) {
     });
 
   return { from, to, who, vatRate: VAT_RATE, summary: totals(done, refunded), byMonth, cleaners, rows };
+}
+
+// DAC7 (Directive (EU) 2021/514) yearly seller report: one row per cleaner paid through the
+// platform, with the details they entered themselves and quarterly consideration / activity
+// counts. Fees withheld are 0 because the platform fee is charged to the customer.
+async function dac7(p: Row) {
+  const year = Number(p.year);
+  if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new Error("bad year");
+  const [bookings, test] = await Promise.all([
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, date, cleaner_pay, tip, status, refund, job_id")
+      .eq("status", "completed").gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).limit(20000)),
+    testUserIds(),
+  ]) as [Row[], Set<string>];
+  const real = bookings.filter((b) => !test.has(b.user_id));
+  const jobIds = real.map((b) => b.job_id).filter(isUuid);
+  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, cleaner_uid").in("id", jobIds)) : [];
+  const cleanerOf = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
+  const cleanerId = (b: Row): string | null => (b.job_id && cleanerOf[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
+
+  const agg: Record<string, { id: string | null; name: string; amount: number[]; count: number[] }> = {};
+  for (const b of real) {
+    const id = cleanerId(b) ?? `name:${b.cleaner_name ?? "unknown"}`;
+    const qi = Math.floor((Number(String(b.date).slice(5, 7)) - 1) / 3);
+    const pay = Number(b.cleaner_pay ?? 0);
+    const c = agg[id] ??= { id: isUuid(id) ? id : null, name: b.cleaner_name || "Unknown cleaner", amount: [0, 0, 0, 0], count: [0, 0, 0, 0] };
+    c.amount[qi] += pay + Number(b.tip ?? 0) - (refundStatus(b) === "approved" ? pay : 0);
+    c.count[qi]++;
+  }
+  const ids = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
+  const [users, taxRows] = await Promise.all([
+    userMap(ids),
+    ids.length ? q(admin.from("tax_details").select("*").in("user_id", ids)) : [],
+  ]) as [Record<string, Row>, Row[]];
+  const taxOf = Object.fromEntries(taxRows.map((t) => [t.user_id, t]));
+
+  const sellers = Object.values(agg).map((c) => {
+    const u = c.id ? users[c.id] : null, t = c.id ? taxOf[c.id] : null;
+    const amount = c.amount.map(round2);
+    return {
+      id: c.id, account_no: u?.account_no ?? null, email: u?.email ?? null,
+      name: t?.legal_name || u?.name || c.name, missing: !t,
+      birth_date: t?.birth_date ?? null, tin: t?.tin ?? null, tin_country: t?.tin_country ?? null,
+      address: t?.address ?? null, city: t?.city ?? null, postcode: t?.postcode ?? null, country: t?.country ?? null,
+      vat_number: t?.vat_number ?? null,
+      amount, count: c.count, total: round2(amount.reduce((a, n) => a + n, 0)),
+      activities: c.count.reduce((a, n) => a + n, 0), fees: [0, 0, 0, 0],
+    };
+  }).sort((a, b) => b.total - a.total);
+  return { year, sellers, missing: sellers.filter((s) => s.missing).length };
 }
 
 // ---------------------------------------------------------------------------
@@ -1209,6 +1258,11 @@ serve("admin-api", async (req) => {
       case "finance": {
         const r = await finance(body);
         if (body.export) await logAction(uid, "export_finance", null, null, { from: r.from, to: r.to, who: r.who });
+        return json(r);
+      }
+      case "dac7": {
+        const r = await dac7(body);
+        await logAction(uid, "export_dac7", null, null, { year: r.year, sellers: r.sellers.length, missing: r.missing });
         return json(r);
       }
       case "saveSettings": {

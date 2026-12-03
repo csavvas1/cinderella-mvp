@@ -1002,6 +1002,20 @@ const EL: Record<string, string> = {
   "Location access was not allowed.": "Η πρόσβαση στην τοποθεσία δεν επιτράπηκε.",
   "Notifications were not allowed.": "Οι ειδοποιήσεις δεν επιτράπηκαν.",
   "Location": "Τοποθεσία",
+  "Tax details": "Φορολογικά στοιχεία",
+  "Tax details added": "Τα φορολογικά στοιχεία προστέθηκαν",
+  "EU law (DAC7) requires the platform to report the payments you receive here to the tax authorities once a year. We do not file any tax return for you.": "Η νομοθεσία της ΕΕ (DAC7) υποχρεώνει την πλατφόρμα να αναφέρει μία φορά τον χρόνο στις φορολογικές αρχές τις πληρωμές που λαμβάνετε εδώ. Δεν υποβάλλουμε καμία φορολογική δήλωση για εσάς.",
+  "Full legal name": "Πλήρες νόμιμο ονοματεπώνυμο",
+  "Date of birth": "Ημερομηνία γέννησης",
+  "Tax ID (TIN)": "Αριθμός φορολογικού μητρώου (ΑΦΜ)",
+  "Country that issued your tax ID": "Χώρα έκδοσης του ΑΦΜ",
+  "Home address": "Διεύθυνση κατοικίας",
+  "City": "Πόλη",
+  "Postcode": "Ταχυδρομικός κώδικας",
+  "Country": "Χώρα",
+  "VAT number (only if registered)": "Αριθμός ΦΠΑ (μόνο αν είστε εγγεγραμμένοι)",
+  "A Cyprus tax ID has 8 digits and a letter, e.g. 12345678A.": "Ο κυπριακός ΑΦΜ έχει 8 ψηφία και ένα γράμμα, π.χ. 12345678A.",
+  "Enter a valid tax ID.": "Εισαγάγετε έγκυρο ΑΦΜ.",
 };
 
 export default EL;
