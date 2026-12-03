@@ -32,3 +32,7 @@ supa-token.txt
 # admin dashboard uses npm (own lockfile)
 !admin/package-lock.json
 admin/*.tsbuildinfo
+
+# playwright
+test-results/
+playwright-report/
