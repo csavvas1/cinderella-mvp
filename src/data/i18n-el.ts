@@ -3,6 +3,8 @@ const EL: Record<string, string> = {
   "Day off on {day}": "Ρεπό την {day}",
   "{n}h cleaning": "Καθαρισμός {n} ωρών",
   "Message": "Μήνυμα",
+  "All": "Όλα",
+  "No upcoming cleanings": "Δεν υπάρχουν επερχόμενοι καθαρισμοί",
   "Outside hours ({start}–{end})": "Εκτός ωραρίου ({start}–{end})",
   "(including any recurring schedule). Removing it will": "(μαζί με τυχόν επαναλαμβανόμενο πρόγραμμα). Αν το αφαιρέσεις, θα",
   "(optional)": "(προαιρετικό)",

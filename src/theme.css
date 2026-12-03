@@ -3293,6 +3293,50 @@ input[type="range"]::-webkit-slider-thumb {
 .dcbtn:active { transform: scale(.97); }
 .dcbtn--msg { background: var(--indigo-soft); color: var(--indigo-ink); border-color: transparent; }
 
+.ccal__swipe { touch-action: pan-y; will-change: transform; }
+
+/* upcoming list (no day selected) */
+.upnext {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+  padding: 10px 12px 10px 10px; box-shadow: var(--shadow); font: inherit; color: inherit;
+}
+.upnext:active { transform: scale(.985); }
+.upnext__date {
+  flex: none; width: 52px; padding: 7px 0; border-radius: 13px; display: flex; flex-direction: column; align-items: center;
+  background: var(--indigo-soft); color: var(--indigo-ink);
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; line-height: 1.25;
+}
+.upnext__date b { font-size: 20px; line-height: 1.1; letter-spacing: 0; }
+.upnext--wait .upnext__date { background: color-mix(in srgb, #d97706 14%, transparent); color: #b45309; }
+.upnext__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.upnext__top { display: flex; align-items: center; gap: 8px; }
+.upnext__top .badge { flex: none; }
+.upnext__chev { flex: none; color: var(--muted); }
+
+/* property filter chips */
+.propchips {
+  display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px 14px; padding: 2px 18px;
+  scrollbar-width: none;
+}
+.propchips::-webkit-scrollbar { display: none; }
+.propchip {
+  flex: none; border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  white-space: nowrap;
+}
+.propchip.active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+
+/* recurring schedule cards */
+.serieslist { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.seriescard { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.seriescard:active { transform: scale(.985); }
+.seriescard .daycard__main { align-items: center; }
+.seriescard__manage {
+  flex: none; align-self: center; display: inline-flex; align-items: center; gap: 2px;
+  font-size: 12px; font-weight: 800; color: var(--indigo-ink);
+}
+
 /* plan pill next to the email on the profile card */
 .planbadge {
   flex: none; display: inline-flex; align-items: center; gap: 4px;

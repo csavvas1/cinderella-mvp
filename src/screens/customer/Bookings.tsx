@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Clock, MapPin, MessageCircle, Pencil, Plus, Star, X } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Clock, MapPin, MessageCircle, Pencil, Plus, Repeat, Star, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
@@ -72,6 +72,7 @@ export default function Bookings() {
   const [refundFor, setRefundFor] = useState<Booking | null>(null);
   const [tipFor, setTipFor] = useState<Booking | null>(null);
   const [seriesFor, setSeriesFor] = useState<string | null>(null);
+  const [propFilter, setPropFilter] = useState("all");
   const [cancelTicket, setCancelTicket] = useState<Booking | null>(null);
 
   // Deep-link from a review-reminder email: ?review=<bookingId> jumps to that
@@ -183,6 +184,12 @@ export default function Bookings() {
 
   const seriesBooking = seriesFor ? visible.find((b) => b.seriesId === seriesFor) : null;
 
+  // property filter (multi-property customers); falls back to "all" if the
+  // chosen property was deleted
+  const activeProp = propFilter !== "all" && liveNicknames.has(propFilter) ? propFilter : "all";
+  const byProp = (b: Booking) => activeProp === "all" || b.addressNickname === activeProp;
+  const showLinked = hasLinked && (calMode === "linked" || visible.length === 0);
+
   // Prefill the Book form for a guest checkout (property + date + suggested time
   // + duration), then land on Book so the host can still change the time before
   // picking a cleaner.
@@ -224,30 +231,44 @@ export default function Bookings() {
           }}
         />
       )}
-      {seriesList.length > 0 && (
+      {!showLinked && addresses.length > 1 && (
+        <div className="propchips" data-noswipe>
+          {[{ key: "all", label: t("All") }, ...addresses.map((a) => ({ key: a.nickname, label: a.nickname }))].map((c) => (
+            <button key={c.key} className={"propchip" + (activeProp === c.key ? " active" : "")} onClick={() => setPropFilter(c.key)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!showLinked && seriesList.some((s) => byProp(s.sample)) && (
         <>
           <div className="label" style={{ marginTop: 4 }}>{t("Recurring schedules")}</div>
-          {seriesList.map((s) => (
-            <div key={s.seriesId} className="card row between" style={{ cursor: "pointer" }} onClick={() => setSeriesFor(s.seriesId)}>
-              <div className="row">
-                <div className="avatar sm">{(s.sample.cleanerName || "C").trim().charAt(0).toUpperCase()}</div>
-                <div>
-                  <b style={{ fontSize: 14 }}>{s.sample.cleanerName}</b>
-                  <div className="tiny muted">{s.sample.addressNickname}</div>
-                  <div className="tiny muted">
-                    {s.sample.recurrence === "biweekly" ? t("Every 2 wks") : t("Weekly")} · {(s.sample.recurDays || []).map((d) => t(d)).join(", ")} · {s.sample.time} · {t("{n}h", { n: s.sample.durationHours })}
+          <div className="serieslist">
+            {seriesList.filter((s) => byProp(s.sample)).map((s) => (
+              <button key={s.seriesId} className="daycard daycard--up seriescard" onClick={() => setSeriesFor(s.seriesId)}>
+                <div className="daycard__main">
+                  <div className="daycard__body">
+                    <div className="daycard__top">
+                      {s.sample.cleanerPhoto
+                        ? <img className="daycard__av" src={s.sample.cleanerPhoto} alt="" />
+                        : <span className="daycard__av">{(s.sample.cleanerName || "C").trim().charAt(0).toUpperCase()}</span>}
+                      <b className="daycard__name">{s.sample.cleanerName}</b>
+                      <span className="badge indigo">{s.sample.recurrence === "biweekly" ? t("Every 2 wks") : t("Weekly")}</span>
+                    </div>
+                    <div className="daycard__meta"><MapPin size={14} /><span>{s.sample.addressNickname}</span></div>
+                    <div className="daycard__meta"><Repeat size={14} /><span>{(s.sample.recurDays || []).map((d) => t(d)).join(", ")}</span></div>
+                    <div className="daycard__meta"><Clock size={14} /><span>{s.sample.time}–{endTime(s.sample.time, s.sample.durationHours)} · {t("{n}h", { n: s.sample.durationHours })}</span></div>
                   </div>
+                  <span className="seriescard__manage">{t("Manage")}<ChevronRight size={14} /></span>
                 </div>
-              </div>
-              <span className="tiny muted">{t("Manage")} <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
-            </div>
-          ))}
-          <div style={{ height: 8 }} />
+              </button>
+            ))}
+          </div>
         </>
       )}
 
       {(() => {
-        const showLinked = hasLinked && (calMode === "linked" || visible.length === 0);
         return (
           <>
             {/* toggle (own row, fixed size) */}
@@ -274,8 +295,9 @@ export default function Bookings() {
               />
             ) : (
               <CalendarView
-                bookings={visible}
-                cancelledBookings={cancelledList}
+                bookings={visible.filter(byProp)}
+                cancelledBookings={cancelledList.filter(byProp)}
+                onBook={() => nav("/book")}
                 onEdit={(b) => setEditFor(b)}
                 onMessage={async (b) => {
                   // resolve the booking's real agent via its linked job. Match ONLY
@@ -970,10 +992,11 @@ const DOW_INITIALS = Array.from({ length: 7 }, (_, i) =>
   new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" }));
 
 function CalendarView({
-  bookings, cancelledBookings, onEdit, onMessage, onReview, onRefund, onTip, onAddForDay,
+  bookings, cancelledBookings, onBook, onEdit, onMessage, onReview, onRefund, onTip, onAddForDay,
 }: {
   bookings: Booking[];
   cancelledBookings: Booking[];
+  onBook: () => void;
   onEdit: (b: Booking) => void;
   onMessage: (b: Booking) => void;
   onReview: (b: Booking) => void;
@@ -1038,6 +1061,84 @@ function CalendarView({
 
   const selBookings = selected ? byDate[selected] ?? [] : [];
 
+  const upcoming = useMemo(() => bookings
+    .filter((b) => b.date >= today && (b.status === "upcoming" || b.status === "confirmed" || b.status === "awaiting"))
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .slice(0, 3), [bookings, today]);
+
+  function openDay(date: string) {
+    const d = new Date(date + "T00:00:00");
+    setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    setSelected(date);
+  }
+
+  // Month swipe on the grid. The grid is data-noswipe so the tab pager leaves it
+  // alone; we lock the axis ourselves and only act on clearly horizontal drags.
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const sw = useRef<{ x: number; y: number; axis: "h" | "v" | null } | null>(null);
+  const slideDir = useRef(0);
+
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => { if (sw.current?.axis === "h" && e.cancelable) e.preventDefault(); };
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => el.removeEventListener("touchmove", block);
+  }, []);
+
+  // after a month change, slide the new grid in from the side it came from
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    const dir = slideDir.current;
+    slideDir.current = 0;
+    if (!el || !dir) return;
+    el.style.transition = "none";
+    el.style.transform = `translateX(${dir * 40}px)`;
+    el.style.opacity = "0";
+    void el.offsetWidth;
+    el.style.transition = "transform .22s cubic-bezier(.25,.46,.2,1), opacity .22s";
+    el.style.transform = "translateX(0)";
+    el.style.opacity = "1";
+  }, [y, m]);
+
+  function goMonth(dir: 1 | -1) {
+    if (dir < 0 && isCurrentMonth) return;
+    slideDir.current = dir;
+    setMonth(new Date(y, m + dir, 1));
+  }
+
+  function gStart(e: React.TouchEvent) {
+    sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null };
+  }
+  function gMove(e: React.TouchEvent) {
+    const s = sw.current;
+    if (!s) return;
+    const dx = e.touches[0].clientX - s.x;
+    const dy = e.touches[0].clientY - s.y;
+    if (!s.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "h" : "v";
+    }
+    if (s.axis !== "h" || !gridRef.current) return;
+    const eff = dx > 0 && isCurrentMonth ? dx * 0.15 : dx; // no going before this month
+    gridRef.current.style.transition = "none";
+    gridRef.current.style.transform = `translateX(${eff}px)`;
+    gridRef.current.style.opacity = String(1 - Math.min(Math.abs(eff) / 500, 0.4));
+  }
+  function gEnd(e: React.TouchEvent) {
+    const s = sw.current;
+    sw.current = null;
+    if (!s || s.axis !== "h") return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    if (dx <= -50) goMonth(1);
+    else if (dx >= 50 && !isCurrentMonth) goMonth(-1);
+    else if (gridRef.current) {
+      gridRef.current.style.transition = "transform .2s ease-out, opacity .2s";
+      gridRef.current.style.transform = "translateX(0)";
+      gridRef.current.style.opacity = "1";
+    }
+  }
+
   return (
     <div style={{ marginTop: 4 }}>
      <div className="ccal">
@@ -1046,9 +1147,11 @@ function CalendarView({
         {!isCurrentMonth && (
           <button className="ccal__today" onClick={() => { setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelected(today); }}>{t("Today")}</button>
         )}
-        <button className="ccal__arrow" disabled={isCurrentMonth} onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
-        <button className="ccal__arrow" onClick={() => setMonth(new Date(y, m + 1, 1))} aria-label={t("Next month")}><ChevronRight size={18} /></button>
+        <button className="ccal__arrow" disabled={isCurrentMonth} onClick={() => goMonth(-1)} aria-label={t("Previous month")}><ChevronLeft size={18} /></button>
+        <button className="ccal__arrow" onClick={() => goMonth(1)} aria-label={t("Next month")}><ChevronRight size={18} /></button>
       </div>
+      <div className="ccal__swipe" ref={gridRef} data-noswipe
+        onTouchStart={gStart} onTouchMove={gMove} onTouchEnd={gEnd} onTouchCancel={gEnd}>
       <div className="calgrid calhead dotcal">
         {DOW_INITIALS.map((d, i) => <div key={i} className="caldow">{d}</div>)}
       </div>
@@ -1088,6 +1191,7 @@ function CalendarView({
           );
         })}
       </div>
+      </div>
 
       <div className="ccal__legend">
         <span><i style={{ background: DOT_COLOR.up }} />{t("Confirmed")}</span>
@@ -1096,6 +1200,40 @@ function CalendarView({
         <span><i style={{ background: DOT_COLOR.cancelled }} />{t("Cancelled")}</span>
       </div>
      </div>
+
+      {!selected && (
+        <div className="dayp">
+          <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
+          {upcoming.length === 0 ? (
+            <div className="emptyday">
+              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
+              <b style={{ fontSize: 14 }}>{t("No upcoming cleanings")}</b>
+              <button className="btn sm" style={{ marginTop: 12 }} onClick={onBook}>{t("Book a cleaner")}</button>
+            </div>
+          ) : upcoming.map((b) => {
+            const d = new Date(b.date + "T00:00:00");
+            const tone = b.status === "awaiting" ? "wait" : "up";
+            return (
+              <button key={b.id} className={"upnext upnext--" + tone} onClick={() => openDay(b.date)}>
+                <span className="upnext__date">
+                  <span>{d.toLocaleDateString(LOCALE, { weekday: "short" })}</span>
+                  <b>{d.getDate()}</b>
+                  <span>{d.toLocaleDateString(LOCALE, { month: "short" })}</span>
+                </span>
+                <span className="upnext__body">
+                  <span className="upnext__top">
+                    <b className="daycard__name">{b.cleanerName}</b>
+                    <span className={"badge " + statusBadge(b.status)}>{statusLabel(b.status)}</span>
+                  </span>
+                  <span className="daycard__meta"><Clock size={14} /><span>{b.time}–{endTime(b.time, b.durationHours)}</span></span>
+                  <span className="daycard__meta"><MapPin size={14} /><span>{b.addressNickname}</span></span>
+                </span>
+                <ChevronRight size={16} className="upnext__chev" />
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {selected && (
         <div ref={panelRef} className="dayp">
