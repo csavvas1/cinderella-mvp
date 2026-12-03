@@ -1721,25 +1721,43 @@ input[type="range"]::-webkit-slider-thumb {
 .clcard__heart { flex: none; align-self: stretch; display: grid; place-items: center; padding: 0 0 0 4px; margin-right: -4px; }
 .minibadge.pick { background: var(--indigo-soft); color: var(--indigo-ink); }
 
-/* ---------- cleaner list: header, market line, controls ---------- */
-.clhead { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; }
-.clhead__txt { min-width: 0; flex: 1; }
-.clhead__title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin: 0; line-height: 1.15; }
-.clhead__slot {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
-  margin-top: 2px; padding: 0; background: none; border: 0; cursor: pointer;
-  color: var(--indigo-ink); font: inherit; font-size: 13px; font-weight: 700;
+/* ---------- cleaner list: header, booking summary, controls ---------- */
+.clhead { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; }
+.clhead__title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin: 0; line-height: 1.15; min-width: 0; }
+.clsum {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden;
 }
-.clhead__slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clhead__slot svg { flex: none; opacity: .8; }
-.mktline {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px;
-  padding: 7px 10px; border-radius: 10px; background: var(--surface);
-  font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 10px;
+.clsum__slot {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
-.mktline b { color: var(--text); font-weight: 800; }
-.mktline__dot { width: 3px; height: 3px; border-radius: 999px; background: currentColor; opacity: .5; }
-.mktline__star svg { color: var(--star); }
+.clsum__slot:active { background: var(--surface); }
+.clsum__tile {
+  flex: none; width: 48px; height: 50px; border-radius: 12px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--indigo-soft); color: var(--indigo-ink);
+}
+.clsum__mon {
+  align-self: stretch; text-align: center; background: var(--indigo); color: #fff;
+  font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; line-height: 17px;
+}
+.clsum__day { flex: 1; display: grid; place-items: center; font-size: 20px; font-weight: 900; letter-spacing: -0.5px; line-height: 1; }
+.clsum__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.clsum__title { font-size: 15px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clsum__title::first-letter { text-transform: uppercase; }
+.clsum__sub { font-size: 13px; font-weight: 600; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.clsum__edit {
+  flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--surface); color: var(--indigo-ink);
+}
+.clsum__stats { display: flex; border-top: 1px solid var(--border); background: var(--surface); }
+.clsum__stat { flex: 1; min-width: 0; padding: 8px 6px 9px; text-align: center; display: flex; flex-direction: column; gap: 1px; }
+.clsum__stat + .clsum__stat { border-left: 1px solid var(--border); }
+.clsum__val { font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: -0.2px; white-space: nowrap; }
+.clsum__val small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+.clsum__lbl { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clsum__star { color: var(--star); margin-right: 3px; }
 .clctl { display: flex; gap: 8px; margin-bottom: 12px; }
 .clctl__btn {
   flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px;

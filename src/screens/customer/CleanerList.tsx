@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Star, Heart, ArrowUpDown, SlidersHorizontal, ChevronDown, Check, Pencil } from "lucide-react";
+import { Star, Heart, ArrowUpDown, SlidersHorizontal, ChevronDown, Check, Pencil, Repeat } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { marketStats, isCleanerFree, availabilityStatus, occurrenceDates, isWeekend, cleanerBadges } from "../../data/cleaners";
 import type { Cleaner } from "../../types";
@@ -19,13 +19,20 @@ const SORTS: { key: Sort; label: string; hint?: string }[] = [
   { key: "reviews", label: t("Most reviewed") },
 ];
 
-const WD_SHORT: Record<string, string> = {
-  Mon: t("Mo"), Tue: t("Tu"), Wed: t("We"), Thu: t("Th"), Fri: t("Fr"), Sat: t("Sa"), Sun: t("Su"),
-};
 const WD_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const PAGE = 15;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(n < 10 ? 2 : 1).replace(/0$/, ""));
+
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="clsum__stat">
+      <span className="clsum__val">{value}</span>
+      <span className="clsum__lbl">{label}</span>
+    </div>
+  );
+}
 
 export default function CleanerList() {
   const nav = useNavigate();
@@ -70,16 +77,31 @@ export default function CleanerList() {
   const hasSlot = !!draft.date || (draft.recurrence && draft.recurrence !== "none" && (draft.recurDays?.length ?? 0) > 0);
   const recurring = draft.recurrence && draft.recurrence !== "none";
 
-  const slotText = useMemo(() => {
-    if (!hasSlot) return "";
-    let when = "";
+  const slot = useMemo(() => {
+    if (!hasSlot) return null;
+    const [h, m] = time.split(":").map(Number);
+    const endMin = h * 60 + (m || 0) + Math.round(duration * 60);
+    const end = `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+    const hours = tn(duration, "{n} hour", "{n} hours");
+    const start = draft.date ? new Date(draft.date + "T00:00:00") : null;
     if (recurring) {
-      const days = WD_ORDER.filter((d) => (draft.recurDays || []).includes(d)).map((d) => WD_SHORT[d]).join(", ");
-      when = `${draft.recurrence === "weekly" ? t("Weekly") : t("Every two weeks")}${days ? " · " + days : ""}`;
-    } else if (draft.date) {
-      when = new Date(draft.date + "T00:00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" });
+      const keys = WD_ORDER.filter((d) => (draft.recurDays || []).includes(d));
+      const names = keys.map((d) => new Date(2024, 0, 1 + WD_ORDER.indexOf(d)).toLocaleDateString(LOCALE, { weekday: "short" }));
+      const days = names.length > 1 ? names.slice(0, -1).join(", ") + " & " + names[names.length - 1] : names[0] || "";
+      const from = start ? t("from {date}", { date: start.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) }) : "";
+      return {
+        recurring: true as const,
+        title: draft.recurrence === "weekly" ? t("Every {days}", { days }) : t("Every 2 weeks · {days}", { days }),
+        sub: [`${time} – ${end}`, hours, from].filter(Boolean).map((s) => s.replace(/ /g, " ")).join(" · "),
+      };
     }
-    return [when, time, t("{n}h", { n: duration })].filter(Boolean).join(" · ");
+    return {
+      recurring: false as const,
+      month: start ? start.toLocaleDateString(LOCALE, { month: "short" }).replace(".", "") : "",
+      day: start ? start.getDate() : "",
+      title: start ? start.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" }) : "",
+      sub: `${time} – ${end} · ${hours}`,
+    };
   }, [hasSlot, recurring, draft.date, draft.recurrence, (draft.recurDays || []).join(), time, duration]);
 
   // available + filtered
@@ -164,33 +186,39 @@ export default function CleanerList() {
     <div className="pad">
       <div className="clhead">
         <BackButton to="/book" iconOnly />
-        <div className="clhead__txt">
-          <h1 className="clhead__title">{t("Available cleaners")}</h1>
-          {hasSlot && (
-            <button className="clhead__slot" onClick={() => nav("/book")}>
-              <span>{slotText}</span><Pencil size={11} />
-            </button>
-          )}
-        </div>
+        <h1 className="clhead__title">{t("Available cleaners")}</h1>
       </div>
 
-      {!noneAvail && (
-        <div className="mktline">
-          {mixed ? (
-            <>
-              <span><b>€{stats.avg}</b> {t("wkday avg")}</span>
-              <span className="mktline__dot" />
-              <span><b>€{wkendStats.avg}</b> {t("wknd avg")}</span>
-            </>
-          ) : (
-            <>
-              <span><b>€{stats.avg}</b>{t("/hr")} {t("avg")}</span>
-              <span className="mktline__dot" />
-              <span><b>€{stats.typical}</b> {t("typical")}</span>
-            </>
+      {(slot || !noneAvail) && (
+        <div className="clsum">
+          {slot && (
+            <button className="clsum__slot" onClick={() => nav("/book")} aria-label={t("Edit")}>
+              <span className="clsum__tile">
+                {slot.recurring ? <Repeat size={20} strokeWidth={2.4} /> : <><span className="clsum__mon">{slot.month}</span><span className="clsum__day">{slot.day}</span></>}
+              </span>
+              <span className="clsum__txt">
+                <span className="clsum__title">{slot.title}</span>
+                <span className="clsum__sub">{slot.sub}</span>
+              </span>
+              <span className="clsum__edit"><Pencil size={14} /></span>
+            </button>
           )}
-          <span className="mktline__dot" />
-          <span className="mktline__star">{star} <b>{stats.avgRating}</b> {t("avg")}</span>
+          {!noneAvail && (
+            <div className="clsum__stats">
+              {mixed ? (
+                <>
+                  <Stat label={t("Weekday avg")} value={<>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
+                  <Stat label={t("Weekend avg")} value={<>€{fmt(wkendStats.avg)}<small>{t("/hr")}</small></>} />
+                </>
+              ) : (
+                <>
+                  <Stat label={t("Avg rate")} value={<>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
+                  {slot && <Stat label={tn(duration, "Avg for {n} hour", "Avg for {n} hours")} value={<>€{fmt(stats.avg * duration)}</>} />}
+                </>
+              )}
+              <Stat label={t("Avg rating")} value={<><span className="clsum__star">{star}</span>{stats.avgRating.toFixed(1)}</>} />
+            </div>
+          )}
         </div>
       )}
 
