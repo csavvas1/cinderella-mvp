@@ -1010,6 +1010,7 @@ const EL: Record<string, string> = {
   "Location": "Τοποθεσία",
   "Tax details": "Φορολογικά στοιχεία",
   "Tax details added": "Τα φορολογικά στοιχεία προστέθηκαν",
+  "Payouts on hold": "Πληρωμές σε αναμονή",
   "EU law (DAC7) requires the platform to report the payments you receive here to the tax authorities once a year. We do not file any tax return for you.": "Η νομοθεσία της ΕΕ (DAC7) υποχρεώνει την πλατφόρμα να αναφέρει μία φορά τον χρόνο στις φορολογικές αρχές τις πληρωμές που λαμβάνετε εδώ. Δεν υποβάλλουμε καμία φορολογική δήλωση για εσάς.",
   "Full legal name": "Πλήρες νόμιμο ονοματεπώνυμο",
   "Date of birth": "Ημερομηνία γέννησης",

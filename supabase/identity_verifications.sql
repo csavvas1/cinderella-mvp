@@ -41,3 +41,22 @@ drop policy if exists "own tax details" on tax_details;
 create policy "own tax details" on tax_details
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 revoke all on tax_details from anon;
+
+-- DAC7 requests sent to a cleaner who has not added tax details (written by admin-api only).
+-- After the first request plus two reminders, and at least 60 days, payouts are held until
+-- the details are added.
+create table if not exists tax_reminders (
+  user_id   uuid primary key references users(id) on delete cascade,
+  sent      int not null default 0,
+  first_at  timestamptz,
+  last_at   timestamptz
+);
+
+alter table tax_reminders enable row level security;
+
+drop policy if exists "own tax reminders" on tax_reminders;
+create policy "own tax reminders" on tax_reminders
+  for select using (user_id = auth.uid());
+revoke all on tax_reminders from anon;
+revoke all on tax_reminders from authenticated;
+grant select on tax_reminders to authenticated;

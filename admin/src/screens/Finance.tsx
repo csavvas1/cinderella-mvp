@@ -34,8 +34,8 @@ function buildCsv(d: Row): string {
     csvLine(["Tips to cleaners (EUR)", s.tips]),
     "",
     csvLine(["Cleaner payouts"]),
-    csvLine(["Cleaner", "Account", "Email", "Jobs", "Hours", "Booking value", "Commission", "Cleaner pay", "Tips", "Total to cleaner"]),
-    ...d.cleaners.map((c: Row) => csvLine([c.name, c.account_no ?? "", c.email ?? "", c.jobs, c.hours, c.bookingValue, c.commission, c.cleanerPay, c.tips, c.toCleaner])),
+    csvLine(["Cleaner", "Account", "Email", "Jobs", "Hours", "Booking value", "Commission", "Cleaner pay", "Tips", "Total to cleaner", "Payouts on hold"]),
+    ...d.cleaners.map((c: Row) => csvLine([c.name, c.account_no ?? "", c.email ?? "", c.jobs, c.hours, c.bookingValue, c.commission, c.cleanerPay, c.tips, c.toCleaner, c.hold ? "yes" : ""])),
     "",
     csvLine(["Bookings"]),
     csvLine(["Date", "Time", "Booking ID", "Status", "Property", "Customer", "Customer account", "Cleaner", "Cleaner account", "Hours", "Total", "Commission", "VAT in commission", "Cleaner pay", "Tip", "Refund status", "Refunded", "Test"]),
@@ -50,10 +50,10 @@ function buildDac7Csv(d: Row): string {
     csvLine(["Account", "Email", "Legal name", "Date of birth", "TIN", "TIN issued by", "Address", "City", "Postcode", "Country", "VAT number",
       "Q1 consideration", "Q2 consideration", "Q3 consideration", "Q4 consideration", "Total consideration",
       "Q1 activities", "Q2 activities", "Q3 activities", "Q4 activities", "Total activities",
-      "Q1 fees", "Q2 fees", "Q3 fees", "Q4 fees", "Tax details missing"]),
+      "Q1 fees", "Q2 fees", "Q3 fees", "Q4 fees", "Tax details missing", "Reminders sent", "Payouts on hold"]),
     ...d.sellers.map((s: Row) => csvLine([s.account_no ?? "", s.email ?? "", s.name, s.birth_date ?? "", s.tin ?? "", s.tin_country ?? "",
       s.address ?? "", s.city ?? "", s.postcode ?? "", s.country ?? "", s.vat_number ?? "",
-      ...s.amount, s.total, ...s.count, s.activities, ...s.fees, s.missing ? "yes" : ""])),
+      ...s.amount, s.total, ...s.count, s.activities, ...s.fees, s.missing ? "yes" : "", s.missing ? s.reminders : "", s.hold ? "yes" : ""])),
   ];
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
@@ -87,6 +87,24 @@ export default function Finance() {
       const r = await call<Row>("dac7", { year: dacYear });
       saveBlob(new Blob([buildDac7Csv(r)], { type: "text/csv;charset=utf-8" }), `cinderella-dac7-${r.year}.csv`);
       setDacInfo(`${r.sellers.length} seller${r.sellers.length === 1 ? "" : "s"}, ${r.missing} missing tax details`);
+    } catch (e) {
+      setDacInfo((e as Error).message);
+    } finally {
+      setDacBusy(false);
+    }
+  }
+
+  async function sendTaxReminders() {
+    setDacBusy(true); setDacInfo(null);
+    try {
+      const p = await call<Row>("dac7Remind", { preview: true });
+      if (!p.due) {
+        setDacInfo(p.recent ? `No reminders due. ${p.recent} reminded in the last 7 days.` : "No cleaners are missing tax details.");
+        return;
+      }
+      if (!window.confirm(`Send a tax details reminder to ${p.due} cleaner${p.due === 1 ? "" : "s"}?`)) return;
+      const r = await call<Row>("dac7Remind");
+      setDacInfo(`Reminder sent to ${r.sent} cleaner${r.sent === 1 ? "" : "s"}`);
     } catch (e) {
       setDacInfo((e as Error).message);
     } finally {
@@ -152,7 +170,8 @@ export default function Finance() {
         <select value={dacYear} onChange={(e) => setDacYear(Number(e.target.value))}>
           {[TY, TY - 1].map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
-        <button className="btn" disabled={dacBusy} onClick={exportDac7}><FileSpreadsheet size={15} /> {dacBusy ? "Exporting…" : "Export DAC7 CSV"}</button>
+        <button className="btn" disabled={dacBusy} onClick={exportDac7}><FileSpreadsheet size={15} /> {dacBusy ? "Working…" : "Export DAC7 CSV"}</button>
+        <button className="btn" disabled={dacBusy} onClick={sendTaxReminders}>Send tax reminders</button>
         {dacInfo && <span className="muted small">{dacInfo}</span>}
       </div>
 
@@ -216,6 +235,7 @@ export default function Finance() {
                       <td>
                         {c.id ? <Link to={`/users/${c.id}?tab=money`}>{c.name}</Link> : c.name}
                         {c.account_no && <span className="muted small mono"> · {c.account_no}</span>}
+                        {c.hold && <span className="pill red" style={{ marginLeft: 6 }}>On hold</span>}
                       </td>
                       <td className="num">{c.jobs}</td>
                       <td className="num">{c.hours}</td>

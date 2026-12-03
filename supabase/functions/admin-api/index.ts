@@ -8,7 +8,7 @@
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
-//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7", ...params }
+//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -299,9 +299,16 @@ async function finance(p: Row) {
     c.cleanerPay += Number(b.cleaner_pay ?? 0);
     c.tips += Number(b.tip ?? 0);
   }
+  const cleanerIds = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
+  const [taxIds, rem] = await Promise.all([
+    cleanerIds.length ? q(admin.from("tax_details").select("user_id").in("user_id", cleanerIds)) : [],
+    reminderMap(cleanerIds),
+  ]) as [Row[], Record<string, Row>];
+  const hasTax = new Set(taxIds.map((t) => t.user_id));
   const cleaners = Object.values(agg).map((c) => ({
     ...c, hours: round2(c.hours), bookingValue: round2(c.bookingValue), commission: round2(c.commission),
     cleanerPay: round2(c.cleanerPay), tips: round2(c.tips), toCleaner: round2(c.cleanerPay + c.tips),
+    hold: !!c.id && !hasTax.has(c.id) && taxHold(rem[c.id]),
   })).sort((a, b) => b.toCleaner - a.toCleaner);
 
   const rowIds = new Set<string>();
@@ -352,18 +359,20 @@ async function dac7(p: Row) {
     c.count[qi]++;
   }
   const ids = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
-  const [users, taxRows] = await Promise.all([
+  const [users, taxRows, rem] = await Promise.all([
     userMap(ids),
     ids.length ? q(admin.from("tax_details").select("*").in("user_id", ids)) : [],
-  ]) as [Record<string, Row>, Row[]];
+    reminderMap(ids),
+  ]) as [Record<string, Row>, Row[], Record<string, Row>];
   const taxOf = Object.fromEntries(taxRows.map((t) => [t.user_id, t]));
 
   const sellers = Object.values(agg).map((c) => {
-    const u = c.id ? users[c.id] : null, t = c.id ? taxOf[c.id] : null;
+    const u = c.id ? users[c.id] : null, t = c.id ? taxOf[c.id] : null, r = c.id ? rem[c.id] : null;
     const amount = c.amount.map(round2);
     return {
       id: c.id, account_no: u?.account_no ?? null, email: u?.email ?? null,
       name: t?.legal_name || u?.name || c.name, missing: !t,
+      reminders: Number(r?.sent ?? 0), hold: !t && taxHold(r),
       birth_date: t?.birth_date ?? null, tin: t?.tin ?? null, tin_country: t?.tin_country ?? null,
       address: t?.address ?? null, city: t?.city ?? null, postcode: t?.postcode ?? null, country: t?.country ?? null,
       vat_number: t?.vat_number ?? null,
@@ -372,6 +381,67 @@ async function dac7(p: Row) {
     };
   }).sort((a, b) => b.total - a.total);
   return { year, sellers, missing: sellers.filter((s) => s.missing).length };
+}
+
+// DAC7 Annex III: request the details, then two reminders; if still missing 60 days after the
+// first request, hold the seller's payouts until they are provided.
+const HOLD_AFTER_SENT = 3, HOLD_AFTER_DAYS = 60, REMIND_GAP_DAYS = 7;
+
+function taxHold(r: Row | null | undefined): boolean {
+  if (!r || Number(r.sent ?? 0) < HOLD_AFTER_SENT || !r.first_at) return false;
+  return Date.now() - new Date(r.first_at).getTime() >= HOLD_AFTER_DAYS * 86400e3;
+}
+
+async function reminderMap(ids: string[]): Promise<Record<string, Row>> {
+  if (!ids.length) return {};
+  const rows: Row[] = await q(admin.from("tax_reminders").select("user_id, sent, first_at, last_at").in("user_id", ids));
+  return Object.fromEntries(rows.map((r) => [r.user_id, r]));
+}
+
+// Cleaners with at least one completed real cleaning and no tax details.
+async function taxRemindTargets() {
+  const [agents, taxed, test] = await Promise.all([
+    q(admin.from("users").select("id, name, email").eq("is_agent", true)),
+    q(admin.from("tax_details").select("user_id")),
+    testUserIds(),
+  ]) as [Row[], Row[], Set<string>];
+  const hasTax = new Set(taxed.map((t) => t.user_id));
+  const candidates = agents.filter((a) => !hasTax.has(a.id) && !test.has(a.id));
+  if (!candidates.length) return { due: [] as Row[], recent: 0, rem: {} as Record<string, Row> };
+  const ids = candidates.map((a) => a.id);
+  const [jobs, rem] = await Promise.all([
+    q(admin.from("jobs").select("cleaner_uid, customer_uid").eq("status", "completed").in("cleaner_uid", ids).limit(20000)),
+    reminderMap(ids),
+  ]) as [Row[], Record<string, Row>];
+  const earned = new Set(jobs.filter((j) => !test.has(j.customer_uid)).map((j) => j.cleaner_uid));
+  const cutoff = Date.now() - REMIND_GAP_DAYS * 86400e3;
+  const sellers = candidates.filter((a) => earned.has(a.id));
+  const isRecent = (a: Row) => !!rem[a.id]?.last_at && new Date(rem[a.id].last_at).getTime() > cutoff;
+  return { due: sellers.filter((a) => !isRecent(a)), recent: sellers.filter(isRecent).length, rem };
+}
+
+async function dac7Remind(p: Row) {
+  const { due, recent, rem } = await taxRemindTargets();
+  if (p.preview) return { due: due.length, recent };
+  const now = new Date();
+  let emailed = 0;
+  for (const a of due) {
+    const r = rem[a.id];
+    const sent = Number(r?.sent ?? 0) + 1;
+    const firstAt = r?.first_at ? new Date(r.first_at) : now;
+    await q(admin.from("tax_reminders").upsert({ user_id: a.id, sent, first_at: firstAt.toISOString(), last_at: now.toISOString() }));
+    const holdDay = new Date(Math.max(now.getTime(), firstAt.getTime() + HOLD_AFTER_DAYS * 86400e3));
+    const holdLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Nicosia", day: "numeric", month: "long", year: "numeric" }).format(holdDay);
+    const title = sent === 1 ? "Add your tax details" : sent === 2 ? "Reminder: add your tax details" : "Final reminder: add your tax details";
+    const body = "EU tax rules (DAC7) require us to collect tax details from everyone who earns through Cinderella. Add them in Profile > Tax details."
+      + (sent >= HOLD_AFTER_SENT ? ` Payouts are held from ${holdLabel} until they are added.` : "");
+    await notify(a.id, "agent", "admin_message", title, body);
+    if (a.email && await emailAllowed(admin, a.id)) {
+      const res = await sendEmail(a.email, title, { greeting: a.name ? `Hi ${a.name},` : undefined, heading: title, intro: body });
+      if (res.ok) emailed++;
+    }
+  }
+  return { sent: due.length, emailed, recent };
 }
 
 // ---------------------------------------------------------------------------
@@ -1263,6 +1333,11 @@ serve("admin-api", async (req) => {
       case "dac7": {
         const r = await dac7(body);
         await logAction(uid, "export_dac7", null, null, { year: r.year, sellers: r.sellers.length, missing: r.missing });
+        return json(r);
+      }
+      case "dac7Remind": {
+        const r = await dac7Remind(body);
+        if (!body.preview) await logAction(uid, "dac7_remind", null, null, { sent: r.sent, emailed: r.emailed });
         return json(r);
       }
       case "saveSettings": {

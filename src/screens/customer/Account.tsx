@@ -95,7 +95,7 @@ export default function Account() {
     recordConsent, consents, hasAcceptedCurrent,
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
-    verification, submitVerification, taxDetails, saveTaxDetails,
+    verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role,
   } = useStore();
 
@@ -835,7 +835,7 @@ export default function Account() {
             <b style={{ fontSize: 14 }}>{t("Tax details")}</b>
             {taxDetails
               ? <DoneTick label={t("Tax details added")} />
-              : <span className="statuspill statuspill--warn">{t("Add")}</span>}
+              : <span className="statuspill statuspill--warn">{taxHold ? t("Payouts on hold") : t("Add")}</span>}
           </div>
 
           {/* DISPUTES */}

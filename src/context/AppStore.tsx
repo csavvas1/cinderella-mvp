@@ -379,6 +379,7 @@ interface AppState {
   submitVerification: (v: { docType: "id" | "passport"; docNumber: string; expiry: string; photos: string[] }) => Promise<{ error?: string }>;
   taxDetails: TaxDetails | null;
   saveTaxDetails: (d: TaxDetails) => Promise<{ error?: string }>;
+  taxHold: boolean;
   dismissJob: (id: string) => void;          // agent hides a cancelled row from the Jobs list (record kept)
   acknowledgeJob: (id: string) => void;      // agent acknowledges a modified job -> restores its prior status
   markJobSeen: (id: string) => void;         // agent opened an auto-accepted job -> clears its "new" badge
@@ -653,6 +654,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [offerBiometric, setOfferBiometric] = useState(false);
   const [verification, setVerification] = useState<IdentityVerification | null>(null);
   const [taxDetails, setTaxDetails] = useState<TaxDetails | null>(null);
+  const [taxHoldDue, setTaxHoldDue] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(
     typeof Notification !== "undefined" && Notification.permission === "granted"
@@ -1089,6 +1091,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setTaxDetails(tx
         ? { legalName: tx.legal_name, birthDate: tx.birth_date, tin: tx.tin, tinCountry: tx.tin_country, address: tx.address, city: tx.city, postcode: tx.postcode, country: tx.country, vatNumber: tx.vat_number ?? undefined }
         : null);
+    } catch { /* ignore */ }
+
+    // DAC7: payouts held after the request + 2 reminders and 60 days without tax details
+    try {
+      const { data: tr } = await supabase.from("tax_reminders").select("sent, first_at").eq("user_id", uid).maybeSingle();
+      setTaxHoldDue(!!tr && tr.sent >= 3 && !!tr.first_at && Date.now() - new Date(tr.first_at).getTime() >= 60 * 86400e3);
     } catch { /* ignore */ }
 
     // load saved payment cards from Postgres
@@ -2520,6 +2528,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setTaxDetails(d);
       return {};
     },
+    taxHold: !taxDetails && taxHoldDue,
     setJobStatus: (id, status) => {
       const job = jobs.find((j) => j.id === id);
       // Declining a job the agent had ALREADY accepted (approved/modified) is a
