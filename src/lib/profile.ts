@@ -569,6 +569,7 @@ export interface ProfileFields {
   autoMessageTemplate?: string; // template auto-sent on booking create
   emailNotifications?: boolean; // master email alert channel (default on)
   pushNotifications?: boolean;  // master push alert channel (default on)
+  marketingOptIn?: boolean;     // promotions/offers consent (default off)
 }
 
 // Shape of a row from public.users (snake_case columns).
@@ -592,6 +593,7 @@ export interface UsersRow {
   auto_message_template: string | null;
   email_notifications: boolean | null;
   push_notifications: boolean | null;
+  marketing_opt_in: boolean | null;
 }
 
 // Postgres row -> local profile fields.
@@ -616,6 +618,7 @@ export function rowToProfile(row: UsersRow): ProfileFields {
     autoMessageTemplate: row.auto_message_template ?? undefined,
     emailNotifications: row.email_notifications ?? true,
     pushNotifications: row.push_notifications ?? true,
+    marketingOptIn: row.marketing_opt_in ?? false,
   };
 }
 
@@ -641,5 +644,9 @@ export function profileToRow(patch: Partial<ProfileFields>): Record<string, unkn
   if (patch.autoMessageTemplate !== undefined) out.auto_message_template = patch.autoMessageTemplate;
   if (patch.emailNotifications !== undefined) out.email_notifications = patch.emailNotifications;
   if (patch.pushNotifications !== undefined) out.push_notifications = patch.pushNotifications;
+  if (patch.marketingOptIn !== undefined) {
+    out.marketing_opt_in = patch.marketingOptIn;
+    out.marketing_opt_in_at = patch.marketingOptIn ? new Date().toISOString() : null;
+  }
   return out;
 }

@@ -9,8 +9,38 @@ import { t } from "../lib/i18n";
 // the app is usable. The user must open/read each document and tick Agree; only
 // then is consent recorded and the app unlocked. There is no skip.
 export default function ConsentScreen() {
-  const { recordConsent, userName } = useStore();
+  const { recordConsent, userName, setMarketingOptIn, pushEnabled, requestPushPermission } = useStore();
   const [agreed, setAgreed] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [location, setLocation] = useState(false);
+  const [locBusy, setLocBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [permErr, setPermErr] = useState("");
+
+  function askLocation() {
+    if (location || locBusy) return;
+    if (!navigator.geolocation) { setPermErr(t("Location isn't available on this device.")); return; }
+    setLocBusy(true); setPermErr("");
+    navigator.geolocation.getCurrentPosition(
+      () => { setLocBusy(false); setLocation(true); },
+      () => { setLocBusy(false); setPermErr(t("Location access was not allowed.")); },
+      { timeout: 10000 },
+    );
+  }
+
+  async function askPush() {
+    if (pushEnabled || pushBusy) return;
+    setPushBusy(true); setPermErr("");
+    const res = await requestPushPermission();
+    setPushBusy(false);
+    if (!res.granted) setPermErr(res.error || t("Notifications were not allowed."));
+  }
+
+  function finish() {
+    if (marketing) setMarketingOptIn(true);
+    recordConsent(CUSTOMER_DOC_IDS);
+  }
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [opened, setOpened] = useState<Set<string>>(new Set());
 
@@ -55,11 +85,33 @@ export default function ConsentScreen() {
 
       {!allOpened && <div className="tiny muted" style={{ margin: "-4px 0 10px" }}>{t("Open each document above to continue.")}</div>}
       <button className="btn" disabled={!canConfirm} style={{ opacity: canConfirm ? 1 : 0.5 }}
-        onClick={() => recordConsent(CUSTOMER_DOC_IDS)}>
+        onClick={() => setPrefsOpen(true)}>
         {t("Agree & Confirm")}
       </button>
 
       {viewDoc && <LegalDocModal docId={viewDoc} onClose={() => setViewDoc(null)} />}
+
+      {prefsOpen && (
+        <div className="modal__backdrop">
+          <div className="modal">
+            <b style={{ fontSize: 16, color: "var(--text)" }}>{t("Your preferences")}</b>
+            <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setMarketing(!marketing)}>
+              <b style={{ fontSize: 14 }}>{t("Offers and promotions by email")}</b>
+              <div className={"switch" + (marketing ? " on" : "")}><div className="switch__dot" /></div>
+            </div>
+            <div className="card row between" style={{ marginTop: 10, cursor: "pointer", opacity: locBusy ? 0.6 : 1 }} onClick={askLocation}>
+              <b style={{ fontSize: 14 }}>{t("Location")}</b>
+              <div className={"switch" + (location ? " on" : "")}><div className="switch__dot" /></div>
+            </div>
+            <div className="card row between" style={{ marginTop: 10, cursor: "pointer", opacity: pushBusy ? 0.6 : 1 }} onClick={askPush}>
+              <b style={{ fontSize: 14 }}>{t("Push notifications")}</b>
+              <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+            </div>
+            {permErr && <div className="loginerr" style={{ marginTop: 8 }}>{permErr}</div>}
+            <button className="btn" style={{ marginTop: 14 }} onClick={finish}>{t("Continue")}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

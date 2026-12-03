@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, CalendarCheck, Flag, LayoutDashboard, LogOut, Search as SearchIcon, Users, Wallet } from "lucide-react";
+import { Activity, CalendarCheck, Flag, LayoutDashboard, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
 import { ApiError, call, setOnForbidden, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -12,6 +12,7 @@ import UserDetail from "./screens/UserDetail";
 import Search from "./screens/Search";
 import Reports from "./screens/Reports";
 import System from "./screens/System";
+import Broadcasts from "./screens/Broadcasts";
 import Finance from "./screens/Finance";
 
 function SearchBox() {
@@ -85,6 +86,7 @@ export default function App() {
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
         <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
         <NavLink to="/reports"><Flag size={17} /> Reports</NavLink>
+        <NavLink to="/broadcasts"><Megaphone size={17} /> Broadcasts</NavLink>
         <NavLink to="/system"><Activity size={17} /> System</NavLink>
         <div className="spacer" />
         <div className="who">{session.user.email}</div>
@@ -99,6 +101,7 @@ export default function App() {
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/search" element={<Search />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/broadcasts" element={<Broadcasts />} />
           <Route path="/system" element={<System />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="*" element={<Navigate to="/" replace />} />

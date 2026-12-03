@@ -315,7 +315,8 @@ export type NotifKind =
   | "tip_new"            // agent: customer tipped
   | "property_shared"    // customer: a partner shared a property with you
   | "message"            // both: a new chat message from the other party
-  | "admin_message";     // both: a message from Cinderella support
+  | "admin_message"      // both: a message from Cinderella support
+  | "broadcast";         // both: service notice or promotion sent to many users
 
 // ---- legal consent proof ----
 // One acceptance record per legal document the user agreed to. Stores the exact

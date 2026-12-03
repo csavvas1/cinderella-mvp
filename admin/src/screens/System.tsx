@@ -20,6 +20,7 @@ const ACTION_LABEL: Record<string, string> = {
   cancel_booking: "Cancelled booking",
   reassign_cleaner: "Reassigned cleaner",
   message_user: "Messaged user",
+  broadcast: "Sent broadcast",
 };
 const orderRef = (id: unknown) => `#${String(id ?? "").slice(0, 8).toUpperCase()}`;
 
@@ -118,6 +119,7 @@ function detailText(r: Row): string {
   if (r.action === "set_booking_status" || r.action === "cancel_booking") return `${orderRef(d.booking_id)} · ${d.from} → ${d.to}`;
   if (r.action === "reassign_cleaner") return `${orderRef(d.booking_id)} · ${d.from ?? "—"} → ${d.to ?? "—"}`;
   if (r.action === "message_user") return `"${d.title}"${d.push ? ` · push (${d.push})` : ""}${d.email === "sent" ? " · email" : ""}`;
+  if (r.action === "broadcast") return `${d.type === "promo" ? "Promotion" : "Service notice"} · "${d.title}" · ${d.recipients} recipients`;
   if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
   return JSON.stringify(d);
 }

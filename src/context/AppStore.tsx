@@ -81,6 +81,7 @@ interface AccountData {
   accountNo?: number;                      // friendly display number (read-only; UUID is the real id)
   emailNotifications?: boolean;            // master email alert channel (default on)
   pushNotifications?: boolean;             // master push alert channel (default on)
+  marketingOptIn?: boolean;                // promotions/offers consent (default off)
 }
 
 // One cleaner this account referred, with their monthly performance jobs.
@@ -417,6 +418,8 @@ interface AppState {
   // master email alert channel (persisted per user)
   emailNotifications: boolean;
   setEmailNotifications: (on: boolean) => void;
+  marketingOptIn: boolean;
+  setMarketingOptIn: (on: boolean) => void;
 
   dark: boolean;              // resolved theme (system pref applied)
   toggleDark: () => void;     // quick flip between light/dark (sets explicit pref)
@@ -1221,7 +1224,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setAccounts((p) => {
         const old = p[leaving];
         if (!old) return p;
-        return { ...p, [leaving]: { ...emptyAccount(""), emailNotifications: old.emailNotifications, pushNotifications: old.pushNotifications } };
+        return { ...p, [leaving]: { ...emptyAccount(""), emailNotifications: old.emailNotifications, pushNotifications: old.pushNotifications, marketingOptIn: old.marketingOptIn } };
       });
       setJobs([]);
     }
@@ -2718,6 +2721,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setEmailNotifications: (on: boolean) => {
       patchAcct({ emailNotifications: on });
       writeProfile({ emailNotifications: on });
+    },
+    marketingOptIn: acct.marketingOptIn ?? false,
+    setMarketingOptIn: (on: boolean) => {
+      patchAcct({ marketingOptIn: on });
+      writeProfile({ marketingOptIn: on });
     },
     requestPushPermission: async () => {
       // ask permission, subscribe to Web Push, and persist the subscription so

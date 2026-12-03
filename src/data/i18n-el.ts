@@ -982,6 +982,11 @@ const EL: Record<string, string> = {
   "German": "Γερμανικά",
   "Italian": "Ιταλικά",
   "Spanish": "Ισπανικά",
+  "Your preferences": "Οι προτιμήσεις σας",
+  "Offers and promotions by email": "Προσφορές και προωθήσεις μέσω email",
+  "Location access was not allowed.": "Η πρόσβαση στην τοποθεσία δεν επιτράπηκε.",
+  "Notifications were not allowed.": "Οι ειδοποιήσεις δεν επιτράπηκαν.",
+  "Location": "Τοποθεσία",
 };
 
 export default EL;

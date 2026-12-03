@@ -7,7 +7,7 @@
 // POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
-//        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser"
+//        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -681,6 +681,56 @@ async function messageUser(p: Row) {
   return { id: u.id, title, pushed, emailed };
 }
 
+// Promotions email only users who opted in (marketing_opt_in) AND kept email on; service notices respect email/push toggles only.
+async function broadcastAudience(p: Row) {
+  const type = p.type === "promo" ? "promo" : "notice";
+  const audience = ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all";
+  const [users, subs, authList] = await Promise.all([
+    q(admin.from("users").select("id, name, email, is_agent, email_notifications, push_notifications, marketing_opt_in")),
+    q(admin.from("push_subscriptions").select("user_id")),
+    admin.auth.admin.listUsers({ perPage: 1000 }),
+  ]) as [Row[], Row[], { data: { users: Row[] } }];
+  const now = Date.now();
+  const banned = new Set((authList.data?.users ?? []).filter((a) => a.banned_until && new Date(a.banned_until).getTime() > now).map((a) => a.id));
+  const hasPush = new Set(subs.map((s) => s.user_id));
+  const list = users.filter((u) => !banned.has(u.id)
+    && (audience === "all" || (audience === "cleaners" ? !!u.is_agent : !u.is_agent)));
+  const pushable = list.filter((u) => hasPush.has(u.id) && u.push_notifications !== false);
+  const emailable = list.filter((u) => u.email && u.email_notifications !== false && (type === "notice" || u.marketing_opt_in === true));
+  return { type, audience, list, pushable, emailable };
+}
+
+async function broadcast(p: Row, dryRun: boolean) {
+  const a = await broadcastAudience(p);
+  const ch = { inapp: !!p.inapp, push: !!p.push, email: !!p.email };
+  const counts = { recipients: a.list.length, inapp: ch.inapp ? a.list.length : 0, push: ch.push ? a.pushable.length : 0, email: ch.email ? a.emailable.length : 0 };
+  if (dryRun) return { ...counts, type: a.type, audience: a.audience };
+  const title = String(p.title ?? "").trim().slice(0, 120);
+  const body = String(p.body ?? "").trim().slice(0, 2000);
+  if (!title || !body) throw new Error("Title and message are required");
+  if (!ch.inapp && !ch.push && !ch.email) throw new Error("Pick at least one channel");
+
+  if (ch.inapp && a.list.length) {
+    const rows = a.list.map((u) => ({
+      user_id: u.id, audience: a.audience === "cleaners" || (a.audience === "all" && u.is_agent) ? "agent" : "customer",
+      kind: "broadcast", title, body, read: false,
+    }));
+    for (let i = 0; i < rows.length; i += 500) await q(admin.from("notifications").insert(rows.slice(i, i + 500)));
+  }
+  const inChunks = async (items: Row[], fn: (u: Row) => Promise<boolean>) => {
+    let n = 0;
+    for (let i = 0; i < items.length; i += 10) {
+      const res = await Promise.all(items.slice(i, i + 10).map((u) => fn(u).catch(() => false)));
+      n += res.filter(Boolean).length;
+    }
+    return n;
+  };
+  const pushed = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/")) > 0) : 0;
+  const emailed = ch.email ? await inChunks(a.emailable, async (u) =>
+    (await sendEmail(u.email, title, { greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body })).ok) : 0;
+  return { ...counts, type: a.type, audience: a.audience, title, body, channels: ch, pushed, emailed };
+}
+
 // ---------------------------------------------------------------------------
 // Approximate city per public IP, cached in ip_geo; misses are looked up (bounded) via ipwho.is.
 function isPublicIp(ip: string): boolean {
@@ -1035,6 +1085,7 @@ async function errorsList(p: Row) {
 async function adminLog(p: Row) {
   let query = admin.from("admin_actions").select("*").order("at", { ascending: false }).limit(300);
   if (isUuid(p.adminUid)) query = query.eq("admin_uid", p.adminUid);
+  if (typeof p.action === "string" && p.action) query = query.eq("action", p.action);
   const rows: Row[] = await q(query);
   const users = await userMap([...rows.map((r) => r.admin_uid), ...rows.filter((r) => r.target_type === "user").map((r) => r.target_id)]);
   return {
@@ -1196,6 +1247,15 @@ serve("admin-api", async (req) => {
       case "messageUser": {
         const r = await messageUser(body);
         await logAction(uid, "message_user", "user", r.id, { title: r.title, push: r.pushed, email: r.emailed });
+        return json(r);
+      }
+      case "broadcastPreview": return json(await broadcast(body, true));
+      case "broadcast": {
+        const r = await broadcast(body, false);
+        await logAction(uid, "broadcast", null, null, {
+          type: r.type, audience: r.audience, title: r.title, body: r.body, channels: r.channels,
+          recipients: r.recipients, pushed: r.pushed, emailed: r.emailed,
+        });
         return json(r);
       }
       case "errors": return json(await errorsList(body));
