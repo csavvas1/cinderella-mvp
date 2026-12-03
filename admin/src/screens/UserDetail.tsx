@@ -376,7 +376,6 @@ function MoneyTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; 
   const c = data.money.customer, cl = data.money.cleaner;
   return (
     <>
-      <div className="banner">In-app payments are off during the free launch, so these are recorded order values — not money that went through the app.</div>
       {isCustomer && (
         <>
           <div className="section-title">As customer</div>
