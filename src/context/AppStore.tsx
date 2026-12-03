@@ -432,7 +432,7 @@ interface AppState {
   biometricEmail: string | null;     // account tied to biometric unlock
   enableBiometric: (email: string) => Promise<{ error?: string }>;   // registers this device (real prompt)
   disableBiometric: () => void;
-  loginWithBiometric: () => Promise<{ error?: string; noPasskey?: boolean }>; // unlock with the real Face ID prompt
+  loginWithBiometric: (onVerified?: () => void) => Promise<{ error?: string; noPasskey?: boolean }>; // unlock with the real Face ID prompt
   offerBiometric: boolean;           // just signed up on a device that supports Face ID
   dismissBiometricOffer: () => void;
   refresh: () => Promise<void>;
@@ -594,10 +594,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //   - a minimum on-screen time has elapsed so it never flashes.
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
   // cold open holds the curtain until the intro (see SplashCurtain) has landed and
-  // the name has been readable for ~1 s (it is fully in at ~1.9 s)
-  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1500 : 2900;
+  // the name has been readable for a beat (it is fully in at ~1.4 s)
+  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1100 : 2000;
   const coldOpen = useRef(!quietBoot);
-  const MAX_SPLASH_MS = 6000; // hard cap — curtain always lifts by now, even if data hangs
+  const MAX_SPLASH_MS = 5000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
   // admin changed commission settings since the cached copy: re-render with them
   const [, setConfigTick] = useState(0);
@@ -2767,12 +2767,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // Real biometric unlock: the demo account uses the local shortcut; a real
     // account verifies via WebAuthn (its Supabase session is already persisted,
     // so a successful Face ID check just clears the lock / restores the session).
-    loginWithBiometric: async () => {
-      if (biometricEmail === DEMO_EMAIL) { loginDemo(); return {}; }
+    loginWithBiometric: async (onVerified?: () => void) => {
+      if (biometricEmail === DEMO_EMAIL) { onVerified?.(); loginDemo(); return {}; }
       if (!biometricEmail) return { error: t("No Face ID account on this device.") };
+      const offline = t("Can't reach Cinderella. Check your internet connection and try again.");
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return { error: offline };
       try {
         const { verified, tokenHash } = await verifyBiometric(biometricEmail);
         if (!verified) return { error: t("Face ID verification failed.") };
+        onVerified?.();
         // Lock screen: the session is still persisted, nothing more to do.
         if (loggedIn) return {};
         // Signed out: exchange the server's one-time token for a fresh session.
@@ -2793,7 +2796,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           return { error: t("Fingerprint / Face ID was cancelled or no passkey was found on this device. Try again or sign in with your password.") };
         }
         if (/challenge expired/i.test(msg)) return { error: t("That took too long. Please try again.") };
-        return { error: msg || t("Face ID verification failed.") };
+        if (e.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(msg)) return { error: offline };
+        return { error: msg || e.name || t("Face ID verification failed.") };
       }
     },
     offerBiometric,

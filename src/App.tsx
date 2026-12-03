@@ -612,7 +612,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
     if (!intro) return;
-    const t = setTimeout(() => setMood("scrub"), 1500);
+    const t = setTimeout(() => setMood("scrub"), 1100);
     return () => clearTimeout(t);
   }, [intro]);
   useEffect(() => {
@@ -626,7 +626,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     // fallback unmount if transitionend never fires (reduced motion, hidden tab).
     // Cleanup must clear it, and re-running must re-arm it: a ref latch here
     // used to skip re-arming under StrictMode and left the curtain mounted.
-    const t = setTimeout(() => setRender(false), 900);
+    const t = setTimeout(() => setRender(false), 700);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
@@ -645,7 +645,7 @@ function SplashCurtain({ show }: { show: boolean }) {
         background: "#073a3b",
         transform: down ? "translateY(100%)" : "translateY(0)",
         // only animate the exit slide; entry is instant (no transition)
-        transition: down ? "transform .7s cubic-bezier(.5,0,.2,1)" : "none",
+        transition: down ? "transform .5s cubic-bezier(.5,0,.2,1)" : "none",
       }}
     >
       <div aria-hidden="true" style={{

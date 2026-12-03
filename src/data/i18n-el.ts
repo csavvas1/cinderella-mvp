@@ -355,6 +355,8 @@ const EL: Record<string, string> = {
   "Fingerprint / Face ID isn't set up for this account on this device. Sign in with your password, then turn it on again in Settings.": "Το δακτυλικό αποτύπωμα / Face ID δεν είναι ρυθμισμένο για αυτόν τον λογαριασμό σε αυτή τη συσκευή. Συνδέσου με τον κωδικό σου και ενεργοποίησέ το ξανά από τις Ρυθμίσεις.",
   "Fingerprint / Face ID was cancelled or no passkey was found on this device. Try again or sign in with your password.": "Το δακτυλικό αποτύπωμα / Face ID ακυρώθηκε ή δεν βρέθηκε κλειδί πρόσβασης σε αυτή τη συσκευή. Δοκίμασε ξανά ή συνδέσου με τον κωδικό σου.",
   "That took too long. Please try again.": "Πήρε πολύ χρόνο. Δοκίμασε ξανά.",
+  "Can't reach Cinderella. Check your internet connection and try again.": "Δεν υπάρχει σύνδεση με τη Σιντερέλλα. Έλεγξε τη σύνδεσή σου στο internet και δοκίμασε ξανά.",
+  "Checking…": "Έλεγχος…",
   "Fair": "Μέτριος",
   "Favourite": "Αγαπημένο",
   "Favourites": "Αγαπημένοι",

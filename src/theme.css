@@ -2419,6 +2419,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .biotap:active { transform: scale(.94); }
 @media (hover: hover) { .biotap:hover { border-color: rgba(14,124,123,.35); box-shadow: 0 12px 30px rgba(14,124,123,.2); } }
+.biotap--busy { animation: biotapPulse 1.1s ease-in-out infinite; pointer-events: none; }
+@keyframes biotapPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(14,124,123,.45); } 50% { box-shadow: 0 0 0 12px rgba(14,124,123,0); } }
 .biotap__lbl { margin-top: 16px; font-size: 14px; font-weight: 800; color: var(--text); }
 
 .bioscan {
@@ -3358,10 +3360,10 @@ input[type="range"]::-webkit-slider-thumb {
 /* Cold-open intro: the sponge pops in big and waves, crouches, hops back to
    its resting size, then the wordmark and dots fade in beneath it. */
 .splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
-.splash--intro .splash__hero { animation: splashHero 1.5s linear both; }
-.splash--intro .splash__hero .msc__arm { animation: splashWave .75s ease-in-out .18s 1 both; }
-.splash--intro .splash__mark { animation-delay: 1.25s; }
-.splash--intro .splashdots { animation-delay: 1.6s; }
+.splash--intro .splash__hero { animation: splashHero 1.1s linear both; }
+.splash--intro .splash__hero .msc__arm { animation: splashWave .55s ease-in-out .12s 1 both; }
+.splash--intro .splash__mark { animation-delay: .85s; }
+.splash--intro .splashdots { animation-delay: 1.15s; }
 @keyframes splashHero {
   0%   { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3,.8,.4,1.15); }
   10%  { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }

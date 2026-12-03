@@ -197,13 +197,16 @@ export default function Login() {
 
   // real Face ID / Touch ID → verify + unlock the saved account
   async function bioLogin() {
+    if (scanning) return;
     setErr("");
     setScanning(true);
-    beginAuthTransition(); // curtain covers instantly
-    const res = await loginWithBiometric(); // triggers the real biometric prompt
+    // curtain only after the fingerprint/Face ID check passes, so a failure
+    // stays on this screen with its message instead of flashing the splash
+    let curtain = false;
+    const res = await loginWithBiometric(() => { curtain = true; beginAuthTransition(); });
     setScanning(false);
     if (res.error) {
-      endAuthTransition(); // failed — back to form
+      if (curtain) endAuthTransition();
       if (res.noPasskey) {
         // stale flag: drop it and go straight to the password form for the same account
         disableBiometric();
@@ -218,7 +221,7 @@ export default function Login() {
   // On a sign-in / sign-up / Face ID check, just fade the form out. The wordmark
   // already sits at the vertical centre (matching the splash curtain exactly), so
   // no glide is needed — it stays put and the curtain hands off seamlessly.
-  const authing = busy || scanning;
+  const authing = busy;
 
   return (
     <div
@@ -262,14 +265,15 @@ export default function Login() {
       {showQuick ? (
         /* ---- returning account: one tap to unlock ---- */
         <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <button className="biotap" onClick={bioLogin} aria-label={bioLabel}>
+          <button className={"biotap" + (scanning ? " biotap--busy" : "")} onClick={bioLogin} aria-label={bioLabel} aria-busy={scanning}>
             <BiometricIcon size={52} />
           </button>
-          <div className="biotap__lbl">{bioLabel}</div>
-          {err && <div className="loginerr" style={{ marginTop: 12, textAlign: "center" }}>{err}</div>}
+          <div className="biotap__lbl">{scanning ? t("Checking…") : bioLabel}</div>
+          {err && <div className="loginerr" role="alert" style={{ marginTop: 12, textAlign: "center" }}>{err}</div>}
           <button className="acctile__other" onClick={() => { setErr(""); setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? ""); }}>
             {t("Sign in with password")}
           </button>
+          <div style={{ marginTop: 14, fontSize: 10, color: "rgba(255,255,255,.28)", letterSpacing: ".04em" }}>v{__BUILD__}</div>
         </div>
       ) : resetMode ? (
         /* ---- forgot password: email a reset link ---- */
