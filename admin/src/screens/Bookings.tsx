@@ -5,7 +5,8 @@ import { Row, useApi } from "../api";
 import { Card, Loading, Pager, Pill, UserLink, fmtDay, fmtTime, money } from "../ui";
 import { LifeTrail } from "./UserDetail";
 
-const STATUSES = ["", "awaiting", "confirmed", "upcoming", "completed", "cancelled", "declined"];
+const STATUSES = ["", "active", "awaiting", "confirmed", "upcoming", "completed", "cancelled", "declined"];
+const STATUS_LABEL: Record<string, string> = { "": "All statuses", active: "Active (not cancelled)" };
 const PAGE = 50;
 
 export default function Bookings() {
@@ -18,6 +19,7 @@ export default function Bookings() {
   const [refund, setRefund] = useState(sp.get("refund") ?? "");
   const [from, setFrom] = useState(sp.get("from") ?? "");
   const [to, setTo] = useState(sp.get("to") ?? "");
+  const [who, setWho] = useState(sp.get("who") ?? "");
   const [sort, setSort] = useState("date");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Row | null>(null);
@@ -27,18 +29,19 @@ export default function Bookings() {
     setRefund(sp.get("refund") ?? "");
     setFrom(sp.get("from") ?? "");
     setTo(sp.get("to") ?? "");
+    setWho(sp.get("who") ?? "");
   }, [sp]);
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 300);
     return () => clearTimeout(t);
   }, [text]);
-  useEffect(() => setPage(0), [q, status, refund, from, to, sort, userId]);
+  useEffect(() => setPage(0), [q, status, refund, from, to, who, sort, userId]);
 
-  const filtered = !!(text || status || refund || from || to || userId);
-  const clear = () => { setText(""); setStatus(""); setRefund(""); setFrom(""); setTo(""); nav("/bookings"); };
+  const filtered = !!(text || status || refund || from || to || who || userId);
+  const clear = () => { setText(""); setStatus(""); setRefund(""); setFrom(""); setTo(""); setWho(""); nav("/bookings"); };
 
   const { data, error, loading } = useApi<Row>("bookings", {
-    q: q || undefined, status: status || undefined, refund: refund || undefined, from: from || undefined, to: to || undefined, sort, userId, page, pageSize: PAGE,
+    q: q || undefined, status: status || undefined, refund: refund || undefined, from: from || undefined, to: to || undefined, who: who || undefined, sort, userId, page, pageSize: PAGE,
   });
 
   return (
@@ -48,7 +51,12 @@ export default function Bookings() {
         <div className="row mb">
           <input type="search" style={{ minWidth: 300 }} placeholder="Search order id, account no, address, customer, cleaner…" value={text} onChange={(e) => setText(e.target.value)} />
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUSES.map((s) => <option key={s} value={s}>{s || "All statuses"}</option>)}
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s] ?? s}</option>)}
+          </select>
+          <select value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">All accounts</option>
+            <option value="real">Real clients</option>
+            <option value="test">Test accounts</option>
           </select>
           <select value={refund} onChange={(e) => setRefund(e.target.value)}>
             <option value="">All refunds</option>
@@ -67,12 +75,19 @@ export default function Bookings() {
         <Loading error={error} loading={loading && !data} />
         {data && (
           <>
+            <div className="totals">
+              <span><b>{data.total}</b> booking{data.total === 1 ? "" : "s"}</span>
+              <span>Value <b>{money(data.totals.value)}</b></span>
+              <span>Commission <b>{money(data.totals.commission)}</b></span>
+              <span>Cleaner pay <b>{money(data.totals.cleanerPay)}</b></span>
+              {data.totals.refunded > 0 && <span>Refunded <b>{money(data.totals.refunded)}</b></span>}
+            </div>
             <div className="tablewrap">
               <table>
                 <thead>
                   <tr>
                     <th>Order</th><th>Date</th><th>Property</th><th>Account</th><th>Customer</th><th>Cleaner</th>
-                    <th className="num">Total</th><th>Booking</th><th>Job</th><th>Created</th>
+                    <th className="num">Total</th><th className="num">Commission</th><th>Booking</th><th>Job</th><th>Created</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -80,17 +95,18 @@ export default function Bookings() {
                     <tr key={b.id} className="click" onClick={() => setOpen(b)}>
                       <td className="mono small nowrap">#{b.id.slice(0, 8)}</td>
                       <td className="nowrap">{fmtDay(b.date, b.time)}</td>
-                      <td>{b.address_nickname || b.address}{b.urgent && <span className="pill red" style={{ marginLeft: 6 }}>urgent</span>}{b.recurring && <span className="pill purple" style={{ marginLeft: 6 }}>recurring</span>}</td>
+                      <td>{b.address_nickname || b.address}{b.urgent && <span className="pill red" style={{ marginLeft: 6 }}>urgent</span>}{b.recurring && <span className="pill purple" style={{ marginLeft: 6 }}>recurring</span>}{b.test && <span className="pill" style={{ marginLeft: 6 }}>test</span>}</td>
                       <td className="mono small nowrap">{b.customer?.account_no ? `#${b.customer.account_no}` : <span className="muted">—</span>}</td>
                       <td><UserLink u={b.customer} id={b.user_id} /></td>
                       <td>{b.cleaner ? <UserLink u={b.cleaner} /> : b.cleaner_name || <span className="muted">—</span>}</td>
                       <td className="num">{money(b.total)}</td>
+                      <td className="num">{money(b.commission)}</td>
                       <td><Pill s={b.status} /></td>
                       <td><Pill s={b.job?.status} /></td>
                       <td className="nowrap muted small">{fmtTime(b.created_at)}</td>
                     </tr>
                   ))}
-                  {!data.rows.length && <tr><td colSpan={10} className="muted">No bookings match.</td></tr>}
+                  {!data.rows.length && <tr><td colSpan={11} className="muted">No bookings match.</td></tr>}
                 </tbody>
               </table>
             </div>

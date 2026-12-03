@@ -1,11 +1,12 @@
 // ============================================================================
 // admin-api Edge Function — backend for the admin dashboard (admin/). Read-only
-// except commission settings, resolving chat reports and user/role management.
+// except commission settings, resolving chat reports, user/role management and account help.
 // Caller must be signed in AND listed in public.admins (service-role-only table).
 // Mutations and PII views are recorded in public.admin_actions (supabase/monitoring.sql).
 //
 // POST { action: "whoami" | "overview" | "bookings" | "booking" | "users" | "user" | "audit" | "search" | "settings"
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
+//        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog", ...params }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -71,24 +72,40 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const sum = (rows: Row[], k: string) => round2(rows.reduce((a, r) => a + Number(r[k] ?? 0), 0));
 const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.refund.status : null);
 
+// Bookings placed by admins or is_test accounts are testing and never count as company money.
+async function testUserIds(): Promise<Set<string>> {
+  const [adm, tst] = await Promise.all([
+    q(admin.from("admins").select("user_id")),
+    q(admin.from("users").select("id").eq("is_test", true)),
+  ]) as Row[][];
+  return new Set([...adm.map((a) => a.user_id), ...tst.map((u) => u.id)]);
+}
+
+function monthEndOf(day: string): string {
+  const [y, m] = day.split("-").map(Number);
+  return `${day.slice(0, 8)}${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
 async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
-  const monthStart = today.slice(0, 8) + "01";
+  const monthStart = today.slice(0, 8) + "01", monthEnd = monthEndOf(today);
   const since24h = new Date(Date.now() - 86400e3).toISOString();
-  const [users, bookings, jobs, subs, openReports, fnErrors] = await Promise.all([
+  const [users, bookings, jobs, subs, openReports, fnErrors, test] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
     q(admin.from("function_errors").select("fn").gte("at", since24h).limit(5000)),
-  ]) as [Row[], Row[], Row[], Row[], Row[], Row[]];
+    testUserIds(),
+  ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Set<string>];
 
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
-  const completed = bookings.filter((b) => b.status === "completed");
-  const inMonth = (b: Row) => String(b.date ?? "") >= monthStart;
-  const refunded = bookings.filter((b) => refundStatus(b) === "approved");
-  const refundPending = bookings.filter((b) => refundStatus(b) === "pending");
+  const real = bookings.filter((b) => !test.has(b.user_id));
+  const completed = real.filter((b) => b.status === "completed");
+  const inMonth = (b: Row) => String(b.date ?? "") >= monthStart && String(b.date ?? "") <= monthEnd;
+  const refunded = real.filter((b) => refundStatus(b) === "approved");
+  const refundPending = real.filter((b) => refundStatus(b) === "pending");
   const userById = Object.fromEntries(users.map((u) => [u.id, u]));
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
 
@@ -105,8 +122,9 @@ async function overview() {
     users: users.length,
     agents: users.filter((u) => u.is_agent).length,
     newUsers7d: users.filter((u) => Date.now() - Date.parse(u.created_at) < 7 * 86400e3).length,
-    bookings: bookings.length,
-    today: bookings.filter((b) => b.date === today && live(b)).length,
+    bookings: real.length,
+    testBookings: bookings.length - real.length,
+    today: real.filter((b) => b.date === today && live(b)).length,
     allTime: money(completed, refunded),
     month: money(completed.filter(inMonth), refunded.filter(inMonth)),
     refundsPending: { count: refundPending.length, value: sum(refundPending, "total") },
@@ -158,24 +176,18 @@ async function overview() {
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
 
-  return { stats, issues, today };
+  return { stats, issues, today, monthStart, monthEnd };
 }
 
 // ---------------------------------------------------------------------------
 async function bookingsList(p: Row) {
   const page = Math.max(0, Number(p.page ?? 0)), size = Math.min(200, Math.max(1, Number(p.pageSize ?? 50)));
-  let query = admin.from("bookings")
-    .select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, tip, status, payment_method, urgent, recurring, refund, created_at, job_id", { count: "exact" });
-  if (p.status) query = query.eq("status", String(p.status));
-  if (p.from) query = query.gte("date", String(p.from));
-  if (p.to) query = query.lte("date", String(p.to));
-  if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
-  if (p.refund === "any") query = query.not("refund->>status", "is", null);
-  else if (p.refund === "approved" || p.refund === "pending") query = query.eq("refund->>status", p.refund);
+  const test = await testUserIds();
+  const testList = `(${[...test].join(",")})`;
   const s = cleanSearch(p.q);
+  const ors = [`address.ilike.%${s}%`, `address_nickname.ilike.%${s}%`, `cleaner_name.ilike.%${s}%`];
   if (s) {
     const us: Row[] = await q(admin.from("users").select("id").or(`name.ilike.%${s}%,email.ilike.%${s}%`));
-    const ors = [`address.ilike.%${s}%`, `address_nickname.ilike.%${s}%`, `cleaner_name.ilike.%${s}%`];
     if (us.length) ors.push(`user_id.in.(${us.map((u) => u.id).join(",")})`);
     if (/^\d{1,15}$/.test(s)) {
       const acc: Row[] = await q(admin.from("users").select("id").eq("account_no", s));
@@ -183,23 +195,44 @@ async function bookingsList(p: Row) {
     }
     const r = uuidRange(s.replace(/^#/, ""));
     if (r) ors.push(`and(id.gte.${r[0]},id.lte.${r[1]})`);
-    query = query.or(ors.join(","));
   }
+  // Same filters for the page and for the totals over every matching row.
+  // deno-lint-ignore no-explicit-any
+  const filter = (query: any) => {
+    if (p.status === "active") query = query.not("status", "in", "(cancelled,declined)");
+    else if (p.status) query = query.eq("status", String(p.status));
+    if (p.from) query = query.gte("date", String(p.from));
+    if (p.to) query = query.lte("date", String(p.to));
+    if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
+    if (p.refund === "any") query = query.not("refund->>status", "is", null);
+    else if (p.refund === "approved" || p.refund === "pending") query = query.eq("refund->>status", p.refund);
+    if (p.who === "real" && test.size) query = query.not("user_id", "in", testList);
+    else if (p.who === "test") query = test.size ? query.in("user_id", [...test]) : query.is("id", null);
+    if (s) query = query.or(ors.join(","));
+    return query;
+  };
   const sort = p.sort === "created" ? "created_at" : "date";
-  const { data, error, count } = await query
-    .order(sort, { ascending: false }).order("created_at", { ascending: false })
-    .range(page * size, page * size + size - 1);
+  const [{ data, error, count }, all] = await Promise.all([
+    filter(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, created_at, job_id", { count: "exact" }))
+      .order(sort, { ascending: false }).order("created_at", { ascending: false })
+      .range(page * size, page * size + size - 1),
+    q(filter(admin.from("bookings").select("total, commission, cleaner_pay, tip, refund")).limit(10000)),
+  ]);
   if (error) throw new Error(error.message);
   const rows = data as Row[];
+  const totals = {
+    value: sum(all, "total"), commission: sum(all, "commission"), cleanerPay: sum(all, "cleaner_pay"), tips: sum(all, "tip"),
+    refunded: sum((all as Row[]).filter((b) => refundStatus(b) === "approved"), "total"),
+  };
   const jobIds = rows.map((r) => r.job_id).filter(isUuid);
   const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, status, cleaner_uid").in("id", jobIds)) : [];
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
   const users = await userMap([...rows.map((r) => r.user_id), ...jobs.map((j) => j.cleaner_uid)]);
   return {
-    total: count ?? 0, page, pageSize: size,
+    total: count ?? 0, page, pageSize: size, totals,
     rows: rows.map((r) => {
       const j = r.job_id ? jobById[r.job_id] : null;
-      return { ...r, customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null };
+      return { ...r, test: test.has(r.user_id), customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null };
     }),
   };
 }
@@ -326,6 +359,68 @@ async function removeUser(p: Row, uid: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Account help for support requests (lost access, forgot password, wrong email).
+// Recovery links land on the app, which shows its set-new-password screen.
+const SITE = "https://cinderella-mvp.vercel.app";
+
+// deno-lint-ignore no-explicit-any
+async function targetUser(p: Row, uid: string, protect: boolean): Promise<any> {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const { data, error } = await admin.auth.admin.getUserById(p.id);
+  if (error || !data?.user) throw new Error("Account not found");
+  if (protect) {
+    if (p.id === uid) throw new Error("Use the app to change your own sign-in details.");
+    const isAdm: Row | null = await q(admin.from("admins").select("user_id").eq("user_id", p.id).maybeSingle());
+    if (isAdm) throw new Error("Not allowed on another admin account.");
+  }
+  return data.user;
+}
+
+async function sendPasswordReset(p: Row, uid: string) {
+  const u = await targetUser(p, uid, false);
+  if (!u.email) throw new Error("This account has no email");
+  const { error } = await admin.auth.resetPasswordForEmail(u.email, { redirectTo: SITE });
+  if (error) throw new Error(error.message);
+  return { id: u.id, email: u.email };
+}
+
+async function resetLink(p: Row, uid: string) {
+  const u = await targetUser(p, uid, true);
+  if (!u.email) throw new Error("This account has no email");
+  const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email: u.email, options: { redirectTo: SITE } });
+  if (error || !data?.properties?.action_link) throw new Error(error?.message ?? "Could not create the link");
+  return { id: u.id, email: u.email, link: data.properties.action_link };
+}
+
+async function setPassword(p: Row, uid: string) {
+  const u = await targetUser(p, uid, true);
+  const pw = String(p.password ?? "");
+  if (pw.length < 8 || pw.length > 72) throw new Error("Password must be 8 to 72 characters");
+  const { error } = await admin.auth.admin.updateUserById(u.id, { password: pw });
+  if (error) throw new Error(error.message);
+  return { id: u.id, email: u.email };
+}
+
+async function changeEmail(p: Row, uid: string) {
+  const u = await targetUser(p, uid, true);
+  const email = String(p.email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 200) throw new Error("Enter a valid email");
+  if (email === String(u.email ?? "").toLowerCase()) throw new Error("That is already the account's email");
+  const taken: Row[] = await q(admin.from("users").select("id").ilike("email", email).neq("id", u.id).limit(1));
+  if (taken.length) throw new Error("Another account already uses this email");
+  const { error } = await admin.auth.admin.updateUserById(u.id, { email, email_confirm: true });
+  if (error) throw new Error(error.message);
+  await q(admin.from("users").update({ email }).eq("id", u.id));
+  return { id: u.id, from: u.email ?? null, to: email };
+}
+
+async function signOutEverywhere(p: Row, uid: string) {
+  const u = await targetUser(p, uid, true);
+  const n = await q(admin.rpc("admin_sign_out_user", { uid: u.id }));
+  return { id: u.id, email: u.email, sessions: Number(n ?? 0) };
+}
+
+// ---------------------------------------------------------------------------
 // Approximate city per public IP, cached in ip_geo; misses are looked up (bounded) via ipwho.is.
 function isPublicIp(ip: string): boolean {
   if (!ip) return false;
@@ -375,6 +470,7 @@ async function userDetail(p: Row) {
     q(admin.rpc("admin_user_sessions", { uid: id })),
     admin.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null),
   ]) as Row[];
+  const isAdm: Row | null = await q(admin.from("admins").select("user_id").eq("user_id", id).maybeSingle());
 
   const memberAddrIds = (memberships as Row[]).map((m) => m.address_id).filter(isUuid);
   const jobBookingIds = (jobs as Row[]).map((j) => j.booking_id).filter(isUuid);
@@ -421,6 +517,14 @@ async function userDetail(p: Row) {
     pushSubs: (subs as Row[]).map((s) => ({ host: (() => { try { return new URL(s.endpoint).host; } catch { return "?"; } })(), created_at: s.created_at })),
     sessions: sessions ?? [],
     lastSignIn: authUser?.last_sign_in_at ?? null,
+    isAdmin: !!isAdm,
+    auth: authUser ? {
+      providers: authUser.app_metadata?.providers ?? (authUser.identities ?? []).map((i: Row) => i.provider),
+      emailConfirmedAt: authUser.email_confirmed_at ?? null,
+      createdAt: authUser.created_at ?? null,
+      lastSignIn: authUser.last_sign_in_at ?? null,
+      recoverySentAt: authUser.recovery_sent_at ?? null,
+    } : null,
     audit: (audit as Row[]).map((r) => ({ ...r, actor: r.actor_uid ? people[r.actor_uid] ?? null : null })),
   };
 }
@@ -700,6 +804,31 @@ serve("admin-api", async (req) => {
       case "removeUser": {
         const r = await removeUser(body, uid);
         await logAction(uid, "remove_user", "user", r.id, { email: r.email, name: r.name });
+        return json(r);
+      }
+      case "sendPasswordReset": {
+        const r = await sendPasswordReset(body, uid);
+        await logAction(uid, "send_password_reset", "user", r.id, { email: r.email });
+        return json(r);
+      }
+      case "resetLink": {
+        const r = await resetLink(body, uid);
+        await logAction(uid, "reset_link", "user", r.id, { email: r.email });
+        return json(r);
+      }
+      case "setPassword": {
+        const r = await setPassword(body, uid);
+        await logAction(uid, "set_password", "user", r.id, { email: r.email });
+        return json(r);
+      }
+      case "changeEmail": {
+        const r = await changeEmail(body, uid);
+        await logAction(uid, "change_email", "user", r.id, { from: r.from, to: r.to });
+        return json(r);
+      }
+      case "signOutEverywhere": {
+        const r = await signOutEverywhere(body, uid);
+        await logAction(uid, "sign_out_everywhere", "user", r.id, { sessions: r.sessions });
         return json(r);
       }
       case "user": {

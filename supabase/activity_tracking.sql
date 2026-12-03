@@ -120,3 +120,17 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function admin_user_sessions(uuid) from public, anon, authenticated;
 grant execute on function admin_user_sessions(uuid) to service_role;
+
+-- ---- admin: end every session of a user (refresh tokens cascade) -------------
+create or replace function admin_sign_out_user(uid uuid)
+returns integer
+language plpgsql volatile security definer set search_path = public as $$
+declare n integer;
+begin
+  delete from auth.sessions where user_id = uid;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function admin_sign_out_user(uuid) from public, anon, authenticated;
+grant execute on function admin_sign_out_user(uuid) to service_role;

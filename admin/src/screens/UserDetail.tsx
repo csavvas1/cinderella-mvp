@@ -1,7 +1,7 @@
-import { Fragment, ReactNode, useEffect, useState } from "react";
+import { FormEvent, Fragment, ReactNode, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
-import { Row, useApi } from "../api";
+import { ArrowLeft, AtSign, ChevronDown, ChevronRight, Copy, KeyRound, Link2, LogOut, Mail } from "lucide-react";
+import { Row, call, useApi } from "../api";
 import { Trail, describe, parseUA, place } from "../events";
 import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
 
@@ -15,7 +15,7 @@ type Tab = { key: string; label: string; n?: number };
 export default function UserDetail() {
   const { id } = useParams();
   const [sp, setSp] = useSearchParams();
-  const { data, error, loading } = useApi<Row>("user", { id });
+  const { data, error, loading, reload } = useApi<Row>("user", { id });
 
   if (!data) return <Loading error={error} loading={loading} />;
   if (!data.profile) return <div className="muted">User not found.</div>;
@@ -68,7 +68,7 @@ export default function UserDetail() {
         ))}
       </div>
 
-      {tab === "profile" && <ProfileTab data={data} isAgent={isAgent} isCustomer={isCustomer} />}
+      {tab === "profile" && <ProfileTab data={data} isAgent={isAgent} isCustomer={isCustomer} reload={reload} />}
       {tab === "orders" && <OrdersTab data={data} order={order} onOpen={(o) => go("orders", o)} />}
       {tab === "jobs" && <JobsTab data={data} order={order} onOpen={(o) => go("jobs", o)} />}
       {tab === "money" && <MoneyTab data={data} isAgent={isAgent} isCustomer={isCustomer} />}
@@ -81,7 +81,7 @@ export default function UserDetail() {
 }
 
 // ---------------------------------------------------------------- profile
-function ProfileTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean; isCustomer: boolean }) {
+function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent: boolean; isCustomer: boolean; reload: () => void }) {
   const u = data.profile, v = data.verification, ap: Row | null = u.agent_profile ?? null;
   const s0: Row | undefined = data.sessions[0];
   const lastSeen = s0 ? [parseUA(s0.user_agent), place(data.geo, s0.ip)].filter(Boolean).join(" · ") : "";
@@ -117,6 +117,7 @@ function ProfileTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean
         </Card>
 
         <div className="grid" style={{ alignContent: "start" }}>
+          <AccountHelp data={data} reload={reload} />
           <Card title="ID verification" right={v && <Pill s={v.status} />}>
             {!v ? <div className="muted">Not submitted.</div> : (
               <>
@@ -150,6 +151,104 @@ function ProfileTab({ data, isAgent, isCustomer }: { data: Row; isAgent: boolean
         </div>
       </div>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- account help
+const PROVIDER: Record<string, string> = { email: "Email", google: "Google", apple: "Apple", phone: "Phone" };
+
+function tempPassword(): string {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => abc[n % abc.length]).join("");
+}
+
+function AccountHelp({ data, reload }: { data: Row; reload: () => void }) {
+  const u = data.profile, a: Row | null = data.auth, locked = !!data.isAdmin;
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [form, setForm] = useState<"password" | "email" | null>(null);
+  const [val, setVal] = useState("");
+
+  async function run(action: string, params: Row, ok: (r: Row) => string) {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await call<Row>(action, { id: u.id, ...params });
+      setMsg({ ok: true, text: ok(r) });
+      return r;
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const open = (f: "password" | "email") => { setForm(form === f ? null : f); setVal(f === "password" ? tempPassword() : ""); setLink(null); setMsg(null); };
+  const sendEmail = () => {
+    if (!confirm(`Email a password reset link to ${u.email}?`)) return;
+    run("sendPasswordReset", {}, (r) => `Reset email sent to ${r.email}.`);
+  };
+  const makeLink = async () => {
+    setForm(null);
+    const r = await run("resetLink", {}, () => "One-time link ready. Send it to the customer directly.");
+    setLink(r?.link ?? null);
+  };
+  const signOut = () => {
+    if (!confirm(`Sign ${u.email} out on every device?`)) return;
+    run("signOutEverywhere", {}, (r) => `Ended ${r.sessions} session${r.sessions === 1 ? "" : "s"}.`).then(reload);
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (form === "password") {
+      const pw = val;
+      const r = await run("setPassword", { password: pw }, () => `Password set. Give the customer: ${pw}`);
+      if (r) setForm(null);
+    } else if (form === "email") {
+      if (!confirm(`Change sign-in email from ${u.email} to ${val.trim()}?`)) return;
+      const r = await run("changeEmail", { email: val.trim() }, (x) => `Email changed to ${x.to}.`);
+      if (r) { setForm(null); reload(); }
+    }
+  };
+  const copy = (s: string) => navigator.clipboard.writeText(s).then(() => setMsg({ ok: true, text: "Copied." }), () => setMsg({ ok: false, text: "Copy failed. Select the text and copy it." }));
+
+  const providers: string[] = a?.providers ?? [];
+  return (
+    <Card title="Account help">
+      <KV items={[
+        ["Signs in with", [...providers.map((p) => PROVIDER[p] ?? p), ...(data.passkeys.length ? ["Face ID / passkey"] : [])].join(", ") || null],
+        ["Email confirmed", a?.emailConfirmedAt ? fmtTime(a.emailConfirmedAt) : <span className="pill amber">no</span>],
+        ["Last sign-in", a?.lastSignIn ? fmtTime(a.lastSignIn) : "never"],
+        ["Last reset email", a?.recoverySentAt ? fmtTime(a.recoverySentAt) : null],
+        ["Signed-in devices", String(data.sessions.length)],
+      ]} />
+      <div className="row helpbtns">
+        <button className="btn" disabled={busy} onClick={sendEmail} title="Forgot password: emails them a reset link"><Mail size={15} /> Send reset email</button>
+        {!locked && <>
+          <button className="btn" disabled={busy} onClick={makeLink} title="Email not arriving: copy a one-time link and send it by WhatsApp or SMS"><Link2 size={15} /> Get reset link</button>
+          <button className={`btn ${form === "password" ? "on" : ""}`} disabled={busy} onClick={() => open("password")} title="Set a temporary password and tell them by phone"><KeyRound size={15} /> Set password</button>
+          <button className={`btn ${form === "email" ? "on" : ""}`} disabled={busy} onClick={() => open("email")} title="Lost access to their email: move the account to a new one"><AtSign size={15} /> Change email</button>
+          <button className="btn" disabled={busy} onClick={signOut} title="Lost phone or someone else signed in"><LogOut size={15} /> Sign out everywhere</button>
+        </>}
+      </div>
+      {locked && <div className="muted small">Admin account: only the reset email is available here.</div>}
+      {form && (
+        <form className="row helpform" onSubmit={submit}>
+          {form === "password"
+            ? <input value={val} onChange={(e) => setVal(e.target.value)} minLength={8} maxLength={72} required className="mono" aria-label="New password" />
+            : <input type="email" value={val} onChange={(e) => setVal(e.target.value)} required placeholder="New email" aria-label="New email" />}
+          <button className="btn primary" disabled={busy} type="submit">Save</button>
+          <button className="btn" type="button" onClick={() => setForm(null)}>Cancel</button>
+        </form>
+      )}
+      {link && (
+        <div className="row helpform">
+          <input readOnly value={link} className="mono" onFocus={(e) => e.target.select()} aria-label="Reset link" />
+          <button className="btn" onClick={() => copy(link)}><Copy size={15} /> Copy</button>
+        </div>
+      )}
+      {msg && <div className={`small ${msg.ok ? "okmsg" : "err"}`} style={{ marginTop: 8 }}>{msg.text}</div>}
+    </Card>
   );
 }
 

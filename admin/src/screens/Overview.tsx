@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
@@ -9,6 +9,8 @@ export default function Overview() {
   const { data, error, updatedAt } = useApi<Row>("overview", {}, 10000);
   const s = data?.stats;
   const all = s?.allTime, mo = s?.month;
+  const allDone = "/bookings?status=completed&who=real";
+  const monthDone = `${allDone}&from=${data?.monthStart}&to=${data?.monthEnd}`;
 
   return (
     <>
@@ -21,21 +23,29 @@ export default function Overview() {
       {!data && <Loading error={error} loading={!error} />}
       {s && (
         <>
-          <div className="section-title">Company</div>
+          <div className="section-title">Money</div>
           <div className="grid stats">
-            <Stat to="/bookings?status=completed" label="Company commission" value={money(all.commission)} sub={`${money(mo.commission)} this month · service fee paid by customers`} />
-            <Stat to="/bookings?refund=any" label="Refunds given back" value={money(all.refunds)}
-              sub={`${all.refundCount} refund${all.refundCount === 1 ? "" : "s"}${s.refundsPending.count ? ` · ${s.refundsPending.count} pending (${money(s.refundsPending.value)})` : ""}`} />
-            <Stat to="/bookings?status=completed" label="Net (commission − refunds)" value={money(all.net)} sub={`${money(mo.net)} this month`} />
+            <Stat to={monthDone} label="Commission this month" value={money(mo.commission)} />
+            <Stat to={allDone} label="Commission all time" value={money(all.commission)} />
+            <Stat to="/bookings?refund=approved&who=real" label="Refunded" value={money(all.refunds)} />
+            {s.refundsPending.count > 0 && (
+              <Stat to="/bookings?refund=pending&who=real" label="Refunds pending" value={s.refundsPending.count} sub={money(s.refundsPending.value)} />
+            )}
+            <Stat label="Net" value={money(all.net)} sub="Commission − refunds" />
           </div>
 
-          <div className="section-title">Marketplace</div>
+          <div className="section-title">Activity</div>
           <div className="grid stats">
-            <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners · ${s.newUsers7d} new (7d)`} />
-            <Stat to="/bookings?status=completed" label="Completed cleanings" value={all.completed} sub={`${money(all.bookingValue)} booking value`} />
-            <Stat to="/bookings?status=completed" label="Paid to cleaners" value={money(all.cleanerPay)} sub={`+ ${money(all.tips)} tips`} />
-            <Stat to={`/bookings?from=${data.today}&to=${data.today}`} label="Cleanings today" value={s.today} sub={data.today} />
+            <Stat to={`/bookings?status=active&who=real&from=${data.today}&to=${data.today}`} label="Cleanings today" value={s.today} />
+            <Stat to={monthDone} label="Completed this month" value={mo.completed} />
+            <Stat to={allDone} label="Paid to cleaners" value={money(all.cleanerPay)} />
+            <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners`} />
           </div>
+          {s.testBookings > 0 && (
+            <p className="muted small mb">
+              Real clients only. <Link to="/bookings?who=test">{s.testBookings} test bookings</Link> from admin/test accounts are excluded.
+            </p>
+          )}
 
           <Card title={`Issues (${data.issues.length})`} className="mb">
             {data.issues.length === 0 ? (

@@ -76,6 +76,12 @@ a.stat.click:hover .go { color: var(--indigo); }
 .btn.primary { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 .btn.primary:hover { background: var(--indigo-dark); }
 .btn:disabled { opacity: .5; cursor: default; }
+.btn.on { border-color: var(--indigo); color: var(--indigo); background: var(--surface); }
+.helpbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.helpform { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.helpform input { flex: 1; min-width: 0; }
+.totals { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; margin-bottom: 10px; border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--muted); }
+.totals b { color: var(--text); }
 input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
 input[type="search"] { min-width: 240px; }
 label.chk { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
