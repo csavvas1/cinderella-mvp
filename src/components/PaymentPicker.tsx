@@ -1,13 +1,46 @@
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import type { Card } from "../types";
 import { useClickOutside } from "../hooks/useClickOutside";
+import AddCardSheet from "./AddCardSheet";
+import { t } from "../lib/i18n";
+
+export type WalletId = "applepay" | "googlepay";
+
+// Apple Pay only exists on Apple devices; everywhere else offer Google Pay.
+export function walletId(): WalletId {
+  if (typeof window === "undefined") return "applepay";
+  const w = window as unknown as { ApplePaySession?: unknown };
+  const ua = navigator.userAgent;
+  const apple = !!w.ApplePaySession || /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && !/Android/.test(ua));
+  return apple ? "applepay" : "googlepay";
+}
+
+export const WALLET_LABEL: Record<WalletId, string> = { applepay: "Apple Pay", googlepay: "Google Pay" };
+
+// A saved wallet choice from another device maps to this device's wallet.
+export function normalizePayId(id: string | undefined): string | undefined {
+  return id === "applepay" || id === "googlepay" ? walletId() : id;
+}
 
 export function BrandIcon({ brand }: { brand: string }) {
   if (brand === "applepay") {
     return (
       <span className="paybrand paybrand--apple">
          Pay
+      </span>
+    );
+  }
+  if (brand === "googlepay") {
+    return (
+      <span className="paybrand paybrand--gpay" aria-label="Google Pay">
+        <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.1-4 1.1-3.1 0-5.7-2.1-6.7-4.9H1.3v3.1A12 12 0 0 0 12 24z" />
+          <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z" />
+          <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z" />
+        </svg>
+        Pay
       </span>
     );
   }
@@ -40,19 +73,23 @@ export default function PaymentPicker({
   cards,
   value,
   onChange,
+  allowAdd = false,
 }: {
   cards: Card[];
   value: string;
   onChange: (id: string) => void;
+  allowAdd?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(open, () => setOpen(false));
 
+  const wallet = walletId();
   const options: Option[] = [
-    { id: "applepay", brand: "applepay", label: "Apple Pay" },
+    { id: wallet, brand: wallet, label: WALLET_LABEL[wallet] },
     ...cards.map((c) => ({ id: c.id, brand: c.brand, label: c.nickname, sub: "•••• " + c.last4 })),
   ];
-  const sel = options.find((o) => o.id === value) ?? options[0];
+  const sel = options.find((o) => o.id === normalizePayId(value)) ?? options[0];
 
   return (
     <div className="paypick" ref={ref}>
@@ -70,7 +107,7 @@ export default function PaymentPicker({
             <button
               key={o.id}
               type="button"
-              className={"paypick__opt" + (o.id === value ? " sel" : "")}
+              className={"paypick__opt" + (o.id === sel.id ? " sel" : "")}
               onClick={() => { onChange(o.id); setOpen(false); }}
             >
               <BrandIcon brand={o.brand} />
@@ -78,11 +115,18 @@ export default function PaymentPicker({
                 {o.label}
                 {o.sub && <span className="muted tiny" style={{ marginLeft: 6 }}>{o.sub}</span>}
               </span>
-              {o.id === value && <span className="paypick__tick"><Check size={16} /></span>}
+              {o.id === sel.id && <span className="paypick__tick"><Check size={16} /></span>}
             </button>
           ))}
+          {allowAdd && (
+            <button type="button" className="paypick__opt paypick__add" onClick={() => { setOpen(false); setAdding(true); }}>
+              <span className="paybrand paybrand--add"><Plus size={14} strokeWidth={2.6} /></span>
+              <span className="paypick__txt">{t("Add debit or credit card")}</span>
+            </button>
+          )}
         </div>
       )}
+      {adding && <AddCardSheet onClose={() => setAdding(false)} onAdded={(c) => onChange(c.id)} />}
     </div>
   );
 }

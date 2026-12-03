@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
-import { AlertCircle, Check, ChevronRight, Circle, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { AlertCircle, ArrowRight, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import { useStore } from "../../context/AppStore";
 import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
-import PaymentPicker from "../../components/PaymentPicker";
+import PaymentPicker, { BrandIcon, WALLET_LABEL, normalizePayId, walletId } from "../../components/PaymentPicker";
 import Avatar from "../../components/Avatar";
 import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
@@ -35,10 +36,11 @@ export default function CleanerDetail() {
   const draft = JSON.parse(sessionStorage.getItem("booking-draft") || "{}");
 
   const linkedCardId = addresses.find((a) => a.id === draft.addrId)?.linkedCardId;
-  const [cardId, setCardId] = useState<string>(linkedCardId ?? cards[0]?.id ?? "applepay");
+  const [cardId, setCardId] = useState<string>(normalizePayId(linkedCardId) ?? cards[0]?.id ?? walletId());
   const [showReviews, setShowReviews] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [propOpen, setPropOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
@@ -117,6 +119,7 @@ export default function CleanerDetail() {
     // safety: never book without a real saved property
     if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { setPropOpen(true); return; }
     submitting.current = true;
+    setReviewOpen(false);
     setBusy(true);
     try { await placeBooking(); } finally { submitting.current = false; setBusy(false); }
   }
@@ -316,16 +319,18 @@ export default function CleanerDetail() {
   const hasProperty = addresses.length > 0;
   const draftAddrValid = !!draft.address && addresses.some((a) => a.id === draft.addrId);
   const canBook = hasProperty && draftAddrValid;
+  const ctaLabel = decision.decision === "auto" ? t("Confirm booking") : t("Request booking");
+  const ctaSub = openEnded ? (recurrence === "biweekly" ? t("per 2 weeks") : t("per week")) : recurring ? tn(occDates.length, "{n} cleaning", "{n} cleanings") : tn(hours, "{n} hour", "{n} hours");
 
   return (
     <div className="pad pad--cta">
-      <div className="clhead"><BackButton iconOnly /></div>
+      <div className="clhead clhead--sticky"><BackButton iconOnly /></div>
 
-      <div className="row">
-        <Avatar photoUrl={cleaner.photoUrl} emoji={cleaner.photo} name={cleaner.name} className="avatar lg" />
-        <div className="grow">
-          <div className="between">
-            <div style={{ fontWeight: 900, fontSize: 18 }}>{cleaner.name}</div>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <Avatar photoUrl={cleaner.photoUrl} emoji={cleaner.photo} name={cleaner.name} className="avatar lg cdhead__av" />
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div className="between" style={{ gap: 8 }}>
+            <div className="cdhead__name">{cleaner.name}</div>
             <button className={"heart" + (favourites.includes(cleaner.id) ? " on" : "")} style={{ fontSize: 22 }}
               onClick={() => toggleFavourite(cleaner.id)}>{favourites.includes(cleaner.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
           </div>
@@ -337,10 +342,11 @@ export default function CleanerDetail() {
           )}
           <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: "wrap" }}>
             {reviewCount > 0 ? (
-              <>
+              <button className="cdrating" onClick={() => setShowReviews(true)}>
                 <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-                <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
-              </>
+                <span className="cdrating__n">{tn(reviewCount, "{n} review", "{n} reviews")}</span>
+                <ChevronRight size={13} aria-hidden="true" />
+              </button>
             ) : (
               <span className="tiny muted">{t("No reviews yet")}</span>
             )}
@@ -362,38 +368,7 @@ export default function CleanerDetail() {
         </div>
       </div>
 
-      <div className="h2" style={{ marginTop: 18 }}>{t("Reviews")}</div>
-      {allReviews.length > 0 ? (
-        <div className="cdreviews">
-          {allReviews.slice(0, 2).map((r) => (
-            <div key={r.id} className="reviewlist__item">
-              <div className="between">
-                <b style={{ fontSize: 14 }}>{r.author}</b>
-                <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {r.rating}</span>
-              </div>
-              <div className="tiny muted reviewtext clamp" style={{ marginTop: 4 }}>{r.text}</div>
-              <div className="tiny muted" style={{ marginTop: 6, opacity: 0.7 }}>{r.date}</div>
-            </div>
-          ))}
-          {reviewCount > 2 && (
-            <button className="cdreviews__all" onClick={() => setShowReviews(true)}>
-              {t("See all reviews ({n})", { n: reviewCount })} <ChevronRight size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ) : reviewCount > 0 ? (
-        <button className="reviewbar" onClick={() => setShowReviews(true)}>
-          <span className="reviewbar__score">
-            <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-            <span className="tiny muted">{tn(reviewCount, "{n} review", "{n} reviews")}</span>
-          </span>
-          <span className="reviewbar__cta">{t("See reviews")} <span className="reviewbar__chev"><ChevronRight size={14} /></span></span>
-        </button>
-      ) : (
-        <div className="tiny muted">{t("No reviews yet.")}</div>
-      )}
-
-      <div className="h2">{t("Your booking")}</div>
+      <div className="h2" style={{ marginTop: 18 }}>{t("Your booking")}</div>
       <div className="clsum">
         {slot && (
           <button className="clsum__slot" onClick={() => nav("/book")} aria-label={t("Edit")}>
@@ -444,38 +419,11 @@ export default function CleanerDetail() {
       {monetisationEnabled() ? (
         <>
           <div className="label">{t("Pay with")}</div>
-          <PaymentPicker cards={cards} value={cardId} onChange={setCardId} />
+          <PaymentPicker cards={cards} value={cardId} onChange={setCardId} allowAdd />
         </>
       ) : null}
 
-      {canBook ? (
-        <div className="infolines">
-          {decision.decision !== "auto" && (
-            <div className="infoline">
-              <span className="infoline__ic wait"><Circle size={16} /></span>
-              <span>{t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
-            </div>
-          )}
-          <div className="infoline">
-            <span className="infoline__ic"><Euro size={16} /></span>
-            <span>{recurring ? t("Charged after each clean, never upfront") : t("Charged on the day, after the clean is done")}</span>
-          </div>
-          <div className="infoline">
-            <span className="infoline__ic"><Package size={16} /></span>
-            <span>{t("You provide all cleaning products, tools and equipment")}</span>
-          </div>
-          {urgent && (
-            <div className="infoline">
-              <span className="infoline__ic wait"><AlertCircle size={16} /></span>
-              <span>{t("Urgent booking · +20% applied")}</span>
-            </div>
-          )}
-          <div className="infoline">
-            <span className="infoline__ic"><Undo2 size={16} /></span>
-            <span>{t("Free cancellation up to 24h before · later cancels may incur a fee")}</span>
-          </div>
-        </div>
-      ) : (
+      {!canBook && (
         <div className="note amber" style={{ marginTop: 12 }}>
           {t("Add a property to book, your cleaner needs to know where to go.")}
         </div>
@@ -486,10 +434,11 @@ export default function CleanerDetail() {
           <>
             <div className="cdcta__sum">
               <span className="cdcta__total">€{total.toFixed(2)}</span>
-              <span className="cdcta__sub">{openEnded ? (recurrence === "biweekly" ? t("per 2 weeks") : t("per week")) : recurring ? tn(occDates.length, "{n} cleaning", "{n} cleanings") : tn(hours, "{n} hour", "{n} hours")}</span>
+              <span className="cdcta__sub">{ctaSub}</span>
             </div>
-            <button className="btn" disabled={busy} onClick={() => void confirm()}>
-              {busy ? t("Booking…") : decision.decision === "auto" ? t("Confirm booking") : t("Request booking")}
+            <button className="cdcta__btn" disabled={busy} onClick={() => setReviewOpen(true)}>
+              <span>{busy ? t("Booking…") : ctaLabel}</span>
+              <span className="cdcta__arrow"><ArrowRight size={17} strokeWidth={2.6} /></span>
             </button>
           </>
         ) : (
@@ -503,6 +452,73 @@ export default function CleanerDetail() {
         }} />
       )}
 
+      {reviewOpen && createPortal(
+        <div className="modal__backdrop" onClick={() => setReviewOpen(false)}>
+          <div className="modal cdconfirm" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 2 }}>
+              <b style={{ fontSize: 18 }}>{t("Before you book")}</b>
+              <button className="iconbtn" onClick={() => setReviewOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="tiny muted" style={{ marginBottom: 14 }}>
+              {cleaner.name}{slot ? ` · ${slot.title}` : ""}
+            </div>
+
+            <div className="cdconfirm__key">
+              <span className="cdconfirm__keyic"><Package size={20} /></span>
+              <span className="cdconfirm__keytxt">
+                <b>{t("Have your cleaning products ready")}</b>
+                <span>{t("Cleaners don't bring supplies. Please provide products, tools and equipment (mop, vacuum, cloths).")}</span>
+              </span>
+            </div>
+
+            <div className="cdconfirm__list">
+              {decision.decision !== "auto" && (
+                <div className="cdconfirm__row">
+                  <span className="cdconfirm__ic wait"><Clock size={15} /></span>
+                  <span>{t("Needs {name}'s approval, you'll be notified", { name: cleaner.name.split(" ")[0] })}</span>
+                </div>
+              )}
+              <div className="cdconfirm__row">
+                <span className="cdconfirm__ic"><Euro size={15} /></span>
+                <span>{recurring ? t("Charged after each clean, never upfront") : t("Charged on the day, after the clean is done")}</span>
+              </div>
+              {urgent && (
+                <div className="cdconfirm__row">
+                  <span className="cdconfirm__ic wait"><AlertCircle size={15} /></span>
+                  <span>{t("Urgent booking · +20% applied")}</span>
+                </div>
+              )}
+              <div className="cdconfirm__row">
+                <span className="cdconfirm__ic"><Undo2 size={15} /></span>
+                <span>{t("Free cancellation up to 24h before · later cancels may incur a fee")}</span>
+              </div>
+            </div>
+
+            <div className="cdconfirm__total">
+              <span className="cdconfirm__amt">
+                <span className="muted tiny">{openEnded ? (recurrence === "biweekly" ? t("Per 2 weeks") : t("Per week")) : t("Total")}</span>
+                <b>€{total.toFixed(2)}</b>
+              </span>
+              {monetisationEnabled() && (() => {
+                const card = cards.find((c) => c.id === cardId);
+                const w = walletId();
+                return (
+                  <span className="cdconfirm__pay">
+                    <BrandIcon brand={card ? card.brand : w} />
+                    <span className="tiny muted">{card ? `•••• ${card.last4}` : WALLET_LABEL[w]}</span>
+                  </span>
+                );
+              })()}
+            </div>
+
+            <button className="cdcta__btn cdcta__btn--full" disabled={busy} onClick={() => void confirm()}>
+              <span>{busy ? t("Booking…") : ctaLabel}</span>
+              <span className="cdcta__arrow"><Check size={17} strokeWidth={2.8} /></span>
+            </button>
+          </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body
+      )}
 
       {showReviews && (
         <div className="modal__backdrop" onClick={() => setShowReviews(false)}>

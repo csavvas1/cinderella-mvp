@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import type { Card } from "../types";
-import { BrandIcon } from "./PaymentPicker";
+import { BrandIcon, WALLET_LABEL, walletId } from "./PaymentPicker";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { t } from "../lib/i18n";
 
@@ -17,18 +17,19 @@ export default function LinkedCardPicker({
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(open, () => setOpen(false));
   const sel = cards.find((c) => c.id === value);
-  const isApple = value === "applepay";
+  const wallet = walletId();
+  const isWallet = value === "applepay" || value === "googlepay";
 
   return (
     <div className="paypick" ref={ref}>
       <button type="button" className="paypick__btn" onClick={() => setOpen((o) => !o)}>
-        {isApple ? <BrandIcon brand="applepay" /> : sel ? <BrandIcon brand={sel.brand} /> : (
+        {isWallet ? <BrandIcon brand={wallet} /> : sel ? <BrandIcon brand={sel.brand} /> : (
           <span className="paybrand" style={{ background: "var(--surface)", display: "grid", placeItems: "center", color: "var(--muted)" }}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5" /><path d="M2 10h20" /></svg>
           </span>
         )}
         <span className="paypick__txt">
-          {isApple ? "Apple Pay" : sel ? <>{sel.nickname} <span className="muted tiny">···· {sel.last4}</span></> : t("No default card")}
+          {isWallet ? WALLET_LABEL[wallet] : sel ? <>{sel.nickname} <span className="muted tiny">···· {sel.last4}</span></> : t("No default card")}
         </span>
         <span className="paypick__chev">{open ? "▲" : "▼"}</span>
       </button>
@@ -39,10 +40,10 @@ export default function LinkedCardPicker({
             <span className="paypick__txt">{t("No default card")}</span>
             {!value && <span className="paypick__tick"><Check size={16} /></span>}
           </button>
-          <button type="button" className={"paypick__opt" + (isApple ? " sel" : "")} onClick={() => { onChange("applepay"); setOpen(false); }}>
-            <BrandIcon brand="applepay" />
-            <span className="paypick__txt">Apple Pay</span>
-            {isApple && <span className="paypick__tick"><Check size={16} /></span>}
+          <button type="button" className={"paypick__opt" + (isWallet ? " sel" : "")} onClick={() => { onChange(wallet); setOpen(false); }}>
+            <BrandIcon brand={wallet} />
+            <span className="paypick__txt">{WALLET_LABEL[wallet]}</span>
+            {isWallet && <span className="paypick__tick"><Check size={16} /></span>}
           </button>
           {cards.map((c) => (
             <button key={c.id} type="button" className={"paypick__opt" + (c.id === value ? " sel" : "")} onClick={() => { onChange(c.id); setOpen(false); }}>
