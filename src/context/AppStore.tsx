@@ -15,7 +15,7 @@ import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
-import { t, fmtDate } from "../lib/i18n";
+import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
@@ -477,6 +477,7 @@ interface AppState {
   setEmailNotifications: (on: boolean) => void;
   activityPush: boolean;
   setActivityPush: (on: boolean) => void;
+  setLanguage: (l: Lang) => void;
   marketingOptIn: boolean;
   setMarketingOptIn: (on: boolean) => void;
   promoPush: boolean;
@@ -1092,6 +1093,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (error) { /* eslint-disable-next-line no-console */ console.error("profile fetch failed:", error.message); }
       if (data) {
         profile = rowToProfile(data as UsersRow);
+        // language follows the user: adopt the saved one, or save this device's
+        if (profile.lang && profile.lang !== lang) { setLang(profile.lang); return; }
+        if (!profile.lang) supabase.from("users").update({ lang }).eq("id", uid).then(() => {});
         setEmailVerified(!!(data as { email_verified?: boolean }).email_verified);
         // accounts created before referral codes existed: mint + persist one so invite links resolve
         if (!profile.referralCode) {
@@ -2952,6 +2956,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setActivityPush: (on: boolean) => {
       patchAcct({ pushNotifications: on });
       writeProfile({ pushNotifications: on });
+    },
+    setLanguage: async (l: Lang) => {
+      if (isRealUser && currentKey) await supabase.from("users").update({ lang: l }).eq("id", currentKey);
+      setLang(l);
     },
     marketingOptIn: acct.marketingOptIn ?? false,
     setMarketingOptIn: (on: boolean) => {

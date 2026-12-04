@@ -1083,6 +1083,16 @@ const EL: Record<string, string> = {
   "Refunded": "Επιστράφηκαν χρήματα",
   "Copy": "Αντιγραφή",
   "Report": "Αναφορά",
+  "Support": "Υποστήριξη",
+  "Help & support": "Βοήθεια & υποστήριξη",
+  "Rate the app": "Αξιολόγησε την εφαρμογή",
+  "Couldn't send. Please try again.": "Δεν στάλθηκε. Δοκίμασε ξανά.",
+  "How do you like {app}?": "Πώς σου φαίνεται η {app};",
+  "Anything we could do better? (optional)": "Τι θα μπορούσαμε να κάνουμε καλύτερα; (προαιρετικό)",
+  "Your feedback helps us make the app better.": "Τα σχόλιά σου μας βοηθούν να κάνουμε την εφαρμογή καλύτερη.",
+  "Cleaners need it to reach you on the day of the cleaning.": "Οι καθαριστές το χρειάζονται για να σε βρουν την ημέρα του καθαρισμού.",
+  "{done}/{total} set up": "{done}/{total} έτοιμα",
+  "{done} of {total} set up": "{done} από {total} έτοιμα",
 };
 
 export default EL;

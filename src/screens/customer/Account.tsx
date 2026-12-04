@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, FileText, Globe, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -11,13 +11,13 @@ import Dropdown from "../../components/Dropdown";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
-import { APP_NAME, APP_VERSION } from "../../data/brand";
+import { APP_NAME, APP_VERSION, SUPPORT_EMAIL } from "../../data/brand";
 import { LANGUAGES, marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { supabase, uploadUserFile } from "../../lib/supabase";
-import { lang, setLang, t, tn, LOCALE, fmtDate, type Lang } from "../../lib/i18n";
+import { lang, t, tn, LOCALE, fmtDate, type Lang } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -94,7 +94,7 @@ export default function Account() {
     connectedListings, disconnectPropertyFromBeds24,
     recordConsent, consents, hasAcceptedCurrent,
     agentProfile, setAgentProfile,
-    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
+    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role,
   } = useStore();
@@ -179,6 +179,24 @@ export default function Account() {
   const [showLegal, setShowLegal] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [showRate, setShowRate] = useState(false);
+  const [rateStars, setRateStars] = useState(0);
+  const [rateMsg, setRateMsg] = useState("");
+  const [rateBusy, setRateBusy] = useState(false);
+  const [rateDone, setRateDone] = useState(false);
+  const [rateErr, setRateErr] = useState("");
+  async function submitRating() {
+    if (!rateStars || rateBusy) return;
+    setRateBusy(true); setRateErr("");
+    const { error } = myUid
+      ? await supabase.from("app_feedback").insert({ rating: rateStars, message: rateMsg.trim() || null, app_version: APP_VERSION })
+      : { error: null };
+    setRateBusy(false);
+    if (error) { setRateErr(t("Couldn't send. Please try again.")); return; }
+    setRateDone(true);
+  }
+  const supportSubject = `${APP_NAME} · ${t("Support")}${accountNo ? ` #${accountNo}` : ""}`;
+  const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(supportSubject)}&body=${encodeURIComponent(`\n\n---\n${APP_VERSION} · ${navigator.userAgent}`)}`;
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
 
@@ -895,12 +913,29 @@ export default function Account() {
     </>
   );
 
+  const setupSteps = [
+    agentProfile.rateWeekday > 0 && agentProfile.rateWeekend > 0
+      && Object.values(sched).some((s) => s && s.length) && serviceCities.length > 0,
+    !!agentProfile.payoutType,
+    !!taxDetails,
+    verified,
+  ];
+  const setupDone = setupSteps.filter(Boolean).length;
+
   const cleanerSection = (
     <>
       {/* ===================== CLEANER (only when activated) ===================== */}
       {agentActivated && (
         <>
-          <div className="acct-sec acct-sec--agent">{t("Cleaner")}</div>
+          <div className="acct-sec acct-sec--agent acct-sec--row">
+            <span>{t("Cleaner")}</span>
+            {setupDone < setupSteps.length && (
+              <span className="setupprog" aria-label={t("{done} of {total} set up", { done: setupDone, total: setupSteps.length })}>
+                <span className="setupprog__bar"><i style={{ width: `${(setupDone / setupSteps.length) * 100}%` }} /></span>
+                <span className="setupprog__t">{t("{done}/{total} set up", { done: setupDone, total: setupSteps.length })}</span>
+              </span>
+            )}
+          </div>
 
           <div className="card setgroup">
           {/* RATING — a button opening the full reviews view. Shows stars, the
@@ -1041,9 +1076,7 @@ export default function Account() {
             {agentProfile.photoUrl
               ? <img src={agentProfile.photoUrl} alt={t("Profile")} className="pcard__avatarimg" />
               : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
-            <span className="pcard__avataredit">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            </span>
+            <span className="pcard__avataredit"><Camera size={12} strokeWidth={2.4} /></span>
           </button>
           <div className="pcard__id">
             <div className="pcard__name">{agentProfile.displayName || userName || t("Your account")}</div>
@@ -1056,14 +1089,25 @@ export default function Account() {
             <span className="pcard__val">{userEmail}</span>
             <span className="pcard__chev" style={{ marginLeft: "auto" }}><ChevronRight size={16} /></span>
           </div>
-          <div className="pcard__row">
-            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L20 13l1 4v2a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" /></svg>
-            {userPhone
-              ? <span className="pcard__val">{userPhone}</span>
-              : <span className="pcard__val pcard__val--warn">{t("Add your phone number")}</span>}
-          </div>
+          {userPhone.trim() && (
+            <div className="pcard__row">
+              <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L20 13l1 4v2a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" /></svg>
+              <span className="pcard__val">{userPhone}</span>
+            </div>
+          )}
         </div>
       </div>
+
+      {!userPhone.trim() && (
+        <div className="phonebanner" onClick={() => setEditProfile(true)}>
+          <span className="phonebanner__ic">!</span>
+          <span className="phonebanner__t">
+            <b>{t("Add your phone number")}</b>
+            <span>{t("Cleaners need it to reach you on the day of the cleaning.")}</span>
+          </span>
+          <button type="button" className="phonebanner__btn">{t("Add")}</button>
+        </div>
+      )}
 
       {/* BECOME A CLEANER — single toggle. Requires a phone first (customers
           must be able to reach the cleaner). */}
@@ -1140,7 +1184,7 @@ export default function Account() {
           </div>
           <div className="segmini">
             {LANG_OPTS.map((o) => (
-              <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => setLang(o.v)}>{o.t}</button>
+              <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => { if (o.v !== lang) setLanguage(o.v); }}>{o.t}</button>
             ))}
           </div>
         </div>
@@ -1167,7 +1211,7 @@ export default function Account() {
             <span className="setrow__label">{t("Bookings and activity")}</span>
           </div>
           <div className="setrow__cols">
-            <div role="switch" aria-checked={activityPush} aria-label={t("Push")} className={"switch" + (activityPush ? " on" : "")} onClick={() => setActivityPush(!activityPush)}><div className="switch__dot" /></div>
+            <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>
             <div role="switch" aria-checked={emailNotifications} aria-label={t("Email")} className={"switch" + (emailNotifications ? " on" : "")} onClick={() => setEmailNotifications(!emailNotifications)}><div className="switch__dot" /></div>
           </div>
         </div>
@@ -1177,7 +1221,7 @@ export default function Account() {
             <span className="setrow__label">{t("Offers and promotions")}</span>
           </div>
           <div className="setrow__cols">
-            <div role="switch" aria-checked={promoPush} aria-label={t("Push")} className={"switch" + (promoPush ? " on" : "")} onClick={() => setPromoPush(!promoPush)}><div className="switch__dot" /></div>
+            <div role="switch" aria-checked={promoPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (promoPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setPromoPush(!promoPush)}><div className="switch__dot" /></div>
             <div role="switch" aria-checked={marketingOptIn} aria-label={t("Email")} className={"switch" + (marketingOptIn ? " on" : "")} onClick={() => setMarketingOptIn(!marketingOptIn)}><div className="switch__dot" /></div>
           </div>
         </div>
@@ -1204,6 +1248,24 @@ export default function Account() {
         }
         return null;
       })()}
+
+      <div className="acct-h"><span className="acct-h__t">{t("Support")}</span></div>
+      <div className="card setgroup">
+        <a className="setrow setrow--tap" href={supportHref} style={{ textDecoration: "none", color: "inherit" }}>
+          <div className="setrow__main">
+            <span className="setrow__ic"><LifeBuoy size={17} /></span>
+            <span className="setrow__label">{t("Help & support")}</span>
+          </div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
+        </a>
+        <div className="setrow setrow--tap" onClick={() => { setRateStars(0); setRateMsg(""); setRateDone(false); setRateErr(""); setShowRate(true); }}>
+          <div className="setrow__main">
+            <span className="setrow__ic"><Star size={17} /></span>
+            <span className="setrow__label">{t("Rate the app")}</span>
+          </div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
+        </div>
+      </div>
 
       <div className="acct-h"><span className="acct-h__t">{t("Privacy")}</span></div>
       <div className="card setgroup">
@@ -1255,6 +1317,40 @@ export default function Account() {
       )}
 
       {/* ===================== MODALS ===================== */}
+
+      {showRate && (
+        <div className="modal__backdrop" onClick={() => !rateBusy && setShowRate(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            {rateDone ? (
+              <>
+                <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("Thank you!")}</b></div>
+                <p className="sub" style={{ textAlign: "center" }}>{t("Your feedback helps us make the app better.")}</p>
+                <div style={{ height: 12 }} />
+                <button className="btn" onClick={() => setShowRate(false)}>{t("Done")}</button>
+              </>
+            ) : (
+              <>
+                <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("How do you like {app}?", { app: APP_NAME })}</b></div>
+                <div className="ratestars">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} type="button" aria-label={tn(n, "{n} star", "{n} stars")}
+                      className={n <= rateStars ? "on" : ""} onClick={() => setRateStars(n)}>
+                      <Star size={34} />
+                    </button>
+                  ))}
+                </div>
+                <textarea className="input" rows={3} maxLength={2000} value={rateMsg} onChange={(e) => setRateMsg(e.target.value)}
+                  placeholder={t("Anything we could do better? (optional)")} style={{ resize: "none" }} />
+                {rateErr && <p className="sub" style={{ textAlign: "center", color: "var(--red)" }}>{rateErr}</p>}
+                <div style={{ height: 12 }} />
+                <button className="btn" disabled={!rateStars || rateBusy} onClick={submitRating}>{rateBusy ? t("Sending…") : t("Send")}</button>
+                <div style={{ height: 8 }} />
+                <button className="btn secondary" disabled={rateBusy} onClick={() => setShowRate(false)}>{t("Cancel")}</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* cleaner activation */}
       {showActivate && (

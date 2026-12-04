@@ -3,7 +3,7 @@ import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
-import { t } from "../lib/i18n";
+import { lang, setLang, t, type Lang } from "../lib/i18n";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
 
@@ -242,6 +242,14 @@ export default function Login() {
       }}>
         <Mascot mood="wave" size={96} />
       </div>
+      {!authing && (
+        <div className="loginlang" role="group" aria-label={t("Language")}>
+          {(["en", "el"] as Lang[]).map((l) => (
+            <button key={l} type="button" className={lang === l ? "active" : ""}
+              onClick={() => { if (l !== lang) setLang(l); }}>{l === "en" ? "EN" : "ΕΛ"}</button>
+          ))}
+        </div>
+      )}
       {/* wordmark pinned to the vertical centre — same spot the splash curtain
           uses, so login -> curtain has zero jump */}
       <div

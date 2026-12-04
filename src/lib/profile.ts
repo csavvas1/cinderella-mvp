@@ -581,6 +581,7 @@ export interface ProfileFields {
   marketingOptIn?: boolean;     // promotions email
   promoPush?: boolean;          // promotions push
   prefsConfirmed?: boolean;     // saw the notification preferences popup
+  lang?: "en" | "el";           // UI language, follows the user across devices
 }
 
 // Shape of a row from public.users (snake_case columns).
@@ -607,6 +608,7 @@ export interface UsersRow {
   marketing_opt_in: boolean | null;
   promo_push: boolean | null;
   prefs_confirmed_at: string | null;
+  lang?: string | null;
 }
 
 // Postgres row -> local profile fields.
@@ -634,6 +636,7 @@ export function rowToProfile(row: UsersRow): ProfileFields {
     marketingOptIn: row.marketing_opt_in ?? false,
     promoPush: row.promo_push ?? true,
     prefsConfirmed: !!row.prefs_confirmed_at,
+    lang: row.lang === "en" || row.lang === "el" ? row.lang : undefined,
   };
 }
 
@@ -665,5 +668,6 @@ export function profileToRow(patch: Partial<ProfileFields>): Record<string, unkn
   }
   if (patch.promoPush !== undefined) out.promo_push = patch.promoPush;
   if (patch.prefsConfirmed) out.prefs_confirmed_at = new Date().toISOString();
+  if (patch.lang !== undefined) out.lang = patch.lang;
   return out;
 }
