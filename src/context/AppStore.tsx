@@ -18,6 +18,46 @@ import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
 import { t, fmtDate } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 
+// Guest <-> host messages relayed from Beds24; thread id = external booking id.
+interface GuestMsgRow {
+  id: string;
+  external_booking_id: string;
+  source: "guest" | "host" | "system";
+  body: string;
+  read: boolean;
+  sent_by: string | null;
+  sent_at: string;
+}
+
+function rowToGuestMessage(r: GuestMsgRow, platform?: ListingPlatform): ChatMessage {
+  return {
+    id: r.id,
+    threadId: r.external_booking_id,
+    from: r.source === "guest" ? "guest" : "host",
+    senderUid: r.sent_by ?? undefined,
+    body: r.body,
+    at: new Date(r.sent_at).getTime(),
+    channel: platform === "airbnb" ? "airbnb" : platform === "booking" ? "booking" : "email",
+    ...(r.source === "system" ? { automated: true } : {}),
+  };
+}
+
+function guestThread(eb: ExternalBooking, addresses: PropertyAddress[], last: ChatMessage | undefined, unread: boolean): ChatThread {
+  const a = addresses.find((x) => x.id === eb.addressId);
+  return {
+    id: eb.id,
+    kind: "guest",
+    guest: eb.guest,
+    property: a?.nickname || a?.address || "",
+    reservationId: eb.id,
+    platform: eb.platform,
+    subject: last?.body ?? "",
+    dateRange: `${fmtDate(eb.checkIn)} – ${fmtDate(eb.checkOut)}`,
+    lastAt: last?.at ?? 0,
+    unread,
+  };
+}
+
 export interface AgentProfile {
   rateWeekday: number;
   rateWeekend: number;
@@ -1505,6 +1545,61 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  function applyGuestRow(uid: string, row: GuestMsgRow, eb?: ExternalBooking) {
+    setAccounts((p) => {
+      const cur = p[uid];
+      if (!cur) return p;
+      const threads = cur.messageThreads ?? [];
+      const thread = threads.find((t) => t.id === row.external_booking_id);
+      if (!thread && !eb) {
+        supabase.from("external_bookings").select("*").eq("id", row.external_booking_id).maybeSingle()
+          .then(({ data }) => { if (data) applyGuestRow(uid, row, rowToExternalBooking(data as ExternalBookingRow)); });
+        return p;
+      }
+      const m = rowToGuestMessage(row, thread?.platform ?? eb?.platform);
+      const msgs = cur.messages ?? [];
+      if (msgs.some((x) => x.id === m.id)) return p;
+      // my own send landing before the function responds: swap the optimistic copy
+      const pending = row.source === "host" && row.sent_by === uid
+        ? msgs.find((x) => x.threadId === m.threadId && x.status && x.body === m.body)
+        : undefined;
+      const nextMsgs = pending ? msgs.map((x) => (x === pending ? m : x)) : [...msgs, m];
+      const unread = row.source === "guest" && !row.read;
+      const nextThreads = thread
+        ? threads.map((t) => (t.id === thread.id ? { ...t, lastAt: Math.max(t.lastAt, m.at), subject: m.body, unread: t.unread || unread } : t))
+        : [guestThread(eb!, cur.addresses ?? [], m, unread), ...threads];
+      return { ...p, [uid]: { ...cur, messages: nextMsgs, messageThreads: nextThreads } };
+    });
+  }
+
+  // Send a host message to a Beds24 guest via the edge function; the function
+  // writes the guest_messages row, whose id replaces the optimistic one.
+  function sendGuestMessage(uid: string, threadId: string, m: ChatMessage) {
+    supabase.functions.invoke("beds24-messages", { body: { externalBookingId: threadId, message: m.body } }).then(({ data, error }) => {
+      const row = (data as { message?: GuestMsgRow } | null)?.message;
+      if (error || !row) {
+        // eslint-disable-next-line no-console
+        console.error("guest message send failed:", error?.message ?? "no row");
+        setMessageStatus(uid, m.id, "failed");
+        return;
+      }
+      setAccounts((p) => {
+        const cur = p[uid];
+        if (!cur) return p;
+        const msgs = cur.messages ?? [];
+        const landed = msgs.some((x) => x.id === row.id);
+        const next = landed
+          ? msgs.filter((x) => x.id !== m.id)
+          : msgs.map((x) => (x.id === m.id ? { ...x, id: row.id, status: undefined } : x));
+        return { ...p, [uid]: { ...cur, messages: next } };
+      });
+    }, (e: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error("guest message send failed:", e);
+      setMessageStatus(uid, m.id, "failed");
+    });
+  }
+
   // ---- messaging: load my threads + messages on login (real users only) ----
   // RLS scopes both selects to threads I'm a party to. This REPLACES local
   // threads/messages for real users so no stale seed leaks in.
@@ -1515,22 +1610,43 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     Promise.all([
       supabase.from("message_threads").select("*"),
       supabase.from("messages").select("*"),
-    ]).then(([tRes, mRes]) => {
+      supabase.from("guest_messages").select("*"),
+    ]).then(async ([tRes, mRes, gRes]) => {
       if (!active) return;
       if (tRes.error) { /* eslint-disable-next-line no-console */ console.error("message_threads fetch failed:", tRes.error.message); return; }
       if (mRes.error) { /* eslint-disable-next-line no-console */ console.error("messages fetch failed:", mRes.error.message); return; }
+      // eslint-disable-next-line no-console
+      if (gRes.error) console.error("guest_messages fetch failed:", gRes.error.message);
       const msgRows = (mRes.data as MessageRow[]) ?? [];
-      const msgs = msgRows.map((r) => rowToMessage(r, uid)).sort((a, b) => a.at - b.at);
-      const threads = ((tRes.data as ThreadRow[]) ?? [])
+      const gRows = gRes.error ? [] : ((gRes.data as GuestMsgRow[]) ?? []);
+      const ebIds = [...new Set(gRows.map((r) => r.external_booking_id))];
+      let ebs: ExternalBooking[] = [];
+      if (ebIds.length) {
+        const { data, error } = await supabase.from("external_bookings").select("*").in("id", ebIds);
+        // eslint-disable-next-line no-console
+        if (error) console.error("external_bookings fetch failed:", error.message);
+        ebs = ((data as ExternalBookingRow[]) ?? []).map(rowToExternalBooking);
+      }
+      if (!active) return;
+      const platformOf = new Map(ebs.map((b) => [b.id, b.platform]));
+      const guestMsgs = gRows.filter((r) => platformOf.has(r.external_booking_id))
+        .map((r) => rowToGuestMessage(r, platformOf.get(r.external_booking_id)));
+      const msgs = [...msgRows.map((r) => rowToMessage(r, uid)), ...guestMsgs].sort((a, b) => a.at - b.at);
+      const cleanerThreads = ((tRes.data as ThreadRow[]) ?? [])
         .map((r) => {
           const t = rowToThread(r, uid, nameFor);
           t.unread = msgRows.some((mr) => mr.thread_id === r.id && mr.from_user_id !== uid && mr.read === false);
           return t;
-        })
-        .sort((a, b) => b.lastAt - a.lastAt);
+        });
       setAccounts((p) => {
         const cur = p[uid];
         if (!cur) return p;
+        const guestThreads = ebs.map((b) => {
+          const own = msgs.filter((m) => m.threadId === b.id);
+          const unread = gRows.some((r) => r.external_booking_id === b.id && r.source === "guest" && !r.read);
+          return guestThread(b, cur.addresses ?? [], own[own.length - 1], unread);
+        });
+        const threads = [...cleanerThreads, ...guestThreads].sort((a, b) => b.lastAt - a.lastAt);
         // keep my unsent messages so a reload doesn't silently drop them
         const ids = new Set(msgs.map((m) => m.id));
         const unsent = (cur.messages ?? [])
@@ -1590,6 +1706,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
               : t);
           return { ...p, [uid]: { ...cur, messages: [...msgs, m], messageThreads: nextThreads } };
         });
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "guest_messages" }, (payload) => {
+        applyGuestRow(uid, payload.new as GuestMsgRow);
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -1921,7 +2040,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           },
         };
       });
-      persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
+      if (thread?.kind === "guest") sendGuestMessage(uid, threadId, m);
+      else persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
     },
     retryMessage: (threadId, msgId) => {
       if (!isRealUser || !currentKey) return;
@@ -1931,14 +2051,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const thread = (acct.messageThreads ?? []).find((t) => t.id === threadId);
       const otherPartyUid = thread ? [thread.customerId, thread.cleanerUid].find((x) => x && x !== uid) ?? undefined : undefined;
       setMessageStatus(uid, msgId, "sending");
-      persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
+      if (thread?.kind === "guest") sendGuestMessage(uid, threadId, m);
+      else persistMessage(uid, threadId, m, otherPartyUid, thread?.cleanerUid);
     },
     markThreadRead: (threadId) => {
+      const thread = (acct.messageThreads ?? []).find((t) => t.id === threadId);
       patchAcct({
         messageThreads: (acct.messageThreads ?? []).map((t) =>
           t.id === threadId ? { ...t, unread: false } : t),
       });
-      if (isRealUser && currentKey) {
+      if (isRealUser && currentKey && thread?.kind === "guest") {
+        supabase.from("guest_messages").update({ read: true }).eq("external_booking_id", threadId).eq("source", "guest").eq("read", false).then(({ error }) => {
+          // eslint-disable-next-line no-console
+          if (error) console.error("mark guest thread read failed:", error.message);
+        });
+      } else if (isRealUser && currentKey) {
         supabase.from("messages").update({ read: true }).eq("thread_id", threadId).neq("from_user_id", currentKey).then(({ error }) => {
           // eslint-disable-next-line no-console
           if (error) console.error("mark thread read failed:", error.message);

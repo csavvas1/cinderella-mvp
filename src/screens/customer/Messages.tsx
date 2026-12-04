@@ -237,7 +237,10 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   const displayName = (otherId && nameForUid(otherId)) || thread.guest || t("Chat");
   const otherPhoto = otherId ? photoForUid(otherId) : undefined;
   const job = thread.jobId ? jobs.find((j) => j.id === thread.jobId) : undefined;
-  const propertyLine = job?.address || thread.property || "";
+  const isGuest = thread.kind === "guest";
+  const propertyLine = isGuest
+    ? [thread.property, thread.dateRange].filter(Boolean).join(" · ")
+    : job?.address || thread.property || "";
   // One thread spans every booking between the pair, so it only closes once
   // none of their bookings is still active.
   const isActive = (s: string) => s === "pending" || s === "approved" || s === "modified";
@@ -281,9 +284,11 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   }
 
   function send(text: string) {
-    const body = maskContact(text.trim());
+    // guests reach the host through the OTA, so contact details pass through
+    const body = isGuest ? text.trim() : maskContact(text.trim());
     if (!body || finished || block) return;
-    addMessage(thread.id, { id: crypto.randomUUID(), threadId: thread.id, from: "host", senderUid: myUid ?? undefined, body, at: Date.now(), channel: thread.kind === "cleaner" ? "airbnb" : "email" });
+    const channel = !isGuest ? "airbnb" : thread.platform === "airbnb" ? "airbnb" : thread.platform === "booking" ? "booking" : "email";
+    addMessage(thread.id, { id: crypto.randomUUID(), threadId: thread.id, from: "host", senderUid: myUid ?? undefined, body, at: Date.now(), channel });
     setDraft(""); setShowQuick(false);
     mascotReact("sent");
   }
@@ -364,7 +369,7 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
         <div className="chatfinished">{t("This booking is finished, messaging is closed.")}</div>
       ) : (
         <>
-          {maskContact(draft) !== draft && (
+          {!isGuest && maskContact(draft) !== draft && (
             <div className="chatguard" role="status">
               <ShieldCheck size={15} />
               <span>{t("Phone numbers, emails and links are hidden to keep you protected. Use the in-app chat and the Call button on the day.")}</span>

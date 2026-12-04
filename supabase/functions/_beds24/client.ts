@@ -134,4 +134,42 @@ export class Beds24 {
     const r = await this.call("POST", "/bookings", [{ id, status: "cancelled" }]);
     await this.json(r, "cancelBooking");
   }
+
+  async bookingsByIds(ids: number[]): Promise<Beds24Booking[]> {
+    if (!ids.length) return [];
+    const r = await this.call("GET", `/bookings?${ids.map((i) => `id=${i}`).join("&")}`);
+    const j = await this.json<{ data: Beds24Booking[] }>(r, "bookingsByIds");
+    return j.data ?? [];
+  }
+
+  /** Booking messages from the last `maxAge` days (all pages). Needs bookings-personal scope. */
+  async messages(maxAge: number): Promise<Beds24Message[]> {
+    const out: Beds24Message[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await this.call("GET", `/bookings/messages?maxAge=${maxAge}&page=${page}`);
+      const j = await this.json<{ data: Beds24Message[]; pages?: { nextPageExists?: boolean } }>(r, "messages");
+      out.push(...(j.data ?? []));
+      if (!j.pages?.nextPageExists) break;
+    }
+    return out;
+  }
+
+  /** Send a host message to the guest of a booking; returns the Beds24 message id when reported. */
+  async sendMessage(bookingId: number, message: string): Promise<number | null> {
+    const r = await this.call("POST", "/bookings/messages", [{ bookingId, message }]);
+    const j = await this.json<Array<{ success: boolean; new?: { id?: number }; errors?: unknown }>>(r, "sendMessage");
+    if (!j[0]?.success) throw new Error(`sendMessage failed: ${JSON.stringify(j)}`);
+    return j[0].new?.id ?? null;
+  }
+}
+
+export interface Beds24Message {
+  id: number;
+  bookingId: number;
+  propertyId?: number;
+  roomId?: number;
+  time: string;
+  read?: boolean;
+  message: string;
+  source: "host" | "guest" | "internalNote" | "system";
 }
