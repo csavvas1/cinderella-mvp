@@ -15,7 +15,7 @@ import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
-import { t } from "../lib/i18n";
+import { t, fmtDate } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 
 export interface AgentProfile {
@@ -147,7 +147,7 @@ function bellHidesForAgent(role: Role, kind: string): boolean {
 // null if nothing schedule-relevant moved.
 function scheduleChangeNote(before: Booking, patch: Partial<Booking>): string | null {
   const parts: string[] = [];
-  if (patch.date != null && patch.date !== before.date) parts.push(`Date ${before.date} → ${patch.date}`);
+  if (patch.date != null && patch.date !== before.date) parts.push(`Date ${fmtDate(before.date, false, "en-GB")} → ${fmtDate(patch.date, false, "en-GB")}`);
   if (patch.time != null && patch.time !== before.time) parts.push(`Time ${before.time} → ${patch.time}`);
   if (patch.durationHours != null && patch.durationHours !== before.durationHours)
     parts.push(`Duration ${before.durationHours}h → ${patch.durationHours}h`);
@@ -211,7 +211,7 @@ function seedNotifications(): AppNotification[] {
 // Customer-facing notification for an agent's accept/decline/complete decision.
 function buildJobStatusNotif(status: Job["status"], bk: Booking | undefined, bookingId: string): AppNotification | null {
   const who = bk?.cleanerName ?? "Your cleaner";
-  const when = bk ? ` for ${bk.date} at ${bk.time}` : "";
+  const when = bk ? ` for ${fmtDate(bk.date, false, "en-GB")} at ${bk.time}` : "";
   if (status === "approved")
     return makeNotif({ audience: "customer", kind: "booking_accepted", bookingId,
       title: "Booking confirmed", body: `${who} accepted your cleaning${when}.` });
@@ -241,7 +241,7 @@ function turnaroundOrphanNotifs(
     .map((b) => makeNotif({
       audience: "customer", kind: "booking_cancelled", bookingId: b.id,
       title: "Guest stay cancelled",
-      body: `The guest checkout this cleaning was booked for (${b.addressNickname}, ${b.date}) was cancelled. You may want to cancel the cleaning.`,
+      body: `The guest checkout this cleaning was booked for (${b.addressNickname}, ${fmtDate(b.date, false, "en-GB")}) was cancelled. You may want to cancel the cleaning.`,
     }));
 }
 
@@ -950,18 +950,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         alerts.push({
           audience: "agent", kind: "booking_new", jobId: job.id,
           title: auto ? "New cleaning" : "New cleaning request",
-          body: `${prop.nickname} · guest checkout ${res.date} ${res.time}.`,
+          body: `${prop.nickname} · guest checkout ${fmtDate(res.date, false, "en-GB")} ${res.time}.`,
           targetUid: real ? cleaner.id : undefined,
         });
         alerts.push({
           audience: "customer", kind: "booking_new",
-          title: "Cleaning booked", body: `${cleaner.name} · ${prop.nickname} · ${res.date} ${res.time}.`,
+          title: "Cleaning booked", body: `${cleaner.name} · ${prop.nickname} · ${fmtDate(res.date, false, "en-GB")} ${res.time}.`,
         });
       } else if (res.kind === "needsOwner" && prop) {
         b.dispatchedJobId = "PENDING_OWNER"; changed = true;
         alerts.push({
           audience: "customer", kind: "booking_new",
-          title: "Pick a cleaner", body: `No favourite is free for ${prop.nickname}, checkout ${res.date}. Tap to pick.`,
+          title: "Pick a cleaner", body: `No favourite is free for ${prop.nickname}, checkout ${fmtDate(res.date, false, "en-GB")}. Tap to pick.`,
         });
       }
     });
@@ -2207,7 +2207,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const notif = bk && makeNotif({
         audience: "agent", kind: "booking_cancelled", jobId: bk.jobId,
         title: "Booking cancelled",
-        body: `${bk.addressNickname} cleaning on ${bk.date} at ${bk.time} was cancelled by the customer.`,
+        body: `${bk.addressNickname} cleaning on ${fmtDate(bk.date, false, "en-GB")} at ${bk.time} was cancelled by the customer.`,
       });
       const linkedJob = bk ? jobs.find((j) => j.id === bk.jobId || (!!j.bookingId && j.bookingId === bk.id)) : undefined;
       const remoteAgent = isRealUser && !!linkedJob?.cleanerUid && linkedJob.cleanerUid !== currentKey;
@@ -2268,9 +2268,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setJobs((p) => [nj, ...p.map((j) => (j.id === cur.id ? { ...j, status: "cancelled" as const, cancelledAt: Date.now() } : j))]);
         dbPatchJob(cur.id, { status: "cancelled", cancelled_at: nowIso });
         alertAgent(cur, makeNotif({ audience: "agent", kind: "booking_cancelled", jobId: cur.id,
-          title: "Booking reassigned", body: `${before.addressNickname} ${before.date} was moved to another cleaner.` }));
+          title: "Booking reassigned", body: `${before.addressNickname} ${fmtDate(before.date, false, "en-GB")} was moved to another cleaner.` }));
         void dbInsertJobs([nj]).then(() => alertAgent(nj, makeNotif({ audience: "agent", kind: "booking_new", jobId: nj.id,
-          title: "New cleaning request", body: `${before.addressNickname} · ${nj.date} ${nj.time}.` })));
+          title: "New cleaning request", body: `${before.addressNickname} · ${fmtDate(nj.date, false, "en-GB")} ${nj.time}.` })));
         return;
       }
       updateBookings((p) => p.map((b) => (b.id === id ? updated : b)));
@@ -2632,7 +2632,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const notif = cleanerCancel
           ? makeNotif({ audience: "customer", kind: "booking_cancelled", bookingId: job.bookingId,
               title: "Booking cancelled",
-              body: `${bk?.cleanerName ?? "Your cleaner"} cancelled your cleaning${bk ? ` on ${bk.date} at ${bk.time}` : ""}. You can book another cleaner.` })
+              body: `${bk?.cleanerName ?? "Your cleaner"} cancelled your cleaning${bk ? ` on ${fmtDate(bk.date, false, "en-GB")} at ${bk.time}` : ""}. You can book another cleaner.` })
           : buildJobStatusNotif(status, bk, job.bookingId);
         const bookingCols: Record<string, unknown> | undefined = bs ? {
           status: bs,
@@ -2658,7 +2658,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ? [
               { label: "Cleaner", value: bk.cleanerName },
               { label: "Where", value: bk.addressNickname },
-              { label: "When", value: `${bk.date} at ${bk.time}` },
+              { label: "When", value: `${fmtDate(bk.date, true, "en-GB")} at ${bk.time}` },
             ]
           : [];
         const mail = (payload: EmailPayload) => {

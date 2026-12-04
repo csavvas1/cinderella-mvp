@@ -9,6 +9,7 @@ import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
 import PaymentPicker, { BrandIcon, WALLET_LABEL, normalizePayId, walletId } from "../../components/PaymentPicker";
 import Avatar from "../../components/Avatar";
+import Mascot from "../../components/Mascot";
 import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
@@ -45,7 +46,17 @@ export default function CleanerDetail() {
   const submitting = useRef(false);
   const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
 
-  if (!cleaner) return <div className="pad">{t("Not found.")}</div>;
+  if (!cleaner) return (
+    <div className="pad">
+      <BackButton />
+      <div className="emptyjobs">
+        <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+        <b style={{ fontSize: 16 }}>{t("Cleaner not available")}</b>
+        <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("This profile may have been removed or is no longer taking bookings.")}</p>
+        <button className="btn sm" style={{ marginTop: 14 }} onClick={() => nav("/cleaners")}>{t("See cleaners")}</button>
+      </div>
+    </div>
+  );
 
   const recurrence: Recurrence = draft.recurrence ?? "none";
   const hours = draft.duration ?? 2;
@@ -226,7 +237,7 @@ export default function CleanerDetail() {
       id: crypto.randomUUID(),
       audience: "agent" as const, kind: "booking_new" as const, jobId: first.id,
       title: anyAuto ? "New booking" : "New booking request",
-      body: `${userName || "A customer"} booked ${n > 1 ? `${n} cleanings` : `a cleaning`} · ${draft.addressNickname || draft.address || "their place"} · ${occDates[0]} ${first.time}.`,
+      body: `${userName || "A customer"} booked ${n > 1 ? `${n} cleanings` : `a cleaning`} · ${draft.addressNickname || draft.address || "their place"} · ${fmtDate(occDates[0], false, "en-GB")} ${first.time}.`,
       read: false, createdAt: Date.now(),
     };
     if (isRealAgent && cleaner!.id) {
@@ -237,7 +248,7 @@ export default function CleanerDetail() {
 
     // customer-facing confirmation (in-app + push) so they know it's placed
     const where = draft.addressNickname || draft.address || "your place";
-    const whenTxt = `${occDates[0]} at ${first.time}`;
+    const whenTxt = `${fmtDate(occDates[0], true, "en-GB")} at ${first.time}`;
     notify({
       audience: "customer", kind: anyAuto ? "booking_accepted" : "booking_new",
       bookingId: newBookings[0].id,
@@ -271,7 +282,7 @@ export default function CleanerDetail() {
     if (isRealAgent && cleaner!.id) {
       // start + end datetime for the FIRST occurrence
       const endTime = addMinutesToTime(first.time, Math.round(hours * 60));
-      const whenRange = `${occDates[0]} · ${first.time}–${endTime} (${hours}h)`;
+      const whenRange = `${fmtDate(occDates[0], true, "en-GB")} · ${first.time}–${endTime} (${hours}h)`;
       const fullAddr = draft.address || prop?.address || where;
       const propBits = prop
         ? [prop.bedrooms ? `${prop.bedrooms} bed` : null, prop.bathrooms ? `${prop.bathrooms} bath` : null,
@@ -570,7 +581,13 @@ export default function CleanerDetail() {
                   </div>
                 );
               })}
-              {allReviews.length === 0 && <div className="empty" style={{ padding: 24 }}>{t("No reviews yet.")}</div>}
+              {allReviews.length === 0 && (
+                <div className="emptyjobs">
+                  <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                  <b style={{ fontSize: 15 }}>{t("No reviews yet.")}</b>
+                  <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Reviews appear here after completed cleanings.")}</p>
+                </div>
+              )}
             </div>
           </div>
         </div>

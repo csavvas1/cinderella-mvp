@@ -15,7 +15,7 @@ import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
 
 const PLATFORMS: { v: ListingPlatform; t: string }[] = [
   { v: "airbnb", t: "Airbnb" },
@@ -312,7 +312,7 @@ export default function Bookings() {
                   const cleanerUid = job?.cleanerUid
                     ?? (realCleaners.some((c) => c.id === b.cleanerId) ? b.cleanerId : undefined);
                   if (myUid && cleanerUid && cleanerUid !== myUid) {
-                    const tid = await createThread(myUid, cleanerUid, job?.id ?? b.jobId, `Cleaning · ${b.date}`);
+                    const tid = await createThread(myUid, cleanerUid, job?.id ?? b.jobId, `Cleaning · ${fmtDate(b.date, true, "en-GB")}`);
                     if (tid) { nav("/messages?thread=" + tid); return; }
                   }
                   // demo cleaner: open (or start) the local per-cleaner thread
@@ -395,7 +395,7 @@ export default function Bookings() {
             updateBooking(reviewFor.id, { rating, reviewText: text });
             notify({
               audience: "agent", kind: "review_new", jobId: reviewFor.jobId,
-              title: "New review", body: `You got a ${rating}-star review for ${reviewFor.addressNickname} (${reviewFor.date}).`,
+              title: "New review", body: `You got a ${rating}-star review for ${reviewFor.addressNickname} (${fmtDate(reviewFor.date, false, "en-GB")}).`,
             });
             // branded email that a review was left
             sendEmail({
@@ -404,7 +404,7 @@ export default function Bookings() {
               intro: `A customer rated your cleaning at ${reviewFor.addressNickname} ${rating} stars.`,
               rows: [
                 { label: "Property", value: reviewFor.addressNickname },
-                { label: "Date", value: reviewFor.date },
+                { label: "Date", value: fmtDate(reviewFor.date, true, "en-GB") },
                 { label: "Rating", value: `${rating} / 5` },
                 ...(text ? [{ label: "Comment", value: text }] : []),
               ],
@@ -452,7 +452,7 @@ export default function Bookings() {
             });
             notify({
               audience: "agent", kind: "refund_requested", jobId: refundFor.jobId,
-              title: "Refund requested", body: `A customer opened a refund on ${refundFor.addressNickname} (${refundFor.date}): "${reason}".`,
+              title: "Refund requested", body: `A customer opened a refund on ${refundFor.addressNickname} (${fmtDate(refundFor.date, false, "en-GB")}): "${reason}".`,
             });
             setRefundFor(null);
           }}
@@ -747,7 +747,7 @@ function RefundModal({ booking, onClose, onSubmit }: {
         <div className="note amber">{t("Refunds can only be requested within 24 hours of the cleaning.")}</div>
       ) : (
         <>
-          <p className="sub" style={{ marginTop: 0 }}>{booking.cleanerName} · {booking.date} · €{booking.total}</p>
+          <p className="sub" style={{ marginTop: 0 }}>{booking.cleanerName} · {fmtDate(booking.date)} · €{booking.total}</p>
           <div className="label">{t("Reason")}</div>
           <Dropdown value={t(reason)} options={REFUND_REASONS.map((r) => t(r))}
             onChange={(v) => setReason(REFUND_REASONS.find((r) => t(r) === v) ?? REFUND_REASONS[0])} />
@@ -937,7 +937,7 @@ function EditModal({ booking, onClose, onSave }: {
         <div className="cancelconfirm">
           <b style={{ fontSize: 14 }}>{t("Cancel this booking?")}</b>
           <div className="tiny muted" style={{ margin: "4px 0 12px" }}>
-            {booking.cleanerName} · {booking.date} · {booking.time}. {t("This can't be undone.")}
+            {booking.cleanerName} · {fmtDate(booking.date)} · {booking.time}. {t("This can't be undone.")}
           </div>
           <div className="row" style={{ gap: 8 }}>
             <button className="btn sm secondary grow" onClick={() => setConfirmCancel(false)}>{t("Keep booking")}</button>

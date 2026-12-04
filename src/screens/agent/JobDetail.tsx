@@ -167,7 +167,7 @@ export default function JobDetail() {
       {j.status !== "completed" && j.customerUid && j.cleanerUid && j.customerUid !== j.cleanerUid && (
         <button className="actionbtn actionbtn--msg" style={{ marginTop: 10 }}
           onClick={async () => {
-            const tid = await createThread(j.customerUid!, j.cleanerUid!, j.id, `Cleaning · ${j.date}`);
+            const tid = await createThread(j.customerUid!, j.cleanerUid!, j.id, `Cleaning · ${fmtDate(j.date, true, "en-GB")}`);
             if (tid) nav("/messages?thread=" + tid);
           }}>
           <span className="actionbtn__ic"><MessageCircle size={18} /></span>

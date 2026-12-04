@@ -35,11 +35,13 @@ export function tn(n: number, one: string, other: string, vars?: Record<string, 
 
 // "2026-12-04" -> "Fri 4 Dec" (or "4 Dec 2026" with withYear). Parsed as local
 // midnight so the day never shifts by timezone; unparseable input passes through.
-export function fmtDate(iso: string | undefined | null, withYear = false): string {
+// Pass "en-GB" for text sent to another user (notifications, thread titles):
+// that text is English, so a Greek sender's date must not be Greek inside it.
+export function fmtDate(iso: string | undefined | null, withYear = false, locale = LOCALE): string {
   if (!iso) return "";
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(LOCALE, withYear
+  return d.toLocaleDateString(locale, withYear
     ? { day: "numeric", month: "short", year: "numeric" }
     : { weekday: "short", day: "numeric", month: "short" });
 }

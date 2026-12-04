@@ -8,7 +8,7 @@ import DetailsModal from "../../components/DetailsModal";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
-import { PageHeader } from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import { APP_NAME } from "../../data/brand";
@@ -576,7 +576,11 @@ export default function Account() {
                 <span className="tiny muted">{tn(count, "{n} review", "{n} reviews")}</span>
               </div>
               {count === 0 && (
-                <p className="tiny muted">{t("No reviews yet. Complete cleanings and your customer ratings will appear here.")}</p>
+                <div className="emptyjobs">
+                  <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                  <b style={{ fontSize: 15 }}>{t("No reviews yet")}</b>
+                  <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Complete cleanings and your customer ratings will appear here.")}</p>
+                </div>
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {myReviews.map((r) => (

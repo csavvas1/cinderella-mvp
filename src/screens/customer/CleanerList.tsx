@@ -444,9 +444,10 @@ function FavouritesView({
 
   if (total === 0) {
     return (
-      <div className="empty" style={{ padding: "40px 16px" }}>
-        <div className="big"><Heart size={40} /></div>
-        {t("No favourites yet. Tap the heart on any cleaner to save them here.")}
+      <div className="emptyjobs">
+        <Mascot mood="wave" size={88} style={{ marginBottom: 12 }} />
+        <b style={{ fontSize: 16 }}>{t("No favourites yet")}</b>
+        <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Tap the heart on any cleaner to save them here.")}</p>
       </div>
     );
   }
