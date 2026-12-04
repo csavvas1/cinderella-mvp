@@ -208,7 +208,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
                     <b className="daycard__name">{j.customerName}</b>
                     <span className={"badge " + (j.status === "pending" ? "amber" : "indigo")}>{j.status === "pending" ? t("Pending") : t("Accepted")}</span>
                   </span>
-                  <span className="daycard__meta"><Clock size={14} /><span>{j.time}–{addHours(j.time, j.durationHours)} · €{jobEarn(j).toFixed(0)}</span></span>
+                  <span className="daycard__meta"><Clock size={14} /><span>{j.time}–{addHours(j.time, j.durationHours)} · €{jobEarn(j).toFixed(2)}</span></span>
                   <span className="daycard__meta"><MapPin size={14} /><span>{j.address}</span></span>
                 </span>
                 <ChevronRight size={16} className="upnext__chev" />
@@ -240,7 +240,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
           {summary && (
             <div className="card daysum">
               <div className="daysum__item"><b>{summary.count}</b><span>{tn(summary.count, "job", "jobs")}</span></div>
-              <div className="daysum__item"><b>{summary.hours}h</b><span>{t("work")}</span></div>
+              <div className="daysum__item"><b>{t("{n}h", { n: summary.hours })}</b><span>{t("work")}</span></div>
               <div className="daysum__item"><b>€{summary.earn.toFixed(0)}</b><span>{t("earn")}</span></div>
             </div>
           )}
@@ -265,7 +265,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
                     </span>
                   </div>
                   <div className="tiny muted" style={{ marginTop: 4 }}>{j.customerName} · {j.address}</div>
-                  <div className="tiny muted">{j.durationHours}h · €{jobEarn(j).toFixed(0)}</div>
+                  <div className="tiny muted">{t("{n}h", { n: j.durationHours })} · €{jobEarn(j).toFixed(2)}</div>
                 </div>
               </div>
             );

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -154,6 +154,9 @@ export default function Account() {
   const [confirmRevoke, setConfirmRevoke] = useState<{ addressId: string; userId: string; name: string } | null>(null);
   const [revokeErr, setRevokeErr] = useState<string | null>(null);
   const [showExp, setShowExp] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historySel, setHistorySel] = useState<Booking | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
   const _pm = prevMonthDefaults();
   const [expMonth, setExpMonth] = useState(_pm.month);
   const [expYear, setExpYear] = useState(_pm.year);
@@ -282,8 +285,11 @@ export default function Account() {
   const [idCam, setIdCam] = useState(false);
   const verified = verifyStatus === "verified";
 
-  const spentThisMonth = bookings.filter((b) => b.status === "completed").reduce((s, b) => s + b.total, 0);
-  const spentCount = bookings.filter((b) => b.status === "completed").length;
+  const now = new Date();
+  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const doneThisMonth = bookings.filter((b) => b.status === "completed" && b.date?.startsWith(monthPrefix));
+  const spentThisMonth = doneThisMonth.reduce((s, b) => s + (b.total ?? 0), 0);
+  const spentCount = doneThisMonth.length;
 
   // Connect sheet: which property is being connected (null = closed)
   const [connectProp, setConnectProp] = useState<PropertyAddress | null>(null);
@@ -319,9 +325,9 @@ export default function Account() {
       updateAddress({ ...a, shareCode: code });
     }
     const url = shareLink(code);
-    const text = `Help me co-manage "${a.nickname}" on Cinderella. Open this link to get access to its calendar and cleaning schedule: ${url}`;
+    const text = t("Help me co-manage \"{name}\" on Cinderella. Open this link to get access to its calendar and cleaning schedule: {url}", { name: a.nickname, url });
     if (navigator.share) {
-      try { await navigator.share({ title: "Co-manage a property", text, url }); return; } catch { /* cancelled → fall through to copy */ }
+      try { await navigator.share({ title: t("Co-manage a property"), text, url }); return; } catch { /* cancelled → fall through to copy */ }
     }
     try { await navigator.clipboard?.writeText(url); setShareCopied(true); setTimeout(() => setShareCopied(false), 1500); } catch { /* ignore */ }
   }
@@ -757,7 +763,7 @@ export default function Account() {
                 <div className="earnmonth__total" style={{ marginTop: 2 }}>€{spentThisMonth.toFixed(0)}</div>
                 <div className="tiny muted">{tn(spentCount, "{n} cleaning", "{n} cleanings")}</div>
               </div>
-              <button className="dl" disabled={dlBusy === "cur"} onClick={() => downloadExpenses("cur", { kind: "current" })}>{dlBusy === "cur" ? "…" : "PDF"}</button>
+              <button className="dl" disabled={dlBusy === "cur"} onClick={() => downloadExpenses("cur", { kind: "current" })}>{dlBusy === "cur" ? "…" : t("PDF")}</button>
             </div>
             {dlErr && <div className="loginerr" style={{ marginBottom: 12 }}>{dlErr}</div>}
             <div className="label" style={{ marginTop: 0 }}>{t("Monthly statement")}</div>
@@ -1381,7 +1387,11 @@ export default function Account() {
               <button className="iconbtn" onClick={() => setShowDisputes(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             {disputes.length === 0 ? (
-              <p className="sub" style={{ margin: "8px 0" }}>{t("No refund requests right now.")}</p>
+              <div className="emptyjobs">
+                <Mascot mood="happy" size={72} style={{ marginBottom: 10 }} />
+                <b style={{ fontSize: 15 }}>{t("No refund requests right now.")}</b>
+                <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("If a customer asks for a refund, it shows up here for your response.")}</p>
+              </div>
             ) : (
               disputes.map((b) => {
                 const r = b.refund!;
@@ -1394,7 +1404,7 @@ export default function Account() {
                         {r.agentResponse ? (r.agentResponse.stance === "dispute" ? t("You disputed") : t("You accepted")) : t("Action needed")}
                       </span>
                     </div>
-                    <div className="tiny muted" style={{ marginTop: 4 }}>{r.reason} · €{b.total} · {fmtDate(r.date, true)}</div>
+                    <div className="tiny muted" style={{ marginTop: 4 }}>{t(r.reason)} · €{(b.total ?? 0).toFixed(2)} · {fmtDate(r.date, true)}</div>
                     <div className="tiny" style={{ marginTop: 4 }}>“{r.note}”</div>
                   </div>
                 );
@@ -1589,7 +1599,7 @@ function DisputeModal({ booking, onClose, onRespond }: {
         </div>
         <div className="card" style={{ marginBottom: 12 }}>
           <div className="between"><b style={{ fontSize: 14 }}>{booking.addressNickname}</b><span className="tiny muted">{fmtDate(r.date, true)}</span></div>
-          <div className="tiny muted" style={{ marginTop: 4 }}>{t("Reason:")} <b>{r.reason}</b> · €{booking.total}</div>
+          <div className="tiny muted" style={{ marginTop: 4 }}>{t("Reason:")} <b>{t(r.reason)}</b> · €{(booking.total ?? 0).toFixed(2)}</div>
           <div className="tiny" style={{ marginTop: 6 }}>“{r.note}”</div>
           {r.photos && r.photos.length > 0 ? (
             <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>
@@ -1606,8 +1616,8 @@ function DisputeModal({ booking, onClose, onRespond }: {
         {r.agentResponse ? (
           <div className={"note" + (r.agentResponse.stance === "dispute" ? " amber" : "")}>
             {r.agentResponse.stance === "dispute"
-              ? t("You disputed this on {date}.", { date: r.agentResponse.date })
-              : t("You accepted this on {date}.", { date: r.agentResponse.date })}
+              ? t("You disputed this on {date}.", { date: fmtDate(r.agentResponse.date, true) })
+              : t("You accepted this on {date}.", { date: fmtDate(r.agentResponse.date, true) })}
             {r.agentResponse.note && <> “{r.agentResponse.note}”</>}
           </div>
         ) : (

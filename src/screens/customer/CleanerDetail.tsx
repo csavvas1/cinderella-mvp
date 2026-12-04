@@ -97,7 +97,7 @@ export default function CleanerDetail() {
     if (recurring) {
       const keys = WD_ORDER.filter((d) => (draft.recurDays || []).includes(d));
       const names = keys.map((d) => new Date(2024, 0, 1 + WD_ORDER.indexOf(d)).toLocaleDateString(LOCALE, { weekday: "short" }));
-      const days = names.length > 1 ? names.slice(0, -1).join(", ") + " & " + names[names.length - 1] : names[0] || "";
+      const days = names.length > 1 ? t("{a} & {b}", { a: names.slice(0, -1).join(", "), b: names[names.length - 1] }) : names[0] || "";
       const from = t("from {date}", { date: fmtD(draft.date, { day: "numeric", month: "short" }) }).replace(/ /g, " ");
       return {
         recurring: true as const, month: "", day: "",

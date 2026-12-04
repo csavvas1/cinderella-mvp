@@ -5,7 +5,7 @@ import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
 import { monthlyPerformance, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
 import { APP_NAME } from "../../data/brand";
 import Dropdown from "../../components/Dropdown";
-import { PageHeader } from "../../components/Mascot";
+import Mascot, { PageHeader } from "../../components/Mascot";
 import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import type { Referee } from "../../context/AppStore";
@@ -57,7 +57,7 @@ export default function Referrals() {
   const monthName = monthShort(month);
 
   const inviteLink = `https://cinderella.cy/?ref=${referralCode}`;
-  const inviteText = `Join me cleaning on ${APP_NAME}. Sign up with my link and we both earn a bonus: ${inviteLink}`;
+  const inviteText = t("Join me cleaning on {app}. Sign up with my link and we both earn a bonus: {link}", { app: APP_NAME, link: inviteLink });
 
   // --- work earnings this month (net of commission) ---
   // Only completed jobs assigned to me, dated within the current month — the
@@ -84,7 +84,7 @@ export default function Referrals() {
     setTimeout(() => setCopied(false), 1500);
   }
   function share() {
-    if (navigator.share) navigator.share({ title: `Join ${APP_NAME}`, text: inviteText, url: inviteLink }).catch(() => {});
+    if (navigator.share) navigator.share({ title: t("Join {app}", { app: APP_NAME }), text: inviteText, url: inviteLink }).catch(() => {});
     else copy();
   }
 
@@ -146,7 +146,11 @@ export default function Referrals() {
       {/* subheading — deliberately NOT the page-title style */}
       <div className="subhead" style={{ marginTop: 18 }}>{t("Your referrals")}</div>
       {rows.length === 0 && (
-        <div className="empty">{t("No referrals yet. Invite a cleaner to start earning.")}</div>
+        <div className="emptyjobs">
+          <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+          <b style={{ fontSize: 15 }}>{t("No referrals yet")}</b>
+          <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Invite a cleaner to start earning.")}</p>
+        </div>
       )}
 
       {rows.map(({ referee, perf, reward }) => {
@@ -161,7 +165,7 @@ export default function Referrals() {
                 {referee.name}
               </div>
               <div className="refrow__meta">
-                {t("{hours}/{min}h · {rating} rating · {n} cancels", { hours: perf.hours, min: REFERRAL.minHours, rating: perf.avgRating.toFixed(2), n: perf.cancellations })}
+                {tn(perf.cancellations, "{hours}/{min}h · {rating} rating · {n} cancellation", "{hours}/{min}h · {rating} rating · {n} cancellations", { hours: perf.hours, min: REFERRAL.minHours, rating: perf.avgRating.toFixed(2) })}
               </div>
               <div className="refrow__bar"><i style={{ width: pct + "%", background: color }} /></div>
             </div>

@@ -26,6 +26,19 @@ export default function Confirmed() {
 
   const awaiting = b?.status === "awaiting";
 
+  if (!b) {
+    return (
+      <div className="pad fadein">
+        <div className="emptyjobs" style={{ paddingTop: 48 }}>
+          <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+          <b style={{ fontSize: 16 }}>{t("Booking not found")}</b>
+          <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or removed.")}</p>
+        </div>
+        <button className="btn" style={{ marginTop: 18 }} onClick={() => nav("/bookings")}>{t("View my bookings")}</button>
+      </div>
+    );
+  }
+
   return (
     <div className="pad fadein" style={{ textAlign: "center", paddingTop: 28 }}>
       <div className="celebrate">
@@ -46,8 +59,9 @@ export default function Confirmed() {
             <div className="grow">
               <b>{b.cleanerName}</b>
               <div className="tiny muted">{fmtDate(b.date)} · {b.time} · {t("{n}h", { n: b.durationHours })}</div>
+              <div className="tiny muted" style={{ fontFamily: "monospace" }}>{t("Order")} #{b.id.slice(0, 8).toUpperCase()}</div>
             </div>
-            <div className="price">€{b.total}</div>
+            <div className="price">€{(b.total ?? 0).toFixed(2)}</div>
           </div>
           {(() => {
             const base = +(b.cleanerPay ?? b.ratePerHour * b.durationHours).toFixed(2) || 0;

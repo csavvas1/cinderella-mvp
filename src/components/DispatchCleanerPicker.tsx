@@ -3,6 +3,7 @@ import { X, Star, Check, Plus, Heart } from "lucide-react";
 import { useStore } from "../context/AppStore";
 import { cleanerBadges, marketStats } from "../data/cleaners";
 import Avatar from "./Avatar";
+import Mascot from "./Mascot";
 import type { Cleaner } from "../types";
 import { t, tn } from "../lib/i18n";
 
@@ -93,8 +94,12 @@ export default function DispatchCleanerPicker({
         </p>
 
         {ranked.length === 0 ? (
-          <div className="empty" style={{ padding: "32px 16px" }}>
-            {sort === "favourites" ? t("No favourites yet. Tap the heart on any cleaner to save them.") : t("No cleaners in your area yet, we're onboarding more.")}
+          <div className="emptyjobs" style={{ padding: "28px 16px" }}>
+            <Mascot mood={sort === "favourites" ? "wave" : "sleepy"} size={72} style={{ marginBottom: 10 }} />
+            <b style={{ fontSize: 15 }}>{sort === "favourites" ? t("No favourites yet") : t("No cleaners here yet")}</b>
+            <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>
+              {sort === "favourites" ? t("Tap the heart on any cleaner to save them here.") : t("We're onboarding more cleaners in your area.")}
+            </p>
           </div>
         ) : (
           ranked.map((c) => {

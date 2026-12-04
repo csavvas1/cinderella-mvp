@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { CLEANERS } from "../../data/cleaners";
 import PlatformIcon from "../../components/PlatformIcon";
+import Mascot from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import type { PropertyAddress } from "../../types";
@@ -58,8 +59,9 @@ export default function Listings({
         </div>
 
         {linked.length === 0 ? (
-          <div className="emptyjobs" style={{ padding: "44px 20px" }}>
-            <b style={{ fontSize: 14 }}>{t("No linked properties")}</b>
+          <div className="emptyjobs" style={{ padding: "36px 20px" }}>
+            <Mascot mood="idle" size={72} style={{ marginBottom: 10 }} />
+            <b style={{ fontSize: 15 }}>{t("No linked properties")}</b>
             <p className="tiny muted" style={{ marginTop: 6 }}>{t("Connect a property to a booking site from your properties list to see it here.")}</p>
           </div>
         ) : (

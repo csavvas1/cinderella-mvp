@@ -122,7 +122,7 @@ export default function Jobs() {
                         <span className="jobrow__new">{t("New")}</span>
                       )}
                     </div>
-                    <div className="tiny muted">{j.type} · {j.durationHours}h · €{(j.ratePerHour * j.durationHours).toFixed(0)}</div>
+                    <div className="tiny muted">{t(j.type)} · {t("{n}h", { n: j.durationHours })} · €{(j.cleanerPay ?? j.ratePerHour * j.durationHours).toFixed(2)}</div>
                   </div>
                   {cancelled ? (
                     <div className="jobrow__cancel">

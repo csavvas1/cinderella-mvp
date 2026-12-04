@@ -747,7 +747,7 @@ function RefundModal({ booking, onClose, onSubmit }: {
         <div className="note amber">{t("Refunds can only be requested within 24 hours of the cleaning.")}</div>
       ) : (
         <>
-          <p className="sub" style={{ marginTop: 0 }}>{booking.cleanerName} · {fmtDate(booking.date)} · €{booking.total}</p>
+          <p className="sub" style={{ marginTop: 0 }}>{booking.cleanerName} · {fmtDate(booking.date)} · €{(booking.total ?? 0).toFixed(2)}</p>
           <div className="label">{t("Reason")}</div>
           <Dropdown value={t(reason)} options={REFUND_REASONS.map((r) => t(r))}
             onChange={(v) => setReason(REFUND_REASONS.find((r) => t(r) === v) ?? REFUND_REASONS[0])} />
@@ -880,7 +880,7 @@ function EditModal({ booking, onClose, onSave }: {
 
           {!currentAvailable && (
             <div className="note amber" style={{ marginTop: 12 }}>
-              {t("{name} isn't available on {date} at {time} for {duration}h (day off or already booked). Please choose another cleaner below.", { name: chosen?.name ?? "", date, time, duration })}
+              {t("{name} isn't available on {date} at {time} for {duration}h (day off or already booked). Please choose another cleaner below.", { name: chosen?.name ?? "", date: fmtDate(date), time, duration })}
             </div>
           )}
 

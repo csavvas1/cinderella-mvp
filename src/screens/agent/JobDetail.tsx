@@ -62,7 +62,7 @@ export default function JobDetail() {
     const tot = hh * 60 + mm + Math.round(j.durationHours * 60);
     return `${String(Math.floor(tot / 60) % 24).padStart(2, "0")}:${String(tot % 60).padStart(2, "0")}`;
   })();
-  const whenStr = `${fmtDate(j.date)} · ${j.time} - ${endTime} (${j.durationHours}h)`;
+  const whenStr = `${fmtDate(j.date)} · ${j.time} - ${endTime} (${t("{n}h", { n: j.durationHours })})`;
   const todayISO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const isJobDay = j.date === todayISO;
   // for now every home is a house or apartment; default apartment for old jobs
@@ -71,8 +71,8 @@ export default function JobDetail() {
   const rooms = [
     j.bedrooms && t("{n} bed", { n: j.bedrooms }),
     j.bathrooms && t("{n} bath", { n: j.bathrooms }),
-    j.kitchens && t("{n} kitchen", { n: j.kitchens }),
-    j.commonRooms && t("{n} common", { n: j.commonRooms }),
+    j.kitchens && tn(j.kitchens, "{n} kitchen", "{n} kitchens"),
+    j.commonRooms && tn(j.commonRooms, "{n} common room", "{n} common rooms"),
   ].filter(Boolean).join(" · ");
   // Prefer the exact customer-placed pin for directions; fall back to the address
   // text when no pin was set.
@@ -102,7 +102,7 @@ export default function JobDetail() {
             if (j.prevDate != null && j.prevDate !== j.date) rows.push({ label: t("Date"), from: fmtDate(j.prevDate), to: fmtDate(j.date) });
             if (j.prevTime != null && j.prevTime !== j.time) rows.push({ label: t("Time"), from: j.prevTime, to: j.time });
             if (j.prevDurationHours != null && j.prevDurationHours !== j.durationHours)
-              rows.push({ label: t("Duration"), from: `${j.prevDurationHours}h`, to: `${j.durationHours}h` });
+              rows.push({ label: t("Duration"), from: t("{n}h", { n: j.prevDurationHours }), to: t("{n}h", { n: j.durationHours }) });
             return rows.map((r) => (
               <div key={r.label} className="jd__diff">
                 <span className="jd__diff-k">{r.label}</span>

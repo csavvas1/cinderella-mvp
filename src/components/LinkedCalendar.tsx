@@ -197,7 +197,7 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
             <div className="between"><span className="muted">{t("Nights")}</span><b>{sel.nights}</b></div>
             <div className="between"><span className="muted">{t("Guests")}</span><b>{sel.guests}</b></div>
             <div className="between"><span className="muted">{t("Dates")}</span><b>{fmtRange(sel.checkIn, sel.checkOut)}</b></div>
-            {sel.total != null && <div className="between"><span className="muted">{t("Total")}</span><b>€{sel.total}</b></div>}
+            {sel.total != null && <div className="between"><span className="muted">{t("Total")}</span><b>€{sel.total.toFixed(2)}</b></div>}
           </div>
           {(() => {
             // late / early checkout controls for the tapped stay. Shown for any
