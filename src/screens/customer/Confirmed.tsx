@@ -3,7 +3,7 @@ import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import type { CSSProperties } from "react";
 import Mascot from "../../components/Mascot";
-import { t } from "../../lib/i18n";
+import { t, fmtDate } from "../../lib/i18n";
 
 const CONFETTI_COLORS = ["#0e7c7b", "#f5b638", "#e8603c", "#2bb3a8", "#16a34a"];
 const CONFETTI = Array.from({ length: 16 }, (_, i) => {
@@ -40,10 +40,12 @@ export default function Confirmed() {
       {b && (
         <div className="card" style={{ textAlign: "left", marginTop: 14 }}>
           <div className="row">
-            <div className="avatar">{(b.cleanerName || "C").trim().charAt(0).toUpperCase()}</div>
+            {b.cleanerPhoto
+              ? <img src={b.cleanerPhoto} alt="" className="avatar" style={{ objectFit: "cover" }} />
+              : <div className="avatar">{(b.cleanerName || "C").trim().charAt(0).toUpperCase()}</div>}
             <div className="grow">
               <b>{b.cleanerName}</b>
-              <div className="tiny muted">{b.date} · {b.time} · {t("{n}h", { n: b.durationHours })}</div>
+              <div className="tiny muted">{fmtDate(b.date)} · {b.time} · {t("{n}h", { n: b.durationHours })}</div>
             </div>
             <div className="price">€{b.total}</div>
           </div>

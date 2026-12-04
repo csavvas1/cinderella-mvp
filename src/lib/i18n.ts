@@ -33,6 +33,17 @@ export function tn(n: number, one: string, other: string, vars?: Record<string, 
   return t(n === 1 ? one : other, { n, ...vars });
 }
 
+// "2026-12-04" -> "Fri 4 Dec" (or "4 Dec 2026" with withYear). Parsed as local
+// midnight so the day never shifts by timezone; unparseable input passes through.
+export function fmtDate(iso: string | undefined | null, withYear = false): string {
+  if (!iso) return "";
+  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(LOCALE, withYear
+    ? { day: "numeric", month: "short", year: "numeric" }
+    : { weekday: "short", day: "numeric", month: "short" });
+}
+
 export function setLang(next: Lang): void {
   if (next === lang) return;
   try { localStorage.setItem(KEY, next); } catch { return; }

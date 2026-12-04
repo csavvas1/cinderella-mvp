@@ -12,7 +12,7 @@ import Avatar from "../../components/Avatar";
 import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
 
 // "HH:MM" + minutes -> "HH:MM" (24h, clamped to same day). Used to show a job's
 // end time in the agent email.
@@ -566,7 +566,7 @@ export default function CleanerDetail() {
                         {isOpen ? t("Show less") : t("Read more")}
                       </button>
                     )}
-                    <div className="tiny muted" style={{ marginTop: 6, opacity: 0.7 }}>{r.date}</div>
+                    <div className="tiny muted" style={{ marginTop: 6, opacity: 0.7 }}>{fmtDate(r.date, true)}</div>
                   </div>
                 );
               })}

@@ -17,7 +17,7 @@ import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { supabase, uploadUserFile } from "../../lib/supabase";
-import { lang, setLang, t, tn, LOCALE, type Lang } from "../../lib/i18n";
+import { lang, setLang, t, tn, LOCALE, fmtDate, type Lang } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -585,7 +585,7 @@ export default function Account() {
                       <span className="reviewcard__avatar">{(r.author || "C").trim().charAt(0).toUpperCase()}</span>
                       <div className="reviewcard__id">
                         <b className="reviewcard__name">{r.author}</b>
-                        <span className="reviewcard__date">{r.date}</span>
+                        <span className="reviewcard__date">{fmtDate(r.date, true)}</span>
                       </div>
                       <span className="reviewcard__stars">
                         {[1, 2, 3, 4, 5].map((n) => (
@@ -1390,7 +1390,7 @@ export default function Account() {
                         {r.agentResponse ? (r.agentResponse.stance === "dispute" ? t("You disputed") : t("You accepted")) : t("Action needed")}
                       </span>
                     </div>
-                    <div className="tiny muted" style={{ marginTop: 4 }}>{r.reason} · €{b.total} · {r.date}</div>
+                    <div className="tiny muted" style={{ marginTop: 4 }}>{r.reason} · €{b.total} · {fmtDate(r.date, true)}</div>
                     <div className="tiny" style={{ marginTop: 4 }}>“{r.note}”</div>
                   </div>
                 );
@@ -1584,7 +1584,7 @@ function DisputeModal({ booking, onClose, onRespond }: {
           <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
         <div className="card" style={{ marginBottom: 12 }}>
-          <div className="between"><b style={{ fontSize: 14 }}>{booking.addressNickname}</b><span className="tiny muted">{r.date}</span></div>
+          <div className="between"><b style={{ fontSize: 14 }}>{booking.addressNickname}</b><span className="tiny muted">{fmtDate(r.date, true)}</span></div>
           <div className="tiny muted" style={{ marginTop: 4 }}>{t("Reason:")} <b>{r.reason}</b> · €{booking.total}</div>
           <div className="tiny" style={{ marginTop: 6 }}>“{r.note}”</div>
           {r.photos && r.photos.length > 0 ? (

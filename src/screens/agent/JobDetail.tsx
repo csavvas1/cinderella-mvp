@@ -4,7 +4,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import { ArrowRight, MapPin, MessageCircle, Phone, X } from "lucide-react";
-import { t, tn } from "../../lib/i18n";
+import { t, tn, fmtDate } from "../../lib/i18n";
+import Mascot from "../../components/Mascot";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: t("Pending"),
@@ -37,7 +38,17 @@ export default function JobDetail() {
     if (j && !j.seenByAgent) markJobSeen(j.id);
   }, [j?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!j) return <div className="pad">{t("Not found.")}</div>;
+  if (!j) return (
+    <div className="pad">
+      <BackButton to="/agent/jobs" label={t("Back to jobs")} />
+      <div className="emptyjobs">
+        <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+        <b style={{ fontSize: 16 }}>{t("Job not available")}</b>
+        <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or reassigned.")}</p>
+        <button className="btn sm agent" style={{ marginTop: 14 }} onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>
+      </div>
+    </div>
+  );
 
   // A "modified" job is an accepted job whose schedule the customer changed; it
   // behaves like an approved job here (proof photos, complete/cancel), plus an
@@ -51,7 +62,7 @@ export default function JobDetail() {
     const tot = hh * 60 + mm + Math.round(j.durationHours * 60);
     return `${String(Math.floor(tot / 60) % 24).padStart(2, "0")}:${String(tot % 60).padStart(2, "0")}`;
   })();
-  const whenStr = `${j.date} · ${j.time} - ${endTime} (${j.durationHours}h)`;
+  const whenStr = `${fmtDate(j.date)} · ${j.time} - ${endTime} (${j.durationHours}h)`;
   const todayISO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const isJobDay = j.date === todayISO;
   // for now every home is a house or apartment; default apartment for old jobs
@@ -88,7 +99,7 @@ export default function JobDetail() {
           <div style={{ height: 10 }} />
           {(() => {
             const rows: { label: string; from: string; to: string }[] = [];
-            if (j.prevDate != null && j.prevDate !== j.date) rows.push({ label: t("Date"), from: j.prevDate, to: j.date });
+            if (j.prevDate != null && j.prevDate !== j.date) rows.push({ label: t("Date"), from: fmtDate(j.prevDate), to: fmtDate(j.date) });
             if (j.prevTime != null && j.prevTime !== j.time) rows.push({ label: t("Time"), from: j.prevTime, to: j.time });
             if (j.prevDurationHours != null && j.prevDurationHours !== j.durationHours)
               rows.push({ label: t("Duration"), from: `${j.prevDurationHours}h`, to: `${j.durationHours}h` });
@@ -199,8 +210,8 @@ export default function JobDetail() {
             <p className="sub" style={{ textAlign: "center" }}>
               {(() => {
                 const [pre, post] = splitAt(confirm === "cancel"
-                  ? t("The customer will be notified that you can no longer clean {address} on {date} at {time}. Frequent cancellations can affect your standing.", { date: j.date, time: j.time })
-                  : t("The customer will be told you can't take the cleaning at {address} on {date} at {time}.", { date: j.date, time: j.time }), "{address}");
+                  ? t("The customer will be notified that you can no longer clean {address} on {date} at {time}. Frequent cancellations can affect your standing.", { date: fmtDate(j.date), time: j.time })
+                  : t("The customer will be told you can't take the cleaning at {address} on {date} at {time}.", { date: fmtDate(j.date), time: j.time }), "{address}");
                 return <>{pre}<b>{j.address}</b>{post}</>;
               })()}
             </p>
