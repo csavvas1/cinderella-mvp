@@ -27,7 +27,18 @@ const WINDOW_DAYS = 14; // look ahead this many days for checkouts
 
 function iso(d: Date) { return d.toISOString().slice(0, 10); }
 
-serve("beds24-poll", async (_req) => {
+// Deployed with verify_jwt on, so the gateway has checked the signature and the role claim is trusted.
+function isServiceRole(req: Request): boolean {
+  const auth = req.headers.get("authorization") ?? "";
+  const tok = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  try {
+    const p = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(p)).role === "service_role";
+  } catch { return false; }
+}
+
+serve("beds24-poll", async (req) => {
+  if (!isServiceRole(req)) return json({ error: "forbidden" }, 403);
   let listings: ManagedListing[];
   try { listings = await managedListings(admin); }
   catch (e) { return json({ error: (e as Error).message }, 500); }

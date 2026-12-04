@@ -152,3 +152,6 @@ create policy "read own reports" on user_reports for select using (reporter_id =
 -- clients may only supply who/why; status + admin fields are server-owned
 revoke insert, update, delete on user_reports from anon, authenticated;
 grant insert (reported_id, thread_id, reason, details) on user_reports to authenticated;
+-- reporters see their own reports but never the moderator's note or who resolved it
+revoke select on user_reports from anon, authenticated;
+grant select (id, reporter_id, reported_id, thread_id, reason, details, status, created_at, resolved_at) on user_reports to authenticated;
