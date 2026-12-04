@@ -44,13 +44,11 @@ export default function CleanerDetail() {
   const linkedCardId = addresses.find((a) => a.id === draft.addrId)?.linkedCardId;
   const [cardId, setCardId] = useState<string>(normalizePayId(linkedCardId) ?? cards[0]?.id ?? walletId());
   const [showReviews, setShowReviews] = useState(false);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [openReview, setOpenReview] = useState<ReturnType<typeof reviewsFor>[number] | null>(null);
   const [propOpen, setPropOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const toggleReview = (id: string) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
-
   if (!cleaner) return (
     <div className="pad">
       <BackButton />
@@ -568,29 +566,19 @@ export default function CleanerDetail() {
               <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
             </div>
             <div className="revsheet__list">
-              {allReviews.map((r) => {
-                const isOpen = !!expanded[r.id];
-                return (
-                  <div
-                    key={r.id}
-                    className={"revcard" + (isOpen ? " open" : "")}
-                    onClick={(e) => {
-                      const txt = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".revcard__text");
-                      if (isOpen || (txt && txt.scrollHeight > txt.clientHeight + 1)) toggleReview(r.id);
-                    }}
-                  >
-                    <div className="revcard__top">
-                      <span className="revcard__init">{(r.author.trim()[0] || "?").toUpperCase()}</span>
-                      <span className="revcard__who">
-                        <b>{r.author}</b>
-                        <span>{fmtDate(r.date, true)}</span>
-                      </span>
-                      <span className="revstars">{starRow(r.rating, 13)}</span>
-                    </div>
-                    <div className={"revcard__text" + (isOpen ? "" : " clamp")}>{r.text}</div>
+              {allReviews.map((r) => (
+                <div key={r.id} className="revcard" onClick={() => setOpenReview(r)}>
+                  <div className="revcard__top">
+                    <span className="revcard__init">{(r.author.trim()[0] || "?").toUpperCase()}</span>
+                    <span className="revcard__who">
+                      <b>{r.author}</b>
+                      <span>{fmtDate(r.date, true)}</span>
+                    </span>
+                    <span className="revstars">{starRow(r.rating, 13)}</span>
                   </div>
-                );
-              })}
+                  <div className="revcard__text clamp">{r.text}</div>
+                </div>
+              ))}
               {allReviews.length === 0 && (
                 <div className="emptyjobs">
                   <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
@@ -599,6 +587,24 @@ export default function CleanerDetail() {
                 </div>
               )}
             </div>
+          </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body
+      )}
+
+      {openReview && createPortal(
+        <div className="modal__backdrop center revpop" onClick={() => setOpenReview(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="revcard__top">
+              <span className="revcard__init">{(openReview.author.trim()[0] || "?").toUpperCase()}</span>
+              <span className="revcard__who">
+                <b>{openReview.author}</b>
+                <span>{fmtDate(openReview.date, true)}</span>
+              </span>
+              <button className="iconbtn" onClick={() => setOpenReview(null)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <span className="revstars revpop__stars">{starRow(openReview.rating, 15)}</span>
+            <div className="revpop__text">{openReview.text}</div>
           </div>
         </div>,
         document.querySelector(".phone") ?? document.body
