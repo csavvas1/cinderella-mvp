@@ -14,7 +14,7 @@ test.describe.serial("customer books, cleaner accepts and messages", () => {
     await expect(page.getByText("Book a cleaner").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Next week" }).click();
-    await page.locator(".bk-day:not([disabled])").first().click();
+    await page.locator(".bk-day:not([disabled]):not(.wknd):not(.today)").first().click();
     await page.locator(".bk-tgroup", { hasText: "Morning" }).click();
     await page.locator(".bk-chip", { hasText: /^10:00$/ }).click();
     await page.locator(".bk-chip--dur", { hasText: /^2h$/ }).click();
@@ -22,12 +22,8 @@ test.describe.serial("customer books, cleaner accepts and messages", () => {
 
     await page.locator(".clcard", { hasText: "E2E Cleaner" }).click();
     await page.getByRole("button", { name: /^(Confirm|Request) booking/ }).click();
-
-    const supplyOk = page.getByRole("button", { name: "I understand, continue" });
-    const confirmed = page.getByRole("heading", { name: /You're booked|Request sent/ });
-    await expect(supplyOk.or(confirmed)).toBeVisible();
-    if (await supplyOk.isVisible()) await supplyOk.click();
-    await expect(confirmed).toBeVisible();
+    await page.locator(".cdconfirm button.cdcta__btn").click();
+    await expect(page.getByRole("heading", { name: /You're booked|Request sent/ })).toBeVisible();
 
     const jobs = await rest(
       "GET",

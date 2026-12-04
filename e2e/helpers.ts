@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 export async function signIn(page: Page, user: { email: string; password: string }) {
   await page.addInitScript(() => localStorage.setItem("cind-lang", "en"));
   await page.addLocatorHandler(page.getByRole("button", { name: "Not now" }), async (b) => { await b.click(); });
+  const prefs = page.locator(".modal", { hasText: "Your preferences" });
+  await page.addLocatorHandler(prefs, async (m) => { await m.getByRole("button", { name: "Continue", exact: true }).click(); });
   await page.goto("/");
 
   const email = page.locator("#li-email");
