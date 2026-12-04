@@ -1082,6 +1082,7 @@ const EL: Record<string, string> = {
   "No bookings yet": "Δεν υπάρχουν κρατήσεις ακόμη",
   "Refunded": "Επιστράφηκαν χρήματα",
   "Copy": "Αντιγραφή",
+  "Report": "Αναφορά",
 };
 
 export default EL;

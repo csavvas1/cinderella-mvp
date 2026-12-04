@@ -801,7 +801,7 @@ export default function Account() {
                         <b style={{ fontSize: 14 }}>{r.status === "approved" ? t("Refund approved") : r.status === "declined" ? t("Refund declined") : t("Refund under review")}</b>
                         <span className="tiny muted">{fmtDate(r.date)}</span>
                       </div>
-                      {r.reason && <div className="tiny muted" style={{ marginTop: 4 }}>{r.reason}</div>}
+                      {r.reason && <div className="tiny muted" style={{ marginTop: 4 }}>{t(r.reason)}</div>}
                     </div>
                   )}
                 </>
@@ -1487,7 +1487,7 @@ export default function Account() {
                         {r.agentResponse ? (r.agentResponse.stance === "dispute" ? t("You disputed") : t("You accepted")) : t("Action needed")}
                       </span>
                     </div>
-                    <div className="tiny muted" style={{ marginTop: 4 }}>{t(r.reason)} · €{(b.total ?? 0).toFixed(2)} · {fmtDate(r.date, true)}</div>
+                    <div className="tiny muted" style={{ marginTop: 4 }}>{t(r.reason)} · €{(b.total ?? 0).toFixed(2)} · {fmtDate(r.date, true)} · <span style={{ fontFamily: "monospace" }}>{orderRef(b)}</span></div>
                     <div className="tiny" style={{ marginTop: 4 }}>“{r.note}”</div>
                   </div>
                 );
@@ -1683,6 +1683,7 @@ function DisputeModal({ booking, onClose, onRespond }: {
         <div className="card" style={{ marginBottom: 12 }}>
           <div className="between"><b style={{ fontSize: 14 }}>{booking.addressNickname}</b><span className="tiny muted">{fmtDate(r.date, true)}</span></div>
           <div className="tiny muted" style={{ marginTop: 4 }}>{t("Reason:")} <b>{t(r.reason)}</b> · €{(booking.total ?? 0).toFixed(2)}</div>
+          <div className="tiny muted" style={{ marginTop: 4, fontFamily: "monospace" }}>{t("Order")} #{booking.id.slice(0, 8).toUpperCase()}</div>
           <div className="tiny" style={{ marginTop: 6 }}>“{r.note}”</div>
           {r.photos && r.photos.length > 0 ? (
             <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>

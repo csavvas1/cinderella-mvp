@@ -1034,7 +1034,7 @@ async function search(p: Row) {
     `stripe_customer_id.ilike.${like}`, `stripe_subscription_id.ilike.${like}`];
   if (digits && digits.length <= 15) userOrs.push(`account_no.eq.${digits}`);
 
-  const [users, usersById, bookingsById, bookingsBySeries, bookingsByText, jobsById, jobsByPhone, billing, addrs, addrsById, ext] = await Promise.all([
+  const [users, usersById, bookingsById, bookingsBySeries, bookingsByText, jobsById, jobsByPhone, billing, addrs, addrsById, ext, reports] = await Promise.all([
     q(admin.from("users").select(userCols).or(userOrs.join(",")).limit(20)),
     byRange("users", userCols),
     byRange("bookings", bookingCols),
@@ -1048,12 +1048,14 @@ async function search(p: Row) {
     digits && digits.length <= 15
       ? q(admin.from("external_bookings").select("id, user_id, beds24_booking_id").eq("beds24_booking_id", digits).limit(10))
       : byRange("external_bookings", "id, user_id, beds24_booking_id"),
+    byRange("user_reports", "id, reporter_id, reported_id, reason, status, created_at"),
   ]) as Row[][];
 
   const extIds = ext.map((e) => e.id);
   const extBookings: Row[] = extIds.length ? await q(admin.from("bookings").select("id, external_booking_id").in("external_booking_id", extIds)) : [];
   const names = await userMap([...bookingsById, ...bookingsBySeries, ...bookingsByText].map((b) => b.user_id)
-    .concat(billing.map((b) => b.user_id), addrs.map((a) => a.user_id), addrsById.map((a) => a.user_id), ext.map((e) => e.user_id)));
+    .concat(billing.map((b) => b.user_id), addrs.map((a) => a.user_id), addrsById.map((a) => a.user_id), ext.map((e) => e.user_id),
+      reports.flatMap((r) => [r.reporter_id, r.reported_id])));
   const who = (uid: string) => names[uid]?.name || names[uid]?.email || uid?.slice(0, 8);
 
   const hits: Hit[] = [];
@@ -1075,6 +1077,9 @@ async function search(p: Row) {
   for (const e of ext) {
     const b = extBookings.find((x) => x.external_booking_id === e.id);
     hits.push({ kind: "Beds24 booking", id: e.id, label: `Beds24 #${e.beds24_booking_id}`, sub: who(e.user_id), link: b ? `/users/${e.user_id}?tab=orders&order=${b.id}` : `/users/${e.user_id}?tab=properties` });
+  }
+  for (const r of reports) {
+    hits.push({ kind: "Report", id: r.id, label: `Report · ${r.reason}`, sub: `${r.status} · ${who(r.reporter_id)} → ${who(r.reported_id)}`, link: `/reports?id=${r.id}` });
   }
   const seen = new Set<string>();
   return { hits: hits.filter((h) => !seen.has(h.kind + h.id) && seen.add(h.kind + h.id)) };

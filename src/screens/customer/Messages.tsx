@@ -439,11 +439,13 @@ function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "dup" | "error">("idle");
+  const [reportId, setReportId] = useState("");
 
   async function submit() {
     if (!reason) return;
     setState("sending");
-    const { error } = await supabase.from("user_reports").insert({ reported_id: reportedId, thread_id: threadId, reason, details: details.trim() });
+    const { data, error } = await supabase.from("user_reports").insert({ reported_id: reportedId, thread_id: threadId, reason, details: details.trim() }).select("id").maybeSingle();
+    if (data?.id) setReportId(String(data.id));
     setState(!error ? "done" : error.code === "23505" ? "dup" : "error");
   }
 
@@ -461,6 +463,9 @@ function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
                 ? t("Thanks. Our team reviews every report, including the messages in this chat. We don't tell them who reported.")
                 : t("You already have an open report about {name}. Our team is reviewing it.", { name })}
             </p>
+            {state === "done" && reportId && (
+              <div className="tiny muted" style={{ marginBottom: 12, fontFamily: "monospace" }}>{t("Report")} #{reportId.slice(0, 8).toUpperCase()}</div>
+            )}
             {onBlock && <button className="btn danger" onClick={onBlock}>{t("Block {name}", { name })}</button>}
             <div style={{ height: 8 }} />
             <button className="btn secondary" onClick={onClose}>{t("Done")}</button>
