@@ -96,6 +96,7 @@ const EL: Record<string, string> = {
   "Acknowledge change": "Επιβεβαίωση αλλαγής",
   "Action needed": "Απαιτείται ενέργεια",
   "Actions for {name}": "Ενέργειες για {name}",
+  "Activity": "Δραστηριότητα",
   "Add": "Προσθήκη",
   "Add a booking": "Προσθήκη κράτησης",
   "Add a card": "Προσθήκη κάρτας",

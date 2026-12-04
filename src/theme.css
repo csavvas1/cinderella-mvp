@@ -504,6 +504,41 @@ body {
 }
 .acct-sec--agent { color: var(--agent); }
 .acct-sec + .card { margin-top: 10px; }
+/* account subsection header: one style for every group (+ optional inline action) */
+.acct-h {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 30px; margin: 26px 4px 8px;
+}
+.acct-sec + .acct-h { margin-top: 12px; }
+.acct-h__t {
+  font-size: 12px; font-weight: 800; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .6px;
+}
+.acct-h__add {
+  display: inline-flex; align-items: center; gap: 3px; padding: 5px 2px;
+  border: none; background: none; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 800; color: var(--indigo-ink);
+}
+.acct-h + .card, .acct-h + .propcard { margin-top: 0; }
+.setrow__main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.setrow__ic {
+  width: 32px; height: 32px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: var(--indigo-soft); color: var(--indigo-ink);
+}
+.setrow__ic--agent { background: var(--agent-soft); color: var(--agent); }
+.setrow__ic--red { background: #fef2f2; color: var(--red); }
+:root[data-theme="dark"] .setrow__ic--red { background: #2a1214; }
+.setrow__sub { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+.setrow__end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.setrow__x {
+  width: 30px; height: 30px; border-radius: 9px; border: none; background: none;
+  display: grid; place-items: center; color: var(--muted); cursor: pointer; flex: none;
+}
+.setrow__x:hover { background: var(--surface); color: var(--red); }
+.setrow--tap:active { opacity: .7; }
+.paycard__name { text-transform: capitalize; }
+.acct-ver { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
 /* grouped settings list: one card, rows split by hairlines */
 .setgroup { padding: 2px 14px; margin-top: 10px; }
 .setrow {
@@ -1184,8 +1219,8 @@ body {
 
 /* ---------- compact property card ---------- */
 .propcard {
-  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-  padding: 11px 12px; box-shadow: var(--shadow); margin-bottom: 10px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; box-shadow: var(--shadow); margin-bottom: 10px;
 }
 .propcard__top { display: flex; align-items: center; gap: 11px; }
 .propcard__ic {
@@ -1217,8 +1252,8 @@ body {
 /* account launcher row (opens a full-screen sub-view) */
 .acct-launch {
   display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 14px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--surface, #fff); cursor: pointer; text-align: left;
+  padding: 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); box-shadow: var(--shadow); cursor: pointer; text-align: left;
 }
 .acct-launch:active { transform: scale(.99); }
 .acct-launch__ic {
