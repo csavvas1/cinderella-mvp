@@ -2989,23 +2989,18 @@ input[type="range"]::-webkit-slider-thumb {
 .modal.revsheet { height: 88%; max-height: calc(100% - 16px); display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .revsheet__head { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .revsheet__title { font-size: 18px; font-weight: 900; letter-spacing: -.3px; }
-.revsheet__sum { flex: none; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface); margin-bottom: 12px; }
-.revsheet__num { font-size: 34px; font-weight: 900; letter-spacing: -1px; line-height: 1; color: var(--text); }
-.revsheet__sumtxt { display: flex; flex-direction: column; gap: 4px; }
+.revsheet__sum { flex: none; display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
+.revsheet__num { font-size: 15px; font-weight: 900; line-height: 1; color: var(--text); }
 .revstars { display: inline-flex; gap: 1px; color: var(--star); }
 .revsheet__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-.revcard { flex: none; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--card); }
+.revcard { flex: none; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--card); cursor: pointer; }
 .revcard__top { display: flex; align-items: center; gap: 10px; }
 .revcard__init { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--indigo-soft); color: var(--indigo-ink); font-size: 14px; font-weight: 800; }
 .revcard__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .revcard__who b { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .revcard__who span { font-size: 12px; color: var(--muted); }
 .revcard__text { margin-top: 9px; font-size: 13.5px; line-height: 1.45; color: var(--text); }
-.revcard__text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-.revcard__more {
-  background: none; border: none; padding: 4px 0 0; cursor: pointer;
-  color: var(--indigo-ink); font-size: 12px; font-weight: 800;
-}
+.revcard__text.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; height: 2.9em; }
 
 /* small "how it works" pill */
 .howpill {

@@ -564,17 +564,21 @@ export default function CleanerDetail() {
             </div>
             <div className="revsheet__sum">
               <span className="revsheet__num">{cleaner.rating.toFixed(1)}</span>
-              <span className="revsheet__sumtxt">
-                <span className="revstars">{starRow(cleaner.rating, 16)}</span>
-                <span className="tiny muted">{tn(reviewCount, "{n} review", "{n} reviews")}</span>
-              </span>
+              <span className="revstars">{starRow(cleaner.rating, 13)}</span>
+              <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
             </div>
             <div className="revsheet__list">
               {allReviews.map((r) => {
                 const isOpen = !!expanded[r.id];
-                const isLong = r.text.length > 140;
                 return (
-                  <div key={r.id} className="revcard">
+                  <div
+                    key={r.id}
+                    className={"revcard" + (isOpen ? " open" : "")}
+                    onClick={(e) => {
+                      const txt = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".revcard__text");
+                      if (isOpen || (txt && txt.scrollHeight > txt.clientHeight + 1)) toggleReview(r.id);
+                    }}
+                  >
                     <div className="revcard__top">
                       <span className="revcard__init">{(r.author.trim()[0] || "?").toUpperCase()}</span>
                       <span className="revcard__who">
@@ -583,18 +587,7 @@ export default function CleanerDetail() {
                       </span>
                       <span className="revstars">{starRow(r.rating, 13)}</span>
                     </div>
-                    <div
-                      className={"revcard__text" + (isOpen ? "" : " clamp")}
-                      style={{ cursor: isLong ? "pointer" : "default" }}
-                      onClick={() => isLong && toggleReview(r.id)}
-                    >
-                      {r.text}
-                    </div>
-                    {isLong && (
-                      <button className="revcard__more" onClick={() => toggleReview(r.id)}>
-                        {isOpen ? t("Show less") : t("Read more")}
-                      </button>
-                    )}
+                    <div className={"revcard__text" + (isOpen ? "" : " clamp")}>{r.text}</div>
                   </div>
                 );
               })}
