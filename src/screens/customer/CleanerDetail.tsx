@@ -27,6 +27,11 @@ function addMinutesToTime(hhmm: string, addMins: number): string {
 
 const WD_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const starRow = (rating: number, size: number) =>
+  [1, 2, 3, 4, 5].map((n) => (
+    <Star key={n} size={size} fill={n <= Math.round(rating || 0) ? "currentColor" : "none"} strokeWidth={1.8} />
+  ));
+
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -475,14 +480,17 @@ export default function CleanerDetail() {
       {reviewOpen && createPortal(
         <div className="modal__backdrop" onClick={() => setReviewOpen(false)}>
           <div className="modal cdconfirm" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 2 }}>
-              <b style={{ fontSize: 18 }}>{t("Before you book")}</b>
-              <button className="iconbtn" onClick={() => setReviewOpen(false)} aria-label={t("Close")}><X size={16} /></button>
-            </div>
-            <div className="tiny muted" style={{ marginBottom: 14 }}>
-              {cleaner.name}{slot ? ` · ${slot.title}` : ""}
+            <div className="cdconfirm__head">
+              <div className="between" style={{ marginBottom: 2 }}>
+                <b style={{ fontSize: 18 }}>{t("Before you book")}</b>
+                <button className="iconbtn" onClick={() => setReviewOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+              </div>
+              <div className="tiny muted">
+                {cleaner.name}{slot ? ` · ${slot.title}` : ""}
+              </div>
             </div>
 
+            <div className="cdconfirm__body">
             <div className="cdconfirm__key">
               <span className="cdconfirm__keyic"><Package size={20} /></span>
               <span className="cdconfirm__keytxt">
@@ -517,7 +525,9 @@ export default function CleanerDetail() {
                 <span>{t("Free cancellation up to 24h before · later cancels may incur a fee")}</span>
               </div>
             </div>
+            </div>
 
+            <div className="cdconfirm__foot">
             <div className="cdconfirm__total">
               <span className="cdconfirm__amt">
                 <span className="muted tiny">{openEnded ? (recurrence === "biweekly" ? t("Per 2 weeks") : t("Per week")) : t("Total")}</span>
@@ -539,45 +549,52 @@ export default function CleanerDetail() {
               <span>{busy ? t("Booking…") : ctaLabel}</span>
               <span className="cdcta__arrow"><Check size={17} strokeWidth={2.8} /></span>
             </button>
+            </div>
           </div>
         </div>,
         document.querySelector(".phone") ?? document.body
       )}
 
-      {showReviews && (
+      {showReviews && createPortal(
         <div className="modal__backdrop" onClick={() => setShowReviews(false)}>
-          <div className="modal modal--reviews" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 4 }}>
-              <b style={{ fontSize: 16 }}>{t("Reviews")}</b>
+          <div className="modal revsheet" onClick={(e) => e.stopPropagation()}>
+            <div className="revsheet__head">
+              <b className="revsheet__title">{t("Reviews")}</b>
               <button className="iconbtn" onClick={() => setShowReviews(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
-            <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-              <span className="stars" style={{ fontSize: 16 }}><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {cleaner.rating.toFixed(1)}</span>
-              <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
+            <div className="revsheet__sum">
+              <span className="revsheet__num">{cleaner.rating.toFixed(1)}</span>
+              <span className="revsheet__sumtxt">
+                <span className="revstars">{starRow(cleaner.rating, 16)}</span>
+                <span className="tiny muted">{tn(reviewCount, "{n} review", "{n} reviews")}</span>
+              </span>
             </div>
-            <div className="reviewlist">
+            <div className="revsheet__list">
               {allReviews.map((r) => {
                 const isOpen = !!expanded[r.id];
                 const isLong = r.text.length > 140;
                 return (
-                  <div key={r.id} className="reviewlist__item">
-                    <div className="between">
-                      <b style={{ fontSize: 14 }}>{r.author}</b>
-                      <span className="stars"><Star size={14} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {r.rating}</span>
+                  <div key={r.id} className="revcard">
+                    <div className="revcard__top">
+                      <span className="revcard__init">{(r.author.trim()[0] || "?").toUpperCase()}</span>
+                      <span className="revcard__who">
+                        <b>{r.author}</b>
+                        <span>{fmtDate(r.date, true)}</span>
+                      </span>
+                      <span className="revstars">{starRow(r.rating, 13)}</span>
                     </div>
                     <div
-                      className={"tiny muted reviewtext" + (isOpen ? "" : " clamp")}
-                      style={{ marginTop: 4, cursor: isLong ? "pointer" : "default" }}
+                      className={"revcard__text" + (isOpen ? "" : " clamp")}
+                      style={{ cursor: isLong ? "pointer" : "default" }}
                       onClick={() => isLong && toggleReview(r.id)}
                     >
                       {r.text}
                     </div>
                     {isLong && (
-                      <button className="reviewmore" onClick={() => toggleReview(r.id)}>
+                      <button className="revcard__more" onClick={() => toggleReview(r.id)}>
                         {isOpen ? t("Show less") : t("Read more")}
                       </button>
                     )}
-                    <div className="tiny muted" style={{ marginTop: 6, opacity: 0.7 }}>{fmtDate(r.date, true)}</div>
                   </div>
                 );
               })}
@@ -590,7 +607,8 @@ export default function CleanerDetail() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body
       )}
     </div>
   );
