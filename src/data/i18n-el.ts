@@ -675,7 +675,6 @@ const EL: Record<string, string> = {
   "profile": "προφίλ",
   "Profile": "Προφίλ",
   "Profile photo": "Φωτογραφία προφίλ",
-  "Profile, payments and settings": "Προφίλ, πληρωμές και ρυθμίσεις",
   "Property": "Ακίνητο",
   "Property type": "Τύπος ακινήτου",
   "Push not supported on this device.": "Οι ειδοποιήσεις push δεν υποστηρίζονται σε αυτή τη συσκευή.",

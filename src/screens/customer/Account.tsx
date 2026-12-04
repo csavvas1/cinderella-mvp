@@ -997,7 +997,7 @@ export default function Account() {
 
   return (
     <div className="pad">
-      <PageHeader title={<>{(agentProfile.displayName || userName) ? t("Hi {name}!", { name: (agentProfile.displayName || userName).split(" ")[0] }) : t("Hi there!")}</>} sub={t("Profile, payments and settings")} scene="hello" />
+      <PageHeader title={<>{(agentProfile.displayName || userName) ? t("Hi {name}!", { name: (agentProfile.displayName || userName).split(" ")[0] }) : t("Hi there!")}</>} scene="hello" />
 
       {/* ===================== PROFILE ===================== */}
       <div className="pcard">
