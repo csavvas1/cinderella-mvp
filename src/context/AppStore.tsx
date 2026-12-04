@@ -2786,6 +2786,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
               { label: "Cleaner", value: bk.cleanerName },
               { label: "Where", value: bk.addressNickname },
               { label: "When", value: `${fmtDate(bk.date, true, "en-GB")} at ${bk.time}` },
+              { label: "Order", value: `#${job.bookingId.slice(0, 8).toUpperCase()}` },
             ]
           : [];
         const mail = (payload: EmailPayload) => {

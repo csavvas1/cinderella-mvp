@@ -386,6 +386,20 @@ export default function Account() {
     setSched({ ...sched, [d]: (sched[d] ?? []).filter((_, k) => k !== i) });
   }
 
+  const orderRef = (b: Booking) => `#${b.id.slice(0, 8).toUpperCase()}`;
+  const history = [...bookings].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  const historyBadge = (b: Booking) =>
+    b.refund?.status === "approved" ? <span className="badge">{t("Refunded")}</span>
+    : b.status === "completed" ? <span className="badge green">{t("Completed")}</span>
+    : b.status === "cancelled" ? <span className="badge">{t("Cancelled")}</span>
+    : b.status === "declined" ? <span className="badge">{t("Declined")}</span>
+    : b.status === "awaiting" ? <span className="badge amber">{t("Awaiting confirmation")}</span>
+    : <span className="badge">{t("Confirmed")}</span>;
+  async function copyOrderRef(b: Booking) {
+    try { await navigator.clipboard.writeText(orderRef(b)); setCopiedRef(true); setTimeout(() => setCopiedRef(false), 1500); } catch { /* clipboard blocked */ }
+  }
+  const closeHistory = () => { setShowHistory(false); setHistorySel(null); setCopiedRef(false); };
+
   const disputes = bookings.filter((b) => b.refund);
   const disputesActionNeeded = disputes.filter((b) => b.refund!.status === "pending" && !b.refund!.agentResponse).length;
 
@@ -741,6 +755,75 @@ export default function Account() {
           <button className="iconbtn" title={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>
         </div>
       ))}
+
+      <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowHistory(true)}>
+        <b style={{ fontSize: 14 }}>{t("Booking history")}</b>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
+      </div>
+
+      {showHistory && (
+        <div className="modal__backdrop" onClick={closeHistory}>
+          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 14 }}>
+              {historySel
+                ? <button className="iconbtn" onClick={() => { setHistorySel(null); setCopiedRef(false); }} aria-label={t("Back")}><ChevronLeft size={16} /></button>
+                : <b style={{ fontSize: 16 }}>{t("Booking history")}</b>}
+              <button className="iconbtn" onClick={closeHistory} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            {historySel ? (() => {
+              const b = historySel;
+              const card = monetisationEnabled() && b.cardId ? cards.find((c) => c.id === b.cardId) : undefined;
+              const r = b.refund;
+              return (
+                <>
+                  <div className="card row between">
+                    <div>
+                      <div className="tiny muted">{t("Order")}</div>
+                      <b style={{ fontFamily: "monospace", fontSize: 16 }}>{orderRef(b)}</b>
+                    </div>
+                    <button className="iconbtn" onClick={() => copyOrderRef(b)} aria-label={t("Copy")}>
+                      {copiedRef ? <Check size={16} /> : <Copy size={16} />}
+                    </button>
+                  </div>
+                  <div className="card" style={{ marginTop: 12 }}>
+                    <div className="between"><span className="muted tiny">{t("Date")}</span><b>{fmtDate(b.date)} · {b.time}</b></div>
+                    <div className="between" style={{ marginTop: 8 }}><span className="muted tiny">{t("Duration")}</span><b>{t("{n}h", { n: b.durationHours })}</b></div>
+                    <div className="between" style={{ marginTop: 8 }}><span className="muted tiny">{t("Cleaner")}</span><b>{b.cleanerName}</b></div>
+                    <div className="between" style={{ marginTop: 8 }}><span className="muted tiny">{t("Property")}</span><b>{b.addressNickname}</b></div>
+                    <div className="between" style={{ marginTop: 8 }}><span className="muted tiny">{t("Status")}</span>{historyBadge(b)}</div>
+                    <div className="divider" />
+                    <div className="between"><b>{t("Total")}</b><span className="price">€{(b.total ?? 0).toFixed(2)}</span></div>
+                    {card && <div className="between" style={{ marginTop: 8 }}><span className="muted tiny">{t("Card")}</span><b>{cardLabel(card)}</b></div>}
+                  </div>
+                  {r && (
+                    <div className="card" style={{ marginTop: 12 }}>
+                      <div className="between">
+                        <b style={{ fontSize: 14 }}>{r.status === "approved" ? t("Refund approved") : r.status === "declined" ? t("Refund declined") : t("Refund under review")}</b>
+                        <span className="tiny muted">{fmtDate(r.date)}</span>
+                      </div>
+                      {r.reason && <div className="tiny muted" style={{ marginTop: 4 }}>{r.reason}</div>}
+                    </div>
+                  )}
+                </>
+              );
+            })() : history.length === 0 ? (
+              <div className="emptyjobs" style={{ paddingTop: 24 }}>
+                <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                <b style={{ fontSize: 15 }}>{t("No bookings yet")}</b>
+              </div>
+            ) : history.map((b) => (
+              <div key={b.id} className="card row between" style={{ marginBottom: 10, cursor: "pointer" }} onClick={() => setHistorySel(b)}>
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <b style={{ fontSize: 14 }}>{b.addressNickname}</b>
+                  <div className="tiny muted">{fmtDate(b.date)} · <span style={{ fontFamily: "monospace" }}>{orderRef(b)}</span></div>
+                  <div style={{ marginTop: 6 }}>{historyBadge(b)}</div>
+                </div>
+                <b>€{(b.total ?? 0).toFixed(2)}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* EXPENSE STATEMENTS — only relevant once payments exist */}
       {monetisationEnabled() && (

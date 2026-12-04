@@ -72,6 +72,7 @@ serve("booking-reminders", async (_req) => {
   let count = 0;
   for (const b of bookings) {
     const start = startUtc(b.date, b.time);
+    const ref = `#${b.id.slice(0, 8).toUpperCase()}`;
     const custDue = now >= start - 2 * 3600e3 && now < start;
     const agentDue = now >= start - 1 * 3600e3 && now < start;
 
@@ -87,7 +88,7 @@ serve("booking-reminders", async (_req) => {
         if (to && await emailAllowed(admin, b.user_id)) {
           await sendEmail(to, title, { subject: title, heading: title, intro: body, rows: [
             { label: "Cleaner", value: b.cleaner_name }, { label: "Property", value: b.address_nickname },
-            { label: "Time", value: b.time }, { label: "Date", value: b.date } ] });
+            { label: "Time", value: b.time }, { label: "Date", value: b.date }, { label: "Order", value: ref } ] });
         }
         count++;
       }
@@ -105,7 +106,7 @@ serve("booking-reminders", async (_req) => {
         const to = await emailFor(agentUid);
         if (to && await emailAllowed(admin, agentUid)) {
           await sendEmail(to, title, { subject: title, heading: title, intro: body, rows: [
-            { label: "Property", value: b.address_nickname }, { label: "Time", value: b.time }, { label: "Date", value: b.date } ] });
+            { label: "Property", value: b.address_nickname }, { label: "Time", value: b.time }, { label: "Date", value: b.date }, { label: "Order", value: ref } ] });
         }
         count++;
       }

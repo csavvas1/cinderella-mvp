@@ -1078,6 +1078,10 @@ const EL: Record<string, string> = {
   "We're onboarding more cleaners in your area.": "Προσθέτουμε περισσότερους καθαριστές στην περιοχή σας.",
   "Booking not found": "Η κράτηση δεν βρέθηκε",
   "It may have been cancelled or removed.": "Μπορεί να ακυρώθηκε ή να αφαιρέθηκε.",
+  "Booking history": "Ιστορικό κρατήσεων",
+  "No bookings yet": "Δεν υπάρχουν κρατήσεις ακόμη",
+  "Refunded": "Επιστράφηκαν χρήματα",
+  "Copy": "Αντιγραφή",
 };
 
 export default EL;
