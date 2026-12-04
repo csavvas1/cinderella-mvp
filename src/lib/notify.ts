@@ -99,7 +99,7 @@ export async function notifyUser(targetUid: string, n: AppNotification): Promise
     const { data: sess } = await supabase.auth.getSession();
     const token = sess.session?.access_token;
     if (!token) return; // demo / not a real session — nothing to deliver
-    await fetch(FN_URL, {
+    const res = await fetch(FN_URL, {
       method: "POST",
       headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${token}` },
       body: JSON.stringify({
@@ -111,7 +111,11 @@ export async function notifyUser(targetUid: string, n: AppNotification): Promise
         },
       }),
     });
-  } catch {
-    /* best-effort: ignore delivery failures */
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      console.error("[notifyUser] Edge Function error", res.status, err);
+    }
+  } catch (e) {
+    console.error("[notifyUser] fetch failed", e);
   }
 }
