@@ -3011,7 +3011,7 @@ input[type="range"]::-webkit-slider-thumb {
 .revsheet__title { font-size: 18px; font-weight: 900; letter-spacing: -.3px; }
 .revsheet__sum { flex: none; display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
 .revsheet__num { font-size: 15px; font-weight: 900; line-height: 1; color: var(--text); }
-.revstars { display: inline-flex; gap: 1px; color: var(--star); }
+.rvstars { display: inline-flex; gap: 1px; color: var(--star); }
 .revsheet__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 .revcard { flex: none; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--card); cursor: pointer; }
 .revcard__top { display: flex; align-items: center; gap: 10px; }
@@ -3022,8 +3022,14 @@ input[type="range"]::-webkit-slider-thumb {
 .revcard__text { margin-top: 9px; font-size: 13.5px; line-height: 1.45; color: var(--text); }
 .revcard__text.clamp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .revpop { z-index: 110; }
-.revpop__stars { display: flex; margin-top: 12px; }
-.revpop__text { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text); max-height: 50vh; overflow-y: auto; white-space: pre-line; }
+.modal__backdrop.center.revpop .modal { padding: 0; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; max-height: 80%; }
+.revpop__head { flex: none; display: flex; align-items: center; gap: 12px; padding: 18px 16px 16px 18px; border-bottom: 1px solid var(--border); }
+.revpop__init { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--indigo-soft); color: var(--indigo-ink); font-size: 17px; font-weight: 800; }
+.revpop__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.revpop__who b { font-size: 16px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.revpop__meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.revpop__close { align-self: flex-start; width: 32px; height: 32px; flex: none; border: none; border-radius: 50%; background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.revpop__text { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 18px 20px; font-size: 14.5px; line-height: 1.6; color: var(--text); white-space: pre-line; }
 
 /* small "how it works" pill */
 .howpill {

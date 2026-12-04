@@ -562,7 +562,7 @@ export default function CleanerDetail() {
             </div>
             <div className="revsheet__sum">
               <span className="revsheet__num">{cleaner.rating.toFixed(1)}</span>
-              <span className="revstars">{starRow(cleaner.rating, 13)}</span>
+              <span className="rvstars">{starRow(cleaner.rating, 13)}</span>
               <span className="tiny muted">· {tn(reviewCount, "{n} review", "{n} reviews")}</span>
             </div>
             <div className="revsheet__list">
@@ -574,7 +574,7 @@ export default function CleanerDetail() {
                       <b>{r.author}</b>
                       <span>{fmtDate(r.date, true)}</span>
                     </span>
-                    <span className="revstars">{starRow(r.rating, 13)}</span>
+                    <span className="rvstars">{starRow(r.rating, 13)}</span>
                   </div>
                   <div className="revcard__text clamp">{r.text}</div>
                 </div>
@@ -595,15 +595,17 @@ export default function CleanerDetail() {
       {openReview && createPortal(
         <div className="modal__backdrop center revpop" onClick={() => setOpenReview(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="revcard__top">
-              <span className="revcard__init">{(openReview.author.trim()[0] || "?").toUpperCase()}</span>
-              <span className="revcard__who">
+            <div className="revpop__head">
+              <span className="revpop__init">{(openReview.author.trim()[0] || "?").toUpperCase()}</span>
+              <span className="revpop__who">
                 <b>{openReview.author}</b>
-                <span>{fmtDate(openReview.date, true)}</span>
+                <span className="revpop__meta">
+                  <span className="rvstars">{starRow(openReview.rating, 13)}</span>
+                  <span>{fmtDate(openReview.date, true)}</span>
+                </span>
               </span>
-              <button className="iconbtn" onClick={() => setOpenReview(null)} aria-label={t("Close")}><X size={16} /></button>
+              <button className="revpop__close" onClick={() => setOpenReview(null)} aria-label={t("Close")}><X size={16} /></button>
             </div>
-            <span className="revstars revpop__stars">{starRow(openReview.rating, 15)}</span>
             <div className="revpop__text">{openReview.text}</div>
           </div>
         </div>,
