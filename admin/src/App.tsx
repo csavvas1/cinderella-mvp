@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { Activity, CalendarCheck, Flag, LayoutDashboard, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
-import { ApiError, call, setOnForbidden, supabase } from "./api";
+import { call, setOnAuthFail, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
 import Bookings from "./screens/Bookings";
@@ -27,6 +27,10 @@ function SearchBox() {
 }
 
 const NO_ACCESS = "This account has no access to the admin dashboard.";
+const SESSION_ENDED = "Your session ended. Sign in again.";
+
+// Local scope: leaving the dashboard must not end the same account's app sessions.
+const signOut = () => supabase.auth.signOut({ scope: "local" });
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -38,8 +42,8 @@ export default function App() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    setOnForbidden(() => { setNotice(NO_ACCESS); supabase.auth.signOut(); });
-    return () => { data.subscription.unsubscribe(); setOnForbidden(null); };
+    setOnAuthFail((status) => { setNotice(status === 403 ? NO_ACCESS : SESSION_ENDED); signOut(); });
+    return () => { data.subscription.unsubscribe(); setOnAuthFail(null); };
   }, []);
 
   // Nothing renders for a signed-in user until the server confirms they are an admin.
@@ -51,13 +55,10 @@ export default function App() {
       .then(() => { if (live) { setAccess("ok"); setNotice(null); } })
       .catch((e) => {
         if (!live) return;
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { setNotice(NO_ACCESS); supabase.auth.signOut(); }
-        else setAccess("error");
+        if (e.status !== 401 && e.status !== 403) setAccess("error");
       });
     return () => { live = false; };
   }, [uid, retry]);
-
-  const signOut = () => supabase.auth.signOut();
 
   if (session === undefined) return <div className="center muted">Loading…</div>;
   if (!session) return <Login notice={notice} clearNotice={() => setNotice(null)} />;

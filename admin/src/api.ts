@@ -15,20 +15,20 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
-let onForbidden: (() => void) | null = null;
-export function setOnForbidden(fn: (() => void) | null) { onForbidden = fn; }
+let onAuthFail: ((status: number) => void) | null = null;
+export function setOnAuthFail(fn: ((status: number) => void) | null) { onAuthFail = fn; }
 
 export async function call<T = Row>(action: string, params: Row = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new ApiError("Not signed in", 401);
+  if (!token) { onAuthFail?.(401); throw new ApiError("Not signed in", 401); }
   const r = await fetch(`${URL}/functions/v1/admin-api`, {
     method: "POST",
     headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${token}` },
     body: JSON.stringify({ ...params, action }),
   });
   const body = await r.json().catch(() => ({}));
-  if (r.status === 403) onForbidden?.();
+  if (r.status === 401 || r.status === 403) onAuthFail?.(r.status);
   if (!r.ok) throw new ApiError(body.error ?? r.statusText, r.status);
   return body as T;
 }

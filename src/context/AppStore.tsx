@@ -1336,7 +1336,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   async function doLogout(opts?: { forget?: boolean }) {
     const leaving = currentKey;
-    await supabase.auth.signOut();
+    // Local scope: the default (global) also kills this account's admin dashboard and other devices.
+    await supabase.auth.signOut({ scope: "local" });
     if (opts?.forget && leaving) {
       setAccounts((p) => { const { [leaving]: _gone, ...rest } = p; return rest; });
       setJobs([]);
