@@ -96,7 +96,7 @@ export default function Account() {
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
-    reviewsFor, myUid, role,
+    reviewsFor, myUid, role, isAdmin,
   } = useStore();
 
   const [pushBusy, setPushBusy] = useState(false);
@@ -530,13 +530,13 @@ export default function Account() {
               <button className="iconbtn" onClick={() => setAddChoice(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <div className="addchoice">
-              <button className="addchoice__opt" onClick={() => { setAddChoice(false); setConnectNew(true); }}>
+              {isAdmin && <button className="addchoice__opt" onClick={() => { setAddChoice(false); setConnectNew(true); }}>
                 <span className="addchoice__ic addchoice__ic--brand">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
                 </span>
                 <span className="addchoice__t">{t("Connect accounts")}</span>
                 <span className="addchoice__s">{t("Import from Airbnb & more")}</span>
-              </button>
+              </button>}
               <button className="addchoice__opt" onClick={() => { setAddChoice(false); setPropSheet({ editing: null }); }}>
                 <span className="addchoice__ic">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -574,7 +574,7 @@ export default function Account() {
       )}
 
       {/* CONNECT ACCOUNTS (no property yet) — reuses the multi-platform view */}
-      {connectNew && (
+      {connectNew && isAdmin && (
         <ConnectChannelSheet
           property={{ id: "new", nickname: t("your listings"), address: "", propertyType: "apartment", bedrooms: 1, bathrooms: 1, kitchens: 1, commonRooms: 1 } as PropertyAddress}
           onClose={() => setConnectNew(false)}

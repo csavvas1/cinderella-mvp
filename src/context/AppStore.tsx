@@ -368,6 +368,7 @@ interface AppState {
   connectPropertyToBeds24: (addressId: string) => Promise<void>;
   disconnectPropertyFromBeds24: (listingId: string) => Promise<void>;
   userId: string | null;  // Supabase uid of the signed-in user (null for demo/guest)
+  isAdmin: boolean;       // admin accounts (and the local demo) see unfinished/mock features
   // MOCK: pretend a set of listings were pulled + linked from an OTA sign-in.
   // Local state only (no Beds24/Stripe/DB) — used by the mock connect view so
   // linked properties appear + the Reservations calendar unlocks for preview.
@@ -732,6 +733,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // A "real" user = a Supabase-authenticated account (not the local demo). Only
   // real users write their profile through to Postgres.
   const isRealUser = !!currentKey && currentKey !== DEMO_EMAIL;
+
+  // Admin flag gates unfinished/mock features. The admins table is service-role
+  // only, so ask admin-api: whoami answers 200 for admins, 403 for everyone else.
+  const [adminUid, setAdminUid] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isRealUser || !currentKey) return;
+    let live = true;
+    supabase.functions.invoke("admin-api", { body: { action: "whoami" } }).then(({ data, error }) => {
+      if (live) setAdminUid(!error && data?.uid === currentKey ? currentKey : null);
+    });
+    return () => { live = false; };
+  }, [currentKey, isRealUser]);
+  const isAdmin = currentKey === DEMO_EMAIL || (isRealUser && adminUid === currentKey);
 
   // Fire-and-forget profile write-through to the Postgres `users` row. Local state
   // is already patched by the caller; this just mirrors the change server-side.
@@ -2143,6 +2157,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     },
     userId: isRealUser ? currentKey : null,
+    isAdmin,
     connectPropertyToBeds24: async (addressId) => {
       if (!isRealUser || !currentKey) throw new Error(t("Sign in to connect a property."));
       await beds24Connect(addressId);
