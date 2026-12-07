@@ -397,7 +397,12 @@ function CleanerCard({
   const busy = busyReason !== undefined;
   const badge = pick ? { label: "Top pick", cls: "pick" } : busy ? null : cleanerBadges(c)[0];
   return (
-    <div className={"clcard" + (busy ? " clcard--busy" : "")} onClick={busy ? undefined : onOpen}>
+    <div className={"clcard" + (busy ? " clcard--busy" : "")} onClick={busy ? undefined : onOpen}
+      role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy || undefined}
+      onKeyDown={(e) => {
+        if (busy || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault(); onOpen?.();
+      }}>
       <Avatar photoUrl={c.photoUrl} emoji={c.photo} name={c.name} className="avatar lg" grayscale={busy} />
       <div className="clcard__mid">
         <div className="clcard__name"><span className="clcard__nm">{c.name}</span></div>

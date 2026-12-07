@@ -216,6 +216,32 @@ function Shell() {
     }
   }
 
+  // Keyboard: focus into the sheet on open, keep Tab inside, Esc closes, focus
+  // returns to the opener. Sub-panels (.modal__backdrop) handle their own Tab.
+  useEffect(() => {
+    if (!accountOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    sheetRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      const sheet = sheetRef.current;
+      if (!sheet || sheet.querySelector(".modal__backdrop:not(.modal__backdrop--out)")) return;
+      if (e.key === "Escape") { e.preventDefault(); dismissAccount(); return; }
+      if (e.key !== "Tab") return;
+      const items = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const a = document.activeElement;
+      if (!sheet.contains(a)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (a === first || a === sheet)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [accountOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Same swipe-down-to-dismiss, but driven from the scrollable body: it only
   // arms when the content is already scrolled to the very top, so a normal
   // scroll still scrolls and only an over-pull at the top closes the sheet.
@@ -336,12 +362,13 @@ function Shell() {
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (
-        <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}>
+        <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}
+          role={verifyToast === "ok" ? "status" : "alert"}>
           {verifyToast === "ok" ? t("Email verified. You're all set.") : t("That verification link is invalid or expired. Tap Resend.")}
         </div>
       )}
       {errorToast && !verifyToast && (
-        <div className="verifytoast verifytoast--fail" onClick={dismissErrorToast}>{errorToast}</div>
+        <div className="verifytoast verifytoast--fail" role="alert" onClick={dismissErrorToast}>{errorToast}</div>
       )}
       <div className="screen" ref={screenRef}>
         <PullToRefresh onRefresh={refresh} scrollRef={screenRef}>
@@ -395,7 +422,8 @@ function Shell() {
           route, the page you were on stays mounted behind it. */}
       {(accountOpen || acctClosing || swipeClosing) && (
         <div className={"acctsheet__backdrop" + (acctClosing || swipeClosing ? " closing" : "")} onClick={dismissAccount}>
-          <div ref={sheetRef} className={"acctsheet" + (acctClosing ? " closing" : "")} onClick={(e) => e.stopPropagation()}>
+          <div ref={sheetRef} className={"acctsheet" + (acctClosing ? " closing" : "")} onClick={(e) => e.stopPropagation()}
+            role="dialog" aria-modal="true" aria-label={t("Account")} tabIndex={-1}>
             {/* grab handle — drag it down to dismiss (tracks the thumb 1:1) */}
             <div className="acctsheet__grabzone"
               onTouchStart={onDragStart} onTouchMove={onDragMove} onTouchEnd={onDragEnd}>

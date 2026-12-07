@@ -67,6 +67,11 @@ export default function ConsentScreen() {
   );
 }
 
+function onActKey(e: React.KeyboardEvent, act: () => void) {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault(); act();
+}
+
 // Notification + device permission choices. Shown after first consent, and once
 // to existing accounts that never saw it. Offers default on (soft opt-in) with
 // the chance to switch off here, in Account, or via the email unsubscribe link.
@@ -106,15 +111,18 @@ export function PrefsModal({ onDone }: { onDone?: () => void }) {
     <div className="modal__backdrop">
       <div className="modal">
         <b style={{ fontSize: 16, color: "var(--text)" }}>{t("Your preferences")}</b>
-        <div className="card row between" style={{ marginTop: 12, cursor: "pointer", opacity: pushBusy ? 0.6 : 1 }} onClick={askPush}>
+        <div className="card row between" style={{ marginTop: 12, cursor: "pointer", opacity: pushBusy ? 0.6 : 1 }} onClick={askPush}
+          role="switch" aria-checked={pushEnabled} tabIndex={0} onKeyDown={(e) => onActKey(e, askPush)}>
           <b style={{ fontSize: 14 }}>{t("Push notifications")}</b>
           <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
         </div>
-        <div className="card row between" style={{ marginTop: 10, cursor: "pointer", opacity: locBusy ? 0.6 : 1 }} onClick={askLocation}>
+        <div className="card row between" style={{ marginTop: 10, cursor: "pointer", opacity: locBusy ? 0.6 : 1 }} onClick={askLocation}
+          role="switch" aria-checked={location} tabIndex={0} onKeyDown={(e) => onActKey(e, askLocation)}>
           <b style={{ fontSize: 14 }}>{t("Location")}</b>
           <div className={"switch" + (location ? " on" : "")}><div className="switch__dot" /></div>
         </div>
-        <div className="card row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setPromos(!promos)}>
+        <div className="card row between" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setPromos(!promos)}
+          role="switch" aria-checked={promos} tabIndex={0} onKeyDown={(e) => onActKey(e, () => setPromos(!promos))}>
           <b style={{ fontSize: 14 }}>{t("Offers and promotions")}</b>
           <div className={"switch" + (promos ? " on" : "")}><div className="switch__dot" /></div>
         </div>
