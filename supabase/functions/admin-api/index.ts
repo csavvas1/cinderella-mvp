@@ -9,6 +9,7 @@
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind", ...params }
+// Service-role bearer (pg_cron) may only call { action: "digest", dryRun? }.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -174,7 +175,7 @@ async function overview() {
     const byFn: Record<string, number> = {};
     for (const e of fnErrors) byFn[e.fn] = (byFn[e.fn] ?? 0) + 1;
     const top = Object.entries(byFn).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f, n]) => `${f} (${n})`).join(", ");
-    issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} in the last 24h`, detail: top, userId: null, who: null, link: "/system" });
+    issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} in the last 24h`, detail: top, count: fnErrors.length, userId: null, who: null, link: "/system" });
   }
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -1265,10 +1266,71 @@ async function logAction(uid: string, action: string, targetType: string | null,
 }
 
 // ---------------------------------------------------------------------------
+const DASHBOARD_URL = "https://cinderella-admin-amber.vercel.app";
+const DIGEST_LABEL: Record<string, string> = {
+  pending_soon: "Not accepted, due soon",
+  stale_awaiting: "Awaiting reply > 24h",
+  status_mismatch: "Status mismatch",
+  open_report: "Open chat reports",
+  refund_pending: "Refunds pending",
+  no_cleaner_uid: "Job without cleaner",
+  no_push: "Cleaner without push",
+  function_errors: "Function errors (24h)",
+  past_not_completed: "Past date, not completed",
+};
+
+// Daily issues email to every admin; called by pg_cron with the service-role key. Skipped when there are no issues.
+async function digest(p: Row) {
+  const { issues, today } = await overview();
+  if (!issues.length && !p.dryRun) return { sent: 0, skipped: "no issues" };
+  const groups = new Map<string, { severity: string; n: number }>();
+  for (const i of issues) {
+    const g = groups.get(i.kind) ?? { severity: i.severity, n: 0 };
+    g.n += Number(i.count ?? 1);
+    groups.set(i.kind, g);
+  }
+  const high = issues.filter((i) => i.severity === "high").length;
+  const rows = [...groups.entries()].map(([kind, g]) => ({ label: DIGEST_LABEL[kind] ?? kind, value: String(g.n) }));
+  const subject = `Admin digest · ${today} · ${issues.length} issue${issues.length === 1 ? "" : "s"}`;
+  const payload = {
+    heading: "Issues need attention",
+    intro: `${issues.length} open issue${issues.length === 1 ? "" : "s"}${high ? `, ${high} high priority` : ""}.`,
+    rows,
+    cta: { label: "Open dashboard", url: DASHBOARD_URL },
+  };
+  const ids = ((await q(admin.from("admins").select("user_id"))) as Row[]).map((a) => a.user_id);
+  const to = ((await q(admin.from("users").select("email").in("id", ids))) as Row[]).map((u) => u.email).filter(Boolean) as string[];
+  if (p.dryRun) return { dryRun: true, recipients: to.length, subject, rows };
+  let sent = 0;
+  const failed: string[] = [];
+  for (const addr of to) {
+    const r = await sendEmail(addr, subject, payload);
+    if (r.ok && !r.skipped) sent++; else failed.push(r.error ?? "skipped");
+  }
+  return { sent, failed, subject, rows };
+}
+
+function isServiceRole(req: Request): boolean {
+  const auth = req.headers.get("authorization") ?? "";
+  const tok = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!tok || !key || tok.length !== key.length) return false;
+  let diff = 0;
+  for (let i = 0; i < key.length; i++) diff |= tok.charCodeAt(i) ^ key.charCodeAt(i);
+  return diff === 0;
+}
+
 serve("admin-api", async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+
+  if (isServiceRole(req)) {
+    let b: Row = {};
+    try { b = await req.json(); } catch { /* cron sends a JSON body */ }
+    if (b.action !== "digest") return json({ error: "unknown action" }, 400);
+    try { return json(await digest(b)); } catch (e) { return json({ error: (e as Error).message }, 500); }
+  }
 
   const uid = await requireUser(req, admin);
   if (!uid) return json({ error: "not authenticated" }, 401);
