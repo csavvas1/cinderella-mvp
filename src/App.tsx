@@ -382,7 +382,7 @@ function Shell() {
                   {/* Messages is a customer swipe-tab, but agents reach a specific
                       thread via this standalone route (e.g. from a JobDetail). */}
                   <Route path="/messages" element={<Messages />} />
-                  <Route path="*" element={<Navigate to="/book" replace />} />
+                  <Route path="*" element={<Navigate to={role === "agent" ? "/agent/jobs" : "/book"} replace />} />
                 </Routes>
               </Suspense>
             </div>
