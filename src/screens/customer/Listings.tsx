@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { CLEANERS } from "../../data/cleaners";
 import PlatformIcon from "../../components/PlatformIcon";
@@ -96,7 +96,7 @@ export default function Listings({
                         : t("Auto-cleaning off")}
                     </span>
                   </span>
-                  <span className="lprop__chev">{isOpen ? "▾" : "▸"}</span>
+                  <span className="lprop__chev">{isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
                 </button>
 
                 {/* header-level actions (don't toggle the card) */}
@@ -130,9 +130,9 @@ export default function Listings({
                         <span className="dispatch__rank">{idx + 1}</span>
                         <span className="grow">{cleanerName(id)}</span>
                         <button className="iconbtn" disabled={idx === 0} title={t("Up")}
-                          onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}>↑</button>
+                          onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}><ArrowUp size={16} /></button>
                         <button className="iconbtn" disabled={idx === (a.dispatchCleanerIds!.length - 1)} title={t("Down")}
-                          onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}>↓</button>
+                          onClick={() => { const ids = [...(a.dispatchCleanerIds ?? [])]; [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]]; setDispatchConfig(a.id, { dispatchCleanerIds: ids }); }}><ArrowDown size={16} /></button>
                         <button className="iconbtn" title={t("Remove")}
                           onClick={() => setDispatchConfig(a.id, { dispatchCleanerIds: (a.dispatchCleanerIds ?? []).filter((x) => x !== id) })}><X size={16} /></button>
                       </div>

@@ -1267,7 +1267,7 @@ body {
 .propcard__count svg { display: block; margin-bottom: .5px; opacity: .95; }
 
 /* per-property channel-connect row on the card */
-.propcard__connect { border-top: 1px solid var(--line); padding-top: 10px; }
+.propcard__connect { border-top: 1px solid var(--border); padding-top: 10px; }
 
 /* account launcher row (opens a full-screen sub-view) */
 .acct-launch {
@@ -1308,7 +1308,7 @@ body {
 .addchoice { display: flex; gap: 10px; }
 .addchoice__opt {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 16px 10px; border: 1px solid var(--line); border-radius: 16px;
+  padding: 16px 10px; border: 1px solid var(--border); border-radius: 16px;
   background: var(--surface, #fff); cursor: pointer; text-align: center;
   transition: transform .3s var(--ease-spring), border-color .15s ease;
 }
@@ -1327,15 +1327,18 @@ body {
 .chan-grid { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }
 .chan-row {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
   background: var(--surface, #fff);
 }
 .chan-row--on { border-color: #16a34a; background: #ecfdf5; }
 .chan-row--on .chan-name { color: #0f172a; }
+:root[data-theme="dark"] .chan-row--on { border-color: #4ade80; background: rgba(34, 197, 94, .12); }
+:root[data-theme="dark"] .chan-row--on .chan-name { color: var(--text); }
+:root[data-theme="dark"] .connect-cta--on { background: rgba(34, 197, 94, .12); color: #4ade80; border-color: #4ade80; }
 .chan-dot { width: 10px; height: 10px; border-radius: 999px; flex: none; }
 .chan-name { font-size: 14px; font-weight: 600; flex: 1; color: var(--text, #0f172a); }
 .chan-btn {
-  border: 1px solid var(--line); background: var(--surface, #fff);
+  border: 1px solid var(--border); background: var(--surface, #fff);
   border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600;
   cursor: pointer; color: var(--text);
 }
@@ -1344,7 +1347,7 @@ body {
 .chan-btn--on { background: transparent; color: var(--ok, #16a34a); border-color: var(--ok, #16a34a); }
 
 /* My Listings — property grouped with channel logos */
-.listcard { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+.listcard { border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
 .listcard__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .listcard__chans { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .listchan { position: relative; display: inline-flex; }
@@ -1355,13 +1358,13 @@ body {
   cursor: pointer; line-height: 1;
 }
 .listchan__add {
-  border: 1px dashed var(--line); background: transparent; color: var(--muted);
+  border: 1px dashed var(--border); background: transparent; color: var(--muted);
   border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .listcard__pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .listpick {
   display: inline-flex; align-items: center; gap: 7px;
-  border: 1px solid var(--line); background: var(--surface, #fff);
+  border: 1px solid var(--border); background: var(--surface, #fff);
   border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
   color: var(--text);
 }
@@ -1370,7 +1373,7 @@ body {
 .linkedchan__logos { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 /* auto-dispatch setup on a linked-property card */
-.dispatch { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.dispatch { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
 .dispatch__head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none; padding: 4px 0; cursor: pointer; color: var(--text); text-align: left; }
 .dispatch__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); flex: none; }
 .dispatch__dot.on { background: var(--green, #16a34a); }
@@ -1380,15 +1383,15 @@ body {
 .dispatch__row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
 .dispatch__cl { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 4px 0; }
 .dispatch__rank { width: 18px; height: 18px; border-radius: 999px; background: rgba(14,124,123,.12); color: var(--indigo-ink); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.dispatch__up { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.dispatch__up { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
 .dispatch__late { display: inline-flex; align-items: center; gap: 4px; }
 .dispatch__lh { width: 54px; padding: 4px 6px; }
 /* cleaner picker rows */
-.dpick { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 0; cursor: pointer; color: var(--text); text-align: left; }
+.dpick { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--border); padding: 10px 0; cursor: pointer; color: var(--text); text-align: left; }
 .dpick__av { width: 34px; height: 34px; border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; overflow: hidden; flex: none; }
 .dpick__avimg { width: 100%; height: 100%; object-fit: cover; }
 .dpick__main { display: flex; flex-direction: column; flex: 1; }
-.dpick__check { width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.dpick__check { width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .dpick__check.on { background: var(--indigo); color: #fff; border-color: var(--indigo); }
 .switch.sm { transform: scale(.85); }
 
@@ -1541,11 +1544,14 @@ img.camthumb__img { object-fit: cover; }
 .refundtag.pending { background: #fff7ed; color: var(--amber); }
 .refundtag.approved { background: #dcfce7; color: var(--green); }
 .refundtag.declined { background: var(--surface); color: var(--muted); }
+:root[data-theme="dark"] .refundtag.pending { background: rgba(249, 115, 22, .16); color: #fb923c; }
+:root[data-theme="dark"] .refundtag.approved { background: rgba(34, 197, 94, .16); color: #4ade80; }
 .photoadd {
   width: 100%; margin-top: 10px; border: 1px dashed var(--border); background: none;
   color: var(--indigo-ink); border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .photoadd.on { border-style: solid; border-color: var(--green); color: var(--green); background: #f0fdf4; }
+:root[data-theme="dark"] .photoadd.on { border-color: #4ade80; color: #4ade80; background: rgba(34, 197, 94, .12); }
 
 /* ---------- payment picker ---------- */
 .paypick { position: relative; }
@@ -2293,6 +2299,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .badge.green { background: #dcfce7; color: var(--green); }
 .badge.amber { background: #fef3c7; color: var(--amber); }
+:root[data-theme="dark"] .badge.green { background: rgba(34, 197, 94, .16); color: #4ade80; }
+:root[data-theme="dark"] .badge.amber { background: rgba(249, 115, 22, .16); color: #fb923c; }
 .badge.sky { background: var(--agent-soft); color: var(--agent); }
 .badge.red { background: #fee2e2; color: var(--red); }
 .badge.indigo { background: var(--indigo-soft); color: var(--indigo-ink); }
@@ -2424,6 +2432,11 @@ input[type="range"]::-webkit-slider-thumb {
 }
 @media (hover: hover) { .jobrow__dismiss:hover { background: #fee2e2; color: var(--red); } }
 .jobrow__dismiss:active { transform: scale(.88); }
+/* invisible 44px hit area around small icon buttons; visual size unchanged */
+.profilebtn, .bk-cal__arrow, .jobrow__dismiss, .setrow__x { position: relative; }
+.profilebtn::after, .notifbell__btn::after, .bk-cal__arrow::after, .jobrow__dismiss::after, .setrow__x::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);
+}
 /* modified: customer changed date/time/duration of an accepted job — flagged
    until the agent acknowledges. Indigo accent. The acknowledge control mirrors
    the cancelled row's dismiss button (same footprint → identical row height). */
@@ -3640,7 +3653,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---- property photo upload (property editor) ---- */
 .propphoto {
-  width: 100%; border: 1.5px dashed var(--line); background: var(--bg-page);
+  width: 100%; border: 1.5px dashed var(--border); background: var(--bg-page);
   border-radius: var(--radius-sm); overflow: hidden; cursor: pointer;
   display: flex; align-items: center; justify-content: center; color: var(--muted);
   min-height: 132px; position: relative; padding: 0;
@@ -3655,7 +3668,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---- linked-property card (whole card = expand toggle) ---- */
 .lprop {
-  position: relative; border: 1px solid var(--line); border-radius: var(--radius);
+  position: relative; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--card); margin-bottom: 12px; overflow: hidden;
 }
 .lprop--open { box-shadow: 0 4px 18px rgba(0,0,0,.06); }
@@ -3676,14 +3689,14 @@ input[type="range"]::-webkit-slider-thumb {
 .lprop__status.on { color: var(--green); }
 .lprop__dot { width: 7px; height: 7px; border-radius: 999px; background: var(--muted); flex: none; }
 .lprop__status.on .lprop__dot { background: var(--green); }
-.lprop__chev { position: absolute; right: 14px; top: 22px; color: var(--muted); font-size: 14px; }
+.lprop__chev { position: absolute; right: 12px; top: 21px; color: var(--muted); display: flex; }
 .lprop__actions { position: absolute; right: 40px; top: 14px; display: flex; gap: 2px; }
-.lprop__body { padding: 4px 14px 16px; border-top: 1px solid var(--line); }
+.lprop__body { padding: 4px 14px 16px; border-top: 1px solid var(--border); }
 
 /* ---- stepper (paired with TimeSelect on the property card) ---- */
 .stepper {
   display: flex; align-items: center; justify-content: space-between;
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--bg-page); padding: 5px 6px; width: 100%;
 }
 .stepper__btn {
@@ -3696,7 +3709,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---- calendar reservation-detail cleaning block ---- */
 .lc__clean {
-  margin-top: 14px; padding: 12px; border: 1px solid var(--line);
+  margin-top: 14px; padding: 12px; border: 1px solid var(--border);
   border-radius: var(--radius-sm); background: var(--bg-page);
 }
 

@@ -106,8 +106,8 @@ export default function NotificationBell() {
                 <button key={n.id} className={"notifitem" + (n.read ? "" : " unread")} onClick={() => openNotif(n)}>
                   <span className="notifitem__ic"><KindIcon kind={n.kind} /></span>
                   <span className="notifitem__body">
-                    <span className="notifitem__title">{n.title}</span>
-                    <span className="notifitem__text">{n.body}</span>
+                    <span className="notifitem__title">{t(n.title)}</span>
+                    <span className="notifitem__text">{t(n.body)}</span>
                     <span className="notifitem__time">{timeAgo(n.createdAt)}</span>
                   </span>
                   {!n.read && <span className="notifitem__dot" />}
