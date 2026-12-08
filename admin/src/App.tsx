@@ -12,7 +12,7 @@ import UserDetail from "./screens/UserDetail";
 import Search from "./screens/Search";
 import Reports from "./screens/Reports";
 import System from "./screens/System";
-import Broadcasts from "./screens/Broadcasts";
+import Announcements from "./screens/Announcements";
 import Finance from "./screens/Finance";
 
 function SearchBox() {
@@ -87,7 +87,7 @@ export default function App() {
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
         <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
         <NavLink to="/reports"><Flag size={17} /> Reports</NavLink>
-        <NavLink to="/broadcasts"><Megaphone size={17} /> Broadcasts</NavLink>
+        <NavLink to="/announcements"><Megaphone size={17} /> Announcements</NavLink>
         <NavLink to="/system"><Activity size={17} /> System</NavLink>
         <div className="spacer" />
         <div className="who">{session.user.email}</div>
@@ -102,7 +102,8 @@ export default function App() {
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/search" element={<Search />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/broadcasts" element={<Broadcasts />} />
+          <Route path="/announcements" element={<Announcements />} />
+          <Route path="/broadcasts" element={<Navigate to="/announcements" replace />} />
           <Route path="/system" element={<System />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="*" element={<Navigate to="/" replace />} />

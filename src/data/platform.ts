@@ -37,6 +37,7 @@ export interface FeePromo {
   startsOn: string; // YYYY-MM-DD, inclusive
   endsOn: string;
   rate: number;
+  audience?: "customers" | "cleaners"; // customers = service fee, cleaners = payout commission
 }
 
 export interface ReferralConfig {
@@ -71,7 +72,7 @@ export interface PlatformConfig {
   cleanerCommissionRate: number;
   // Service fee for Pro customers; they pay the lower of this and their tier.
   proServiceFeeRate: number;
-  // Promotional service fees by booking (creation) date; lowest active wins.
+  // Promotional rates by booking (creation) date, per audience; lowest active wins.
   feePromos: FeePromo[];
   referral: ReferralConfig;
   booking: BookingConfig;
@@ -171,16 +172,19 @@ export function commissionRate(
 }
 
 // Lowest promo whose window covers today in Cyprus (mirrors the booking trigger).
-export function activeFeePromo(): FeePromo | null {
+export function activeFeePromo(audience: "customers" | "cleaners" = "customers"): FeePromo | null {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia" }).format(new Date());
   return (getConfig().feePromos ?? [])
-    .filter((p) => p.startsOn <= today && today <= p.endsOn)
+    .filter((p) => (p.audience ?? "customers") === audience && p.startsOn <= today && today <= p.endsOn)
     .sort((a, b) => a.rate - b.rate)[0] ?? null;
 }
 
 // Share of the cleaning price kept by the platform from the cleaner's payout.
 export function cleanerCommissionRate(): number {
-  return getConfig().monetisationEnabled ? getConfig().cleanerCommissionRate : 0;
+  if (!getConfig().monetisationEnabled) return 0;
+  const rate = getConfig().cleanerCommissionRate;
+  const promo = activeFeePromo("cleaners");
+  return promo ? Math.min(rate, promo.rate) : rate;
 }
 
 // What the cleaner receives for a job priced at `gross` (mirrors enforce_job_price).

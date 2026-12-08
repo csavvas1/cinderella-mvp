@@ -1186,22 +1186,80 @@ async function saveSettings(p: Row, uid: string) {
     .eq("id", 1).select("*").single());
 }
 
-// Promotional service fees (fee_promos). Window = date the booking is MADE;
-// the winning promo is frozen on the booking, so edits only affect new ones.
+// Promotional fees (fee_promos). audience customers = service fee, cleaners =
+// cleaner commission. Window = date the booking is MADE; the winning promo is
+// frozen on the booking, so edits only affect new ones.
 async function promos() {
   const rows: Row[] = await q(admin.from("fee_promos").select("*").order("starts_on", { ascending: false }));
-  const used: Row[] = rows.length
-    ? await q(admin.from("bookings").select("promo_id").in("promo_id", rows.map((r) => r.id)))
-    : [];
+  const ids = rows.map((r) => r.id);
+  const [used, usedC]: Row[][] = ids.length
+    ? await Promise.all([
+      q(admin.from("bookings").select("promo_id").in("promo_id", ids)),
+      q(admin.from("bookings").select("cleaner_promo_id").in("cleaner_promo_id", ids)),
+    ])
+    : [[], []];
   const today = nicosiaDate(0);
   return {
     today,
     promos: rows.map((r) => ({
       ...r,
-      bookings: used.filter((u) => u.promo_id === r.id).length,
+      bookings: r.audience === "cleaners"
+        ? usedC.filter((u) => u.cleaner_promo_id === r.id).length
+        : used.filter((u) => u.promo_id === r.id).length,
       state: r.ends_on < today ? "ended" : r.starts_on > today ? "upcoming" : "active",
     })),
   };
+}
+
+function promoDay(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  const sameYear = iso.slice(0, 4) === nicosiaDate(0).slice(0, 4);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
+function promoDraft(p: Row): Row {
+  const from = promoDay(p.starts_on), to = promoDay(p.ends_on);
+  const pct = `${+(Number(p.rate) * 100).toFixed(2)}%`;
+  const zero = Number(p.rate) === 0;
+  if (p.audience === "cleaners") {
+    return {
+      audience: "cleaners",
+      title: `${p.label}: ${zero ? "zero commission" : `${pct} commission`}`,
+      body: `For every job booked between ${from} and ${to}, ${zero ? "you keep your full rate with no commission" : `our commission drops to just ${pct}`}. The rate is locked in when the job is booked, so more of every cleaning goes to you.`,
+    };
+  }
+  return {
+    audience: "customers",
+    title: `${p.label}: ${zero ? "no service fee" : `${pct} service fee`}`,
+    body: `Book a cleaning between ${from} and ${to} and pay ${zero ? "no service fee at all" : `a service fee of just ${pct}`}. The lower fee is locked in the moment you book.`,
+  };
+}
+
+// Announcement drafts (announcement_drafts). Never sent automatically.
+async function drafts() {
+  return await q(admin.from("announcement_drafts").select("*, promo:fee_promos(label, starts_on, ends_on, audience)").order("created_at", { ascending: false }));
+}
+
+function draftRow(p: Row): Row {
+  return {
+    type: p.type === "promo" ? "promo" : "notice",
+    audience: ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all",
+    title: String(p.title ?? "").trim().slice(0, 120),
+    body: String(p.body ?? "").trim().slice(0, 2000),
+  };
+}
+
+async function saveDraft(p: Row, uid: string) {
+  const row = { ...draftRow(p), updated_at: new Date().toISOString() };
+  if (!row.title && !row.body) throw new Error("Draft is empty");
+  if (p.id) return await q(admin.from("announcement_drafts").update(row).eq("id", p.id).select("*").single());
+  return await q(admin.from("announcement_drafts").insert({ ...row, created_by: uid }).select("*").single());
+}
+
+async function deleteDraft(p: Row) {
+  const row = await q(admin.from("announcement_drafts").select("*").eq("id", p.id).single());
+  await q(admin.from("announcement_drafts").delete().eq("id", p.id));
+  return row;
 }
 
 async function savePromo(p: Row, uid: string) {
@@ -1213,9 +1271,13 @@ async function savePromo(p: Row, uid: string) {
   if (!p.id && p.endsOn < nicosiaDate(0)) throw new Error("End date is in the past");
   const rate = Number(p.rate);
   if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error("Rate must be 0–50%");
-  const row = { label, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
+  const audience = p.audience === "cleaners" ? "cleaners" : "customers";
+  const row = { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
   if (p.id) return await q(admin.from("fee_promos").update(row).eq("id", p.id).select("*").single());
-  return await q(admin.from("fee_promos").insert({ ...row, created_by: uid }).select("*").single());
+  const promo: Row = await q(admin.from("fee_promos").insert({ ...row, created_by: uid }).select("*").single());
+  const draft: Row = await q(admin.from("announcement_drafts")
+    .insert({ type: "promo", ...promoDraft(promo), promo_id: promo.id, created_by: uid }).select("id").single());
+  return { ...promo, draft_id: draft.id };
 }
 
 async function deletePromo(p: Row) {
@@ -1543,12 +1605,12 @@ serve("admin-api", async (req) => {
       case "promos": return json(await promos());
       case "savePromo": {
         const r = await savePromo(body, uid);
-        await logAction(uid, body.id ? "edit_promo" : "add_promo", "fee_promo", r.id, { label: r.label, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        await logAction(uid, body.id ? "edit_promo" : "add_promo", "fee_promo", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
         return json(r);
       }
       case "deletePromo": {
         const r = await deletePromo(body);
-        await logAction(uid, "delete_promo", "fee_promo", r.id, { label: r.label, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        await logAction(uid, "delete_promo", "fee_promo", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
         return json({ ok: true });
       }
       case "reports": return json(await reportsList(body));
@@ -1606,6 +1668,14 @@ serve("admin-api", async (req) => {
           type: r.type, audience: r.audience, title: r.title, body: r.body, channels: r.channels,
           recipients: r.recipients, pushed: r.pushed, emailed: r.emailed,
         });
+        if (body.draftId) await admin.from("announcement_drafts").delete().eq("id", body.draftId);
+        return json(r);
+      }
+      case "drafts": return json(await drafts());
+      case "saveDraft": return json(await saveDraft(body, uid));
+      case "deleteDraft": {
+        const r = await deleteDraft(body);
+        await logAction(uid, "delete_draft", null, null, { title: r.title, audience: r.audience });
         return json(r);
       }
       case "errors": return json(await errorsList(body));

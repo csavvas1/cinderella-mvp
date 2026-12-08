@@ -24,7 +24,8 @@ const ACTION_LABEL: Record<string, string> = {
   cancel_booking: "Cancelled booking",
   reassign_cleaner: "Reassigned cleaner",
   message_user: "Messaged user",
-  broadcast: "Sent broadcast",
+  broadcast: "Sent announcement",
+  delete_draft: "Deleted announcement draft",
 };
 const orderRef = (id: unknown) => `#${String(id ?? "").slice(0, 8).toUpperCase()}`;
 
@@ -125,7 +126,8 @@ function detailText(r: Row): string {
   if (r.action === "message_user") return `"${d.title}"${d.push ? ` · push (${d.push})` : ""}${d.email === "sent" ? " · email" : ""}`;
   if (r.action === "broadcast") return `${d.type === "promo" ? "Promotion" : "Service notice"} · "${d.title}" · ${d.recipients} recipients`;
   if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
-  if (["add_promo", "edit_promo", "delete_promo"].includes(r.action)) return `${d.label} · ${+(Number(d.rate) * 100).toFixed(2)}% · ${d.starts_on} → ${d.ends_on}`;
+  if (["add_promo", "edit_promo", "delete_promo"].includes(r.action)) return `${d.label} · ${d.audience === "cleaners" ? "Cleaners" : "Customers"} · ${+(Number(d.rate) * 100).toFixed(2)}% · ${d.starts_on} → ${d.ends_on}`;
+  if (r.action === "delete_draft") return `"${d.title || "Untitled"}" · ${d.audience}`;
   if (r.action === "decide_application") return `${d.decision}${d.note ? ` · ${d.note}` : ""}`;
   return JSON.stringify(d);
 }

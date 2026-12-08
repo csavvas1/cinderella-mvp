@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
@@ -22,8 +22,8 @@ export default function Overview() {
           <span className="live-dot" /> {error ? "Reconnecting…" : `Live${updatedAt ? ` · ${updatedAt.toLocaleTimeString("en-GB")}` : ""}`}
         </span>
       </div>
-      <div className="grid split">
-        <div>
+      <div className="grid split even">
+        <div className="col">
           {!data && <Loading error={error} loading={!error} />}
           {s && (
             <>
@@ -47,13 +47,9 @@ export default function Overview() {
           </div>
             </>
           )}
-        </div>
-        <CommissionSettings />
-      </div>
-
-      <div className="grid two">
         {data ? (
           <Card
+            className="grow"
             title={`Issues (${data.issues.length})`}
             right={<button className="iconbtn" title="What can appear here" aria-label="What can appear here" onClick={() => setHelp(true)}><Info size={18} /></button>}
           >
@@ -72,9 +68,12 @@ export default function Overview() {
               ))
             )}
           </Card>
-        ) : <Card title="Issues"><Loading error={error} loading={!error} /></Card>}
-        <ApplicationsCard />
+        ) : <Card className="grow" title="Issues"><Loading error={error} loading={!error} /></Card>}
+        </div>
+        <CommissionSettings />
       </div>
+
+      <ApplicationsCard />
       {help && <IssuesHelp onClose={() => setHelp(false)} />}
     </>
   );
@@ -307,8 +306,13 @@ function CommissionSettings() {
   );
 }
 
-type PromoForm = { id?: string; label: string; startsOn: string; endsOn: string; pct: string };
+type Audience = "customers" | "cleaners";
+type PromoForm = { id?: string; audience: Audience; label: string; startsOn: string; endsOn: string; pct: string };
 const STATE_TONE: Record<string, string> = { active: "green", upcoming: "teal", ended: "" };
+const AUD: Record<Audience, { who: string; fee: string }> = {
+  customers: { who: "Customers", fee: "Service fee" },
+  cleaners: { who: "Cleaners", fee: "Commission" },
+};
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const addDays = (d: string, n: number) => {
@@ -322,21 +326,23 @@ function Promos({ enabled }: { enabled: boolean }) {
   const [form, setForm] = useState<PromoForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [drafted, setDrafted] = useState(false);
   const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
   const list: Row[] = data?.promos ?? [];
 
   const edit = (p?: Row) => {
-    setErr(null);
+    setErr(null); setDrafted(false);
     setForm(p
-      ? { id: p.id, label: p.label, startsOn: p.starts_on, endsOn: p.ends_on, pct: String(+(Number(p.rate) * 100).toFixed(2)) }
-      : { label: "", startsOn: today, endsOn: addDays(today, 6), pct: "" });
+      ? { id: p.id, audience: p.audience === "cleaners" ? "cleaners" : "customers", label: p.label, startsOn: p.starts_on, endsOn: p.ends_on, pct: String(+(Number(p.rate) * 100).toFixed(2)) }
+      : { audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "" });
   };
 
   async function save() {
     if (!form) return;
     setBusy(true); setErr(null);
     try {
-      await call("savePromo", { id: form.id, label: form.label, startsOn: form.startsOn, endsOn: form.endsOn, rate: Number(form.pct) / 100 });
+      const r = await call<Row>("savePromo", { id: form.id, audience: form.audience, label: form.label, startsOn: form.startsOn, endsOn: form.endsOn, rate: Number(form.pct) / 100 });
+      setDrafted(!!r?.draft_id);
       setForm(null);
       reload();
     } catch (e) {
@@ -363,21 +369,25 @@ function Promos({ enabled }: { enabled: boolean }) {
       {data && (
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Promo</th><th>Booked between</th><th className="num">Fee</th><th className="num">Used</th><th /></tr></thead>
+            <thead><tr><th>Promo</th><th>For</th><th>Booked between</th><th className="num">Rate</th><th className="num">Used</th><th /></tr></thead>
             <tbody>
-              {list.map((p) => (
+              {list.map((p) => {
+                const a = AUD[p.audience as Audience] ?? AUD.customers;
+                return (
                 <tr key={p.id}>
                   <td><span style={{ fontWeight: 600 }}>{p.label}</span> <span className={`pill ${STATE_TONE[p.state] ?? ""}`}>{p.state}</span></td>
+                  <td className="nowrap small">{a.who}</td>
                   <td className="nowrap small">{fmtDay(p.starts_on)} – {fmtDay(p.ends_on)}</td>
-                  <td className="num">{+(Number(p.rate) * 100).toFixed(2)}%</td>
+                  <td className="num nowrap" title={a.fee}>{+(Number(p.rate) * 100).toFixed(2)}% <span className="muted small">{a.fee.toLowerCase()}</span></td>
                   <td className="num">{p.bookings}</td>
                   <td className="num nowrap">
                     <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => edit(p)}><Pencil size={15} /></button>
                     <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => remove(p)}><Trash2 size={15} /></button>
                   </td>
                 </tr>
-              ))}
-              {!list.length && <tr><td colSpan={5} className="muted">No promos yet.</td></tr>}
+                );
+              })}
+              {!list.length && <tr><td colSpan={6} className="muted">No promos yet.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -387,10 +397,16 @@ function Promos({ enabled }: { enabled: boolean }) {
         <div className="promo-form">
           <div className="section-title" style={{ marginTop: 0 }}>{form.id ? "Edit promo" : "New promo"}</div>
           <div className="row mb">
+            <label className="field">Applies to
+              <select value={form.audience} onChange={(e) => set("audience", e.target.value)}>
+                <option value="customers">Customers · service fee</option>
+                <option value="cleaners">Cleaners · commission</option>
+              </select>
+            </label>
             <label className="field">Name<input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} /></label>
             <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
             <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
-            <label className="field">Service fee<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
+            <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
           </div>
           <div className="row">
             <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={save}>{busy ? "Saving…" : form.id ? "Save changes" : "Add promo"}</button>
@@ -400,13 +416,15 @@ function Promos({ enabled }: { enabled: boolean }) {
         </div>
       ) : (
         <div className="between" style={{ marginTop: 12 }}>
-          {err ? <span className="err">{err}</span> : <span />}
+          {err ? <span className="err">{err}</span>
+            : drafted ? <span className="okmsg">Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</span>
+            : <span />}
           <button className="btn primary" onClick={() => edit()}><Plus size={15} /> New promo</button>
         </div>
       )}
 
       <p className="muted small" style={{ marginBottom: 0 }}>
-        Applies to bookings made between the dates (Cyprus time). Customers pay the lower of the promo and their normal service fee, Pro included; the fee is locked when the booking is made. Cleaner commission is not affected.
+        Applies to bookings made between the dates (Cyprus time). Customer promos lower the service fee (Pro included); cleaner promos lower the commission taken from their payout. Each side pays the lower of the promo and its normal rate, locked when the booking is made. A draft announcement is created for each new promo — nothing is sent until you send it.
         {!enabled && <> <b>Paid mode is off</b>, so promos take effect once fees are switched on.</>}
       </p>
     </>
