@@ -74,6 +74,10 @@ function mismatch(bs: string, js: string): boolean {
 // ---------------------------------------------------------------------------
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const sum = (rows: Row[], k: string) => round2(rows.reduce((a, r) => a + Number(r[k] ?? 0), 0));
+// Platform income = customer service fee + cleaner commission; the cleaner
+// receives the cleaning price minus their commission.
+const income = (rows: Row[]) => round2(sum(rows, "commission") + sum(rows, "cleaner_commission"));
+const toCleaner = (rows: Row[]) => round2(sum(rows, "cleaner_pay") - sum(rows, "cleaner_commission"));
 const refundStatus = (b: Row) => (b.refund && typeof b.refund === "object" ? b.refund.status : null);
 
 // Bookings placed by admins or is_test accounts are testing and never count as company money.
@@ -96,7 +100,7 @@ async function overview() {
   const since24h = new Date(Date.now() - 86400e3).toISOString();
   const [users, bookings, jobs, subs, openReports, fnErrors, test] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, tip, refund, created_at, job_id").limit(10000)),
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, cleaner_commission, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
@@ -114,10 +118,10 @@ async function overview() {
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
 
   const money = (bs: Row[], rs: Row[]) => {
-    const commission = sum(bs, "commission"), refunds = sum(rs, "total");
+    const commission = income(bs), refunds = sum(rs, "total");
     return {
       commission, refunds, net: round2(commission - refunds),
-      bookingValue: sum(bs, "total"), cleanerPay: sum(bs, "cleaner_pay"), tips: sum(bs, "tip"),
+      bookingValue: sum(bs, "total"), cleanerPay: toCleaner(bs), tips: sum(bs, "tip"),
       completed: bs.length, refundCount: rs.length,
     };
   };
@@ -220,12 +224,12 @@ async function bookingsList(p: Row) {
     filter(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, created_at, job_id", { count: "exact" }))
       .order(sort, { ascending: false }).order("created_at", { ascending: false })
       .range(page * size, page * size + size - 1),
-    q(filter(admin.from("bookings").select("total, commission, cleaner_pay, tip, refund")).limit(10000)),
+    q(filter(admin.from("bookings").select("total, commission, cleaner_pay, cleaner_commission, tip, refund")).limit(10000)),
   ]);
   if (error) throw new Error(error.message);
   const rows = data as Row[];
   const totals = {
-    value: sum(all, "total"), commission: sum(all, "commission"), cleanerPay: sum(all, "cleaner_pay"), tips: sum(all, "tip"),
+    value: sum(all, "total"), commission: income(all), cleanerPay: toCleaner(all), tips: sum(all, "tip"),
     refunded: sum((all as Row[]).filter((b) => refundStatus(b) === "approved"), "total"),
   };
   const jobIds = rows.map((r) => r.job_id).filter(isUuid);
@@ -253,7 +257,7 @@ async function finance(p: Row) {
   if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new Error("bad period");
   const who = p.who === "test" || p.who === "all" ? p.who : "real";
   const [bookings, test] = await Promise.all([
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, refund, job_id")
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
       .gte("date", from).lte("date", to).order("date").order("time").limit(10000)),
     testUserIds(),
   ]) as [Row[], Set<string>];
@@ -269,12 +273,12 @@ async function finance(p: Row) {
 
   const vatIn = (g: number) => round2(g - g / (1 + VAT_RATE));
   const totals = (bs: Row[], rs: Row[]) => {
-    const commission = sum(bs, "commission"), refunds = sum(rs, "total");
+    const commission = income(bs), refunds = sum(rs, "total");
     const commissionVat = vatIn(commission);
     return {
       completed: bs.length, bookingValue: sum(bs, "total"),
       commission, commissionVat, commissionNet: round2(commission - commissionVat),
-      cleanerPay: sum(bs, "cleaner_pay"), tips: sum(bs, "tip"),
+      cleanerPay: toCleaner(bs), tips: sum(bs, "tip"),
       refunds, refundCount: rs.length, net: round2(commission - refunds),
     };
   };
@@ -296,8 +300,8 @@ async function finance(p: Row) {
     c.jobs++;
     c.hours += Number(b.duration_hours ?? 0);
     c.bookingValue += Number(b.total ?? 0);
-    c.commission += Number(b.commission ?? 0);
-    c.cleanerPay += Number(b.cleaner_pay ?? 0);
+    c.commission += Number(b.commission ?? 0) + Number(b.cleaner_commission ?? 0);
+    c.cleanerPay += Number(b.cleaner_pay ?? 0) - Number(b.cleaner_commission ?? 0);
     c.tips += Number(b.tip ?? 0);
   }
   const cleanerIds = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
@@ -317,14 +321,15 @@ async function finance(p: Row) {
     .sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`))
     .map((b) => {
       const cu = users[b.user_id], cid = cleanerId(b), cl = cid ? users[cid] : null;
-      const commission = Number(b.commission ?? 0);
+      const ccomm = Number(b.cleaner_commission ?? 0);
+      const commission = round2(Number(b.commission ?? 0) + ccomm);
       return {
         id: b.id, date: b.date, time: String(b.time ?? "").slice(0, 5), status: b.status,
         property: b.address_nickname || b.address || "",
         customer: cu?.name || cu?.email || "", customerAccount: cu?.account_no ?? "",
         cleaner: cl?.name || b.cleaner_name || "", cleanerAccount: cl?.account_no ?? "",
         hours: Number(b.duration_hours ?? 0), total: Number(b.total ?? 0), commission, commissionVat: vatIn(commission),
-        cleanerPay: Number(b.cleaner_pay ?? 0), tip: Number(b.tip ?? 0),
+        cleanerPay: round2(Number(b.cleaner_pay ?? 0) - ccomm), tip: Number(b.tip ?? 0),
         refund: refundStatus(b) ?? "", refunded: refundStatus(b) === "approved" ? Number(b.total ?? 0) : 0,
         test: test.has(b.user_id),
       };
@@ -335,12 +340,13 @@ async function finance(p: Row) {
 
 // DAC7 (Directive (EU) 2021/514) yearly seller report: one row per cleaner paid through the
 // platform, with the details they entered themselves and quarterly consideration / activity
-// counts. Fees withheld are 0 because the platform fee is charged to the customer.
+// counts. Consideration is the gross cleaning price + tips; fees withheld are the
+// cleaner commission (the customer service fee is not charged to the seller).
 async function dac7(p: Row) {
   const year = Number(p.year);
   if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new Error("bad year");
   const [bookings, test] = await Promise.all([
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, date, cleaner_pay, tip, status, refund, job_id")
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, date, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
       .eq("status", "completed").gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).limit(20000)),
     testUserIds(),
   ]) as [Row[], Set<string>];
@@ -350,13 +356,15 @@ async function dac7(p: Row) {
   const cleanerOf = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
   const cleanerId = (b: Row): string | null => (b.job_id && cleanerOf[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
 
-  const agg: Record<string, { id: string | null; name: string; amount: number[]; count: number[] }> = {};
+  const agg: Record<string, { id: string | null; name: string; amount: number[]; count: number[]; fees: number[] }> = {};
   for (const b of real) {
     const id = cleanerId(b) ?? `name:${b.cleaner_name ?? "unknown"}`;
     const qi = Math.floor((Number(String(b.date).slice(5, 7)) - 1) / 3);
     const pay = Number(b.cleaner_pay ?? 0);
-    const c = agg[id] ??= { id: isUuid(id) ? id : null, name: b.cleaner_name || "Unknown cleaner", amount: [0, 0, 0, 0], count: [0, 0, 0, 0] };
-    c.amount[qi] += pay + Number(b.tip ?? 0) - (refundStatus(b) === "approved" ? pay : 0);
+    const refunded = refundStatus(b) === "approved";
+    const c = agg[id] ??= { id: isUuid(id) ? id : null, name: b.cleaner_name || "Unknown cleaner", amount: [0, 0, 0, 0], count: [0, 0, 0, 0], fees: [0, 0, 0, 0] };
+    c.amount[qi] += pay + Number(b.tip ?? 0) - (refunded ? pay : 0);
+    if (!refunded) c.fees[qi] += Number(b.cleaner_commission ?? 0);
     c.count[qi]++;
   }
   const ids = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
@@ -378,7 +386,7 @@ async function dac7(p: Row) {
       address: t?.address ?? null, city: t?.city ?? null, postcode: t?.postcode ?? null, country: t?.country ?? null,
       vat_number: t?.vat_number ?? null,
       amount, count: c.count, total: round2(amount.reduce((a, n) => a + n, 0)),
-      activities: c.count.reduce((a, n) => a + n, 0), fees: [0, 0, 0, 0],
+      activities: c.count.reduce((a, n) => a + n, 0), fees: c.fees.map(round2),
     };
   }).sort((a, b) => b.total - a.total);
   return { year, sellers, missing: sellers.filter((s) => s.missing).length };
@@ -1136,8 +1144,9 @@ async function search(p: Row) {
 }
 
 // ---------------------------------------------------------------------------
-// Commission settings. Only rate / threshold of the known tiers can change; any
-// rate > 0 switches paid mode on (enforce_booking_price + the app read this row).
+// Fee settings. Customer service-fee tiers (rate / threshold of known tiers),
+// cleaner commission and Pro service-fee cap. Any tier or cleaner rate > 0
+// switches paid mode on (enforce_booking_price + the app read this row).
 async function getSettings() {
   return await q(admin.from("platform_settings").select("*").eq("id", 1).single());
 }
@@ -1161,8 +1170,19 @@ async function saveSettings(p: Row, uid: string) {
       return { ...t, rate: Math.round(rate * 10000) / 10000, minMonthlyHours: hours };
     });
   }
+  const pct = (v: unknown, fallback: unknown, label: string) => {
+    const n = v === undefined ? Number(fallback) || 0 : Number(v);
+    if (!Number.isFinite(n) || n < 0 || n > 0.5) throw new Error(`${label} must be 0–50%`);
+    return Math.round(n * 10000) / 10000;
+  };
+  const cleanerRate = pct(p.cleanerCommissionRate, cur.cleaner_commission_rate, "Cleaner commission");
+  const proRate = pct(p.proServiceFeeRate, cur.pro_service_fee_rate, "Pro service fee");
+  if (cleanerRate > 0) anyPaid = true;
   return await q(admin.from("platform_settings")
-    .update({ commission_tiers: tiers, monetisation_enabled: anyPaid, updated_at: new Date().toISOString(), updated_by: uid })
+    .update({
+      commission_tiers: tiers, cleaner_commission_rate: cleanerRate, pro_service_fee_rate: proRate,
+      monetisation_enabled: anyPaid, updated_at: new Date().toISOString(), updated_by: uid,
+    })
     .eq("id", 1).select("*").single());
 }
 
@@ -1475,10 +1495,11 @@ serve("admin-api", async (req) => {
       case "saveSettings": {
         const before = await getSettings();
         const after = await saveSettings(body, uid);
-        await logAction(uid, "save_settings", "platform_settings", "1", {
-          before: { commission_tiers: before.commission_tiers, monetisation_enabled: before.monetisation_enabled },
-          after: { commission_tiers: after.commission_tiers, monetisation_enabled: after.monetisation_enabled },
+        const pick = (s: Row) => ({
+          commission_tiers: s.commission_tiers, monetisation_enabled: s.monetisation_enabled,
+          cleaner_commission_rate: s.cleaner_commission_rate, pro_service_fee_rate: s.pro_service_fee_rate,
         });
+        await logAction(uid, "save_settings", "platform_settings", "1", { before: pick(before), after: pick(after) });
         return json(after);
       }
       case "reports": return json(await reportsList(body));

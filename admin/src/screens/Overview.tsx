@@ -129,10 +129,13 @@ function CommissionSettings() {
   const { data, error, loading } = useApi<Row>("settings");
   const [saved, setSaved] = useState<Row | null>(null);
   const [form, setForm] = useState<Form>({});
+  const [cleanerPct, setCleanerPct] = useState("0");
+  const [proPct, setProPct] = useState("0");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const cur = saved ?? data;
   const tiers: Tier[] = cur ? [...cur.commission_tiers.residential, ...cur.commission_tiers.business] : [];
+  const asPct = (r: unknown) => +(Number(r ?? 0) * 100).toFixed(2);
 
   useEffect(() => {
     if (!cur) return;
@@ -141,25 +144,30 @@ function CommissionSettings() {
       f[t.id] = { pct: String(+(t.rate * 100).toFixed(2)), hours: String(t.minMonthlyHours) };
     }
     setForm(f);
+    setCleanerPct(String(asPct(cur.cleaner_commission_rate)));
+    setProPct(String(asPct(cur.pro_service_fee_rate)));
   }, [cur]);
 
-  if (!cur) return <Card title="Commission"><Loading error={error} loading={loading} /></Card>;
+  if (!cur) return <Card title="Fees"><Loading error={error} loading={loading} /></Card>;
 
   const pcts = tiers.map((t) => Number(form[t.id]?.pct ?? 0));
-  const willBePaid = pcts.some((p) => p > 0);
-  const dirty = tiers.some((t) => Number(form[t.id]?.pct) !== +(t.rate * 100).toFixed(2) || Number(form[t.id]?.hours) !== t.minMonthlyHours);
+  const willBePaid = pcts.some((p) => p > 0) || Number(cleanerPct) > 0;
+  const dirty = tiers.some((t) => Number(form[t.id]?.pct) !== +(t.rate * 100).toFixed(2) || Number(form[t.id]?.hours) !== t.minMonthlyHours)
+    || Number(cleanerPct) !== asPct(cur.cleaner_commission_rate) || Number(proPct) !== asPct(cur.pro_service_fee_rate);
   const set = (id: string, k: "pct" | "hours", v: string) => setForm((f) => ({ ...f, [id]: { ...f[id], [k]: v } }));
 
   async function save() {
     if (willBePaid && !cur!.monetisation_enabled &&
-      !confirm("This turns ON paid mode for everyone, right now.\n\nNew bookings will add the service fee on top of the cleaner's price and the app will show the payment step. Stripe is not live yet, so no card is actually charged.\n\nContinue?")) return;
+      !confirm("This turns ON paid mode for everyone, right now.\n\nNew bookings will add the service fee on top of the cleaner's price, deduct the cleaner commission from their payout, and the app will show the payment step. Stripe is not live yet, so no card is actually charged.\n\nContinue?")) return;
     if (!willBePaid && cur!.monetisation_enabled &&
-      !confirm("All rates are 0% — this turns paid mode OFF and the app goes back to free (no service fee). Continue?")) return;
+      !confirm("All rates are 0% — this turns paid mode OFF and the app goes back to free (no fees). Continue?")) return;
     setBusy(true); setMsg(null);
     try {
       const body: Row = {};
       for (const t of tiers) body[t.id] = { rate: Number(form[t.id].pct) / 100, minMonthlyHours: Number(form[t.id].hours) };
-      const r = await call<Row>("saveSettings", { tiers: body });
+      const r = await call<Row>("saveSettings", {
+        tiers: body, cleanerCommissionRate: Number(cleanerPct) / 100, proServiceFeeRate: Number(proPct) / 100,
+      });
       setSaved(r);
       setMsg({ ok: true, text: "Saved — applies to new bookings from now on." });
     } catch (e) {
@@ -171,16 +179,16 @@ function CommissionSettings() {
 
   return (
     <Card
-      title="Commission"
+      title="Fees"
       right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`} style={{ textTransform: "none" }}>{cur.monetisation_enabled ? "On" : "Off (free)"}</span>}
     >
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Tier</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
+          <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
           <tbody>
             {tiers.map((t) => (
               <tr key={t.id}>
-                <td style={{ fontWeight: 600 }}>{t.label}</td>
+                <td style={{ fontWeight: 600 }}>Service fee · {t.label}</td>
                 <td className="muted">{HINT[t.id]?.(t) ?? ""}</td>
                 <td className="num">
                   <input className="pct" type="number" min={0} max={50} step={0.5} value={form[t.id]?.pct ?? ""} onChange={(e) => set(t.id, "pct", e.target.value)} /> %
@@ -192,6 +200,18 @@ function CommissionSettings() {
                 </td>
               </tr>
             ))}
+            <tr>
+              <td style={{ fontWeight: 600 }}>Service fee · Pro</td>
+              <td className="muted">Pro customers pay the lower of this and their tier</td>
+              <td className="num"><input className="pct" type="number" min={0} max={50} step={0.5} value={proPct} onChange={(e) => setProPct(e.target.value)} /> %</td>
+              <td className="num"><span className="muted">—</span></td>
+            </tr>
+            <tr>
+              <td style={{ fontWeight: 600 }}>Cleaner commission</td>
+              <td className="muted">Deducted from the cleaner's payout</td>
+              <td className="num"><input className="pct" type="number" min={0} max={50} step={0.5} value={cleanerPct} onChange={(e) => setCleanerPct(e.target.value)} /> %</td>
+              <td className="num"><span className="muted">—</span></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -201,7 +221,7 @@ function CommissionSettings() {
         </span>
         <div className="row">
           {msg && <span className={msg.ok ? "okmsg" : "err"}>{msg.text}</span>}
-          <button className="btn" disabled={busy} onClick={() => setForm(Object.fromEntries(tiers.map((t) => [t.id, { ...form[t.id], pct: "0" }])))}>Set all to 0%</button>
+          <button className="btn" disabled={busy} onClick={() => { setForm(Object.fromEntries(tiers.map((t) => [t.id, { ...form[t.id], pct: "0" }]))); setCleanerPct("0"); setProPct("0"); }}>Set all to 0%</button>
           <button className="btn primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save & apply"}</button>
         </div>
       </div>

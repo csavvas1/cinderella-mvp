@@ -8,7 +8,7 @@ import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type Em
 import { DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
-import { priceJob, customerMonthHours } from "../data/platform";
+import { priceJob, customerMonthHours, cleanerNet, setCustomerPro } from "../data/platform";
 import { supabase } from "../lib/supabase";
 import { quietBoot } from "../lib/boot";
 import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
@@ -739,6 +739,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   // current account view (falls back to empty when logged out)
   const acct = (currentKey && accounts[currentKey]) || emptyAccount("Guest");
+  setCustomerPro(!!acct.pro);
   // agent profile is per-account now
   const agentProfile = acct.agentProfile ?? blankAgentProfile();
   // accounts saved before the approval flow existed: an active cleaner was already live
@@ -965,7 +966,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const wknd = (() => { const d = new Date(date + "T00:00:00").getDay(); return d === 0 || d === 6; })();
     const rate = wknd ? cleaner.rateWeekend : cleaner.rateWeekday;
     const basePay = +(rate * hours).toFixed(2);
-    const { commission, cleanerPay, customerTotal } = priceJob(basePay, "residential", customerMonthHours(acct.bookings, date));
+    const { commission, cleanerPay, customerTotal, cleanerNet: jobPay } = priceJob(basePay, "residential", customerMonthHours(acct.bookings, date));
     const jobSlotIds = new Set(jobs.map((j) => j.bookingId ?? j.id));
     const slots: SlotBooking[] = [
       ...jobs.map((j) => ({
@@ -989,7 +990,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const job: Job = {
       id: jid, customerName: prop.nickname || "Short-let", type: "Short-let",
       propertyType: prop.propertyType, apartmentNumber: prop.apartmentNumber, floor: prop.floor,
-      address: prop.address, date, time, durationHours: hours, ratePerHour: rate, cleanerPay,
+      address: prop.address, date, time, durationHours: hours, ratePerHour: rate, cleanerPay: jobPay,
       bedrooms: prop.bedrooms, bathrooms: prop.bathrooms, kitchens: prop.kitchens, commonRooms: prop.commonRooms,
       distanceFromHomeKm: 0, distanceFromPrevKm: null, lat: prop.lat, lng: prop.lng,
       status: auto ? "approved" : "pending", cleanerId: cleaner.id,
@@ -2425,7 +2426,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const nj: Job = {
           ...cur, id: crypto.randomUUID(), date: updated.date, time: updated.time,
           durationHours: updated.durationHours, address: updated.address,
-          ratePerHour: updated.ratePerHour, cleanerPay: updated.cleanerPay,
+          ratePerHour: updated.ratePerHour, cleanerPay: updated.cleanerPay != null ? cleanerNet(updated.cleanerPay) : undefined,
           cleanerId: patch.cleanerId, cleanerUid: real ? patch.cleanerId : undefined,
           status: "pending", alertedAt: Date.now(), autoAccepted: false,
           response: undefined, respondedAt: undefined, seenByAgent: undefined,
@@ -2453,11 +2454,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         ...( "time" in patch ? { time: patch.time! } : {}),
         ...( "durationHours" in patch ? { durationHours: patch.durationHours! } : {}),
         ...( "address" in patch ? { address: patch.address! } : {}),
-        ...(updated.cleanerPay != null ? { cleanerPay: updated.cleanerPay } : {}),
+        ...(updated.cleanerPay != null ? { cleanerPay: cleanerNet(updated.cleanerPay) } : {}),
       };
       const movedCols = {
         date: updated.date, time: updated.time, duration_hours: updated.durationHours,
-        address: updated.address, cleaner_pay: updated.cleanerPay ?? null,
+        address: updated.address, cleaner_pay: updated.cleanerPay != null ? cleanerNet(updated.cleanerPay) : null,
       };
       // Still-pending request: edit in place, the agent hasn't committed yet.
       if (cur.status === "pending") {
@@ -2520,7 +2521,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           const priced = priceJob(+(b.ratePerHour * patch.durationHours).toFixed(2));
           merged.total = priced.customerTotal; merged.commission = priced.commission; merged.cleanerPay = priced.cleanerPay;
         }
-        if (b.jobId) payByJob.set(b.jobId, merged.cleanerPay);
+        if (b.jobId) payByJob.set(b.jobId, merged.cleanerPay != null ? cleanerNet(merged.cleanerPay) : undefined);
         dbUpsertBooking(merged);
       });
       const seriesMoved = (j: Job): Partial<Job> => ({

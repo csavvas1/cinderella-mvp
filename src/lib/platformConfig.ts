@@ -6,10 +6,16 @@ import { supabase } from "./supabase";
 const KEY = "cind-platform-settings";
 export const PLATFORM_CONFIG_EVENT = "cind-platform-config";
 
-type Remote = Pick<PlatformConfig, "monetisationEnabled" | "commissionTiers">;
+type Remote = Pick<PlatformConfig, "monetisationEnabled" | "commissionTiers" | "cleanerCommissionRate" | "proServiceFeeRate">;
 
 function apply(r: Remote) {
-  setConfig({ ...DEFAULT_CONFIG, monetisationEnabled: r.monetisationEnabled, commissionTiers: r.commissionTiers });
+  setConfig({
+    ...DEFAULT_CONFIG,
+    monetisationEnabled: r.monetisationEnabled,
+    commissionTiers: r.commissionTiers,
+    cleanerCommissionRate: Number(r.cleanerCommissionRate) || 0,
+    proServiceFeeRate: Number(r.proServiceFeeRate) || 0,
+  });
 }
 
 export function applyCachedPlatformConfig(): boolean {
@@ -27,11 +33,16 @@ export function applyCachedPlatformConfig(): boolean {
 export async function refreshPlatformConfig(): Promise<boolean> {
   const { data, error } = await supabase
     .from("platform_settings")
-    .select("monetisation_enabled, commission_tiers")
+    .select("monetisation_enabled, commission_tiers, cleaner_commission_rate, pro_service_fee_rate")
     .eq("id", 1)
     .maybeSingle();
   if (error || !data?.commission_tiers) return false;
-  const r: Remote = { monetisationEnabled: !!data.monetisation_enabled, commissionTiers: data.commission_tiers };
+  const r: Remote = {
+    monetisationEnabled: !!data.monetisation_enabled,
+    commissionTiers: data.commission_tiers,
+    cleanerCommissionRate: Number(data.cleaner_commission_rate) || 0,
+    proServiceFeeRate: Number(data.pro_service_fee_rate) || 0,
+  };
   const raw = JSON.stringify(r);
   const changed = localStorage.getItem(KEY) !== raw;
   localStorage.setItem(KEY, raw);

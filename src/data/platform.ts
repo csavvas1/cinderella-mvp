@@ -61,6 +61,10 @@ export interface PlatformConfig {
   // Commission tiers per account kind. Evaluated high-threshold-first; the
   // first tier whose criterion is met wins. Always include a 0-hour base tier.
   commissionTiers: Record<AccountKind, CommissionTier[]>;
+  // Deducted from the cleaner's payout (share of the cleaning price).
+  cleanerCommissionRate: number;
+  // Service fee for Pro customers; they pay the lower of this and their tier.
+  proServiceFeeRate: number;
   referral: ReferralConfig;
   booking: BookingConfig;
 }
@@ -73,14 +77,16 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   monetisationEnabled: false,
   commissionTiers: {
     residential: [
-      { id: "res-vol", label: t("High volume"), minMonthlyHours: 140, rate: 0.12 },
-      { id: "res-base", label: t("Standard"), minMonthlyHours: 0, rate: 0.15 },
+      { id: "res-vol", label: t("High volume"), minMonthlyHours: 140, rate: 0 },
+      { id: "res-base", label: t("Standard"), minMonthlyHours: 0, rate: 0 },
     ],
     business: [
       // commercial accounts get a lower rate to win B2B cleaning contracts
-      { id: "biz-base", label: t("Business"), minMonthlyHours: 0, rate: 0.10 },
+      { id: "biz-base", label: t("Business"), minMonthlyHours: 0, rate: 0 },
     ],
   },
+  cleanerCommissionRate: 0,
+  proServiceFeeRate: 0,
   referral: {
     enabled: true,
     minHours: 80,
@@ -118,6 +124,13 @@ export function monetisationEnabled(): boolean {
   return getConfig().monetisationEnabled;
 }
 
+// Signed-in customer's Pro status (server truth is users.pro); set by the store
+// so every priceJob caller gets the Pro service fee without passing it around.
+let customerPro = false;
+export function setCustomerPro(pro: boolean): void {
+  customerPro = pro;
+}
+
 // ---- card expiry monitoring -------------------------------------------------
 // Parse "MM/YY" and classify so the UI can flag expired / soon-to-expire cards.
 export function cardExpiryStatus(mmYY?: string): "none" | "ok" | "soon" | "expired" {
@@ -143,7 +156,17 @@ export function commissionRate(
   const tiers = getConfig().commissionTiers[accountKind] ?? getConfig().commissionTiers.residential;
   const sorted = [...tiers].sort((a, b) => b.minMonthlyHours - a.minMonthlyHours);
   const tier = sorted.find((t) => monthlyHours >= t.minMonthlyHours) ?? sorted[sorted.length - 1];
-  return tier.rate;
+  return customerPro ? Math.min(tier.rate, getConfig().proServiceFeeRate) : tier.rate;
+}
+
+// Share of the cleaning price kept by the platform from the cleaner's payout.
+export function cleanerCommissionRate(): number {
+  return getConfig().monetisationEnabled ? getConfig().cleanerCommissionRate : 0;
+}
+
+// What the cleaner receives for a job priced at `gross` (mirrors enforce_job_price).
+export function cleanerNet(gross: number): number {
+  return +(gross - +(gross * cleanerCommissionRate()).toFixed(2)).toFixed(2);
 }
 
 // Hours the customer already booked in dateISO's month — mirrors the
@@ -176,12 +199,12 @@ export function nextCommissionTier(
   return { current, next, hoursToNext };
 }
 
-// Price a job. The commission is added ON TOP and paid BY THE CUSTOMER for the
-// convenience of the platform — the cleaner is NOT penalised and receives their
-// full rate. `basePay` = rate × hours (what the cleaner takes home).
-//   cleanerPay   = basePay                  (full, no deduction)
-//   commission   = basePay × rate           (platform fee, paid by customer)
-//   customerTotal = basePay + commission     (what the customer is charged)
+// Price a job (mirrors enforce_booking_price). `basePay` = rate × hours.
+//   cleanerPay        = basePay                    (cleaning price on the booking)
+//   commission        = basePay × service-fee rate (paid by customer on top)
+//   customerTotal     = basePay + commission
+//   cleanerCommission = basePay × cleaner rate     (deducted from the payout)
+//   cleanerNet        = basePay - cleanerCommission (what the cleaner receives)
 export function priceJob(
   basePay: number,
   accountKind: AccountKind = "residential",
@@ -191,12 +214,13 @@ export function priceJob(
   // free launch: no platform fee — the customer pays the cleaner directly, so
   // commission is 0 and the total equals the cleaner's pay.
   if (!getConfig().monetisationEnabled) {
-    return { basePay: cleanerPay, cleanerPay, commission: 0, customerTotal: cleanerPay, rate: 0 };
+    return { basePay: cleanerPay, cleanerPay, commission: 0, customerTotal: cleanerPay, rate: 0, cleanerCommission: 0, cleanerNet: cleanerPay };
   }
   const rate = commissionRate(accountKind, monthlyHours);
   const commission = +(basePay * rate).toFixed(2);
   const customerTotal = +(basePay + commission).toFixed(2);
-  return { basePay: cleanerPay, cleanerPay, commission, customerTotal, rate };
+  const net = cleanerNet(cleanerPay);
+  return { basePay: cleanerPay, cleanerPay, commission, customerTotal, rate, cleanerCommission: +(cleanerPay - net).toFixed(2), cleanerNet: net };
 }
 
 // ---- back-compat shims -----------------------------------------------------

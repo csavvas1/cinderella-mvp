@@ -46,7 +46,7 @@ function buildCsv(d: Row): string {
 
 function buildDac7Csv(d: Row): string {
   const lines = [
-    csvLine([`DAC7 reportable sellers ${d.year}`, "Platform fees are charged to customers; no fees withheld from sellers"]),
+    csvLine([`DAC7 reportable sellers ${d.year}`, "Fees withheld = cleaner commission; the customer service fee is charged to customers"]),
     csvLine(["Account", "Email", "Legal name", "Date of birth", "TIN", "TIN issued by", "Address", "City", "Postcode", "Country", "VAT number",
       "Q1 consideration", "Q2 consideration", "Q3 consideration", "Q4 consideration", "Total consideration",
       "Q1 activities", "Q2 activities", "Q3 activities", "Q4 activities", "Total activities",
