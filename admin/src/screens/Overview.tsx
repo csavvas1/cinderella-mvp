@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
@@ -257,7 +257,7 @@ function CommissionSettings() {
         <button className={tab === "standard" ? "on" : ""} onClick={() => setTab("standard")}>Standard</button>
         <button className={tab === "promos" ? "on" : ""} onClick={() => setTab("promos")}>Promos</button>
       </div>
-      {tab === "promos" ? <Promos enabled={!!cur.monetisation_enabled} /> : <>
+      {tab === "promos" ? <Promos /> : <>
       <div className="tablewrap">
         <table>
           <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
@@ -307,61 +307,106 @@ function CommissionSettings() {
 }
 
 type Audience = "customers" | "cleaners";
-type PromoForm = { id?: string; audience: Audience; label: string; startsOn: string; endsOn: string; pct: string };
+type PromoForm = {
+  kind: "promo" | "event"; id?: string; audience: Audience; label: string; startsOn: string; endsOn: string; pct: string;
+  saveAsEvent: boolean; repeatYearly: boolean;
+};
+type Note = { text: string; draft?: boolean } | null;
 const STATE_TONE: Record<string, string> = { active: "green", upcoming: "teal", ended: "" };
 const AUD: Record<Audience, { who: string; fee: string }> = {
-  customers: { who: "Customers", fee: "Service fee" },
-  cleaners: { who: "Cleaners", fee: "Commission" },
+  customers: { who: "Customer", fee: "Service fee" },
+  cleaners: { who: "Cleaner", fee: "Commission" },
 };
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const fmtMonthDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const addDays = (d: string, n: number) => {
   const x = new Date(`${d}T12:00:00Z`);
   x.setUTCDate(x.getUTCDate() + n);
   return x.toISOString().slice(0, 10);
 };
+const pctOf = (r: unknown) => String(+(Number(r) * 100).toFixed(2));
+const asAudience = (a: unknown): Audience => (a === "cleaners" ? "cleaners" : "customers");
 
-function Promos({ enabled }: { enabled: boolean }) {
+function Promos() {
   const { data, error, loading, reload } = useApi<Row>("promos");
-  const [form, setForm] = useState<PromoForm | null>(null);
+  const ev = useApi<Row[]>("events");
+  const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
+  const blank = (): PromoForm => ({ kind: "promo", audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "", saveAsEvent: false, repeatYearly: false });
+  const [form, setForm] = useState<PromoForm>(blank);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [drafted, setDrafted] = useState(false);
-  const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
+  const [note, setNote] = useState<Note>(null);
   const list: Row[] = data?.promos ?? [];
+  const events: Row[] = ev.data ?? [];
 
-  const edit = (p?: Row) => {
-    setErr(null); setDrafted(false);
-    setForm(p
-      ? { id: p.id, audience: p.audience === "cleaners" ? "cleaners" : "customers", label: p.label, startsOn: p.starts_on, endsOn: p.ends_on, pct: String(+(Number(p.rate) * 100).toFixed(2)) }
-      : { audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "" });
+  const reset = () => { setForm(blank()); setErr(null); };
+  const load = (kind: PromoForm["kind"], r: Row) => {
+    setErr(null); setNote(null);
+    setForm({ kind, id: r.id, audience: asAudience(r.audience), label: r.label, startsOn: r.starts_on, endsOn: r.ends_on, pct: pctOf(r.rate), saveAsEvent: false, repeatYearly: !!r.auto_yearly });
   };
 
-  async function save() {
-    if (!form) return;
-    setBusy(true); setErr(null);
-    try {
-      const r = await call<Row>("savePromo", { id: form.id, audience: form.audience, label: form.label, startsOn: form.startsOn, endsOn: form.endsOn, rate: Number(form.pct) / 100 });
-      setDrafted(!!r?.draft_id);
-      setForm(null);
-      reload();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(p: Row) {
-    const used = p.bookings ? `\n\n${p.bookings} booking${p.bookings === 1 ? "" : "s"} already made keep their promo fee.` : "";
-    if (!confirm(`Delete promo "${p.label}"?${used}`)) return;
-    setBusy(true); setErr(null);
-    try { await call("deletePromo", { id: p.id }); reload(); }
+  async function run(fn: () => Promise<Note>) {
+    setBusy(true); setErr(null); setNote(null);
+    try { setNote(await fn()); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   }
 
-  const set = (k: keyof PromoForm, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  const fields = (f: PromoForm) => ({ id: f.id, audience: f.audience, label: f.label, startsOn: f.startsOn, endsOn: f.endsOn, rate: Number(f.pct) / 100 });
+
+  const save = () => run(async () => {
+    const f = form;
+    if (f.kind === "event") {
+      await call("saveEvent", { ...fields(f), repeatYearly: f.repeatYearly });
+      reset(); ev.reload();
+      return { text: "Event saved." };
+    }
+    const r = await call<Row>("savePromo", { ...fields(f), saveAsEvent: f.saveAsEvent, repeatYearly: f.saveAsEvent && f.repeatYearly });
+    reset(); reload();
+    if (f.saveAsEvent) ev.reload();
+    if (r?.draft_id) return { text: f.saveAsEvent ? "Promo added and saved as an event." : "Promo added.", draft: true };
+    return { text: "Promo saved." };
+  });
+
+  const removePromo = (p: Row) => {
+    const used = p.bookings ? `\n\n${p.bookings} booking${p.bookings === 1 ? "" : "s"} already made keep their promo fee.` : "";
+    if (!confirm(`Delete promo "${p.label}"?${used}`)) return;
+    run(async () => {
+      await call("deletePromo", { id: p.id });
+      if (form.kind === "promo" && form.id === p.id) reset();
+      reload(); ev.reload();
+      return null;
+    });
+  };
+
+  const apply = (e: Row) => {
+    if (!confirm(`Apply "${e.label}" for ${fmtDay(e.next.starts_on)} – ${fmtDay(e.next.ends_on)}?`)) return;
+    run(async () => {
+      const r = await call<Row>("applyEvent", { id: e.id });
+      reload(); ev.reload();
+      return { text: `${e.label} applied for ${fmtDay(r.starts_on)} – ${fmtDay(r.ends_on)}.`, draft: true };
+    });
+  };
+
+  const toggleRepeat = (e: Row) => run(async () => {
+    await call("saveEvent", { id: e.id, audience: e.audience, label: e.label, startsOn: e.starts_on, endsOn: e.ends_on, rate: Number(e.rate), repeatYearly: !e.auto_yearly });
+    ev.reload();
+    return { text: e.auto_yearly ? `${e.label} no longer repeats.` : `${e.label} now repeats every year — added automatically 30 days before it starts.` };
+  });
+
+  const removeEvent = (e: Row) => {
+    if (!confirm(`Delete event "${e.label}"?\n\nPromos already created from it stay.`)) return;
+    run(async () => {
+      await call("deleteEvent", { id: e.id });
+      if (form.kind === "event" && form.id === e.id) reset();
+      ev.reload();
+      return null;
+    });
+  };
+
+  const set = (k: "audience" | "label" | "startsOn" | "endsOn" | "pct", v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const setFlag = (k: "saveAsEvent" | "repeatYearly", v: boolean) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
     <>
@@ -381,8 +426,8 @@ function Promos({ enabled }: { enabled: boolean }) {
                   <td className="num nowrap" title={a.fee}>{+(Number(p.rate) * 100).toFixed(2)}% <span className="muted small">{a.fee.toLowerCase()}</span></td>
                   <td className="num">{p.bookings}</td>
                   <td className="num nowrap">
-                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => edit(p)}><Pencil size={15} /></button>
-                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => remove(p)}><Trash2 size={15} /></button>
+                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => load("promo", p)}><Pencil size={15} /></button>
+                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => removePromo(p)}><Trash2 size={15} /></button>
                   </td>
                 </tr>
                 );
@@ -393,40 +438,75 @@ function Promos({ enabled }: { enabled: boolean }) {
         </div>
       )}
 
-      {form ? (
-        <div className="promo-form">
-          <div className="section-title" style={{ marginTop: 0 }}>{form.id ? "Edit promo" : "New promo"}</div>
-          <div className="row mb">
-            <label className="field">Applies to
-              <select value={form.audience} onChange={(e) => set("audience", e.target.value)}>
-                <option value="customers">Customers · service fee</option>
-                <option value="cleaners">Cleaners · commission</option>
-              </select>
-            </label>
-            <label className="field">Name<input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} /></label>
-            <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
-            <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
-            <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
-          </div>
-          <div className="row">
-            <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={save}>{busy ? "Saving…" : form.id ? "Save changes" : "Add promo"}</button>
-            <button className="btn" disabled={busy} onClick={() => { setForm(null); setErr(null); }}>Cancel</button>
-            {err && <span className="err">{err}</span>}
-          </div>
-        </div>
-      ) : (
-        <div className="between" style={{ marginTop: 12 }}>
-          {err ? <span className="err">{err}</span>
-            : drafted ? <span className="okmsg">Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</span>
-            : <span />}
-          <button className="btn primary" onClick={() => edit()}><Plus size={15} /> New promo</button>
+      <div className="section-title" style={{ marginTop: 16 }}>Saved events</div>
+      <Loading error={ev.error} loading={ev.loading && !ev.data} />
+      {ev.data && (
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Event</th><th>For</th><th>Dates</th><th className="num">Rate</th><th>Repeats</th><th>Next</th><th /></tr></thead>
+            <tbody>
+              {events.map((e) => {
+                const a = AUD[asAudience(e.audience)];
+                return (
+                <tr key={e.id}>
+                  <td style={{ fontWeight: 600 }}>{e.label}</td>
+                  <td className="nowrap small">{a.who}</td>
+                  <td className="nowrap small">{fmtMonthDay(e.starts_on)} – {fmtMonthDay(e.ends_on)}</td>
+                  <td className="num nowrap" title={a.fee}>{pctOf(e.rate)}%</td>
+                  <td>
+                    <button className={`pill admintog ${e.auto_yearly ? "teal" : ""}`} disabled={busy} onClick={() => toggleRepeat(e)}
+                      title={e.auto_yearly ? "Added automatically 30 days before it starts. Click to stop." : "Click to add it automatically every year."}>
+                      {e.auto_yearly ? <><CheckIcon size={12} /> Every year</> : "Off"}
+                    </button>
+                  </td>
+                  <td className="nowrap small">
+                    {e.applied ? <span className="pill green">Applied {e.next.starts_on.slice(0, 4)}</span> : `${fmtDay(e.next.starts_on)}`}
+                  </td>
+                  <td className="num nowrap">
+                    <button className="btn" style={{ padding: "3px 10px" }} disabled={busy || e.applied} onClick={() => apply(e)}>Apply</button>
+                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => load("event", e)}><Pencil size={15} /></button>
+                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => removeEvent(e)}><Trash2 size={15} /></button>
+                  </td>
+                </tr>
+                );
+              })}
+              {!events.length && <tr><td colSpan={7} className="muted">No saved events. Tick "Save as event" when adding a promo to reuse it.</td></tr>}
+            </tbody>
+          </table>
         </div>
       )}
 
-      <p className="muted small" style={{ marginBottom: 0 }}>
-        Applies to bookings made between the dates (Cyprus time). Customer promos lower the service fee (Pro included); cleaner promos lower the commission taken from their payout. Each side pays the lower of the promo and its normal rate, locked when the booking is made. A draft announcement is created for each new promo — nothing is sent until you send it.
-        {!enabled && <> <b>Paid mode is off</b>, so promos take effect once fees are switched on.</>}
-      </p>
+      <div className="promo-form">
+        <div className="section-title" style={{ marginTop: 0 }}>{form.kind === "event" ? "Edit event" : form.id ? "Edit promo" : "New promo"}</div>
+        <div className="row mb">
+          <label className="field">Applies to
+            <select value={form.audience} onChange={(e) => set("audience", e.target.value)}>
+              <option value="customers">Customer</option>
+              <option value="cleaners">Cleaner</option>
+            </select>
+          </label>
+          <label className="field">Name<input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} /></label>
+          <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
+          <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
+          <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
+        </div>
+        {(form.kind === "event" || !form.id) && <div className="row mb">
+          {form.kind === "promo" && !form.id && (
+            <label className="chk small"><input type="checkbox" checked={form.saveAsEvent} onChange={(e) => setFlag("saveAsEvent", e.target.checked)} /> Save as event</label>
+          )}
+          {(form.kind === "event" || (!form.id && form.saveAsEvent)) && (
+            <label className="chk small"><input type="checkbox" checked={form.repeatYearly} onChange={(e) => setFlag("repeatYearly", e.target.checked)} /> Repeat every year</label>
+          )}
+        </div>}
+        <div className="row">
+          <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={save}>
+            {busy ? "Saving…" : form.kind === "event" ? "Save event" : form.id ? "Save changes" : "Add promo"}
+          </button>
+          {form.id && <button className="btn" disabled={busy} onClick={reset}>Cancel</button>}
+          {err ? <span className="err">{err}</span>
+            : note && <span className="okmsg">{note.text}{note.draft && <> Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</>}</span>}
+        </div>
+      </div>
     </>
   );
 }

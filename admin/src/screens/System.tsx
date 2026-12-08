@@ -12,6 +12,10 @@ const ACTION_LABEL: Record<string, string> = {
   add_promo: "Added fee promo",
   edit_promo: "Edited fee promo",
   delete_promo: "Deleted fee promo",
+  add_event: "Saved promo event",
+  edit_event: "Edited promo event",
+  apply_event: "Applied promo event",
+  delete_event: "Deleted promo event",
   decide_application: "Decided cleaner application",
   resolve_report: "Resolved report",
   download_statement: "Downloaded statement",
@@ -126,7 +130,7 @@ function detailText(r: Row): string {
   if (r.action === "message_user") return `"${d.title}"${d.push ? ` · push (${d.push})` : ""}${d.email === "sent" ? " · email" : ""}`;
   if (r.action === "broadcast") return `${d.type === "promo" ? "Promotion" : "Service notice"} · "${d.title}" · ${d.recipients} recipients`;
   if (r.action === "save_settings") return `monetisation ${d.before?.monetisation_enabled ? "on" : "off"} → ${d.after?.monetisation_enabled ? "on" : "off"}`;
-  if (["add_promo", "edit_promo", "delete_promo"].includes(r.action)) return `${d.label} · ${d.audience === "cleaners" ? "Cleaners" : "Customers"} · ${+(Number(d.rate) * 100).toFixed(2)}% · ${d.starts_on} → ${d.ends_on}`;
+  if (["add_promo", "edit_promo", "delete_promo", "add_event", "edit_event", "apply_event", "delete_event"].includes(r.action)) return `${d.label} · ${d.audience === "cleaners" ? "Cleaners" : "Customers"} · ${+(Number(d.rate) * 100).toFixed(2)}% · ${d.starts_on} → ${d.ends_on}${d.auto_yearly ? " · every year" : ""}`;
   if (r.action === "delete_draft") return `"${d.title || "Untitled"}" · ${d.audience}`;
   if (r.action === "decide_application") return `${d.decision}${d.note ? ` · ${d.note}` : ""}`;
   return JSON.stringify(d);

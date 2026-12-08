@@ -1262,22 +1262,79 @@ async function deleteDraft(p: Row) {
   return row;
 }
 
-async function savePromo(p: Row, uid: string) {
+function promoRow(p: Row): Row {
   const label = String(p.label ?? "").trim();
   if (!label || label.length > 60) throw new Error("Name is required (max 60 characters)");
   const iso = /^\d{4}-\d{2}-\d{2}$/;
   if (!iso.test(p.startsOn ?? "") || !iso.test(p.endsOn ?? "")) throw new Error("Start and end dates are required");
   if (p.endsOn < p.startsOn) throw new Error("End date is before the start date");
-  if (!p.id && p.endsOn < nicosiaDate(0)) throw new Error("End date is in the past");
   const rate = Number(p.rate);
   if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error("Rate must be 0–50%");
   const audience = p.audience === "cleaners" ? "cleaners" : "customers";
-  const row = { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
+  return { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
+}
+
+async function savePromo(p: Row, uid: string) {
+  const row = promoRow(p);
+  if (!p.id && p.endsOn < nicosiaDate(0)) throw new Error("End date is in the past");
   if (p.id) return await q(admin.from("fee_promos").update(row).eq("id", p.id).select("*").single());
-  const promo: Row = await q(admin.from("fee_promos").insert({ ...row, created_by: uid }).select("*").single());
+  let eventId: string | null = null;
+  if (p.saveAsEvent) {
+    const ev: Row = await q(admin.from("promo_events").insert({ ...row, auto_yearly: !!p.repeatYearly, created_by: uid }).select("id").single());
+    eventId = ev.id;
+  }
+  const promo: Row = await q(admin.from("fee_promos").insert({ ...row, created_by: uid, event_id: eventId }).select("*").single());
   const draft: Row = await q(admin.from("announcement_drafts")
     .insert({ type: "promo", ...promoDraft(promo), promo_id: promo.id, created_by: uid }).select("id").single());
   return { ...promo, draft_id: draft.id };
+}
+
+// Saved promo events (promo_events): templates where only month/day + length
+// matter. Applying creates the fee_promos row for the next occurrence plus a
+// draft — done in SQL (apply_promo_event) so the yearly cron shares the logic.
+function nextOccurrence(e: Row, today: string): { starts_on: string; ends_on: string } {
+  const [, m, d] = String(e.starts_on).split("-").map(Number);
+  const len = Math.round((Date.parse(`${e.ends_on}T00:00:00Z`) - Date.parse(`${e.starts_on}T00:00:00Z`)) / 86_400_000);
+  const at = (y: number) => {
+    let s = new Date(Date.UTC(y, m - 1, d));
+    if (s.getUTCMonth() !== m - 1) s = new Date(Date.UTC(y, m, 0)); // 29 Feb -> 28 Feb
+    const t = new Date(s.getTime() + len * 86_400_000);
+    return { starts_on: s.toISOString().slice(0, 10), ends_on: t.toISOString().slice(0, 10) };
+  };
+  const y =Number(today.slice(0, 4));
+  const cur = at(y);
+  return cur.ends_on < today ? at(y + 1) : cur;
+}
+
+async function events() {
+  const rows: Row[] = await q(admin.from("promo_events").select("*").order("label"));
+  const ids = rows.map((r) => r.id);
+  const made: Row[] = ids.length ? await q(admin.from("fee_promos").select("event_id, starts_on").in("event_id", ids)) : [];
+  const today = nicosiaDate(0);
+  return rows.map((e) => {
+    const next = nextOccurrence(e, today);
+    const applied = made.some((f) => f.event_id === e.id && String(f.starts_on).slice(0, 4) === next.starts_on.slice(0, 4));
+    return { ...e, next, applied };
+  });
+}
+
+async function saveEvent(p: Row, uid: string) {
+  const row = { ...promoRow(p), auto_yearly: !!p.repeatYearly, updated_at: new Date().toISOString() };
+  if (p.id) return await q(admin.from("promo_events").update(row).eq("id", p.id).select("*").single());
+  return await q(admin.from("promo_events").insert({ ...row, created_by: uid }).select("*").single());
+}
+
+async function applyEvent(p: Row, uid: string) {
+  const ev: Row = await q(admin.from("promo_events").select("*").eq("id", p.id).single());
+  const r = await q(admin.rpc("apply_promo_event", { p_event: p.id, p_by: uid }));
+  if (!r) throw new Error(`"${ev.label}" is already applied for ${nextOccurrence(ev, nicosiaDate(0)).starts_on.slice(0, 4)}`);
+  return { ...r, label: ev.label, audience: ev.audience, rate: ev.rate };
+}
+
+async function deleteEvent(p: Row) {
+  const row = await q(admin.from("promo_events").select("*").eq("id", p.id).single());
+  await q(admin.from("promo_events").delete().eq("id", p.id));
+  return row;
 }
 
 async function deletePromo(p: Row) {
@@ -1611,6 +1668,22 @@ serve("admin-api", async (req) => {
       case "deletePromo": {
         const r = await deletePromo(body);
         await logAction(uid, "delete_promo", "fee_promo", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        return json({ ok: true });
+      }
+      case "events": return json(await events());
+      case "saveEvent": {
+        const r = await saveEvent(body, uid);
+        await logAction(uid, body.id ? "edit_event" : "add_event", "promo_event", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate, auto_yearly: r.auto_yearly });
+        return json(r);
+      }
+      case "applyEvent": {
+        const r = await applyEvent(body, uid);
+        await logAction(uid, "apply_event", "fee_promo", r.promo_id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        return json(r);
+      }
+      case "deleteEvent": {
+        const r = await deleteEvent(body);
+        await logAction(uid, "delete_event", "promo_event", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate, auto_yearly: r.auto_yearly });
         return json({ ok: true });
       }
       case "reports": return json(await reportsList(body));
