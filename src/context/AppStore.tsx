@@ -187,6 +187,10 @@ const AGENT_JOBS_TAB_KINDS = new Set(["booking_new", "booking_cancelled", "booki
 function bellHidesForAgent(role: Role, kind: string): boolean {
   return role === "agent" && AGENT_JOBS_TAB_KINDS.has(kind);
 }
+// Admin broadcasts are written once per user, so they show on both sides of a dual-role account.
+function inFeed(role: Role, n: { audience: string; kind: string }): boolean {
+  return (n.audience === role || n.kind === "broadcast") && !bellHidesForAgent(role, n.kind);
+}
 
 // Does a booking patch change the schedule the cleaner actually cares about
 // (date / time / duration)? Returns a short human summary of the change, or
@@ -862,13 +866,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   function dbMarkNotifsRead(audience?: NotifAudience) {
     if (!isRealUser || !currentKey) return;
     let q = supabase.from("notifications").update({ read: true }).eq("user_id", currentKey);
-    if (audience) q = q.eq("audience", audience);
+    if (audience) q = q.or(`audience.eq.${audience},kind.eq.broadcast`);
     q.then(logErr("notif read"));
   }
   function dbClearNotifs(audience?: NotifAudience) {
     if (!isRealUser || !currentKey) return;
     let q = supabase.from("notifications").delete().eq("user_id", currentKey);
-    if (audience) q = q.eq("audience", audience);
+    if (audience) q = q.or(`audience.eq.${audience},kind.eq.broadcast`);
     q.then(logErr("notif clear"));
   }
 
@@ -2995,10 +2999,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // then carries only what the Jobs list doesn't (reviews, tips, refunds,
     // booking modifications).
     notifications: (acct.notifications ?? [])
-      .filter((n) => n.audience === role && !bellHidesForAgent(role, n.kind))
+      .filter((n) => inFeed(role, n))
       .sort((a, b) => b.createdAt - a.createdAt),
     unreadCount: (acct.notifications ?? [])
-      .filter((n) => n.audience === role && !n.read && !bellHidesForAgent(role, n.kind)).length,
+      .filter((n) => !n.read && inFeed(role, n)).length,
     // agent-audience alerts tied to a job go to that job's real agent (not our own row)
     notify: (n) => {
       const notif = makeNotif(n);
@@ -3062,14 +3066,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     markNotificationsRead: (audience) => {
       patchAcct({
         notifications: (acct.notifications ?? []).map((n) =>
-          !audience || n.audience === audience ? { ...n, read: true } : n),
+          !audience || n.audience === audience || n.kind === "broadcast" ? { ...n, read: true } : n),
       });
       dbMarkNotifsRead(audience);
     },
     clearNotifications: (audience) => {
       patchAcct({
         notifications: (acct.notifications ?? []).filter((n) =>
-          audience ? n.audience !== audience : false),
+          audience ? n.audience !== audience && n.kind !== "broadcast" : false),
       });
       dbClearNotifs(audience);
     },

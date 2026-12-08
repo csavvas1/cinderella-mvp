@@ -44,6 +44,9 @@ function KindIcon({ kind }: { kind: string }) {
       return svg(<>{p("M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16.5 11a2.5 2.5 0 1 0 0-5")}{p("M3 20c0-2.5 2.7-4 6-4s6 1.5 6 4M17 16c2.3.3 4 1.6 4 4")}</>); // people
     case "message":
       return svg(p("M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z")); // chat bubble
+    case "broadcast":
+    case "admin_message":
+      return svg(<>{p("m3 11 18-5v12L3 14v-3z")}{p("M11.6 16.8a3 3 0 1 1-5.8-1.6")}</>); // megaphone
     case "booking_new":
     default:
       return svg(<>{p("M3 4.5h18v16H3Z")}{p("M8 2.5v4M16 2.5v4M3 9h18")}</>); // calendar
@@ -65,6 +68,10 @@ export default function NotificationBell() {
 
   function openNotif(n: AppNotification) {
     setOpen(false);
+    if (n.kind === "broadcast" || n.kind === "admin_message") {
+      nav(role === "agent" ? "/agent/jobs" : "/book");
+      return;
+    }
     if (role === "agent") {
       // agent alerts deep-link to the job; fall back to the jobs list
       if (n.jobId) nav("/agent/job/" + n.jobId);
