@@ -4,6 +4,7 @@ import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Tr
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
+import { PromoPreview } from "../previews";
 
 export default function Overview() {
   const nav = useNavigate();
@@ -257,7 +258,7 @@ function CommissionSettings() {
         <button className={tab === "standard" ? "on" : ""} onClick={() => setTab("standard")}>Standard</button>
         <button className={tab === "promos" ? "on" : ""} onClick={() => setTab("promos")}>Promos</button>
       </div>
-      {tab === "promos" ? <Promos /> : <>
+      {tab === "promos" ? <Promos usualPct={cur.monetisation_enabled ? asPct(cur.commission_tiers.residential.find((t: Tier) => t.minMonthlyHours === 0)?.rate) : 0} /> : <>
       <div className="tablewrap">
         <table>
           <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
@@ -328,7 +329,7 @@ const addDays = (d: string, n: number) => {
 const pctOf = (r: unknown) => String(+(Number(r) * 100).toFixed(2));
 const asAudience = (a: unknown): Audience => (a === "cleaners" ? "cleaners" : "customers");
 
-function Promos() {
+function Promos({ usualPct }: { usualPct: number }) {
   const { data, error, loading, reload } = useApi<Row>("promos");
   const ev = useApi<Row[]>("events");
   const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
@@ -501,7 +502,7 @@ function Promos() {
           </label>
           <label className="field" style={{ flex: "2 1 280px" }}>App alert text
             <input value={form.alertBody} maxLength={140}
-              placeholder={`${form.label.trim() || "Limited-time offer"} · until ${form.endsOn ? fmtMonthDay(form.endsOn) : "…"}`}
+              placeholder={form.label.trim() || "Limited-time offer"}
               onChange={(e) => set("alertBody", e.target.value)} />
           </label>
         </div>}
@@ -521,6 +522,11 @@ function Promos() {
           {err ? <span className="err">{err}</span>
             : note && <span className="okmsg">{note.text}{note.draft && <> Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</>}</span>}
         </div>
+        <div className="section-title" style={{ marginTop: 18, marginBottom: 0 }}>Preview</div>
+        {form.audience === "customers"
+          ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle} alertBody={form.alertBody}
+              startsOn={form.startsOn} endsOn={form.endsOn} today={today} usualPct={usualPct} />
+          : <div className="muted small" style={{ marginTop: 6 }}>Cleaners don't see a banner. The lower commission shows in their payout for jobs booked in this window.</div>}
       </div>
     </>
   );

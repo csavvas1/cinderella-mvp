@@ -14,7 +14,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
-import { BRAND, emailAllowed, sendEmail, SITE_URL, unsubscribeUrl } from "../_shared/email.ts";
+import { BRAND, type EmailPayload, emailAllowed, renderHtml, sendEmail, SITE_URL, unsubscribeUrl } from "../_shared/email.ts";
 
 const hi = (name?: string | null) => {
   const first = (name ?? "").trim().split(/\s+/)[0];
@@ -857,6 +857,25 @@ async function broadcastAudience(p: Row, testUid?: string) {
   return { type, audience, list, hasPush, pushable, emailable };
 }
 
+function broadcastEmail(type: string, u: Row, subject: string, body: string, unsub?: string): EmailPayload {
+  return {
+    greeting: hi(u.name), heading: subject, intro: body,
+    cta: { label: type === "promo" ? (u.is_agent ? "Open Jobs" : "Book a cleaner") : `Open ${BRAND}`, url: type !== "promo" ? SITE_URL : u.is_agent ? `${SITE_URL}/agent/jobs` : `${SITE_URL}/book` },
+    unsubscribeUrl: unsub,
+  };
+}
+
+// Exact HTML the broadcast email would have, for the composer preview. Sample first name, dummy unsubscribe link.
+function emailPreview(p: Row) {
+  const type = p.type === "promo" ? "promo" : "notice";
+  const title = String(p.title ?? "").trim().slice(0, 120);
+  const body = String(p.body ?? "").trim().slice(0, 2000);
+  const subject = String(p.emailSubject ?? "").trim().slice(0, 150) || title || "Email subject";
+  const text = String(p.emailBody ?? "").trim().slice(0, 4000) || body || "Email body";
+  const u = { name: "Maria", is_agent: p.audience === "cleaners" };
+  return { subject, html: renderHtml(broadcastEmail(type, u, subject, text, type === "promo" ? "#" : undefined)) };
+}
+
 async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   const a = await broadcastAudience(p, testUid);
   const ch = { inapp: !!p.inapp, push: !!p.push, email: !!p.email };
@@ -891,11 +910,8 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   };
   const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : new Set<string>();
   const emailOk = ch.email ? await inChunks(a.emailable, async (u) =>
-    (await sendEmail(u.email, emailSubject, {
-      greeting: hi(u.name), heading: emailSubject, intro: emailBody,
-      cta: { label: a.type === "promo" ? (u.is_agent ? "Open Jobs" : "Book a cleaner") : `Open ${BRAND}`, url: a.type !== "promo" ? SITE_URL : u.is_agent ? `${SITE_URL}/agent/jobs` : `${SITE_URL}/book` },
-      unsubscribeUrl: a.type === "promo" ? await unsubscribeUrl(u.id) : undefined,
-    })).ok) : new Set<string>();
+    (await sendEmail(u.email, emailSubject, broadcastEmail(a.type, u, emailSubject, emailBody,
+      a.type === "promo" ? await unsubscribeUrl(u.id) : undefined))).ok) : new Set<string>();
 
   const pushable = new Set(a.pushable.map((u) => u.id));
   const emailable = new Set(a.emailable.map((u) => u.id));
@@ -1813,6 +1829,7 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "broadcastPreview": return json(await broadcast(body, true));
+      case "emailPreview": return json(emailPreview(body));
       case "broadcastTest": {
         const { results: _, ...r } = await broadcast(body, false, uid) as Row;
         return json(r);

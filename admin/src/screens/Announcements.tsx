@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { FileText, Pencil, Save, Send, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, DateRange, Loading, UserLink, fmtTime, inRange } from "../ui";
+import { AnnouncementPreview } from "../previews";
 
 type Type = "notice" | "promo";
 type Audience = "all" | "customers" | "cleaners";
@@ -153,6 +154,9 @@ function Composer({ draft, onClose, onSaved, onSent }: {
         </div>
       </form>
       {msg && <div className={`small ${msg.ok ? "okmsg" : "err"}`} style={{ marginTop: 8 }}>{msg.text}</div>}
+      {(inapp || push || email) && <div className="section-title" style={{ marginTop: 18, marginBottom: 0 }}>Preview</div>}
+      <AnnouncementPreview type={type} audience={audience} inapp={inapp} push={push} email={email}
+        title={title} body={body} emailSubject={emailSubject} emailBody={emailBody} />
     </Card>
   );
 }
