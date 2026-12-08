@@ -39,7 +39,7 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     workEnd = ends.sort()[ends.length - 1];     // latest end across the week
   }
 
-  return {
+  const cleaner: Cleaner & { instantBook?: boolean } = {
     id: r.id,
     name: p.displayName || r.name || fallbackName || "Cleaner",
     photo: "",
@@ -63,7 +63,9 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     workEnd: workEnd || "18:00",
     daySchedule: scheduledDays.length ? ds : undefined,
     extras: [],
+    instantBook: p.instantBook !== false,
   };
+  return cleaner;
 }
 
 function mockLanguages(nationality: string): string[] {
@@ -472,7 +474,7 @@ export function availabilityStatus(
 }
 
 // Decide whether a booking auto-confirms or needs cleaner approval.
-// Auto when: within the cleaner's work days + hours, no clash, and >= 2h notice.
+// Auto when: instant booking on, within work days + hours, no clash, >= notice.
 // Otherwise pending (cleaner must accept). Travel-buffer check is noted as a
 // future addition (needs maps).
 export function autoAcceptDecision(
@@ -486,6 +488,9 @@ export function autoAcceptDecision(
 ): { decision: "auto" | "pending"; reason: string } {
   const cleaner = cleanerObj ?? CLEANERS.find((c) => c.id === cleanerId);
   if (!cleaner) return { decision: "pending", reason: "Unknown cleaner" };
+  if ((cleaner as Cleaner & { instantBook?: boolean }).instantBook === false) {
+    return { decision: "pending", reason: "Cleaner reviews each request" };
+  }
 
   const cfg = getConfig().booking;
 

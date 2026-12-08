@@ -79,6 +79,7 @@ export interface AgentProfile {
   payoutName: string;   // account holder / card nickname
   payoutNumber: string; // IBAN or card last4-ish (masked display)
   payoutExpiry?: string; // card expiry "MM/YY" (drives expiry alerts)
+  instantBook?: boolean; // false = every request needs manual accept (absent = on)
 }
 
 type UserReviews = Record<string, Review[]>;
@@ -849,7 +850,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const err = await res.json().catch(() => ({}));
         // eslint-disable-next-line no-console
         console.error("agent-job-update failed:", res.status, (err as { error?: string }).error ?? "");
-        agentUpdateFailed();
+        agentUpdateFailed(res.status === 409 ? t("This request has expired") : undefined);
       }
     } catch (e) {
       // eslint-disable-next-line no-console
@@ -859,8 +860,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   // The optimistic local change didn't reach the server: tell the agent and
   // re-pull server state so the UI doesn't show a change that never happened.
-  function agentUpdateFailed() {
-    setErrorToast(t("Couldn't save that change. Check your connection and try again."));
+  function agentUpdateFailed(msg?: string) {
+    setErrorToast(msg ?? t("Couldn't save that change. Check your connection and try again."));
     if (currentKey) void hydrateProfile(currentKey, currentEmail || "", false);
   }
   function dbMarkNotifsRead(audience?: NotifAudience) {

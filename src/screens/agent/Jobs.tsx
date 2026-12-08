@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, Zap } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
@@ -20,9 +21,29 @@ function dayLabel(dateISO: string) {
   return rel ? `${rel} · ${nice}` : nice;
 }
 
+// Pending requests expire 1h after the alert, or at the start time if sooner
+// (mirrors expire_stale_requests() in request_expiry_cron.sql).
+function expiresAt(j: Job): number | null {
+  if (!j.alertedAt) return null;
+  const start = new Date(`${j.date}T${j.time}:00`).getTime();
+  return Math.min(j.alertedAt + 3600_000, isNaN(start) ? Infinity : start);
+}
+
+function expiryLabel(ms: number) {
+  if (ms <= 0) return t("Expiring");
+  const m = Math.ceil(ms / 60000);
+  return t("Expires in {n}m", { n: m });
+}
+
 export default function Jobs() {
-  const { jobs, dismissJob, acknowledgeJob, myUid } = useStore();
+  const { jobs, dismissJob, acknowledgeJob, myUid, agentProfile, setAgentProfile } = useStore();
   const nav = useNavigate();
+  const instantOn = agentProfile.instantBook !== false;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   // Cancelled jobs stay listed (crossed-out, dismissable) until the agent taps
   // the X; modified jobs stay flagged until acknowledged — neither can silently
@@ -79,6 +100,25 @@ export default function Jobs() {
         </>}
       </div>
 
+      <button
+        type="button"
+        className="instantrow"
+        role="switch"
+        aria-checked={instantOn}
+        onClick={() => setAgentProfile({ ...agentProfile, instantBook: !instantOn })}
+      >
+        <Zap size={18} className="instantrow__icon" />
+        <span className="instantrow__txt">
+          <b>{t("Instant booking")}</b>
+          <span className="tiny muted">
+            {instantOn
+              ? t("Requests within your hours confirm automatically")
+              : t("You review each request and have 1 hour to accept")}
+          </span>
+        </span>
+        <span className={"switch sm" + (instantOn ? " on" : "")}><span className="switch__dot" /></span>
+      </button>
+
       {days.length === 0 && (
         <div className="emptyjobs">
           <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
@@ -123,6 +163,10 @@ export default function Jobs() {
                       )}
                     </div>
                     <div className="tiny muted">{t(j.type)} · {t("{n}h", { n: j.durationHours })} · €{(j.cleanerPay ?? j.ratePerHour * j.durationHours).toFixed(2)}</div>
+                    {pending && (() => {
+                      const exp = expiresAt(j);
+                      return exp === null ? null : <div className="tiny jobrow__expiry">{expiryLabel(exp - now)}</div>;
+                    })()}
                   </div>
                   {cancelled ? (
                     <div className="jobrow__cancel">

@@ -94,7 +94,7 @@ serve("agent-job-update", async (req) => {
 
   // verify the caller is the job's assigned cleaner
   const { data: job } = await admin.from("jobs")
-    .select("id, cleaner_uid, customer_uid, booking_id, status").eq("id", jobId).maybeSingle();
+    .select("id, cleaner_uid, customer_uid, booking_id, status, alerted_at, created_at").eq("id", jobId).maybeSingle();
   if (!job) return json({ error: "job not found" }, 404);
   if (job.cleaner_uid !== callerId) return json({ error: "not your job" }, 403);
 
@@ -103,6 +103,11 @@ serve("agent-job-update", async (req) => {
   if ("status" in jobPatch) {
     const allowed = JOB_TRANSITIONS[String(job.status)] ?? [];
     if (!allowed.includes(String(jobPatch.status))) return json({ error: `illegal status ${job.status} -> ${jobPatch.status}` }, 400);
+    // 1h accept window (the expire-stale-requests cron sweeps every 5 min)
+    const alerted = Date.parse(String(job.alerted_at ?? job.created_at ?? ""));
+    if (job.status === "pending" && jobPatch.status === "approved" && !isNaN(alerted) && Date.now() - alerted > 3600_000) {
+      return json({ error: "request expired" }, 409);
+    }
   }
   for (const k of ["before_photos", "after_photos"]) {
     if (k in jobPatch && !(Array.isArray(jobPatch[k]) && (jobPatch[k] as unknown[]).every((u) => typeof u === "string" && u.includes(`/proofs/${callerId}/`)))) {
