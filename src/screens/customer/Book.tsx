@@ -233,6 +233,13 @@ export default function Book() {
     if (!row) return;
     const l = row.scrollLeft > 4, r = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
     setDurEdge((p) => (p.l === l && p.r === r ? p : { l, r }));
+    // only whole chips show; anything cut by an arrow gutter is hidden (gutters match .bk-durrow --fl/--fr)
+    const box = row.getBoundingClientRect();
+    const minX = box.left + (l ? 32 : 12) - 1, maxX = box.right - (r ? 32 : 12) + 1;
+    row.querySelectorAll<HTMLElement>(".bk-chip").forEach((c) => {
+      const cr = c.getBoundingClientRect();
+      c.classList.toggle("cut", cr.left < minX || cr.right > maxX);
+    });
   }
   useEffect(syncDurEdge);
   function nudgeDur(dir: number) {
@@ -324,16 +331,9 @@ export default function Book() {
               <span>{freqLabel}</span>
               <ChevronDown size={14} strokeWidth={2.4} />
             </button>
-            <div className="bk-cal__pager">
-              <button type="button" className="bk-cal__arrow" aria-label={t("Previous week")} disabled={page === 0} onClick={() => scrollToPage(page - 1)}>
-                <ChevronLeft size={16} strokeWidth={2.2} />
-              </button>
-              <span className="bk-cal__lbl">{gridLabel}</span>
-              <button type="button" className="bk-cal__arrow" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => scrollToPage(page + 1)}>
-                <ChevronRight size={16} strokeWidth={2.2} />
-              </button>
-            </div>
+            <span className="bk-cal__lbl">{gridLabel}</span>
           </div>
+          <div className={"bk-calwrap" + (page > 0 ? " l" : "") + (page < MAX_PAGE ? " r" : "")}>
           <div className="bk-cal__grid bk-cal__grid--hd">
             {WEEKDAYS.map((w) => <span key={w} className="bk-cal__wd">{WD_SHORT[w]}</span>)}
           </div>
@@ -353,6 +353,13 @@ export default function Book() {
                 </button>
               );
             })}
+          </div>
+          <button type="button" className="bk-durnudge bk-durnudge--l" aria-label={t("Previous week")} disabled={page === 0} onClick={() => scrollToPage(page - 1)}>
+            <ChevronLeft size={18} strokeWidth={2.8} />
+          </button>
+          <button type="button" className="bk-durnudge bk-durnudge--r" aria-label={t("Next week")} disabled={page >= MAX_PAGE} onClick={() => scrollToPage(page + 1)}>
+            <ChevronRight size={18} strokeWidth={2.8} />
+          </button>
           </div>
         </div>
 

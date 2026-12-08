@@ -2154,14 +2154,15 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-cal { margin: 0 -2px; }
 .bk-cal__nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .bk-cal__nav .bk-freq { max-width: none; flex: 0 1 auto; }
-.bk-cal__pager { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.bk-cal__lbl { font-size: 13.5px; font-weight: 800; min-width: 62px; text-align: center; white-space: nowrap; }
-.bk-cal__arrow {
-  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  border: 1.5px solid var(--border); background: var(--card); color: var(--indigo-ink);
-}
-.bk-cal__arrow:active { transform: scale(.94); }
-.bk-cal__arrow:disabled { opacity: .35; cursor: default; transform: none; }
+.bk-cal__lbl { font-size: 13.5px; font-weight: 800; min-width: 62px; text-align: right; white-space: nowrap; flex-shrink: 0; padding-right: 2px; }
+/* week arrows live in their own side gutters: the strip is clipped between
+   them, so exactly 7 whole days show and nothing sits behind an arrow */
+.bk-calwrap { position: relative; margin: 0 -10px; padding: 0 22px; }
+.bk-calwrap .bk-durnudge { bottom: 3px; width: 22px; height: 40px; }
+.bk-calwrap .bk-durnudge--l { left: 0; }
+.bk-calwrap .bk-durnudge--r { right: 0; }
+.bk-calwrap.l .bk-durnudge--l, .bk-calwrap.r .bk-durnudge--r { opacity: 1; pointer-events: auto; transform: none; }
+.bk-calwrap.r .bk-durnudge--r { animation: bk-nudge 1.6s ease-in-out 2 .6s; }
 .bk-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .bk-cal__grid--hd { margin-bottom: 5px; }
 .bk-cal__strip {
@@ -2213,15 +2214,17 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-durwrap { position: relative; margin: 0 -12px; touch-action: pan-x pan-y; }
 .bk-durrow {
   display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
-  padding: 9px 12px 2px; scroll-padding: 0 12px; -webkit-overflow-scrolling: touch;
+  padding: 9px 12px 2px; scroll-padding: 0 32px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
   --fl: 12px; --fr: 12px;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-          mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent var(--fl), #000 var(--fl), #000 calc(100% - var(--fr)), transparent calc(100% - var(--fr)));
+          mask-image: linear-gradient(90deg, transparent var(--fl), #000 var(--fl), #000 calc(100% - var(--fr)), transparent calc(100% - var(--fr)));
 }
-.bk-durwrap.l .bk-durrow { --fl: 44px; }
-.bk-durwrap.r .bk-durrow { --fr: 52px; }
+/* hard clip at the arrow gutter: no faded chips behind the arrows */
+.bk-durwrap.l .bk-durrow { --fl: 32px; }
+.bk-durwrap.r .bk-durrow { --fr: 32px; }
 .bk-durrow::-webkit-scrollbar { display: none; }
-.bk-durrow .bk-chip { flex: 0 0 auto; min-width: 54px; padding: 0 12px; }
+.bk-durrow .bk-chip { flex: 0 0 auto; min-width: 54px; padding: 0 12px; scroll-snap-align: start; transition: background .2s, border-color .2s, transform .1s, opacity .15s; }
+.bk-durrow .bk-chip.cut { opacity: 0; pointer-events: none; }
 .bk-durnudge {
   position: absolute; bottom: 2px; width: 24px; height: 34px; display: grid; place-items: center;
   border: 0; background: none; color: var(--indigo-ink); cursor: pointer; padding: 0;
@@ -2232,7 +2235,7 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-durwrap.l .bk-durnudge--l, .bk-durwrap.r .bk-durnudge--r { opacity: 1; pointer-events: auto; transform: none; }
 .bk-durwrap.r .bk-durnudge--r { animation: bk-nudge 1.6s ease-in-out 2 .6s; }
 @keyframes bk-nudge { 0%, 100% { transform: none; } 50% { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .bk-durwrap.r .bk-durnudge--r { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bk-durwrap.r .bk-durnudge--r, .bk-calwrap.r .bk-durnudge--r { animation: none; } }
 .bk-chip__tag {
   position: absolute; top: -8px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   font-size: 9px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase;
@@ -2523,8 +2526,8 @@ input[type="range"]::-webkit-slider-thumb {
 @media (hover: hover) { .jobrow__dismiss:hover { background: #fee2e2; color: var(--red); } }
 .jobrow__dismiss:active { transform: scale(.88); }
 /* invisible 44px hit area around small icon buttons; visual size unchanged */
-.profilebtn, .bk-cal__arrow, .jobrow__dismiss, .setrow__x { position: relative; }
-.profilebtn::after, .notifbell__btn::after, .bk-cal__arrow::after, .jobrow__dismiss::after, .setrow__x::after {
+.profilebtn, .jobrow__dismiss, .setrow__x { position: relative; }
+.profilebtn::after, .notifbell__btn::after, .jobrow__dismiss::after, .setrow__x::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);
 }
 /* modified: customer changed date/time/duration of an accepted job — flagged
