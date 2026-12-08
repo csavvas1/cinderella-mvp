@@ -1186,6 +1186,44 @@ async function saveSettings(p: Row, uid: string) {
     .eq("id", 1).select("*").single());
 }
 
+// Promotional service fees (fee_promos). Window = date the booking is MADE;
+// the winning promo is frozen on the booking, so edits only affect new ones.
+async function promos() {
+  const rows: Row[] = await q(admin.from("fee_promos").select("*").order("starts_on", { ascending: false }));
+  const used: Row[] = rows.length
+    ? await q(admin.from("bookings").select("promo_id").in("promo_id", rows.map((r) => r.id)))
+    : [];
+  const today = nicosiaDate(0);
+  return {
+    today,
+    promos: rows.map((r) => ({
+      ...r,
+      bookings: used.filter((u) => u.promo_id === r.id).length,
+      state: r.ends_on < today ? "ended" : r.starts_on > today ? "upcoming" : "active",
+    })),
+  };
+}
+
+async function savePromo(p: Row, uid: string) {
+  const label = String(p.label ?? "").trim();
+  if (!label || label.length > 60) throw new Error("Name is required (max 60 characters)");
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(p.startsOn ?? "") || !iso.test(p.endsOn ?? "")) throw new Error("Start and end dates are required");
+  if (p.endsOn < p.startsOn) throw new Error("End date is before the start date");
+  if (!p.id && p.endsOn < nicosiaDate(0)) throw new Error("End date is in the past");
+  const rate = Number(p.rate);
+  if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error("Rate must be 0–50%");
+  const row = { label, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
+  if (p.id) return await q(admin.from("fee_promos").update(row).eq("id", p.id).select("*").single());
+  return await q(admin.from("fee_promos").insert({ ...row, created_by: uid }).select("*").single());
+}
+
+async function deletePromo(p: Row) {
+  const row = await q(admin.from("fee_promos").select("*").eq("id", p.id).single());
+  await q(admin.from("fee_promos").delete().eq("id", p.id));
+  return row;
+}
+
 // ---------------------------------------------------------------------------
 // Chat reports (user_reports). Transcript = the thread's messages up to 7 days
 // after the report, newest 60, so admins see what was reported in context.
@@ -1501,6 +1539,17 @@ serve("admin-api", async (req) => {
         });
         await logAction(uid, "save_settings", "platform_settings", "1", { before: pick(before), after: pick(after) });
         return json(after);
+      }
+      case "promos": return json(await promos());
+      case "savePromo": {
+        const r = await savePromo(body, uid);
+        await logAction(uid, body.id ? "edit_promo" : "add_promo", "fee_promo", r.id, { label: r.label, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        return json(r);
+      }
+      case "deletePromo": {
+        const r = await deletePromo(body);
+        await logAction(uid, "delete_promo", "fee_promo", r.id, { label: r.label, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate });
+        return json({ ok: true });
       }
       case "reports": return json(await reportsList(body));
       case "report": {

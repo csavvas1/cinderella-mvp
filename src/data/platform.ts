@@ -33,6 +33,12 @@ export interface CommissionTier {
   rate: number;             // commission rate, e.g. 0.15
 }
 
+export interface FeePromo {
+  startsOn: string; // YYYY-MM-DD, inclusive
+  endsOn: string;
+  rate: number;
+}
+
 export interface ReferralConfig {
   enabled: boolean;
   minHours: number;         // hours the referee must work that calendar month
@@ -65,6 +71,8 @@ export interface PlatformConfig {
   cleanerCommissionRate: number;
   // Service fee for Pro customers; they pay the lower of this and their tier.
   proServiceFeeRate: number;
+  // Promotional service fees by booking (creation) date; lowest active wins.
+  feePromos: FeePromo[];
   referral: ReferralConfig;
   booking: BookingConfig;
 }
@@ -87,6 +95,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   },
   cleanerCommissionRate: 0,
   proServiceFeeRate: 0,
+  feePromos: [],
   referral: {
     enabled: true,
     minHours: 80,
@@ -156,7 +165,17 @@ export function commissionRate(
   const tiers = getConfig().commissionTiers[accountKind] ?? getConfig().commissionTiers.residential;
   const sorted = [...tiers].sort((a, b) => b.minMonthlyHours - a.minMonthlyHours);
   const tier = sorted.find((t) => monthlyHours >= t.minMonthlyHours) ?? sorted[sorted.length - 1];
-  return customerPro ? Math.min(tier.rate, getConfig().proServiceFeeRate) : tier.rate;
+  const rate = customerPro ? Math.min(tier.rate, getConfig().proServiceFeeRate) : tier.rate;
+  const promo = activeFeePromo();
+  return promo ? Math.min(rate, promo.rate) : rate;
+}
+
+// Lowest promo whose window covers today in Cyprus (mirrors the booking trigger).
+export function activeFeePromo(): FeePromo | null {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia" }).format(new Date());
+  return (getConfig().feePromos ?? [])
+    .filter((p) => p.startsOn <= today && today <= p.endsOn)
+    .sort((a, b) => a.rate - b.rate)[0] ?? null;
 }
 
 // Share of the cleaning price kept by the platform from the cleaner's payout.

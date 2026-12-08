@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { Row, call, useApi } from "../api";
-import { Card, KV, Loading, Pill, UserLink, fmtTime, money } from "../ui";
+import { useState, type ReactNode } from "react";
+import { Row, call } from "../api";
+import { Card, KV, Pill, UserLink, fmtTime, money } from "../ui";
 
-const TABS = [["review", "Waiting"], ["changes", "Changes requested"]] as const;
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 const mask = (s?: string) => (s ? (s.length > 4 ? "•••• " + s.replace(/\s/g, "").slice(-4) : s) : null);
@@ -14,29 +13,7 @@ function schedule(ds: Row | undefined): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
-export default function Applications() {
-  const [status, setStatus] = useState<string>("review");
-  const { data, error, loading, reload } = useApi<Row[]>("applications", { status }, 60_000);
-  return (
-    <>
-      <h1>Cleaner applications</h1>
-      <Card>
-        <div className="tabs">
-          {TABS.map(([k, label]) => (
-            <button key={k} className={status === k ? "on" : ""} onClick={() => setStatus(k)}>
-              {label}{k === status && data ? <span className="n">{data.length}</span> : null}
-            </button>
-          ))}
-        </div>
-        <Loading error={error} loading={loading && !data} />
-        {data && !data.length && <div className="muted">No applications.</div>}
-      </Card>
-      {data?.map((a) => <Application key={a.id} a={a} onDone={reload} />)}
-    </>
-  );
-}
-
-function Application({ a, onDone }: { a: Row; onDone: () => void }) {
+export function Application({ a, onDone, right }: { a: Row; onDone: () => void; right?: ReactNode }) {
   const p: Row = a.agent_profile ?? {};
   const v: Row | null = a.idv;
   const t: Row | null = a.tax;
@@ -54,7 +31,7 @@ function Application({ a, onDone }: { a: Row; onDone: () => void }) {
   return (
     <Card
       title={<span className="row">{p.photoUrl && <img src={p.photoUrl} alt="" style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover" }} />}<UserLink u={a} /></span>}
-      right={<span className="row">{a.agent_approved_at && <span className="pill green">was live</span>}<Pill s={a.agent_status === "review" ? "pending" : "modified"} /></span>}
+      right={<span className="row">{a.agent_approved_at && <span className="pill green">was live</span>}<Pill s={a.agent_status === "review" ? "pending" : "modified"} />{right}</span>}
     >
       <div className="grid two">
         <div>

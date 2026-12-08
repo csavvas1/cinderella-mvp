@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, ChevronRight, Info, X } from "lucide-react";
+import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
+import { Application } from "./Applications";
 
 export default function Overview() {
   const nav = useNavigate();
@@ -21,9 +22,11 @@ export default function Overview() {
           <span className="live-dot" /> {error ? "Reconnecting…" : `Live${updatedAt ? ` · ${updatedAt.toLocaleTimeString("en-GB")}` : ""}`}
         </span>
       </div>
-      {!data && <Loading error={error} loading={!error} />}
-      {s && (
-        <>
+      <div className="grid split">
+        <div>
+          {!data && <Loading error={error} loading={!error} />}
+          {s && (
+            <>
           <div className="section-title">Money</div>
           <div className="grid stats">
             <Stat to={monthDone} label="Commission this month" value={money(mo.commission)} />
@@ -42,11 +45,17 @@ export default function Overview() {
             <Stat to={allDone} label="Paid to cleaners" value={money(all.cleanerPay)} />
             <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners`} />
           </div>
+            </>
+          )}
+        </div>
+        <CommissionSettings />
+      </div>
 
+      <div className="grid two">
+        {data ? (
           <Card
             title={`Issues (${data.issues.length})`}
             right={<button className="iconbtn" title="What can appear here" aria-label="What can appear here" onClick={() => setHelp(true)}><Info size={18} /></button>}
-            className="mb"
           >
             {data.issues.length === 0 ? (
               <div className="ok"><CheckCircle2 size={18} /> No issues detected</div>
@@ -63,11 +72,73 @@ export default function Overview() {
               ))
             )}
           </Card>
-        </>
-      )}
-      <CommissionSettings />
+        ) : <Card title="Issues"><Loading error={error} loading={!error} /></Card>}
+        <ApplicationsCard />
+      </div>
       {help && <IssuesHelp onClose={() => setHelp(false)} />}
     </>
+  );
+}
+
+function ApplicationsCard() {
+  const { data, error, loading, reload } = useApi<Row[]>("applications", { status: "all" }, 60_000);
+  const [tab, setTab] = useState<"review" | "changes">("review");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const all = data ?? [];
+  const waiting = all.filter((a) => a.agent_status === "review");
+  const changes = all.filter((a) => a.agent_status === "changes");
+  const rows = tab === "review" ? waiting : changes;
+  const open = all.find((a) => a.id === openId);
+
+  return (
+    <Card title={`Applications (${waiting.length})`}>
+      <div className="tabs">
+        <button className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}>Waiting<span className="n">{waiting.length}</span></button>
+        <button className={tab === "changes" ? "on" : ""} onClick={() => setTab("changes")}>Changes requested<span className="n">{changes.length}</span></button>
+      </div>
+      <Loading error={error} loading={loading && !data} />
+      {data && !rows.length && (
+        tab === "review" ? <div className="ok"><CheckCircle2 size={18} /> Nothing to review</div> : <div className="muted">None.</div>
+      )}
+      {rows.map((a) => {
+        const p: Row = a.agent_profile ?? {};
+        return (
+          <div className="issue click" key={a.id} onClick={() => setOpenId(a.id)}>
+            {p.photoUrl
+              ? <img src={p.photoUrl} alt="" style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+              : <span className="avatar-blank" />}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{a.name || a.email}</div>
+              <div className="muted small">{[a.account_no ? `#${a.account_no}` : null, `applied ${fmtTime(a.created_at)}`].filter(Boolean).join(" · ")}</div>
+            </div>
+            <span className="row small nowrap">
+              <Check ok={!!a.idv} label="ID" />
+              <Check ok={!!a.tax} label="Tax" />
+            </span>
+            <ChevronRight size={16} className="muted" style={{ alignSelf: "center" }} />
+          </div>
+        );
+      })}
+      {open && (
+        <div className="modal-bg" onClick={() => setOpenId(null)}>
+          <div className="modal" role="dialog" aria-modal="true" style={{ padding: 0 }} onClick={(e) => e.stopPropagation()}>
+            <Application
+              a={open}
+              onDone={() => { setOpenId(null); reload(); }}
+              right={<button className="btn" onClick={() => setOpenId(null)} aria-label="Close"><X size={15} /></button>}
+            />
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Check({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span className={ok ? "okmsg" : "muted"} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+      {ok ? <CheckIcon size={14} /> : <Minus size={14} />} {label}
+    </span>
   );
 }
 
@@ -133,6 +204,7 @@ function CommissionSettings() {
   const [proPct, setProPct] = useState("0");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tab, setTab] = useState<"standard" | "promos">("standard");
   const cur = saved ?? data;
   const tiers: Tier[] = cur ? [...cur.commission_tiers.residential, ...cur.commission_tiers.business] : [];
   const asPct = (r: unknown) => +(Number(r ?? 0) * 100).toFixed(2);
@@ -182,6 +254,11 @@ function CommissionSettings() {
       title="Fees"
       right={<span className={`pill ${cur.monetisation_enabled ? "green" : ""}`} style={{ textTransform: "none" }}>{cur.monetisation_enabled ? "On" : "Off (free)"}</span>}
     >
+      <div className="tabs">
+        <button className={tab === "standard" ? "on" : ""} onClick={() => setTab("standard")}>Standard</button>
+        <button className={tab === "promos" ? "on" : ""} onClick={() => setTab("promos")}>Promos</button>
+      </div>
+      {tab === "promos" ? <Promos enabled={!!cur.monetisation_enabled} /> : <>
       <div className="tablewrap">
         <table>
           <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
@@ -225,6 +302,113 @@ function CommissionSettings() {
           <button className="btn primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save & apply"}</button>
         </div>
       </div>
+      </>}
     </Card>
+  );
+}
+
+type PromoForm = { id?: string; label: string; startsOn: string; endsOn: string; pct: string };
+const STATE_TONE: Record<string, string> = { active: "green", upcoming: "teal", ended: "" };
+
+const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const addDays = (d: string, n: number) => {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+
+function Promos({ enabled }: { enabled: boolean }) {
+  const { data, error, loading, reload } = useApi<Row>("promos");
+  const [form, setForm] = useState<PromoForm | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
+  const list: Row[] = data?.promos ?? [];
+
+  const edit = (p?: Row) => {
+    setErr(null);
+    setForm(p
+      ? { id: p.id, label: p.label, startsOn: p.starts_on, endsOn: p.ends_on, pct: String(+(Number(p.rate) * 100).toFixed(2)) }
+      : { label: "", startsOn: today, endsOn: addDays(today, 6), pct: "" });
+  };
+
+  async function save() {
+    if (!form) return;
+    setBusy(true); setErr(null);
+    try {
+      await call("savePromo", { id: form.id, label: form.label, startsOn: form.startsOn, endsOn: form.endsOn, rate: Number(form.pct) / 100 });
+      setForm(null);
+      reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(p: Row) {
+    const used = p.bookings ? `\n\n${p.bookings} booking${p.bookings === 1 ? "" : "s"} already made keep their promo fee.` : "";
+    if (!confirm(`Delete promo "${p.label}"?${used}`)) return;
+    setBusy(true); setErr(null);
+    try { await call("deletePromo", { id: p.id }); reload(); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  const set = (k: keyof PromoForm, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
+
+  return (
+    <>
+      <Loading error={error} loading={loading && !data} />
+      {data && (
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Promo</th><th>Booked between</th><th className="num">Fee</th><th className="num">Used</th><th /></tr></thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id}>
+                  <td><span style={{ fontWeight: 600 }}>{p.label}</span> <span className={`pill ${STATE_TONE[p.state] ?? ""}`}>{p.state}</span></td>
+                  <td className="nowrap small">{fmtDay(p.starts_on)} – {fmtDay(p.ends_on)}</td>
+                  <td className="num">{+(Number(p.rate) * 100).toFixed(2)}%</td>
+                  <td className="num">{p.bookings}</td>
+                  <td className="num nowrap">
+                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => edit(p)}><Pencil size={15} /></button>
+                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => remove(p)}><Trash2 size={15} /></button>
+                  </td>
+                </tr>
+              ))}
+              {!list.length && <tr><td colSpan={5} className="muted">No promos yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {form ? (
+        <div className="promo-form">
+          <div className="section-title" style={{ marginTop: 0 }}>{form.id ? "Edit promo" : "New promo"}</div>
+          <div className="row mb">
+            <label className="field">Name<input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} /></label>
+            <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
+            <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
+            <label className="field">Service fee<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
+          </div>
+          <div className="row">
+            <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={save}>{busy ? "Saving…" : form.id ? "Save changes" : "Add promo"}</button>
+            <button className="btn" disabled={busy} onClick={() => { setForm(null); setErr(null); }}>Cancel</button>
+            {err && <span className="err">{err}</span>}
+          </div>
+        </div>
+      ) : (
+        <div className="between" style={{ marginTop: 12 }}>
+          {err ? <span className="err">{err}</span> : <span />}
+          <button className="btn primary" onClick={() => edit()}><Plus size={15} /> New promo</button>
+        </div>
+      )}
+
+      <p className="muted small" style={{ marginBottom: 0 }}>
+        Applies to bookings made between the dates (Cyprus time). Customers pay the lower of the promo and their normal service fee, Pro included; the fee is locked when the booking is made. Cleaner commission is not affected.
+        {!enabled && <> <b>Paid mode is off</b>, so promos take effect once fees are switched on.</>}
+      </p>
+    </>
   );
 }

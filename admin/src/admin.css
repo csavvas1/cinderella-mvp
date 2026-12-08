@@ -56,6 +56,13 @@ code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; fon
 .grid { display: grid; gap: 14px; }
 .grid.stats { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 18px; }
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-bottom: 18px; }
+.grid.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; margin-bottom: 18px; }
+@media (max-width: 1100px) { .grid.split { grid-template-columns: 1fr; } }
+.grid.two > .card { min-width: 0; }
+.avatar-blank { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); flex-shrink: 0; }
+.promo-form { margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #fbfaf7; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+label.field input:not(.pct) { min-width: 140px; }
 .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .stat .value { font-size: 26px; font-weight: 800; margin-top: 4px; }
 .stat .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
