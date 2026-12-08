@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, Camera, ChevronRight, Euro, FileText, MapPin, Plus, ShieldCheck, Wallet, X } from "lucide-react";
+import { AlertCircle, CalendarClock, Camera, ChevronRight, Euro, EyeOff, FileText, Image as ImageIcon, MapPin, Plus, ShieldCheck, Wallet, X } from "lucide-react";
 import { useStore, type TaxDetails } from "../context/AppStore";
 import Dropdown from "./Dropdown";
 import TimeSelect from "./TimeSelect";
@@ -17,7 +17,7 @@ const DAY_FULL: Record<string, string> = {
   Fri: t("Friday"), Sat: t("Saturday"), Sun: t("Sunday"),
 };
 
-type Editor = "cities" | "rates" | "schedule" | "payout" | "identity" | "tax";
+type Editor = "photo" | "cities" | "rates" | "schedule" | "payout" | "identity" | "tax";
 
 function DoneTick() {
   return (
@@ -30,10 +30,10 @@ function DoneTick() {
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, onClose, children, compact }: { title: string; onClose: () => void; children: ReactNode; compact?: boolean }) {
   return (
     <div className="modal__backdrop" onClick={onClose}>
-      <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+      <div className={compact ? "modal" : "modal tall"} onClick={(e) => e.stopPropagation()}>
         <div className="between" style={{ marginBottom: 14 }}>
           <b style={{ fontSize: 16 }}>{title}</b>
           <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
@@ -59,13 +59,19 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
 
   // ---- profile photo ----
   const photoInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  async function uploadPhoto(f: File) {
-    setPhotoBusy(true);
+  const [photoErr, setPhotoErr] = useState("");
+  async function onPhotoPicked(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    setPhotoErr(""); setPhotoBusy(true);
     try {
       const { url } = await uploadUserFile("profile", f, f.name);
       setAgentProfile({ ...agentProfile, photoUrl: url });
-    } catch { /* ignore upload failure */ }
+      setEditor(null);
+    } catch (err) { setPhotoErr((err as Error).message || t("Upload failed.")); }
     finally { setPhotoBusy(false); }
   }
 
@@ -172,18 +178,31 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
   }
 
   // ---- checklist ----
-  const steps: { key: string; label: string; icon: ReactNode; done: boolean; open: () => void }[] = [
-    { key: "photo", label: t("Profile photo"), icon: <Camera size={17} />, done: !!agentProfile.photoUrl, open: () => photoInput.current?.click() },
-    { key: "cities", label: t("Cities you work in"), icon: <MapPin size={17} />, done: serviceCities.length > 0, open: () => setEditor("cities") },
-    { key: "rates", label: t("Your rate"), icon: <Euro size={17} />, done: agentProfile.rateWeekday > 0 && agentProfile.rateWeekend > 0, open: () => setEditor("rates") },
-    { key: "schedule", label: t("Work schedule"), icon: <CalendarClock size={17} />, done: Object.values(sched).some((s) => s && s.length), open: () => setEditor("schedule") },
-    { key: "payout", label: t("Get paid"), icon: <Wallet size={17} />, done: !!agentProfile.payoutType && cardExpiryStatus(agentProfile.payoutExpiry) !== "expired", open: () => setEditor("payout") },
-    { key: "identity", label: t("Identity verification"), icon: <ShieldCheck size={17} />, done: verifyStatus !== "none", open: () => setEditor("identity") },
-    { key: "tax", label: t("Tax details"), icon: <FileText size={17} />, done: !!taxDetails, open: openTax },
+  const eur = (r: number) => (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1));
+  const workDays = Object.values(sched).filter((s) => s && s.length).length;
+  const ratesSet = agentProfile.rateWeekday > 0 && agentProfile.rateWeekend > 0;
+  const steps: { key: string; label: string; sub: string; icon: ReactNode; done: boolean; open: () => void }[] = [
+    { key: "photo", label: t("Profile photo"), icon: <Camera size={18} />, done: !!agentProfile.photoUrl,
+      sub: agentProfile.photoUrl ? t("Added") : t("Helps customers trust you"), open: () => setEditor("photo") },
+    { key: "cities", label: t("Cities you work in"), icon: <MapPin size={18} />, done: serviceCities.length > 0,
+      sub: serviceCities.length ? serviceCities.map((c) => t(c)).join(", ") : t("Where you take jobs"), open: () => setEditor("cities") },
+    { key: "rates", label: t("Your rate"), icon: <Euro size={18} />, done: ratesSet,
+      sub: ratesSet ? t("€{a}/h weekday · €{b}/h weekend", { a: eur(agentProfile.rateWeekday), b: eur(agentProfile.rateWeekend) }) : t("Set your hourly price"),
+      open: () => setEditor("rates") },
+    { key: "schedule", label: t("Work schedule"), icon: <CalendarClock size={18} />, done: workDays > 0,
+      sub: workDays === 1 ? t("1 day a week") : workDays ? t("{n} days a week", { n: workDays }) : t("When you're available"), open: () => setEditor("schedule") },
+    { key: "payout", label: t("Get paid"), icon: <Wallet size={18} />, done: !!agentProfile.payoutType && cardExpiryStatus(agentProfile.payoutExpiry) !== "expired",
+      sub: agentProfile.payoutType ? agentProfile.payoutNumber || t("Added") : t("Where we send your earnings"), open: () => setEditor("payout") },
+    { key: "identity", label: t("Identity verification"), icon: <ShieldCheck size={18} />, done: verifyStatus !== "none",
+      sub: verifyStatus === "verified" ? t("Verified") : verifyStatus === "submitted" ? t("Submitted for review") : t("ID card or passport"), open: () => setEditor("identity") },
+    { key: "tax", label: t("Tax details"), icon: <FileText size={18} />, done: !!taxDetails,
+      sub: taxDetails ? t("Saved") : t("Required by EU law (DAC7)"), open: openTax },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
   const inReview = agentStatus === "review";
+  const nextKey = steps.find((s) => !s.done)?.key;
+  const RING = 2 * Math.PI * 30;
 
   async function submit() {
     setSubmitErr(""); setSubmitBusy(true);
@@ -195,14 +214,26 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
   const ui = (
     <>
       <div className="setupscreen" role="dialog" aria-modal="true" aria-label={t("Cleaner setup")}>
-        <div className="between">
-          <b style={{ fontSize: 22 }}>{t("Cleaner setup")}</b>
+        <div className="setupscreen__top">
           <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
 
-        <div className="setupscreen__prog">
-          <span className="setupscreen__bar"><i style={{ width: `${(doneCount / steps.length) * 100}%` }} /></span>
-          <span className="setupprog__t">{t("{done} of {total}", { done: doneCount, total: steps.length })}</span>
+        <div className="setuphead">
+          <div className="setuphead__txt">
+            <div className="setuphead__eyebrow">{t("Cleaner setup")}</div>
+            <div className="setuphead__title">
+              {inReview ? t("Application sent") : agentStatus === "changes" ? t("A few changes needed") : allDone ? t("Ready to submit") : t("Set up your profile")}
+            </div>
+            <div className="setuphead__sub">{t("Complete each step, then send your profile for review.")}</div>
+          </div>
+          <div className={"setupring" + (allDone ? " is-full" : "")} role="img" aria-label={t("{done} of {total}", { done: doneCount, total: steps.length })}>
+            <svg viewBox="0 0 68 68" width="68" height="68">
+              <circle className="setupring__track" cx="34" cy="34" r="30" fill="none" strokeWidth="6" />
+              <circle className="setupring__fill" cx="34" cy="34" r="30" fill="none" strokeWidth="6" strokeLinecap="round"
+                strokeDasharray={RING} strokeDashoffset={RING * (1 - doneCount / steps.length)} />
+            </svg>
+            <span className="setupring__t"><b>{doneCount}/{steps.length}</b><small>{t("steps")}</small></span>
+          </div>
         </div>
 
         {inReview ? (
@@ -212,45 +243,68 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
             <p className="sub" style={{ marginTop: 4 }}>{t("We'll notify you once you're approved.")}</p>
           </div>
         ) : agentStatus === "changes" ? (
-          <div className="note amber">
-            <b>{t("Changes requested")}</b>
-            {agentReviewNote && <div style={{ marginTop: 4 }}>{agentReviewNote}</div>}
+          <div className="setupnote setupnote--changes">
+            <span className="setupnote__ic"><AlertCircle size={16} /></span>
+            <div><b>{t("Changes requested")}</b>{agentReviewNote}</div>
           </div>
         ) : (
-          <div className="note amber">{t("You're not visible to customers until setup is complete and approved.")}</div>
+          <div className="setupnote">
+            <span className="setupnote__ic"><EyeOff size={16} /></span>
+            <div><b>{t("Not visible yet")}</b>{t("Customers can't find you until your setup is approved.")}</div>
+          </div>
         )}
 
-        <input ref={photoInput} type="file" accept="image/*" hidden
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
-        <div className="card setgroup" style={{ marginTop: 14 }}>
-          {steps.map((s) => (
-            <div key={s.key} className="setrow setrow--tap" role="button" onClick={s.open}>
-              <div className="setrow__main">
-                <span className="setrow__ic setrow__ic--agent">{s.icon}</span>
-                <span className="setrow__label">{s.label}</span>
-              </div>
-              {s.key === "photo" && photoBusy
-                ? <span className="tiny muted">{t("Uploading…")}</span>
-                : s.key === "identity" && verifyStatus === "submitted"
-                  ? <span className="statuspill statuspill--ok">{t("Submitted")}</span>
-                  : s.done ? <DoneTick /> : <span className="setupscreen__chev"><ChevronRight size={18} /></span>}
-            </div>
+        <div className="card setsteps">
+          {steps.map((s, i) => (
+            <button key={s.key} type="button" onClick={s.open} style={{ animationDelay: `${80 + i * 35}ms` }}
+              className={"setstep" + (s.done ? " is-done" : "") + (!inReview && s.key === nextKey ? " is-next" : "")}>
+              <span className="setstep__ic">{s.icon}</span>
+              <span className="setstep__txt">
+                <span className="setstep__label">{s.label}</span>
+                <span className="setstep__sub">{s.key === "photo" && photoBusy ? t("Uploading…") : s.sub}</span>
+              </span>
+              <span className="setstep__end">{s.done ? <DoneTick /> : <ChevronRight size={18} />}</span>
+            </button>
           ))}
         </div>
 
-        <div className="grow" />
-        {submitErr && <div className="loginerr" style={{ marginTop: 10 }}>{submitErr}</div>}
-        <div style={{ height: 16 }} />
-        {!inReview && (
-          <>
-            <button className="btn agent" disabled={!allDone || submitBusy} style={{ opacity: allDone && !submitBusy ? 1 : 0.5 }} onClick={submit}>
-              {submitBusy ? t("Submitting…") : t("Submit for review")}
-            </button>
-            <div style={{ height: 8 }} />
-          </>
-        )}
-        <button className="btn secondary" onClick={onClose}>{inReview ? t("Close") : t("Finish later")}</button>
+        <div className="setupfoot">
+          {submitErr && <div className="loginerr" style={{ marginBottom: 10 }}>{submitErr}</div>}
+          {!inReview && (
+            <>
+              <button className="btn agent" disabled={!allDone || submitBusy} onClick={submit}>
+                {submitBusy ? t("Submitting…") : t("Submit for review")}
+              </button>
+              <div style={{ height: 8 }} />
+            </>
+          )}
+          <button className="btn secondary" onClick={onClose}>{inReview ? t("Close") : t("Finish later")}</button>
+        </div>
       </div>
+
+      {editor === "photo" && (
+        <Sheet compact title={t("Profile photo")} onClose={() => setEditor(null)}>
+          <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={onPhotoPicked} />
+          <input ref={photoInput} type="file" accept="image/*" hidden onChange={onPhotoPicked} />
+          {agentProfile.photoUrl && (
+            <div className="photochoice__prev"><img src={agentProfile.photoUrl} alt="" /></div>
+          )}
+          {photoBusy ? (
+            <div className="muted" style={{ textAlign: "center", padding: "14px 0" }}>{t("Uploading…")}</div>
+          ) : (
+            <div className="photochoice">
+              <button type="button" onClick={() => cameraInput.current?.click()}>
+                <span className="photochoice__ic"><Camera size={17} /></span>{t("Take photo")}
+              </button>
+              <button type="button" onClick={() => photoInput.current?.click()}>
+                <span className="photochoice__ic"><ImageIcon size={17} /></span>{t("Choose from library")}
+              </button>
+            </div>
+          )}
+          {photoErr && <div className="loginerr" style={{ marginTop: 10 }}>{photoErr}</div>}
+          <p className="tiny muted" style={{ marginTop: 12, textAlign: "center" }}>{t("Use a clear, friendly photo of your face.")}</p>
+        </Sheet>
+      )}
 
       {editor === "cities" && (
         <Sheet title={t("Cities you work in")} onClose={() => setEditor(null)}>
