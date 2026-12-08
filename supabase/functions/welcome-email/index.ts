@@ -62,13 +62,13 @@ serve("welcome-email", async (req) => {
   // public verify endpoint (no JWT needed — token is the credential)
   const verifyUrl = `${SUPABASE_URL}/functions/v1/verify-email?token=${token}`;
 
-  const r = await sendEmail(email, `Welcome to ${BRAND} — please verify your email`, {
-    subject: `Welcome to ${BRAND} — please verify your email`,
-    heading: `Welcome to ${BRAND}!`,
+  const r = await sendEmail(email, `Welcome to ${BRAND}. Please confirm your email`, {
+    heading: `Welcome to ${BRAND}`,
     greeting: `Hi ${name},`,
-    intro: `Thanks for joining ${BRAND}, the easy way to book trusted cleaners in Cyprus. Please confirm your email address to secure your account — it only takes a second.`,
-    cta: { label: "Verify my email", url: verifyUrl },
-    note: `If the button doesn't work, copy this link into your browser:\n${verifyUrl}\nIf you didn't create this account, you can safely ignore this email.`,
+    intro: `Thanks for joining ${BRAND}, the simple way to book trusted, reviewed cleaners across Cyprus.\n\nPlease confirm your email address so we can keep your account secure and send you booking updates.`,
+    preheader: "Confirm your email to finish setting up your account.",
+    cta: { label: "Confirm my email", url: verifyUrl },
+    note: `Button not working? Copy this link into your browser:\n${verifyUrl}\n\nDidn't sign up? You can safely ignore this email.`,
   });
   if (!r.ok) return json({ error: `resend: ${r.error}` }, 502);
   return json({ ok: true, skipped: r.skipped ?? false });

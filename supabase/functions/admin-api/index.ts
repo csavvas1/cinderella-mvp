@@ -14,7 +14,12 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
-import { emailAllowed, sendEmail, unsubscribeUrl } from "../_shared/email.ts";
+import { BRAND, emailAllowed, sendEmail, SITE_URL, unsubscribeUrl } from "../_shared/email.ts";
+
+const hi = (name?: string | null) => {
+  const first = (name ?? "").trim().split(/\s+/)[0];
+  return first ? `Hi ${first},` : "Hi there,";
+};
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -446,7 +451,18 @@ async function dac7Remind(p: Row) {
       + (sent >= HOLD_AFTER_SENT ? ` Payouts are held from ${holdLabel} until they are added.` : "");
     await notify(a.id, "agent", "admin_message", title, body);
     if (a.email && await emailAllowed(admin, a.id)) {
-      const res = await sendEmail(a.email, title, { greeting: a.name ? `Hi ${a.name},` : undefined, heading: title, intro: body });
+      const res = await sendEmail(a.email, title, {
+        greeting: hi(a.name),
+        heading: title,
+        intro: "EU tax rules (DAC7) require every platform to collect tax details from people who earn through it. We still need yours so your payouts can continue without interruption."
+          + (sent >= HOLD_AFTER_SENT ? `\n\nPayouts are held from ${holdLabel} until your details are added.` : ""),
+        rows: [
+          { label: "Where", value: "Profile > Tax details" },
+          { label: "Takes", value: "About two minutes" },
+        ],
+        cta: { label: "Add tax details", url: SITE_URL },
+        note: "Your details are stored securely and used only for the annual DAC7 report to the tax authority.",
+      });
       if (res.ok) emailed++;
     }
   }
@@ -805,7 +821,11 @@ async function messageUser(p: Row) {
     if (!u.email) emailed = "no email on account";
     else if (!(await emailAllowed(admin, u.id))) emailed = "user turned off email";
     else {
-      const r = await sendEmail(u.email, title, { greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body });
+      const r = await sendEmail(u.email, title, {
+        greeting: hi(u.name), heading: title, intro: body,
+        cta: { label: `Open ${BRAND}`, url: SITE_URL },
+        note: `This message was sent by the ${BRAND} team. You'll also find it in your notifications in the app.`,
+      });
       emailed = r.ok ? "sent" : r.skipped ? "skipped" : r.error ?? "failed";
     }
   }
@@ -870,7 +890,8 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : new Set<string>();
   const emailOk = ch.email ? await inChunks(a.emailable, async (u) =>
     (await sendEmail(u.email, title, {
-      greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body,
+      greeting: hi(u.name), heading: title, intro: body,
+      cta: { label: a.type === "promo" ? (u.is_agent ? "Open Jobs" : "Book a cleaner") : `Open ${BRAND}`, url: a.type !== "promo" ? SITE_URL : u.is_agent ? `${SITE_URL}/agent/jobs` : `${SITE_URL}/book` },
       unsubscribeUrl: a.type === "promo" ? await unsubscribeUrl(u.id) : undefined,
     })).ok) : new Set<string>();
 
@@ -1566,12 +1587,14 @@ async function digest(p: Row) {
   }
   const high = issues.filter((i) => i.severity === "high").length;
   const rows = [...groups.entries()].map(([kind, g]) => ({ label: DIGEST_LABEL[kind] ?? kind, value: String(g.n) }));
-  const subject = `Admin digest · ${today} · ${issues.length} issue${issues.length === 1 ? "" : "s"}`;
+  const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${today}T00:00:00Z`)).replace(",", "");
+  const subject = `Daily digest: ${issues.length} issue${issues.length === 1 ? "" : "s"}${high ? ` (${high} high)` : ""} · ${dayLabel}`;
   const payload = {
-    heading: "Issues need attention",
-    intro: `${issues.length} open issue${issues.length === 1 ? "" : "s"}${high ? `, ${high} high priority` : ""}.`,
+    heading: "Daily admin digest",
+    intro: `There ${issues.length === 1 ? "is" : "are"} ${issues.length} open issue${issues.length === 1 ? "" : "s"} on the platform today${high ? `, ${high} of them high priority` : ""}. Here's the breakdown by type.`,
     rows,
     cta: { label: "Open dashboard", url: DASHBOARD_URL },
+    note: "Sent to all admins every morning when there is something to review. Days with no issues are skipped.",
   };
   const ids = ((await q(admin.from("admins").select("user_id"))) as Row[]).map((a) => a.user_id);
   const to = ((await q(admin.from("users").select("email").in("id", ids))) as Row[]).map((u) => u.email).filter(Boolean) as string[];

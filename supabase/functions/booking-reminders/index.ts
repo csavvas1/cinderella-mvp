@@ -8,7 +8,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json, serve } from "../_shared/http.ts";
-import { sendEmail, emailAllowed } from "../_shared/email.ts";
+import { sendEmail, emailAllowed, fmtDay, SITE_URL } from "../_shared/email.ts";
 import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -86,9 +86,18 @@ serve("booking-reminders", async (_req) => {
         await pushIfAllowed(b.user_id, title, body, "/bookings");
         const to = await emailFor(b.user_id);
         if (to && await emailAllowed(admin, b.user_id)) {
-          await sendEmail(to, title, { subject: title, heading: title, intro: body, rows: [
-            { label: "Cleaner", value: b.cleaner_name }, { label: "Property", value: b.address_nickname },
-            { label: "Time", value: b.time }, { label: "Date", value: b.date }, { label: "Order", value: ref } ] });
+          await sendEmail(to, `Reminder: ${b.cleaner_name} arrives at ${b.time} today`, {
+            heading: "Your cleaning is coming up",
+            intro: `${b.cleaner_name} is due at ${b.address_nickname} around ${b.time}. Please make sure they can get in, and let them know in the app if anything has changed.`,
+            rows: [
+              { label: "Cleaner", value: b.cleaner_name },
+              { label: "Property", value: b.address_nickname },
+              { label: "When", value: `${fmtDay(b.date)}, ${b.time}` },
+              { label: "Order", value: ref },
+            ],
+            cta: { label: "View booking", url: `${SITE_URL}/bookings` },
+            note: "Need to change something? You can message your cleaner or manage the booking from the Bookings tab.",
+          });
         }
         count++;
       }
@@ -105,8 +114,17 @@ serve("booking-reminders", async (_req) => {
         await pushIfAllowed(agentUid, title, body, "/agent/jobs");
         const to = await emailFor(agentUid);
         if (to && await emailAllowed(admin, agentUid)) {
-          await sendEmail(to, title, { subject: title, heading: title, intro: body, rows: [
-            { label: "Property", value: b.address_nickname }, { label: "Time", value: b.time }, { label: "Date", value: b.date }, { label: "Order", value: ref } ] });
+          await sendEmail(to, `Reminder: cleaning at ${b.address_nickname} at ${b.time}`, {
+            heading: "Your next job starts in about an hour",
+            intro: `You're due at ${b.address_nickname} around ${b.time}. Open the job for the address, access details and any notes from the customer.`,
+            rows: [
+              { label: "Property", value: b.address_nickname },
+              { label: "When", value: `${fmtDay(b.date)}, ${b.time}` },
+              { label: "Order", value: ref },
+            ],
+            cta: { label: "Open job", url: `${SITE_URL}/agent/jobs` },
+            note: "Running late? Message the customer from the job so they know when to expect you.",
+          });
         }
         count++;
       }

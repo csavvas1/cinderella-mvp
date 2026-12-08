@@ -16,6 +16,7 @@ import Mascot, { PageHeader } from "../../components/Mascot";
 import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
+import { sendEmailToUser } from "../../lib/notify";
 
 const PLATFORMS: { v: ListingPlatform; t: string }[] = [
   { v: "airbnb", t: "Airbnb" },
@@ -53,7 +54,7 @@ function statusBadge(s: string) {
 
 export default function Bookings() {
   const { bookings, addresses, cancelBooking, addReview, updateBooking, updateSeries, cancelSeries,
-    externalBookings, connectedListings, notify, sendEmail, openAccount, dismissBooking, addManualStay, removeExternalBooking,
+    externalBookings, connectedListings, notify, openAccount, dismissBooking, addManualStay, removeExternalBooking,
     setBookingLate, assignDispatchCleaner, jobs, createThread, ensureThread, myUid, userName,
     cleaners: realCleaners,
     } = useStore();
@@ -397,18 +398,23 @@ export default function Bookings() {
               audience: "agent", kind: "review_new", jobId: reviewFor.jobId,
               title: "New review", body: `You got a ${rating}-star review for ${reviewFor.addressNickname} (${fmtDate(reviewFor.date, false, "en-GB")}).`,
             });
-            // branded email that a review was left
-            sendEmail({
-              subject: `You received a ${rating}-star review`,
-              heading: `You received a ${rating}-star review`,
-              intro: `A customer rated your cleaning at ${reviewFor.addressNickname} ${rating} stars.`,
-              rows: [
-                { label: "Property", value: reviewFor.addressNickname },
-                { label: "Date", value: fmtDate(reviewFor.date, true, "en-GB") },
-                { label: "Rating", value: `${rating} / 5` },
-                ...(text ? [{ label: "Comment", value: text }] : []),
-              ],
-            });
+            // branded email to the cleaner that a review was left
+            const revJob = reviewFor.jobId ? jobs.find((j) => j.id === reviewFor.jobId) : undefined;
+            if (revJob?.cleanerUid && revJob.cleanerUid !== myUid)
+              void sendEmailToUser(revJob.cleanerUid, revJob.id, {
+                subject: `New ${rating}-star review for ${reviewFor.addressNickname}`,
+                heading: `You received a ${rating}-star review`,
+                intro: rating >= 4
+                  ? `Great work. Your customer rated the cleaning at ${reviewFor.addressNickname} ${rating} out of 5. Strong reviews move you up in search results.`
+                  : `Your customer rated the cleaning at ${reviewFor.addressNickname} ${rating} out of 5. Take a look at their feedback, it helps you keep improving.`,
+                rows: [
+                  { label: "Property", value: reviewFor.addressNickname },
+                  { label: "Date", value: fmtDate(reviewFor.date, true, "en-GB") },
+                  { label: "Rating", value: `${rating} / 5` },
+                  ...(text ? [{ label: "Comment", value: text }] : []),
+                ],
+                cta: { label: "Open the job", url: `${window.location.origin}/agent/job/${revJob.id}` },
+              });
             // NOTE: do not close here — the modal shows a thank-you step and
             // closes itself via onClose after a short delay.
           }}

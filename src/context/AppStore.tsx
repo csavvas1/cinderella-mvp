@@ -2841,25 +2841,26 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         };
         if (status === "approved")
           mail({
-            subject: "Your cleaning is confirmed",
+            subject: `Confirmed: ${who} will clean ${bk?.addressNickname ?? "your home"}`,
             heading: "Your cleaning is confirmed",
-            intro: `${who} accepted your cleaning. You're all set, here are the details:`,
+            intro: `Good news. ${who} accepted your booking and you're all set. We'll send you a reminder before they arrive.`,
             rows: bkRows,
             cta: { label: "View booking", url: `${origin}/bookings` },
+            note: "Plans changed? You can message your cleaner or manage the booking from the Bookings tab.",
           });
         else if (cleanerCancel)
           mail({
-            subject: "Your cleaning was cancelled",
-            heading: "Your cleaning was cancelled",
-            intro: `${who} had to cancel your cleaning. No charge was made, you can book another cleaner anytime.`,
+            subject: "Your cleaning has been cancelled",
+            heading: "Your cleaning has been cancelled",
+            intro: `Sorry, ${who} had to cancel this cleaning. You have not been charged.\n\nThere are plenty of other reviewed cleaners available, and rebooking only takes a minute.`,
             rows: bkRows,
             cta: { label: "Book another cleaner", url: `${origin}/book` },
           });
         else if (status === "declined")
           mail({
-            subject: "Your booking request was declined",
-            heading: "Booking request declined",
-            intro: `${who} can't take your cleaning this time. No charge was made, plenty of other cleaners are available.`,
+            subject: "Your booking request wasn't accepted",
+            heading: "Your request wasn't accepted",
+            intro: `${who} isn't able to take this cleaning. You have not been charged.\n\nOther reviewed cleaners are available for the same date, so you can rebook in a minute.`,
             rows: bkRows,
             cta: { label: "Find another cleaner", url: `${origin}/book` },
           });

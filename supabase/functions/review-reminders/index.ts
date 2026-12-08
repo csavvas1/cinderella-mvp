@@ -14,7 +14,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { json, serve } from "../_shared/http.ts";
-import { sendEmail, emailAllowed } from "../_shared/email.ts";
+import { sendEmail, emailAllowed, fmtDay } from "../_shared/email.ts";
 import { nicosiaLocalToUtc } from "../_shared/tz.ts";
 
 const admin = createClient(
@@ -121,7 +121,7 @@ serve("review-reminders", async (_req) => {
 
     const title = stage === 1 ? "How was your cleaning?" : "A quick reminder";
     const body = stage === 1
-      ? `Rate ${b.cleaner_name} for ${b.address_nickname} (${b.date}) — it takes 10 seconds.`
+      ? `Rate ${b.cleaner_name} for ${b.address_nickname}. It only takes a few seconds.`
       : `${b.cleaner_name} would love your feedback for ${b.address_nickname}. Leave a quick review?`;
 
     // 1) in-app notification (customer audience)
@@ -144,16 +144,18 @@ serve("review-reminders", async (_req) => {
     // 3) branded email (best-effort) with a "Leave a review" CTA button
     const to = await emailFor(b.user_id);
     if (to && await emailAllowed(admin, b.user_id)) {
-      await sendEmail(to, title, {
-        subject: title,
-        heading: title,
-        intro: body,
+      await sendEmail(to, stage === 1 ? `How did ${b.cleaner_name} do?` : `Still time to review ${b.cleaner_name}`, {
+        heading: stage === 1 ? "How was your cleaning?" : "Your review still counts",
+        intro: stage === 1
+          ? `We hope ${b.address_nickname} is looking its best. Tell us how ${b.cleaner_name} did. A rating takes about ten seconds and helps other customers choose with confidence.`
+          : `You haven't rated your cleaning at ${b.address_nickname} yet. Honest reviews help great cleaners get noticed and help us keep standards high.`,
         rows: [
           { label: "Cleaner", value: b.cleaner_name },
           { label: "Property", value: b.address_nickname },
-          { label: "Date", value: b.date },
+          { label: "Date", value: fmtDay(b.date) },
         ],
-        cta: { label: `Review ${b.cleaner_name}`, url: reviewUrl },
+        cta: { label: `Rate ${b.cleaner_name}`, url: reviewUrl },
+        note: "Something wasn't right? Mention it in your review, or reply from the booking and we'll look into it.",
       });
     }
 
