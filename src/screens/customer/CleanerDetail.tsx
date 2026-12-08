@@ -429,11 +429,9 @@ export default function CleanerDetail() {
           )}
           {monetisationEnabled() && feeSaving > 0 && (
             <div className="feesave">
-              <span className="feesave__ic"><BadgePercent size={15} strokeWidth={2.4} /></span>
-              <span className="feesave__txt">
-                <b>{t("You save €{amt}", { amt: feeSaving.toFixed(2) })}</b>
-                {promo?.label && <small>{promo.label}</small>}
-              </span>
+              <BadgePercent size={12} strokeWidth={2.4} />
+              {promo?.label && <span className="feesave__lbl">{promo.label} ·</span>}
+              <b>{t("You save €{amt}", { amt: feeSaving.toFixed(2) })}</b>
             </div>
           )}
           <div className="divider" />

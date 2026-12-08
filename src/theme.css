@@ -1841,17 +1841,12 @@ input[type="range"]::-webkit-slider-thumb {
 .feewas { display: inline-flex; align-items: baseline; gap: 7px; }
 .feewas s { color: var(--muted); font-size: 12.5px; font-weight: 600; text-decoration-thickness: 1.5px; }
 .feewas b { color: var(--green); }
-.feesave {
-  display: flex; align-items: center; gap: 10px; margin-top: 2px; padding: 8px 10px; border-radius: 12px;
-  background: linear-gradient(110deg, #dcfce7, #ecfdf5); border: 1px solid #bbf7d0; color: #166534;
-}
-.feesave__ic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; }
-.feesave__txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.feesave__txt b { font-size: 13.5px; font-weight: 800; }
-.feesave__txt small { font-size: 11.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.feesave__mini { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; font-weight: 800; color: var(--green); }
-:root[data-theme="dark"] .feesave { background: rgba(34, 197, 94, .12); border-color: rgba(34, 197, 94, .3); color: #4ade80; }
-:root[data-theme="dark"] .feewas b, :root[data-theme="dark"] .feesave__mini { color: #4ade80; }
+.feesave { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: -4px; font-size: 11.5px; color: var(--green); }
+.feesave svg { flex: none; }
+.feesave b { font-weight: 700; white-space: nowrap; }
+.feesave__lbl { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.feesave__mini { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--green); }
+:root[data-theme="dark"] .feewas b, :root[data-theme="dark"] .feesave, :root[data-theme="dark"] .feesave__mini { color: #4ade80; }
 .cdcta { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; margin-top: 18px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--card); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
 .cdcta__sum { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
 .cdcta__total { font-size: 20px; font-weight: 900; letter-spacing: -.3px; line-height: 1; color: var(--text); white-space: nowrap; }
