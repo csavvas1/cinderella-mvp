@@ -475,11 +475,6 @@ export function availabilityStatus(
 // Auto when: within the cleaner's work days + hours, no clash, and >= 2h notice.
 // Otherwise pending (cleaner must accept). Travel-buffer check is noted as a
 // future addition (needs maps).
-// Customers below this average rating cannot auto-book — the cleaner must
-// manually approve so they can decline a low-rated household. Kept as a
-// back-compat export; the live value comes from getConfig().booking.
-export const MIN_AUTO_ACCEPT_RATING = getConfig().booking.minAutoAcceptRating;
-
 export function autoAcceptDecision(
   cleanerId: string,
   date: string,
@@ -487,19 +482,12 @@ export function autoAcceptDecision(
   durationHours: number,
   bookings: SlotBooking[],
   nowMs: number = Date.now(),
-  customerRating?: number,        // undefined = unrated (new customer)
-  customerReviewsCount: number = 0,
   cleanerObj?: Cleaner            // resolved cleaner (real agent or mock)
 ): { decision: "auto" | "pending"; reason: string } {
   const cleaner = cleanerObj ?? CLEANERS.find((c) => c.id === cleanerId);
   if (!cleaner) return { decision: "pending", reason: "Unknown cleaner" };
 
   const cfg = getConfig().booking;
-  // two-way rating gate: a rated customer below the floor must be manually
-  // approved. Unrated customers (no reviews yet) are allowed to auto-book.
-  if (customerReviewsCount > 0 && customerRating !== undefined && customerRating < cfg.minAutoAcceptRating) {
-    return { decision: "pending", reason: `Customer rating ${customerRating.toFixed(1)}, needs your approval` };
-  }
 
   // clash / day-off
   if (!isCleanerFree(cleanerId, [date], time, durationHours, bookings, undefined, cleaner)) {

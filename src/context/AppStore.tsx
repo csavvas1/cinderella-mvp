@@ -978,7 +978,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       })),
       ...busySlots.filter((s) => !jobSlotIds.has(s.id!)),
     ];
-    const dec = autoAcceptDecision(cleaner.id, date, time, hours, slots, Date.now(), acct.customerRep?.rating, acct.customerRep?.reviewsCount ?? 0, cleaner);
+    const dec = autoAcceptDecision(cleaner.id, date, time, hours, slots, Date.now(), cleaner);
     const auto = dec.decision === "auto";
     const real = isRealCleaner(cleaner.id);
     const booking2: Booking = {

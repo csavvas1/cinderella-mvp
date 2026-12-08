@@ -54,7 +54,6 @@ export interface ReferralConfig {
 }
 
 export interface BookingConfig {
-  minAutoAcceptRating: number; // customers below this can't auto-book
   noticeHours: number;         // min hours' notice for auto-accept
 }
 
@@ -110,7 +109,6 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     refereeShare: 0.025,
   },
   booking: {
-    minAutoAcceptRating: 3.5,
     noticeHours: 2,
   },
 };
