@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
+import BecomeCleaner from "./BecomeCleaner";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentProfile, accountOpen, openAccount, agentBadge, customerBadge } = useStore();
+  const [becoming, setBecoming] = useState(false);
   const agent = role === "agent";
   return (
     <div className="appbar">
@@ -25,22 +28,22 @@ export default function AppBar() {
         </button>
         <NotificationBell />
       </div>
-      {agentActivated && (
-        <div className="roletoggle">
-          <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
-            <span>{t("Customer")}</span>
-            {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
-            {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
-          </button>
-          <button className={"roletoggle__agent" + (agent ? " active agent" : "")} onClick={() => setRole("agent")}>
-            <span>{t("Agent")}</span>
-            {/* Only surface the count here when the agent is AWAY (customer view).
-                On the agent side the Jobs pill already shows it, so showing both
-                would duplicate the number — one badge, on the side you're not in. */}
-            {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
-          </button>
-        </div>
-      )}
+      <div className="roletoggle">
+        <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
+          <span>{t("Customer")}</span>
+          {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
+          {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
+        </button>
+        <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
+          onClick={() => (agentActivated ? setRole("agent") : setBecoming(true))}>
+          <span>{t("Agent")}</span>
+          {/* Only surface the count here when the agent is AWAY (customer view).
+              On the agent side the Jobs pill already shows it, so showing both
+              would duplicate the number — one badge, on the side you're not in. */}
+          {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
+        </button>
+      </div>
+      {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}
     </div>
   );
 }

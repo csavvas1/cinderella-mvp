@@ -21,8 +21,7 @@ import { lang, t, tn, LOCALE, fmtDate, type Lang } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
-import ConsentGate from "../../components/ConsentGate";
-import { CLEANER_DOC_IDS, LEGAL_DOCS } from "../../data/legal";
+import { LEGAL_DOCS } from "../../data/legal";
 import type { Booking, PropertyAddress } from "../../types";
 import type { TaxDetails } from "../../context/AppStore";
 
@@ -88,11 +87,11 @@ export default function Account() {
     userName, userEmail, userPhone, setUserPhone, accountNo,
     addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember, joinProperty,
     cards, deleteCard, logout, themePref, setThemePref,
-    agentActivated, activateAgent, deactivateAgent, bookings, updateBooking, notify,
-    launchSide, setLaunchSide, setRole, changePassword,
+    agentActivated, deactivateAgent, bookings, updateBooking, notify,
+    launchSide, setLaunchSide, changePassword,
     biometricEnabled, biometricEmail, enableBiometric, disableBiometric, lastAccount,
     connectedListings, disconnectPropertyFromBeds24,
-    recordConsent, consents, hasAcceptedCurrent,
+    consents,
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
@@ -171,10 +170,7 @@ export default function Account() {
   }
 
   // cleaner activation + legal
-  const [showActivate, setShowActivate] = useState(false);
   const [showOff, setShowOff] = useState(false);
-  const [showCleanerConsent, setShowCleanerConsent] = useState(false);
-  const [showReferHint, setShowReferHint] = useState(false);
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [showLegal, setShowLegal] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -1109,23 +1105,6 @@ export default function Account() {
         </div>
       )}
 
-      {/* BECOME A CLEANER — single toggle. Requires a phone first (customers
-          must be able to reach the cleaner). */}
-      <div className="card setgroup" style={{ marginTop: 12 }}>
-        <div className="setrow setrow--tap" style={{ cursor: "pointer" }}
-          onClick={() => {
-            if (agentActivated) { setShowOff(true); return; }
-            if (!userPhone.trim()) { setEditProfile(true); return; }
-            setShowActivate(true);
-          }}>
-          <div className="setrow__main">
-            <span className="setrow__ic setrow__ic--agent"><Sparkles size={17} /></span>
-            <span className="setrow__label">{t("Become a cleaner")}</span>
-          </div>
-          <div className={"switch" + (agentActivated ? " on" : "")}><div className="switch__dot" /></div>
-        </div>
-      </div>
-
       {editProfile && (
         <DetailsModal
           email={userEmail} phone={userPhone}
@@ -1154,6 +1133,15 @@ export default function Account() {
                 <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
               ))}
             </div>
+          </div>
+        )}
+        {agentActivated && (
+          <div className="setrow setrow--tap" onClick={() => setShowOff(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic"><Sparkles size={17} /></span>
+              <span className="setrow__label">{t("Deactivate cleaner mode")}</span>
+            </div>
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         )}
         {bioAvail && (
@@ -1350,70 +1338,6 @@ export default function Account() {
             )}
           </div>
         </div>
-      )}
-
-      {/* cleaner activation */}
-      {showActivate && (
-        <div className="modal__backdrop" onClick={() => setShowActivate(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>{t("Become a cleaner")}</b></div>
-            <p className="sub" style={{ textAlign: "center" }}>{t("Turn {app} into income. Pick up cleaning jobs near you, on your own schedule.", { app: APP_NAME })}</p>
-            <div className="actfeat"><div><b>{t("Work when you want")}</b><div className="tiny muted">{t("Set your days, hours and breaks.")}</div></div></div>
-            <div className="actfeat"><div><b>{t("Set your own rate")}</b><div className="tiny muted">{t("Weekday and weekend prices, your call.")}</div></div></div>
-            <div className="actfeat"><div><b>{t("Get paid weekly")}</b><div className="tiny muted">{t("Earnings transfer straight to your bank.")}</div></div></div>
-            <div className="actfeat"><div><b>{t("Earn more by referring")}</b><div className="tiny muted">{t("Invite cleaners you trust, when they have a good month, you both get a bonus, every month.")}</div></div></div>
-            <div className="actfeat"><div><b>{t("Quick verification")}</b><div className="tiny muted">{t("EU citizens verified instantly. Others upload a work permit.")}</div></div></div>
-            <div className="note" style={{ marginTop: 14 }}>{t("You'll join as an")} <b>{t("independent, self-employed")}</b> {t("service provider. You're responsible for your own income tax and social insurance.")}</div>
-            <div style={{ height: 14 }} />
-            <button className="btn" onClick={() => {
-              setShowActivate(false);
-              // Skip the legal gate if the cleaner agreement was already accepted
-              // at its current version — re-activating shouldn't re-prompt.
-              if (hasAcceptedCurrent(CLEANER_DOC_IDS)) { activateAgent(); setShowReferHint(true); }
-              else { setShowCleanerConsent(true); }
-            }}>{t("Continue")}</button>
-            <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setShowActivate(false)}>{t("Maybe later")}</button>
-          </div>
-        </div>
-      )}
-
-      {showReferHint && (
-        <div className="modal__backdrop" onClick={() => setShowReferHint(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>{t("You're a cleaner now")}</b></div>
-            <p className="sub" style={{ textAlign: "center" }}>{t("One more way to earn: invite other cleaners you trust.")}</p>
-            <div className="referhero" style={{ marginTop: 6 }}>
-              <div className="referhero__title">{t("Refer & earn more")}</div>
-              <p className="referhero__sub">
-                {t("When a cleaner you invited has a good month, you")} <b>{t("both")}</b> {t("get a bonus on top of your pay, and it repeats every month they keep it up.")}
-              </p>
-            </div>
-            <div style={{ height: 14 }} />
-            <button className="btn agent" onClick={() => { setShowReferHint(false); setRole("agent"); }}>
-              {t("Go to Refer & earn")}
-            </button>
-            <div style={{ height: 8 }} />
-            <button className="btn secondary" onClick={() => setShowReferHint(false)}>{t("Later")}</button>
-          </div>
-        </div>
-      )}
-
-      {showCleanerConsent && (
-        <ConsentGate
-          title={t("Cleaner (Service Provider) Agreement")}
-          intro={t("You're joining as an independent, self-employed provider. Please read and accept before activating.")}
-          docIds={CLEANER_DOC_IDS}
-          confirmLabel={t("I agree, activate cleaner mode")}
-          onCancel={() => setShowCleanerConsent(false)}
-          onConfirm={() => {
-            recordConsent(CLEANER_DOC_IDS);
-            activateAgent();
-            setShowCleanerConsent(false);
-            setShowReferHint(true);
-            // stay on the account page — the Cleaner section simply appears
-          }}
-        />
       )}
 
       {showOff && (
