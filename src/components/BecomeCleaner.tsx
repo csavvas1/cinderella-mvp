@@ -1,32 +1,26 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/AppStore";
 import { APP_NAME } from "../data/brand";
 import { CLEANER_DOC_IDS } from "../data/legal";
 import ConsentGate from "./ConsentGate";
+import CleanerSetup from "./CleanerSetup";
 import { t } from "../lib/i18n";
 
-type Step = "intro" | "consent" | "done";
+type Step = "intro" | "consent" | "setup";
 
 export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
-  const { userPhone, setUserPhone, hasAcceptedCurrent, recordConsent, activateAgent, setRole } = useStore();
-  const nav = useNavigate();
+  const { userPhone, setUserPhone, hasAcceptedCurrent, recordConsent, activateAgent, agentUnlocked, setRole } = useStore();
   const [step, setStep] = useState<Step>("intro");
   const [phone, setPhone] = useState(userPhone);
   const needPhone = !userPhone.trim();
   const canContinue = !needPhone || phone.trim().length >= 6;
 
-  // role flips on close: switching while on a customer route unmounts AppBar (and this modal)
+  // a previously approved cleaner re-activating goes straight in; everyone else does the setup checklist
   function activate() {
     activateAgent();
-    setStep("done");
-  }
-
-  function finish(to?: string) {
-    onClose();
-    setRole("agent");
-    if (to) nav(to);
+    if (agentUnlocked) { onClose(); setRole("agent"); }
+    else setStep("setup");
   }
 
   function next() {
@@ -35,6 +29,8 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
     if (hasAcceptedCurrent(CLEANER_DOC_IDS)) activate();
     else setStep("consent");
   }
+
+  if (step === "setup") return <CleanerSetup onClose={onClose} />;
 
   let ui;
   if (step === "consent") {
@@ -48,27 +44,6 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
         onConfirm={() => { recordConsent(CLEANER_DOC_IDS); activate(); }}
       />
     );
-  } else if (step === "done") {
-    ui = (
-      <div className="modal__backdrop" onClick={() => finish()}>
-        <div className="modal" onClick={(e) => e.stopPropagation()}>
-          <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>{t("You're a cleaner now")}</b></div>
-          <p className="sub" style={{ textAlign: "center" }}>{t("One more way to earn: invite other cleaners you trust.")}</p>
-          <div className="referhero" style={{ marginTop: 6 }}>
-            <div className="referhero__title">{t("Refer & earn more")}</div>
-            <p className="referhero__sub">
-              {t("When a cleaner you invited has a good month, you")} <b>{t("both")}</b> {t("get a bonus on top of your pay, and it repeats every month they keep it up.")}
-            </p>
-          </div>
-          <div style={{ height: 14 }} />
-          <button className="btn agent" onClick={() => finish("/agent/referrals")}>
-            {t("Go to Refer & earn")}
-          </button>
-          <div style={{ height: 8 }} />
-          <button className="btn secondary" onClick={() => finish()}>{t("Later")}</button>
-        </div>
-      </div>
-    );
   } else {
     ui = (
       <div className="modal__backdrop" onClick={onClose}>
@@ -79,7 +54,7 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
           <div className="actfeat"><div><b>{t("Set your own rate")}</b><div className="tiny muted">{t("Weekday and weekend prices, your call.")}</div></div></div>
           <div className="actfeat"><div><b>{t("Get paid weekly")}</b><div className="tiny muted">{t("Earnings transfer straight to your bank.")}</div></div></div>
           <div className="actfeat"><div><b>{t("Earn more by referring")}</b><div className="tiny muted">{t("Invite cleaners you trust, when they have a good month, you both get a bonus, every month.")}</div></div></div>
-          <div className="actfeat"><div><b>{t("Quick verification")}</b><div className="tiny muted">{t("EU citizens verified instantly. Others upload a work permit.")}</div></div></div>
+          <div className="actfeat"><div><b>{t("Quick approval")}</b><div className="tiny muted">{t("We check your ID and details before you go live.")}</div></div></div>
           <div className="note" style={{ marginTop: 14 }}>{t("You'll join as an")} <b>{t("independent, self-employed")}</b> {t("service provider. You're responsible for your own income tax and social insurance.")}</div>
           {needPhone && (
             <>

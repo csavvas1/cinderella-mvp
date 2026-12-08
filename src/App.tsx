@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
+import { AgentLiveModal } from "./components/CleanerSetup";
 import TabBar from "./components/TabBar";
 import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
@@ -111,7 +112,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 }
 
 function Shell() {
-  const { role, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast } = useStore();
+  const { role, setRole, agentUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
 
@@ -314,6 +315,17 @@ function Shell() {
     nav(role === "agent" ? "/agent/jobs" : "/book", { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // agent views stay locked until the cleaner is approved
+  useEffect(() => {
+    if (role === "agent" && !agentUnlocked) setRole("customer");
+  }, [role, agentUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function goLive(to: string) {
+    markAgentLiveSeen();
+    setRole("agent");
+    nav(to);
+  }
+
   // Keep the URL on the correct side when the role toggle flips.
   useEffect(() => {
     const onAgent = pathname.startsWith("/agent");
@@ -417,6 +429,7 @@ function Shell() {
         </PullToRefresh>
       </div>
       <TabBar />
+      {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
           route, the page you were on stays mounted behind it. */}

@@ -902,6 +902,55 @@ async function signEvidence(urls: unknown[]): Promise<string[]> {
   }));
 }
 
+// Cleaner applications waiting on an admin (submitted, or sent back for changes).
+async function applications(p: Row) {
+  const status = p.status === "changes" ? ["changes"] : p.status === "all" ? ["review", "changes"] : ["review"];
+  const users: Row[] = await q(admin.from("users")
+    .select("id, name, email, phone, account_no, agent_profile, agent_status, agent_review_note, agent_approved_at, created_at")
+    .eq("is_agent", true).in("agent_status", status).order("created_at", { ascending: true }).limit(200));
+  const ids = users.map((u) => u.id);
+  const [idvs, taxes] = ids.length ? await Promise.all([
+    q(admin.from("identity_verifications").select("user_id, doc_type, doc_number, expiry, status, submitted_at, photos").in("user_id", ids)),
+    q(admin.from("tax_details").select("*").in("user_id", ids)),
+  ]) as Row[][] : [[], []];
+  const idvOf = Object.fromEntries(idvs.map((v) => [v.user_id, v]));
+  const taxOf = Object.fromEntries(taxes.map((t) => [t.user_id, t]));
+  return Promise.all(users.map(async (u) => {
+    const prof: Row = { ...(u.agent_profile ?? {}) };
+    if (prof.photoUrl) prof.photoUrl = (await signEvidence([prof.photoUrl]))[0];
+    const idv = idvOf[u.id] ? { ...idvOf[u.id] } : null;
+    if (idv && Array.isArray(idv.photos)) idv.photos = await signEvidence(idv.photos);
+    return { ...u, agent_profile: prof, idv, tax: taxOf[u.id] ?? null };
+  }));
+}
+
+async function decideApplication(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const id = p.id as string;
+  const decision = p.decision === "approve" ? "approve" : p.decision === "changes" ? "changes" : null;
+  if (!decision) throw new Error("bad decision");
+  const note = String(p.note ?? "").trim().slice(0, 600);
+  const u: Row | null = await q(admin.from("users").select("id, is_agent, agent_approved_at").eq("id", id).maybeSingle());
+  if (!u?.is_agent) throw new Error("Not a cleaner");
+  if (decision === "approve") {
+    const [tax, idv] = await Promise.all([
+      q(admin.from("tax_details").select("user_id").eq("user_id", id).maybeSingle()),
+      q(admin.from("identity_verifications").select("user_id").eq("user_id", id).maybeSingle()),
+    ]) as (Row | null)[];
+    if (!tax) throw new Error("Tax details missing");
+    if (!idv) throw new Error("ID not submitted");
+    const now = new Date().toISOString();
+    await q(admin.from("identity_verifications").update({ status: "verified", updated_at: now }).eq("user_id", id));
+    await q(admin.from("users").update({ agent_status: "approved", agent_review_note: null, agent_approved_at: u.agent_approved_at ?? now }).eq("id", id));
+    await notify(id, "agent", "agent_approved", "You're approved", "Customers can now find and book you.");
+  } else {
+    if (!note) throw new Error("Add a note for the cleaner");
+    await q(admin.from("users").update({ agent_status: "changes", agent_review_note: note }).eq("id", id));
+    await notify(id, "agent", "agent_changes", "Changes requested", note, {}, false);
+  }
+  return { id, decision, note: note || null };
+}
+
 async function userDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
@@ -1451,6 +1500,12 @@ serve("admin-api", async (req) => {
       case "setSuspended": {
         const r = await setSuspended(body, uid);
         await logAction(uid, r.suspended ? "suspend_user" : "unsuspend_user", "user", r.id, { email: r.email, reason: r.reason });
+        return json(r);
+      }
+      case "applications": return json(await applications(body));
+      case "decideApplication": {
+        const r = await decideApplication(body);
+        await logAction(uid, "decide_application", "user", r.id, { decision: r.decision, note: r.note });
         return json(r);
       }
       case "decideRefund": {

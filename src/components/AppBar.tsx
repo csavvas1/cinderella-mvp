@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
 import BecomeCleaner from "./BecomeCleaner";
+import CleanerSetup from "./CleanerSetup";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
-  const { role, setRole, agentActivated, agentProfile, accountOpen, openAccount, agentBadge, customerBadge } = useStore();
+  const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge } = useStore();
   const [becoming, setBecoming] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
   const agent = role === "agent";
   return (
     <div className="appbar">
@@ -35,7 +37,7 @@ export default function AppBar() {
           {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
         </button>
         <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
-          onClick={() => (agentActivated ? setRole("agent") : setBecoming(true))}>
+          onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
           <span>{t("Agent")}</span>
           {/* Only surface the count here when the agent is AWAY (customer view).
               On the agent side the Jobs pill already shows it, so showing both
@@ -44,6 +46,7 @@ export default function AppBar() {
         </button>
       </div>
       {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}
+      {setupOpen && <CleanerSetup onClose={() => setSetupOpen(false)} />}
     </div>
   );
 }

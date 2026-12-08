@@ -3158,6 +3158,17 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .consentscreen__head { margin-bottom: 18px; }
 
+.setupscreen {
+  position: absolute; inset: 0; z-index: 90; background: var(--bg);
+  padding: 52px 20px 28px; overflow-y: auto;
+  display: flex; flex-direction: column;
+}
+.setupscreen__prog { display: flex; align-items: center; gap: 10px; margin: 12px 0 14px; }
+.setupscreen__bar { flex: 1; height: 6px; border-radius: 99px; background: var(--agent-soft); overflow: hidden; }
+.setupscreen__bar > i { display: block; height: 100%; border-radius: 99px; background: var(--agent); transition: width .3s; }
+.setupscreen__review { text-align: center; padding: 20px 16px; }
+.setupscreen__chev { color: var(--muted); display: inline-grid; place-items: center; }
+
 /* ---------- legal / consent ---------- */
 .consentrow {
   display: flex; gap: 9px; align-items: flex-start; margin-bottom: 14px;

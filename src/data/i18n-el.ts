@@ -1124,6 +1124,20 @@ const EL: Record<string, string> = {
   "Refund requested": "Ζητήθηκε επιστροφή χρημάτων",
   "Cleaner accepted your refund": "Ο καθαριστής αποδέχτηκε την επιστροφή χρημάτων",
   "Cleaner disputed your refund": "Ο καθαριστής αμφισβήτησε την επιστροφή χρημάτων",
+  "Cleaner setup": "Ρύθμιση καθαριστή",
+  "{done} of {total}": "{done} από {total}",
+  "We'll notify you once you're approved.": "Θα σε ειδοποιήσουμε μόλις εγκριθείς.",
+  "Changes requested": "Ζητήθηκαν αλλαγές",
+  "You're not visible to customers until setup is complete and approved.": "Δεν είσαι ορατός στους πελάτες μέχρι να ολοκληρωθεί και να εγκριθεί η ρύθμιση.",
+  "Submitted": "Υποβλήθηκε",
+  "Finish later": "Ολοκλήρωση αργότερα",
+  "We'll check your document as part of your application.": "Θα ελέγξουμε το έγγραφό σου ως μέρος της αίτησής σου.",
+  "Your last document was rejected. Please upload a new one.": "Το τελευταίο σου έγγραφο απορρίφθηκε. Ανέβασε ένα νέο.",
+  "You're live": "Είσαι ενεργός",
+  "Customers can now find and book you.": "Οι πελάτες μπορούν πλέον να σε βρουν και να σε κλείσουν.",
+  "Go to Jobs": "Μετάβαση στις Εργασίες",
+  "Quick approval": "Γρήγορη έγκριση",
+  "We check your ID and details before you go live.": "Ελέγχουμε την ταυτότητα και τα στοιχεία σου πριν γίνεις ενεργός.",
 };
 
 export default EL;

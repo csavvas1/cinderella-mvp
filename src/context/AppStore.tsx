@@ -94,6 +94,8 @@ function resolveTheme(pref: ThemePref): boolean {
   return pref === "system" ? systemPrefersDark() : pref === "dark";
 }
 
+export type AgentStatus = "setup" | "review" | "approved" | "changes";
+
 // Everything that belongs to ONE user account.
 interface AccountData {
   name: string;
@@ -103,6 +105,10 @@ interface AccountData {
   bookings: Booking[];
   reviews: UserReviews;
   agentActivated?: boolean;
+  agentStatus?: AgentStatus;
+  agentReviewNote?: string;
+  agentApprovedAt?: number;     // first approval; agent views stay unlocked after it
+  agentLiveSeen?: boolean;      // "you're live" shown on this device
   favourites?: string[]; // cleaner ids
   launchSide?: "customer" | "agent" | "ask"; // which side opens on launch
   agentProfile?: AgentProfile; // per-account; blank for new cleaners
@@ -435,6 +441,12 @@ interface AppState {
   agentActivated: boolean;
   activateAgent: () => void;
   deactivateAgent: () => void;
+  agentStatus: AgentStatus;
+  agentReviewNote: string;
+  agentUnlocked: boolean;       // approved at least once: agent views open
+  agentLivePending: boolean;    // approved, "you're live" not shown yet
+  markAgentLiveSeen: () => void;
+  submitForReview: () => Promise<{ error?: string }>;
 
   launchSide: "customer" | "agent" | "ask";
   setLaunchSide: (s: "customer" | "agent" | "ask") => void;
@@ -729,6 +741,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const acct = (currentKey && accounts[currentKey]) || emptyAccount("Guest");
   // agent profile is per-account now
   const agentProfile = acct.agentProfile ?? blankAgentProfile();
+  // accounts saved before the approval flow existed: an active cleaner was already live
+  const agentStatus: AgentStatus = acct.agentStatus ?? (acct.agentActivated ? "approved" : "setup");
+  const agentUnlocked = agentStatus === "approved" || !!acct.agentApprovedAt;
 
   // A "real" user = a Supabase-authenticated account (not the local demo). Only
   // real users write their profile through to Postgres.
@@ -1102,11 +1117,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // agent back to the customer side (their current side is not persisted here).
   async function hydrateProfile(uid: string, sessionEmail: string, applyLaunchSide = true) {
     let profile: ProfileFields | null = null;
+    let review: Pick<AccountData, "agentStatus" | "agentReviewNote" | "agentApprovedAt"> | null = null;
     try {
       const { data, error } = await supabase.from("users").select("*").eq("id", uid).maybeSingle();
       if (error) { /* eslint-disable-next-line no-console */ console.error("profile fetch failed:", error.message); }
       if (data) {
         profile = rowToProfile(data as UsersRow);
+        const rv = data as { agent_status?: AgentStatus; agent_review_note?: string | null; agent_approved_at?: string | null };
+        review = {
+          agentStatus: rv.agent_status ?? "setup",
+          agentReviewNote: rv.agent_review_note ?? undefined,
+          agentApprovedAt: rv.agent_approved_at ? new Date(rv.agent_approved_at).getTime() : undefined,
+        };
         // language follows the user: adopt the saved one, or save this device's
         if (profile.lang && profile.lang !== lang) { setLang(profile.lang); return; }
         if (!profile.lang) supabase.from("users").update({ lang }).eq("id", uid).then(() => {});
@@ -1244,6 +1266,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           name: profile?.name ?? base.name,
           phone: profile?.phone ?? base.phone,
           agentActivated: profile?.agentActivated ?? base.agentActivated,
+          ...(review ?? {}),
           launchSide: profile?.launchSide ?? base.launchSide,
           agentProfile: profile?.agentProfile ?? base.agentProfile,
           referralCode: profile?.referralCode ?? base.referralCode,
@@ -1294,7 +1317,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // honour launch preference — only on a fresh login, never on refresh
     if (applyLaunchSide) {
       const pref = profile?.launchSide ?? "customer";
-      if (pref === "agent" && profile?.agentActivated) setRole("agent");
+      if (pref === "agent" && profile?.agentActivated && (review?.agentStatus === "approved" || review?.agentApprovedAt)) setRole("agent");
       else if (pref === "customer") setRole("customer");
     }
     // if this device already granted push, make sure its subscription is saved
@@ -2704,6 +2727,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from("identity_verifications").upsert(row);
       if (error) return { error: error.message };
       setVerification({ docType, docNumber, expiry, photos, status: "submitted" });
+      // mirrors the idv_agent_back_to_review trigger
+      if (agentStatus === "approved") patchAcct({ agentStatus: "review" });
       return {};
     },
     taxDetails,
@@ -2840,7 +2865,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     },
     agentProfile,
-    setAgentProfile: (p) => { patchAcct({ agentProfile: p }); writeProfile({ agentProfile: p }); },
+    setAgentProfile: (p) => {
+      // mirrors users_agent_status_guard: payout change on a live profile goes back to review
+      const payoutChanged = (["payoutType", "payoutName", "payoutNumber"] as const)
+        .some((k) => (p[k] ?? "") !== (agentProfile[k] ?? ""));
+      patchAcct({ agentProfile: p, ...(agentStatus === "approved" && payoutChanged ? { agentStatus: "review" as const } : {}) });
+      writeProfile({ agentProfile: p });
+    },
     launchSide: acct.launchSide ?? "customer",
     setLaunchSide: (s) => { patchAcct({ launchSide: s }); writeProfile({ launchSide: s }); },
     customerRep: acct.customerRep ?? { rating: 0, reviewsCount: 0 },
@@ -2848,7 +2879,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     referredByCode: acct.referredByCode,
     referees: currentKey === DEMO_EMAIL ? demoReferees() : realReferees,
     agentActivated: !!acct.agentActivated,
-    activateAgent: () => { patchAcct({ agentActivated: true }); writeProfile({ agentActivated: true }); },
+    activateAgent: () => { patchAcct({ agentActivated: true, agentStatus }); writeProfile({ agentActivated: true }); },
+    agentStatus,
+    agentReviewNote: acct.agentReviewNote ?? "",
+    agentUnlocked,
+    agentLivePending: agentStatus === "approved" && !acct.agentLiveSeen && !!acct.agentApprovedAt
+      && Date.now() - acct.agentApprovedAt < 14 * 86400e3,
+    markAgentLiveSeen: () => patchAcct({ agentLiveSeen: true }),
+    submitForReview: async () => {
+      if (isRealUser && currentKey) {
+        const { error } = await supabase.from("users").update({ agent_status: "review" }).eq("id", currentKey);
+        if (error) return { error: error.message };
+        patchAcct({ agentStatus: "review" });
+        return {};
+      }
+      // local/demo accounts have no admin: simulate the approval
+      patchAcct({ agentStatus: "review" });
+      const key = currentKey;
+      if (!key) return {};
+      setTimeout(() => setAccounts((p) => (p[key]
+        ? { ...p, [key]: { ...p[key], agentStatus: "approved", agentReviewNote: undefined, agentApprovedAt: p[key].agentApprovedAt ?? Date.now() } }
+        : p)), 2500);
+      return {};
+    },
     deactivateAgent: () => {
       // decline own pending offers + cancel own accepted jobs, persisted + customer notified
       const open = jobs.filter((j) => j.cleanerUid === currentKey &&
