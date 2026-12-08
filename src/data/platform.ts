@@ -39,6 +39,8 @@ export interface FeePromo {
   rate: number;
   audience?: "customers" | "cleaners"; // customers = service fee, cleaners = payout commission
   label?: string;
+  alertTitle?: string; // admin-set PromoBanner text; falls back to auto copy
+  alertBody?: string;
 }
 
 export interface ReferralConfig {

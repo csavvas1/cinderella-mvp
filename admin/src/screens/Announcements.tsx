@@ -45,10 +45,14 @@ function Composer({ draft, onClose, onSaved, onSent }: {
   const [email, setEmail] = useState(draft?.type === "promo");
   const [title, setTitle] = useState<string>(draft?.title ?? "");
   const [body, setBody] = useState<string>(draft?.body ?? "");
+  const [emailSubject, setEmailSubject] = useState<string>(draft?.email_subject ?? "");
+  const [emailBody, setEmailBody] = useState<string>(draft?.email_body ?? "");
   const [preview, setPreview] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const dirty = !draft || title !== draft.title || body !== draft.body || type !== draft.type || audience !== draft.audience;
+  const dirty = !draft || title !== draft.title || body !== draft.body || type !== draft.type || audience !== draft.audience
+    || emailSubject !== (draft.email_subject ?? "") || emailBody !== (draft.email_body ?? "");
+  const mail = email ? { emailSubject: emailSubject.trim(), emailBody: emailBody.trim() } : {};
 
   useEffect(() => {
     let live = true;
@@ -66,9 +70,9 @@ function Composer({ draft, onClose, onSaved, onSent }: {
     if (!confirm(`Send "${title.trim()}" as ${TYPE_LABEL[type]} to ${AUDIENCE_LABEL[audience]}?\n\n${parts}`)) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await call<Row>("broadcast", { type, audience, inapp, push, email, title: title.trim(), body: body.trim(), draftId: draft?.id });
+      const r = await call<Row>("broadcast", { type, audience, inapp, push, email, title: title.trim(), body: body.trim(), ...mail, draftId: draft?.id });
       const out = [inapp && `in-app ${r.inapp}`, push && `push ${r.pushed}`, email && `email ${r.emailed}`].filter(Boolean).join(" · ");
-      if (!draft) { setTitle(""); setBody(""); setMsg({ ok: true, text: `Sent: ${out}.` }); }
+      if (!draft) { setTitle(""); setBody(""); setEmailSubject(""); setEmailBody(""); setMsg({ ok: true, text: `Sent: ${out}.` }); }
       else alert(`Sent: ${out}.`);
       onSent();
     } catch (err) {
@@ -82,7 +86,7 @@ function Composer({ draft, onClose, onSaved, onSent }: {
     if (!title.trim() || !body.trim()) { setMsg({ ok: false, text: "Title and message are required." }); return; }
     setBusy(true); setMsg(null);
     try {
-      const r = await call<Row>("broadcastTest", { type, audience, inapp, push, email, title: title.trim(), body: body.trim() });
+      const r = await call<Row>("broadcastTest", { type, audience, inapp, push, email, title: title.trim(), body: body.trim(), ...mail });
       const out = [inapp && `in-app ${r.inapp}`, push && `push ${r.pushed}`, email && `email ${r.emailed}`].filter(Boolean).join(" · ");
       setMsg({ ok: true, text: `Test sent to you: ${out}.` });
     } catch (err) {
@@ -95,7 +99,7 @@ function Composer({ draft, onClose, onSaved, onSent }: {
   const saveDraft = async () => {
     setBusy(true); setMsg(null);
     try {
-      const d = await call<Row>("saveDraft", { id: draft?.id, type, audience, title, body });
+      const d = await call<Row>("saveDraft", { id: draft?.id, type, audience, title, body, emailSubject, emailBody });
       onSaved(d);
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
@@ -131,6 +135,13 @@ function Composer({ draft, onClose, onSaved, onSent }: {
           <label className="row small"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} /> Push {preview && `(${preview.push})`}</label>
           <label className="row small"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email {preview && `(${preview.email})`}</label>
         </div>
+        {email && (
+          <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border)", borderRadius: 10, background: "#fbfaf7" }}>
+            <div className="small muted" style={{ fontWeight: 600 }}>Email · leave empty to reuse the title and message</div>
+            <input value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} placeholder={title.trim() || "Email subject"} maxLength={150} aria-label="Email subject" />
+            <textarea value={emailBody} onChange={(e) => setEmailBody(e.target.value)} placeholder={body.trim() || "Email body"} maxLength={4000} rows={6} aria-label="Email body" />
+          </div>
+        )}
         <div className="row" style={{ gap: 10 }}>
           <button className="btn" disabled={busy || !dirty || (!title.trim() && !body.trim())} type="button" onClick={saveDraft}>
             <Save size={15} /> {draft ? "Save draft" : "Save as draft"}
@@ -314,6 +325,12 @@ function AnnouncementModal({ a, onClose }: { a: Row; onClose: () => void }) {
           <button className="btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
         </div>
         <div className="small mb" style={{ whiteSpace: "pre-wrap", background: "var(--surface)", borderRadius: 8, padding: 12 }}>{a.body}</div>
+        {(a.email_subject || a.email_body) && (
+          <div className="small mb" style={{ background: "var(--surface)", borderRadius: 8, padding: 12 }}>
+            <div className="muted" style={{ fontWeight: 600, marginBottom: 4 }}>Email · {a.email_subject ?? a.title}</div>
+            <div style={{ whiteSpace: "pre-wrap" }}>{a.email_body ?? a.body}</div>
+          </div>
+        )}
         <div className="row small mb" style={{ gap: 16 }}>
           <span><b>{a.recipients ?? all.length}</b> recipients</span>
           {ch.inapp && <span>In-app <b>{a.read}</b> read of {a.logged}</span>}

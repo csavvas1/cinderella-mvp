@@ -21,17 +21,19 @@ export default function PromoBanner({ onBook }: { onBook?: () => void }) {
   const base = getConfig().commissionTiers.residential.find((x) => x.minMonthlyHours === 0)?.rate ?? 0;
   const usual = monetisationEnabled() && base > promo.rate ? t("Usually {pct}", { pct: pct(base) }) : "";
   const title = promo.label?.trim() || t("Limited-time offer");
+  const alertTitle = promo.alertTitle?.trim() || headline;
   const host = document.querySelector(".phone") ?? document.body;
 
   return (
     <>
       <button type="button" className="promob" onClick={() => setOpen(true)} aria-label={t("See offer details")}>
-        <span className="promob__ic"><BadgePercent size={20} strokeWidth={2} /></span>
+        <span className="promob__ic"><BadgePercent size={17} strokeWidth={2.4} /></span>
         <span className="promob__txt">
-          <b>{headline}</b>
-          <small>{title} · {t("until {date}", { date: fmt(promo.endsOn) })}</small>
+          <b>{alertTitle}</b>
+          <small>{promo.alertBody?.trim() || title}</small>
         </span>
-        <ChevronRight size={18} strokeWidth={2.4} className="promob__go" />
+        <span className="promob__chip">{ends}</span>
+        <ChevronRight size={16} strokeWidth={2.6} className="promob__go" />
       </button>
 
       {open && createPortal(
@@ -43,8 +45,8 @@ export default function PromoBanner({ onBook }: { onBook?: () => void }) {
               </button>
               <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
               <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
-              <h2 id="promo-title">{headline}</h2>
-              <p>{title}{usual && <> · <s>{usual}</s></>}</p>
+              <h2 id="promo-title">{alertTitle}</h2>
+              <p>{alertTitle !== headline && <>{headline} · </>}{title}{usual && <> · <s>{usual}</s></>}</p>
             </div>
             <ul className="promom__list">
               <li>

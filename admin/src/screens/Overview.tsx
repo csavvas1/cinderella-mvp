@@ -309,7 +309,7 @@ function CommissionSettings() {
 type Audience = "customers" | "cleaners";
 type PromoForm = {
   kind: "promo" | "event"; id?: string; audience: Audience; label: string; startsOn: string; endsOn: string; pct: string;
-  saveAsEvent: boolean; repeatYearly: boolean;
+  alertTitle: string; alertBody: string; saveAsEvent: boolean; repeatYearly: boolean;
 };
 type Note = { text: string; draft?: boolean } | null;
 const STATE_TONE: Record<string, string> = { active: "green", upcoming: "teal", ended: "" };
@@ -332,7 +332,7 @@ function Promos() {
   const { data, error, loading, reload } = useApi<Row>("promos");
   const ev = useApi<Row[]>("events");
   const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
-  const blank = (): PromoForm => ({ kind: "promo", audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "", saveAsEvent: false, repeatYearly: false });
+  const blank = (): PromoForm => ({ kind: "promo", audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "", alertTitle: "", alertBody: "", saveAsEvent: false, repeatYearly: false });
   const [form, setForm] = useState<PromoForm>(blank);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -343,7 +343,7 @@ function Promos() {
   const reset = () => { setForm(blank()); setErr(null); };
   const load = (kind: PromoForm["kind"], r: Row) => {
     setErr(null); setNote(null);
-    setForm({ kind, id: r.id, audience: asAudience(r.audience), label: r.label, startsOn: r.starts_on, endsOn: r.ends_on, pct: pctOf(r.rate), saveAsEvent: false, repeatYearly: !!r.auto_yearly });
+    setForm({ kind, id: r.id, audience: asAudience(r.audience), label: r.label, startsOn: r.starts_on, endsOn: r.ends_on, pct: pctOf(r.rate), alertTitle: r.alert_title ?? "", alertBody: r.alert_body ?? "", saveAsEvent: false, repeatYearly: !!r.auto_yearly });
   };
 
   async function run(fn: () => Promise<Note>) {
@@ -353,7 +353,10 @@ function Promos() {
     finally { setBusy(false); }
   }
 
-  const fields = (f: PromoForm) => ({ id: f.id, audience: f.audience, label: f.label, startsOn: f.startsOn, endsOn: f.endsOn, rate: Number(f.pct) / 100 });
+  const fields = (f: PromoForm) => ({
+    id: f.id, audience: f.audience, label: f.label, startsOn: f.startsOn, endsOn: f.endsOn, rate: Number(f.pct) / 100,
+    alertTitle: f.alertTitle, alertBody: f.alertBody,
+  });
 
   const save = () => run(async () => {
     const f = form;
@@ -390,7 +393,7 @@ function Promos() {
   };
 
   const toggleRepeat = (e: Row) => run(async () => {
-    await call("saveEvent", { id: e.id, audience: e.audience, label: e.label, startsOn: e.starts_on, endsOn: e.ends_on, rate: Number(e.rate), repeatYearly: !e.auto_yearly });
+    await call("saveEvent", { id: e.id, audience: e.audience, label: e.label, startsOn: e.starts_on, endsOn: e.ends_on, rate: Number(e.rate), alertTitle: e.alert_title, alertBody: e.alert_body, repeatYearly: !e.auto_yearly });
     ev.reload();
     return { text: e.auto_yearly ? `${e.label} no longer repeats.` : `${e.label} now repeats every year — added automatically 30 days before it starts.` };
   });
@@ -405,7 +408,7 @@ function Promos() {
     });
   };
 
-  const set = (k: "audience" | "label" | "startsOn" | "endsOn" | "pct", v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: "audience" | "label" | "startsOn" | "endsOn" | "pct" | "alertTitle" | "alertBody", v: string) => setForm((f) => ({ ...f, [k]: v }));
   const setFlag = (k: "saveAsEvent" | "repeatYearly", v: boolean) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
@@ -490,6 +493,18 @@ function Promos() {
           <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
           <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
         </div>
+        {form.audience === "customers" && <div className="row mb" style={{ alignItems: "flex-start" }}>
+          <label className="field" style={{ flex: "1 1 180px" }}>App alert title
+            <input value={form.alertTitle} maxLength={60}
+              placeholder={form.pct === "" || Number(form.pct) <= 0 ? "No service fee" : `${+Number(form.pct).toFixed(2)}% service fee`}
+              onChange={(e) => set("alertTitle", e.target.value)} />
+          </label>
+          <label className="field" style={{ flex: "2 1 280px" }}>App alert text
+            <input value={form.alertBody} maxLength={140}
+              placeholder={`${form.label.trim() || "Limited-time offer"} · until ${form.endsOn ? fmtMonthDay(form.endsOn) : "…"}`}
+              onChange={(e) => set("alertBody", e.target.value)} />
+          </label>
+        </div>}
         {(form.kind === "event" || !form.id) && <div className="row mb">
           {form.kind === "promo" && !form.id && (
             <label className="chk small"><input type="checkbox" checked={form.saveAsEvent} onChange={(e) => setFlag("saveAsEvent", e.target.checked)} /> Save as event</label>

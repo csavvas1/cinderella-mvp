@@ -866,6 +866,8 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   const body = String(p.body ?? "").trim().slice(0, 2000);
   if (!title || !body) throw new Error("Title and message are required");
   if (!ch.inapp && !ch.push && !ch.email) throw new Error("Pick at least one channel");
+  const emailSubject = String(p.emailSubject ?? "").trim().slice(0, 150) || title;
+  const emailBody = String(p.emailBody ?? "").trim().slice(0, 4000) || body;
 
   const notifId: Record<string, string> = {};
   if (ch.inapp && a.list.length) {
@@ -889,8 +891,8 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   };
   const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : new Set<string>();
   const emailOk = ch.email ? await inChunks(a.emailable, async (u) =>
-    (await sendEmail(u.email, title, {
-      greeting: hi(u.name), heading: title, intro: body,
+    (await sendEmail(u.email, emailSubject, {
+      greeting: hi(u.name), heading: emailSubject, intro: emailBody,
       cta: { label: a.type === "promo" ? (u.is_agent ? "Open Jobs" : "Book a cleaner") : `Open ${BRAND}`, url: a.type !== "promo" ? SITE_URL : u.is_agent ? `${SITE_URL}/agent/jobs` : `${SITE_URL}/book` },
       unsubscribeUrl: a.type === "promo" ? await unsubscribeUrl(u.id) : undefined,
     })).ok) : new Set<string>();
@@ -904,7 +906,8 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
     push: !ch.push ? null : pushOk.has(u.id) ? "sent" : pushable.has(u.id) ? "failed" : a.hasPush.has(u.id) ? "opted_out" : "no_device",
     email: !ch.email ? null : emailOk.has(u.id) ? "sent" : emailable.has(u.id) ? "failed" : u.email ? "opted_out" : "no_email",
   }));
-  return { ...counts, type: a.type, audience: a.audience, title, body, channels: ch, pushed: pushOk.size, emailed: emailOk.size, results };
+  const email = ch.email && (emailSubject !== title || emailBody !== body) ? { email_subject: emailSubject, email_body: emailBody } : {};
+  return { ...counts, type: a.type, audience: a.audience, title, body, ...email, channels: ch, pushed: pushOk.size, emailed: emailOk.size, results };
 }
 
 async function announcements() {
@@ -1316,6 +1319,8 @@ function draftRow(p: Row): Row {
     audience: ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all",
     title: String(p.title ?? "").trim().slice(0, 120),
     body: String(p.body ?? "").trim().slice(0, 2000),
+    email_subject: String(p.emailSubject ?? "").trim().slice(0, 150) || null,
+    email_body: String(p.emailBody ?? "").trim().slice(0, 4000) || null,
   };
 }
 
@@ -1341,7 +1346,9 @@ function promoRow(p: Row): Row {
   const rate = Number(p.rate);
   if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error("Rate must be 0–50%");
   const audience = p.audience === "cleaners" ? "cleaners" : "customers";
-  return { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000 };
+  const alert_title = String(p.alertTitle ?? "").trim().slice(0, 60) || null;
+  const alert_body = String(p.alertBody ?? "").trim().slice(0, 140) || null;
+  return { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000, alert_title, alert_body };
 }
 
 async function savePromo(p: Row, uid: string) {
@@ -1815,7 +1822,8 @@ serve("admin-api", async (req) => {
         const { data: act } = await admin.from("admin_actions").insert({
           admin_uid: uid, action: "broadcast", target_type: null, target_id: null,
           detail: {
-            type: r.type, audience: r.audience, title: r.title, body: r.body, channels: r.channels,
+            type: r.type, audience: r.audience, title: r.title, body: r.body,
+            email_subject: r.email_subject, email_body: r.email_body, channels: r.channels,
             recipients: r.recipients, pushed: r.pushed, emailed: r.emailed,
           },
         }).select("id").single();
