@@ -6,6 +6,7 @@ import { estimateCleaningHours } from "../../data/cleaners";
 import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
+import PromoBanner from "../../components/PromoBanner";
 import { PropertySheet } from "./Account";
 import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
@@ -297,6 +298,7 @@ export default function Book() {
 
   return (
     <div className="pad">
+      <PromoBanner onBook={() => { if (!hasProperty) setPropOpen(true); }} />
       <header className="bk-head">
         <h1 className="h1">{t("Book a cleaner")}</h1>
       </header>

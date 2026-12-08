@@ -1159,6 +1159,20 @@ const EL: Record<string, string> = {
   "Customers can't find you until your setup is approved.": "Οι πελάτες δεν μπορούν να σε βρουν μέχρι να εγκριθεί η ρύθμιση.",
   "Choose from library": "Επιλογή από τη βιβλιοθήκη",
   "Use a clear, friendly photo of your face.": "Χρησιμοποίησε μια καθαρή, φιλική φωτογραφία του προσώπου σου.",
+  "Ends today": "Λήγει σήμερα",
+  "Ends tomorrow": "Λήγει αύριο",
+  "{n} days left": "Απομένουν {n} μέρες",
+  "No service fee": "Χωρίς χρέωση υπηρεσίας",
+  "{pct} service fee": "{pct} χρέωση υπηρεσίας",
+  "Usually {pct}": "Συνήθως {pct}",
+  "Limited-time offer": "Προσφορά περιορισμένου χρόνου",
+  "See offer details": "Δες τις λεπτομέρειες της προσφοράς",
+  "Book any time in this window. The cleaning itself can be on a later date.": "Κλείσε οποιαδήποτε στιγμή μέσα σε αυτό το διάστημα. Ο καθαρισμός μπορεί να γίνει και αργότερα.",
+  "Applied automatically": "Εφαρμόζεται αυτόματα",
+  "No code needed. The reduced fee is already in the prices you see.": "Δεν χρειάζεται κωδικός. Η μειωμένη χρέωση περιλαμβάνεται ήδη στις τιμές που βλέπεις.",
+  "Cleaner rates stay the same": "Οι τιμές των καθαριστών μένουν ίδιες",
+  "Only the platform service fee is reduced. Your cleaner is paid in full.": "Μειώνεται μόνο η χρέωση υπηρεσίας της πλατφόρμας. Ο καθαριστής σου πληρώνεται κανονικά.",
+  "Book now": "Κλείσε τώρα",
 };
 
 export default EL;

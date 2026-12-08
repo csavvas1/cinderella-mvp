@@ -38,6 +38,7 @@ export interface FeePromo {
   endsOn: string;
   rate: number;
   audience?: "customers" | "cleaners"; // customers = service fee, cleaners = payout commission
+  label?: string;
 }
 
 export interface ReferralConfig {

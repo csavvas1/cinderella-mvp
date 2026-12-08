@@ -39,7 +39,7 @@ export async function refreshPlatformConfig(): Promise<boolean> {
       .select("monetisation_enabled, commission_tiers, cleaner_commission_rate, pro_service_fee_rate")
       .eq("id", 1)
       .maybeSingle(),
-    supabase.from("fee_promos").select("starts_on, ends_on, rate, audience").gte("ends_on", yesterday).order("starts_on"),
+    supabase.from("fee_promos").select("label, starts_on, ends_on, rate, audience").gte("ends_on", yesterday).order("starts_on"),
   ]);
   const data = settings.data;
   if (settings.error || !data?.commission_tiers) return false;
@@ -48,6 +48,7 @@ export async function refreshPlatformConfig(): Promise<boolean> {
     endsOn: p.ends_on,
     rate: Number(p.rate) || 0,
     audience: p.audience === "cleaners" ? "cleaners" : "customers",
+    label: p.label || undefined,
   }));
   const r: Remote = {
     monetisationEnabled: !!data.monetisation_enabled,
