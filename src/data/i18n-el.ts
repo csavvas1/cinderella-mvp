@@ -770,6 +770,8 @@ const EL: Record<string, string> = {
   "September": "Σεπτέμβριος",
   "Service fee": "Χρέωση υπηρεσίας",
   "Service fee · per clean": "Χρέωση υπηρεσίας · ανά καθαρισμό",
+  "You save €{amt}": "Κερδίζεις €{amt}",
+  "Free": "Δωρεάν",
   "service provider. You're responsible for your own income tax and social insurance.": "πάροχος υπηρεσιών. Είσαι υπεύθυνος για τον φόρο εισοδήματος και τις κοινωνικές ασφαλίσεις σου.",
   "Service worker not ready — is the PWA registered?": "Η εφαρμογή δεν είναι έτοιμη για ειδοποιήσεις. Άνοιξέ την από την αρχική οθόνη και δοκίμασε ξανά.",
   "Set": "Ορισμός",

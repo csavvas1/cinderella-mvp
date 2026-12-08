@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, ArrowRight, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
-import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours } from "../../data/platform";
+import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours, activeFeePromo } from "../../data/platform";
 import { useStore } from "../../context/AppStore";
 import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
@@ -84,6 +84,9 @@ export default function CleanerDetail() {
   const shownPrices = openEnded ? occPrices.filter((_, i) => new Date(occDates[i] + "T00:00:00") < cycleEnd) : occPrices;
   const total = +shownPrices.reduce((s, p) => s + p.customerTotal, 0).toFixed(2);
   const feeTotal = +shownPrices.reduce((s, p) => s + p.commission, 0).toFixed(2);
+  const regularFeeTotal = +shownPrices.reduce((s, p) => s + p.regularCommission, 0).toFixed(2);
+  const feeSaving = +(regularFeeTotal - feeTotal).toFixed(2);
+  const promo = feeSaving > 0 ? activeFeePromo("customers") : null;
   const groups = [false, true].map((wk) => {
     const ps = shownPrices.filter((p) => p.wk === wk);
     return { wk, count: ps.length, r: ps[0]?.r ?? 0, pay: ps[0]?.pay ?? 0 };
@@ -416,7 +419,21 @@ export default function CleanerDetail() {
           {monetisationEnabled() && (
             <div className="between">
               <span className="muted tiny">{t("Service fee")}</span>
-              <b>€{feeTotal.toFixed(2)}</b>
+              {feeSaving > 0 ? (
+                <span className="feewas">
+                  <s>€{regularFeeTotal.toFixed(2)}</s>
+                  <b>{feeTotal > 0 ? `€${feeTotal.toFixed(2)}` : t("Free")}</b>
+                </span>
+              ) : <b>€{feeTotal.toFixed(2)}</b>}
+            </div>
+          )}
+          {monetisationEnabled() && feeSaving > 0 && (
+            <div className="feesave">
+              <span className="feesave__ic"><BadgePercent size={15} strokeWidth={2.4} /></span>
+              <span className="feesave__txt">
+                <b>{t("You save €{amt}", { amt: feeSaving.toFixed(2) })}</b>
+                {promo?.label && <small>{promo.label}</small>}
+              </span>
             </div>
           )}
           <div className="divider" />
@@ -530,6 +547,9 @@ export default function CleanerDetail() {
               <span className="cdconfirm__amt">
                 <span className="muted tiny">{openEnded ? (recurrence === "biweekly" ? t("Per 2 weeks") : t("Per week")) : t("Total")}</span>
                 <b>€{total.toFixed(2)}</b>
+                {monetisationEnabled() && feeSaving > 0 && (
+                  <span className="feesave__mini"><BadgePercent size={12} strokeWidth={2.6} />{t("You save €{amt}", { amt: feeSaving.toFixed(2) })}</span>
+                )}
               </span>
               {monetisationEnabled() && (() => {
                 const card = cards.find((c) => c.id === cardId);

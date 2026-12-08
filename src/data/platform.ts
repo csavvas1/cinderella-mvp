@@ -166,12 +166,20 @@ export function commissionRate(
   accountKind: AccountKind = "residential",
   monthlyHours = 0
 ): number {
+  const rate = regularCommissionRate(accountKind, monthlyHours);
+  const promo = activeFeePromo();
+  return promo ? Math.min(rate, promo.rate) : rate;
+}
+
+// Tier/Pro rate before any promo — used to show what the promo saves.
+export function regularCommissionRate(
+  accountKind: AccountKind = "residential",
+  monthlyHours = 0
+): number {
   const tiers = getConfig().commissionTiers[accountKind] ?? getConfig().commissionTiers.residential;
   const sorted = [...tiers].sort((a, b) => b.minMonthlyHours - a.minMonthlyHours);
   const tier = sorted.find((t) => monthlyHours >= t.minMonthlyHours) ?? sorted[sorted.length - 1];
-  const rate = customerPro ? Math.min(tier.rate, getConfig().proServiceFeeRate) : tier.rate;
-  const promo = activeFeePromo();
-  return promo ? Math.min(rate, promo.rate) : rate;
+  return customerPro ? Math.min(tier.rate, getConfig().proServiceFeeRate) : tier.rate;
 }
 
 // Lowest promo whose window covers today in Cyprus (mirrors the booking trigger).
@@ -240,13 +248,14 @@ export function priceJob(
   // free launch: no platform fee — the customer pays the cleaner directly, so
   // commission is 0 and the total equals the cleaner's pay.
   if (!getConfig().monetisationEnabled) {
-    return { basePay: cleanerPay, cleanerPay, commission: 0, customerTotal: cleanerPay, rate: 0, cleanerCommission: 0, cleanerNet: cleanerPay };
+    return { basePay: cleanerPay, cleanerPay, commission: 0, regularCommission: 0, customerTotal: cleanerPay, rate: 0, cleanerCommission: 0, cleanerNet: cleanerPay };
   }
   const rate = commissionRate(accountKind, monthlyHours);
   const commission = +(basePay * rate).toFixed(2);
+  const regularCommission = +(basePay * regularCommissionRate(accountKind, monthlyHours)).toFixed(2);
   const customerTotal = +(basePay + commission).toFixed(2);
   const net = cleanerNet(cleanerPay);
-  return { basePay: cleanerPay, cleanerPay, commission, customerTotal, rate, cleanerCommission: +(cleanerPay - net).toFixed(2), cleanerNet: net };
+  return { basePay: cleanerPay, cleanerPay, commission, regularCommission, customerTotal, rate, cleanerCommission: +(cleanerPay - net).toFixed(2), cleanerNet: net };
 }
 
 // ---- back-compat shims -----------------------------------------------------
