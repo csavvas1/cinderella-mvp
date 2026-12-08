@@ -828,13 +828,13 @@ async function broadcastAudience(p: Row, testUid?: string) {
   const promo = type === "promo";
   if (testUid) {
     const list = users.filter((u) => u.id === testUid);
-    return { type, audience, list, pushable: list.filter((u) => hasPush.has(u.id)), emailable: list.filter((u) => u.email) };
+    return { type, audience, list, hasPush, pushable: list.filter((u) => hasPush.has(u.id)), emailable: list.filter((u) => u.email) };
   }
   const list = users.filter((u) => !banned.has(u.id)
     && (audience === "all" || (audience === "cleaners" ? !!u.is_agent : !u.is_agent)));
   const pushable = list.filter((u) => hasPush.has(u.id) && (promo ? u.promo_push !== false : u.push_notifications !== false));
   const emailable = list.filter((u) => u.email && (promo ? u.marketing_opt_in === true : u.email_notifications !== false));
-  return { type, audience, list, pushable, emailable };
+  return { type, audience, list, hasPush, pushable, emailable };
 }
 
 async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
@@ -847,28 +847,77 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   if (!title || !body) throw new Error("Title and message are required");
   if (!ch.inapp && !ch.push && !ch.email) throw new Error("Pick at least one channel");
 
+  const notifId: Record<string, string> = {};
   if (ch.inapp && a.list.length) {
     const rows = a.list.map((u) => ({
       user_id: u.id, audience: a.audience === "cleaners" || (a.audience === "all" && u.is_agent) ? "agent" : "customer",
       kind: "broadcast", title, body, read: false,
     }));
-    for (let i = 0; i < rows.length; i += 500) await q(admin.from("notifications").insert(rows.slice(i, i + 500)));
+    for (let i = 0; i < rows.length; i += 500) {
+      const ins: Row[] = await q(admin.from("notifications").insert(rows.slice(i, i + 500)).select("id, user_id"));
+      for (const n of ins) notifId[n.user_id] = n.id;
+    }
   }
   const inChunks = async (items: Row[], fn: (u: Row) => Promise<boolean>) => {
-    let n = 0;
+    const ok = new Set<string>();
     for (let i = 0; i < items.length; i += 10) {
-      const res = await Promise.all(items.slice(i, i + 10).map((u) => fn(u).catch(() => false)));
-      n += res.filter(Boolean).length;
+      const chunk = items.slice(i, i + 10);
+      const res = await Promise.all(chunk.map((u) => fn(u).catch(() => false)));
+      chunk.forEach((u, j) => { if (res[j]) ok.add(u.id); });
     }
-    return n;
+    return ok;
   };
-  const pushed = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : 0;
-  const emailed = ch.email ? await inChunks(a.emailable, async (u) =>
+  const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : new Set<string>();
+  const emailOk = ch.email ? await inChunks(a.emailable, async (u) =>
     (await sendEmail(u.email, title, {
       greeting: u.name ? `Hi ${u.name},` : undefined, heading: title, intro: body,
       unsubscribeUrl: a.type === "promo" ? await unsubscribeUrl(u.id) : undefined,
-    })).ok) : 0;
-  return { ...counts, type: a.type, audience: a.audience, title, body, channels: ch, pushed, emailed };
+    })).ok) : new Set<string>();
+
+  const pushable = new Set(a.pushable.map((u) => u.id));
+  const emailable = new Set(a.emailable.map((u) => u.id));
+  const results = a.list.map((u) => ({
+    user_id: u.id,
+    notification_id: notifId[u.id] ?? null,
+    inapp: ch.inapp,
+    push: !ch.push ? null : pushOk.has(u.id) ? "sent" : pushable.has(u.id) ? "failed" : a.hasPush.has(u.id) ? "opted_out" : "no_device",
+    email: !ch.email ? null : emailOk.has(u.id) ? "sent" : emailable.has(u.id) ? "failed" : u.email ? "opted_out" : "no_email",
+  }));
+  return { ...counts, type: a.type, audience: a.audience, title, body, channels: ch, pushed: pushOk.size, emailed: emailOk.size, results };
+}
+
+async function announcements() {
+  const rows: Row[] = await q(admin.from("admin_actions").select("id, at, admin_uid, detail")
+    .eq("action", "broadcast").order("at", { ascending: false }).limit(1000));
+  const ids = rows.map((r) => r.id);
+  const recips: Row[] = ids.length
+    ? await q(admin.from("announcement_recipients").select("action_id, notification:notifications(read)").in("action_id", ids))
+    : [];
+  const stat: Record<string, { n: number; read: number }> = {};
+  for (const r of recips) {
+    const s = stat[r.action_id] ??= { n: 0, read: 0 };
+    s.n++;
+    if (r.notification?.read) s.read++;
+  }
+  const users = await userMap(rows.map((r) => r.admin_uid));
+  return rows.map((r) => ({
+    id: r.id, at: r.at, admin_uid: r.admin_uid, admin: users[r.admin_uid] ?? null, ...r.detail,
+    logged: stat[r.id]?.n ?? 0, read: stat[r.id]?.read ?? 0,
+  }));
+}
+
+async function announcement(p: Row) {
+  const id = Number(p.id);
+  if (!Number.isInteger(id)) throw new Error("Bad id");
+  const row: Row = await q(admin.from("admin_actions").select("id, at, admin_uid, detail").eq("id", id).eq("action", "broadcast").single());
+  const recipients: Row[] = await q(admin.from("announcement_recipients")
+    .select("user_id, inapp, push, email, user:users(id, name, email, is_agent, account_no), notification:notifications(read)")
+    .eq("action_id", id).limit(10000));
+  const users = await userMap([row.admin_uid]);
+  return {
+    id: row.id, at: row.at, admin_uid: row.admin_uid, admin: users[row.admin_uid] ?? null, ...row.detail,
+    recipients: recipients.map((r) => ({ ...r, read: r.notification ? !!r.notification.read : null, notification: undefined })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1734,16 +1783,28 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "broadcastPreview": return json(await broadcast(body, true));
-      case "broadcastTest": return json(await broadcast(body, false, uid));
+      case "broadcastTest": {
+        const { results: _, ...r } = await broadcast(body, false, uid) as Row;
+        return json(r);
+      }
       case "broadcast": {
-        const r = await broadcast(body, false);
-        await logAction(uid, "broadcast", null, null, {
-          type: r.type, audience: r.audience, title: r.title, body: r.body, channels: r.channels,
-          recipients: r.recipients, pushed: r.pushed, emailed: r.emailed,
-        });
+        const { results, ...r } = await broadcast(body, false) as Row;
+        const { data: act } = await admin.from("admin_actions").insert({
+          admin_uid: uid, action: "broadcast", target_type: null, target_id: null,
+          detail: {
+            type: r.type, audience: r.audience, title: r.title, body: r.body, channels: r.channels,
+            recipients: r.recipients, pushed: r.pushed, emailed: r.emailed,
+          },
+        }).select("id").single();
+        if (act?.id) {
+          const rows = (results as Row[]).map((x) => ({ ...x, action_id: act.id }));
+          for (let i = 0; i < rows.length; i += 500) await admin.from("announcement_recipients").insert(rows.slice(i, i + 500));
+        }
         if (body.draftId) await admin.from("announcement_drafts").delete().eq("id", body.draftId);
         return json(r);
       }
+      case "announcements": return json(await announcements());
+      case "announcement": return json(await announcement(body));
       case "drafts": return json(await drafts());
       case "saveDraft": return json(await saveDraft(body, uid));
       case "deleteDraft": {

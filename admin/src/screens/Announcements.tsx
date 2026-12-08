@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { FileText, Pencil, Save, Send, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
-import { Card, Loading, UserLink, fmtTime } from "../ui";
+import { Card, DateRange, Loading, UserLink, fmtTime, inRange } from "../ui";
 
 type Type = "notice" | "promo";
 type Audience = "all" | "customers" | "cleaners";
@@ -10,7 +10,7 @@ const TYPE_LABEL: Record<string, string> = { notice: "Service notice", promo: "P
 const AUDIENCE_LABEL: Record<string, string> = { all: "Everyone", customers: "Customers", cleaners: "Cleaners" };
 
 export default function Announcements() {
-  const history = useApi<Row>("adminLog", { action: "broadcast" }, 60_000);
+  const history = useApi<Row[]>("announcements", {}, 60_000);
   const drafts = useApi<Row[]>("drafts", {}, 60_000);
   const [open, setOpen] = useState<Row | null>(null);
 
@@ -191,36 +191,175 @@ function Drafts({ data, error, loading, openId, onOpen, onDeleted }: {
   );
 }
 
-function History({ data, error, loading }: { data: Row | null; error: string | null; loading: boolean }) {
-  const rows: Row[] = (data?.rows ?? []).filter((r: Row) => r.action === "broadcast");
+const TZ = "Europe/Nicosia";
+const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { timeZone: TZ, weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+const fmtClock = (s: string) => new Date(s).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+
+const STATUS: Record<string, [string, string]> = {
+  sent: ["Sent", "green"], failed: ["Failed", "red"], opted_out: ["Opted out", ""], no_device: ["No device", ""], no_email: ["No email", ""],
+};
+function Status({ s }: { s?: string | null }) {
+  if (!s) return <span className="muted">—</span>;
+  const [label, tone] = STATUS[s] ?? [s, ""];
+  return <span className={`pill ${tone}`}>{label}</span>;
+}
+
+function History({ data, error, loading }: { data: Row[] | null; error: string | null; loading: boolean }) {
+  const [q, setQ] = useState("");
+  const [type, setType] = useState("");
+  const [audience, setAudience] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [open, setOpen] = useState<Row | null>(null);
+  const all = data ?? [];
+  const needle = q.trim().toLowerCase();
+  const rows = all.filter((r) => (!type || r.type === type) && (!audience || r.audience === audience) && inRange(r.at, from, to)
+    && (!needle || `${r.title} ${r.body}`.toLowerCase().includes(needle)));
+  const filtered = !!(q || type || audience || from || to);
+
   return (
-    <Card title="Sent">
+    <Card title={`History (${all.length})`}>
       <Loading error={error} loading={loading && !data} />
       {data && (
-        <div className="tablewrap">
-          <table>
-            <thead><tr><th>When</th><th>Admin</th><th>Type</th><th>Audience</th><th>Title</th><th className="num">In-app</th><th className="num">Push</th><th className="num">Email</th></tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const d = r.detail ?? {};
-                return (
-                  <tr key={r.id}>
-                    <td className="nowrap muted small">{fmtTime(r.at)}</td>
+        <>
+          <div className="row mb">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or message" aria-label="Search" style={{ minWidth: 220 }} />
+            <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type">
+              <option value="">All types</option>
+              <option value="notice">Service notice</option>
+              <option value="promo">Promotion</option>
+            </select>
+            <select value={audience} onChange={(e) => setAudience(e.target.value)} aria-label="Audience">
+              <option value="">All audiences</option>
+              <option value="all">Everyone</option>
+              <option value="customers">Customers</option>
+              <option value="cleaners">Cleaners</option>
+            </select>
+            <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
+            {filtered && <button className="btn" onClick={() => { setQ(""); setType(""); setAudience(""); setFrom(""); setTo(""); }}>Clear filters</button>}
+          </div>
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th><th>Time</th><th>Sent by</th><th>Type</th><th>Audience</th><th>Title</th>
+                  <th className="num">Recipients</th><th className="num">Read</th><th className="num">Push</th><th className="num">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="click" onClick={() => setOpen(r)}>
+                    <td className="nowrap small">{fmtDate(r.at)}</td>
+                    <td className="nowrap small">{fmtClock(r.at)}</td>
                     <td><UserLink u={r.admin} id={r.admin_uid} /></td>
-                    <td className="nowrap">{TYPE_LABEL[d.type] ?? d.type}</td>
-                    <td className="nowrap">{AUDIENCE_LABEL[d.audience] ?? d.audience}</td>
-                    <td className="small" style={{ maxWidth: 360 }} title={d.body}>{d.title}</td>
-                    <td className="num">{d.channels?.inapp ? d.recipients : "—"}</td>
-                    <td className="num">{d.channels?.push ? d.pushed : "—"}</td>
-                    <td className="num">{d.channels?.email ? d.emailed : "—"}</td>
+                    <td className="nowrap">{TYPE_LABEL[r.type] ?? r.type}</td>
+                    <td className="nowrap">{AUDIENCE_LABEL[r.audience] ?? r.audience}</td>
+                    <td className="small" style={{ maxWidth: 320 }}>{r.title}</td>
+                    <td className="num">{r.recipients ?? r.logged}</td>
+                    <td className="num">{r.channels?.inapp && r.logged ? `${r.read} / ${r.logged}` : "—"}</td>
+                    <td className="num">{r.channels?.push ? r.pushed : "—"}</td>
+                    <td className="num">{r.channels?.email ? r.emailed : "—"}</td>
                   </tr>
-                );
-              })}
-              {!rows.length && <tr><td colSpan={8} className="muted">Nothing sent yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+                ))}
+                {!rows.length && <tr><td colSpan={10} className="muted">{filtered ? "No announcements match." : "Nothing sent yet."}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
+      {open && <AnnouncementModal a={open} onClose={() => setOpen(null)} />}
     </Card>
+  );
+}
+
+function AnnouncementModal({ a, onClose }: { a: Row; onClose: () => void }) {
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    call<Row>("announcement", { id: a.id }).then((r) => { if (live) setData(r); }).catch((e) => { if (live) setError((e as Error).message); });
+    return () => { live = false; };
+  }, [a.id]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
+  const ch = a.channels ?? {};
+  const all: Row[] = data?.recipients ?? [];
+  const needle = q.trim().toLowerCase();
+  const list = all
+    .filter((r) => (!role || (role === "cleaner") === !!r.user?.is_agent)
+      && (!status || (status === "read" ? r.read === true : status === "unread" ? r.read === false : r.push === status || r.email === status))
+      && (!needle || `${r.user?.name ?? ""} ${r.user?.email ?? ""} ${r.user?.account_no ?? ""}`.toLowerCase().includes(needle)))
+    .sort((x, y) => String(x.user?.name ?? x.user?.email ?? "").localeCompare(String(y.user?.name ?? y.user?.email ?? "")));
+  const unknownOutcome = all.length > 0 && all.every((r) => r.push == null && r.email == null) && (ch.push || ch.email);
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="between mb">
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{a.title}</div>
+            <div className="muted small">
+              {fmtDate(a.at)} · {fmtClock(a.at)} · {TYPE_LABEL[a.type] ?? a.type} · {AUDIENCE_LABEL[a.audience] ?? a.audience} · sent by <UserLink u={a.admin} id={a.admin_uid} />
+            </div>
+          </div>
+          <button className="btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
+        </div>
+        <div className="small mb" style={{ whiteSpace: "pre-wrap", background: "var(--surface)", borderRadius: 8, padding: 12 }}>{a.body}</div>
+        <div className="row small mb" style={{ gap: 16 }}>
+          <span><b>{a.recipients ?? all.length}</b> recipients</span>
+          {ch.inapp && <span>In-app <b>{a.read}</b> read of {a.logged}</span>}
+          {ch.push && <span>Push <b>{a.pushed}</b> delivered</span>}
+          {ch.email && <span>Email <b>{a.emailed}</b> sent</span>}
+        </div>
+        <Loading error={error} loading={!data && !error} />
+        {data && (
+          <>
+            {unknownOutcome && <div className="muted small mb">Sent before per-recipient tracking: push and email outcome per person unknown.</div>}
+            <div className="row mb">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or account no" aria-label="Search recipients" style={{ minWidth: 220 }} />
+              <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
+                <option value="">All roles</option>
+                <option value="customer">Customers</option>
+                <option value="cleaner">Cleaners</option>
+              </select>
+              <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+                <option value="">All statuses</option>
+                {ch.inapp && <><option value="read">Read</option><option value="unread">Unread</option></>}
+                {(ch.push || ch.email) && <><option value="sent">Sent</option><option value="failed">Failed</option><option value="opted_out">Opted out</option></>}
+                {ch.push && <option value="no_device">No device</option>}
+              </select>
+              <span className="muted small">{list.length} of {all.length}</span>
+            </div>
+            <div className="tablewrap">
+              <table>
+                <thead><tr><th>Recipient</th><th>Account</th><th>Role</th><th>In-app</th><th>Push</th><th>Email</th></tr></thead>
+                <tbody>
+                  {list.map((r) => (
+                    <tr key={r.user_id}>
+                      <td><UserLink u={r.user} id={r.user_id} />{r.user?.name && r.user?.email && <div className="muted small">{r.user.email}</div>}</td>
+                      <td className="mono small">{r.user?.account_no ? `#${r.user.account_no}` : "—"}</td>
+                      <td className="small">{r.user?.is_agent ? "Cleaner" : "Customer"}</td>
+                      <td>{!r.inapp ? <span className="muted">—</span> : r.read == null ? <span className="muted">Deleted</span> : <span className={`pill ${r.read ? "green" : ""}`}>{r.read ? "Read" : "Unread"}</span>}</td>
+                      <td><Status s={r.push} /></td>
+                      <td><Status s={r.email} /></td>
+                    </tr>
+                  ))}
+                  {!list.length && <tr><td colSpan={6} className="muted">{all.length ? "No recipients match." : "No recipient records."}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
