@@ -372,7 +372,7 @@ function Shell() {
 
   return (
     <>
-      {onTab && role === "customer" && <PromoBanner hidden={pathname !== "/book"} />}
+      {onTab && role === "customer" && <PromoBanner />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (

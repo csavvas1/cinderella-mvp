@@ -34,10 +34,10 @@ function countdown(ms: number) {
 const BUBBLES = 11;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-// Session-only dismiss: survives tab/role switches, resets on reload.
+// Session-only dismiss: shared by every tab and role switch, resets on reload.
 let dismissedThisSession = false;
 
-export default function PromoBanner({ hidden }: { hidden: boolean }) {
+export default function PromoBanner() {
   const { addresses } = useStore();
   const [open, setOpen] = useState(false);
   const [propOpen, setPropOpen] = useState(false);
@@ -48,11 +48,11 @@ export default function PromoBanner({ hidden }: { hidden: boolean }) {
   const live = !!promo && !closed && left > 0;
 
   useEffect(() => {
-    if (!live || hidden) return;
+    if (!live) return;
     setNow(nicosiaWallMs());
     const id = window.setInterval(() => setNow(nicosiaWallMs()), 1000);
     return () => window.clearInterval(id);
-  }, [live, hidden]);
+  }, [live]);
 
   const bubbles = useMemo(() => Array.from({ length: BUBBLES }, () => ({
     "--s": `${rnd(8, 24).toFixed(1)}px`,
@@ -81,7 +81,7 @@ export default function PromoBanner({ hidden }: { hidden: boolean }) {
 
   return (
     <>
-      <div className={"promostrip" + (hidden || !live ? " is-hidden" : "")}>
+      <div className={"promostrip" + (!live ? " is-hidden" : "")}>
         <div className="promostrip__bubbles" aria-hidden="true">
           {bubbles.map((style, i) => <span key={i} className="promostrip__bub" style={style} />)}
         </div>

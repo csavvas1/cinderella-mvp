@@ -599,11 +599,11 @@ body {
 /* role toggle */
 .roletoggle {
   display: inline-flex; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 999px; padding: 3px; margin-top: 12px; width: 100%;
+  border-radius: 999px; padding: 3px; flex: 0 1 210px; min-width: 0;
 }
 .roletoggle button {
-  flex: 1; border: none; background: transparent; padding: 9px 10px;
-  border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer;
+  flex: 1; border: none; background: transparent; padding: 6px 10px;
+  border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--muted); cursor: pointer;
   transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
 }
 .roletoggle button.active { background: var(--indigo); color: #fff; }
@@ -757,7 +757,7 @@ body {
 .acctsheet.closing { animation: acctslidedown .3s cubic-bezier(.32,.72,.35,1) forwards; }
 @keyframes acctslidedown { from { transform: translateY(0); } to { transform: translateY(100%); } }
 .acctsheet {
-  position: absolute; left: 0; right: 0; bottom: 0; top: 24px;
+  position: absolute; left: 0; right: 0; bottom: 0; top: max(24px, calc(var(--safe-t) + 6px));
   background: var(--bg-page);
   border-radius: 24px 22px 0 0;
   box-shadow: 0 -12px 40px rgba(15,27,36, 0.30);
@@ -2886,6 +2886,8 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex; align-items: flex-end; justify-content: center;
   animation: fade .15s ease;
 }
+/* keep tall bottom sheets out of the status bar / iOS top blur */
+.modal__backdrop:not(.center) { padding-top: var(--safe-t); }
 .modal {
   width: 100%; background: var(--bg); color: var(--text); border-top-left-radius: 24px; border-top-right-radius: 24px;
   padding: 18px 18px calc(24px + var(--safe-b));
@@ -2910,6 +2912,7 @@ input[type="range"]::-webkit-slider-thumb {
 .acctsheet .modal__backdrop:not(.center) {
   background: var(--bg);
   align-items: stretch;
+  padding-top: 0;
 }
 /* When a full-cover sub-view is open, hide the account sheet's grab handle +
    close chevron so they don't overlap / override the sub-view's own X button. */
@@ -3291,14 +3294,14 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---------- consent screen (full-screen mandatory gate) ---------- */
 .consentscreen {
-  padding: 40px 22px 32px; overflow-y: auto;
+  padding: max(40px, calc(var(--safe-t) + 16px)) 22px 32px; overflow-y: auto;
   display: flex; flex-direction: column;
 }
 .consentscreen__head { margin-bottom: 18px; }
 
 .setupscreen {
   position: absolute; inset: 0; z-index: 90; background: var(--bg);
-  padding: 46px 20px 0; overflow-y: auto;
+  padding: max(46px, calc(var(--safe-t) + 12px)) 20px 0; overflow-y: auto;
   display: flex; flex-direction: column;
   animation: setupIn .42s var(--ease-out) both;
 }

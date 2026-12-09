@@ -28,22 +28,22 @@ export default function AppBar() {
             </svg>
           )}
         </button>
+        <div className="roletoggle">
+          <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
+            <span>{t("Customer")}</span>
+            {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
+            {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
+          </button>
+          <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
+            onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
+            <span>{t("Agent")}</span>
+            {/* Only surface the count here when the agent is AWAY (customer view).
+                On the agent side the Jobs pill already shows it, so showing both
+                would duplicate the number — one badge, on the side you're not in. */}
+            {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
+          </button>
+        </div>
         <NotificationBell />
-      </div>
-      <div className="roletoggle">
-        <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
-          <span>{t("Customer")}</span>
-          {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
-          {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
-        </button>
-        <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
-          onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
-          <span>{t("Agent")}</span>
-          {/* Only surface the count here when the agent is AWAY (customer view).
-              On the agent side the Jobs pill already shows it, so showing both
-              would duplicate the number — one badge, on the side you're not in. */}
-          {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
-        </button>
       </div>
       {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}
       {setupOpen && <CleanerSetup onClose={() => setSetupOpen(false)} />}

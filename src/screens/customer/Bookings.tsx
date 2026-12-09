@@ -1423,7 +1423,7 @@ function ManualStayModal({
   // was landing on the wrong (Search) page slot. The portal fixes it.
   return createPortal(
     <div className="modal__backdrop" onClick={onClose}
-      style={{ position: "fixed", alignItems: "flex-start", paddingTop: "calc(env(safe-area-inset-top) + 40px)", overflowY: "auto" }}>
+      style={{ position: "fixed", alignItems: "flex-start", paddingTop: "calc(var(--safe-t) + 40px)", overflowY: "auto" }}>
       <div className="modal" onClick={(e) => e.stopPropagation()}
         style={{ borderRadius: 18, maxHeight: "none", width: "calc(100% - 32px)", maxWidth: 420 }}>
         <div className="between" style={{ marginBottom: 8 }}>
