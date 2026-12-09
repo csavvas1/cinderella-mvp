@@ -157,6 +157,14 @@ body {
   }
   .phone__notch { display: none; }
 }
+/* iOS home-screen app (edge-to-edge): 100dvh comes out a status bar short of the
+   screen (873 vs 932 on a Pro Max), leaving a gap under the app; lvh is the full screen. */
+@media (max-width: 460px) and (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    html, body { bottom: auto; height: 100lvh; }
+    .stage, .phone { height: 100lvh; max-height: 100lvh; }
+  }
+}
 /* On a phone the page behind the app (what iOS shows around the Dynamic Island
    and in the safe areas) must be the exact colour of the app's top edge, or the
    status bar reads as a separate strip. */
