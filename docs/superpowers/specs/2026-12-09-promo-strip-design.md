@@ -29,12 +29,12 @@ Replace the inline `PromoBanner` card on the Book screen with a Wolt-style promo
 ```
 
 - Strip background: same teal gradient as the current banner (`#14a3a0 → #0e7c7b → #0a5f5e`), identical in light and dark theme.
-- Strip height: `env(safe-area-inset-top) + 44px + 22px` on real phones (≤460px); `30px + 44px + 22px` in the desktop mock frame (mirrors `.appbar` 30px top padding).
+- Strip height: `env(safe-area-inset-top) + 4px + 44px + 22px` on real phones (≤460px); `48px + 44px + 22px` in the desktop mock frame (clears the mock dynamic island, which ends at 45px).
 - Content row sits in the 44px band directly under the status-bar inset:
   - X: 26px round button, `rgba(0,0,0,.22)` fill, white line-icon X.
   - Title: 14px, weight 800, white, single line with ellipsis.
   - Countdown pill: white, dark text, 12px weight 800, tabular numbers, chevron line icon.
-- Sheet: AppBar + `.screen` wrapped in a container with `border-radius: 22px 22px 0 0`, `margin-top: -22px`, `position: relative; z-index` above the strip, soft upward shadow. AppBar top padding drops to 12px while the strip is shown (the strip already clears the status bar).
+- Sheet: no wrapper element. CSS rule `.promostrip:not(.is-hidden) + .appbar` gives the existing sticky AppBar `margin-top: -22px`, `border-radius: 22px 22px 0 0`, a soft upward shadow and 14px top padding (the strip already clears the status bar). `.screen` below shares the same background, so the pair reads as one sheet.
 - When there is no strip (no active promo, dismissed, other tab, agent role, sub-pages), layout is exactly as today.
 - Tab change: strip collapses (height → 0, ~250ms ease) when leaving Book and expands when returning. Reduced motion: instant.
 
@@ -56,10 +56,10 @@ Replace the inline `PromoBanner` card on the Book screen with a Wolt-style promo
 ## Code changes
 
 - `src/components/PromoBanner.tsx`: rewrite in place. The inline `.promob` button becomes the strip (X, title, countdown, bubbles); the modal stays. Accepts `onBook`.
-- `src/App.tsx`: render the strip above `<AppBar />` when `onTab && role === "customer"` and the current tab is Book and not dismissed. Wrap AppBar + `.screen` in the sheet container. Dismissed flag in component/store state (session only). The `onBook` behaviour that lived in Book.tsx must still work from the shell.
+- `src/App.tsx`: render `<PromoBanner hidden={pathname !== "/book"} />` directly before `<AppBar />` when `onTab && role === "customer"`. Dismissed flag is a module-level variable in PromoBanner (session only). "Book now" in the modal opens the property sheet itself when the user has no property (same behaviour as before).
 - `src/screens/customer/Book.tsx`: remove the `<PromoBanner>` render and its import.
 - `src/theme.css`: add strip/sheet/bubble styles; remove the now-unused `.promob*` rules.
-- i18n: no new strings beyond the countdown (numbers only). `src/data/i18n-el.ts` unchanged unless a new label is added.
+- `src/data/i18n-el.ts`: add `"{n}d"` (days unit in the countdown).
 
 ## Out of scope (optional follow-ups, separate specs)
 
