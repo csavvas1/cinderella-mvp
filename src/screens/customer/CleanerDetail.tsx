@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Phone, Repeat, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours, activeFeePromo } from "../../data/platform";
@@ -35,7 +35,7 @@ const starRow = (rating: number, size: number) =>
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { addBookings, addJobs, slotBookings: bookings, bookings: myBookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, notify, sendEmail, dismissBooking, cleaners } = useStore();
+  const { addBookings, addJobs, slotBookings: bookings, bookings: myBookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, setUserPhone, notify, sendEmail, dismissBooking, cleaners } = useStore();
   const cleaner = cleaners.find((c) => c.id === id);
   // a real agent's id is a uuid (present in the fetched real list); mocks are c1/c5
   const isRealAgent = !CLEANERS.some((c) => c.id === id);
@@ -47,6 +47,8 @@ export default function CleanerDetail() {
   const [openReview, setOpenReview] = useState<ReturnType<typeof reviewsFor>[number] | null>(null);
   const [propOpen, setPropOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   if (!cleaner) return (
@@ -135,6 +137,8 @@ export default function CleanerDetail() {
     if (submitting.current) return;
     // safety: never book without a real saved property
     if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { setPropOpen(true); return; }
+    // must match the 8-digit rule in supabase/bookings_require_phone.sql
+    if (userPhone.replace(/\D/g, "").length < 8) { setReviewOpen(false); setPhoneDraft(userPhone); setPhoneOpen(true); return; }
     submitting.current = true;
     setReviewOpen(false);
     setBusy(true);
@@ -488,6 +492,27 @@ export default function CleanerDetail() {
         <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => {
           sessionStorage.setItem("booking-draft", JSON.stringify({ ...draft, addrId: a.id, addressNickname: a.nickname, address: a.address, city: cityFromAddress(a.address) }));
         }} />
+      )}
+
+      {phoneOpen && createPortal(
+        <div className="modal__backdrop center" onClick={() => setPhoneOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 6 }}>
+              <b style={{ fontSize: 16 }}>{t("Your phone number")}</b>
+              <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <p className="tiny muted" style={{ margin: "0 0 12px" }}>{t("Your cleaner uses it to reach you on the day.")}</p>
+            <div className="phonefield">
+              <Phone size={16} className="phonefield__ic" />
+              <input className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus placeholder="+357 99 123456"
+                value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} />
+            </div>
+            <div style={{ height: 14 }} />
+            <button className="btn" disabled={phoneDraft.replace(/\D/g, "").length < 8}
+              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); setReviewOpen(true); }}>{t("Save")}</button>
+          </div>
+        </div>,
+        document.querySelector(".phone") ?? document.body,
       )}
 
       {reviewOpen && createPortal(
