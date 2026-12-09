@@ -122,6 +122,8 @@ function screenSnapshot(event: string) {
     vv: vv ? { w: vv.width, h: vv.height, top: vv.offsetTop } : null,
     units: { vh, dvh, svh, lvh },
     safe,
+    shortvp: document.documentElement.hasAttribute("data-shortvp"),
+    vars: { t: getComputedStyle(document.documentElement).getPropertyValue("--safe-t").trim(), b: getComputedStyle(document.documentElement).getPropertyValue("--safe-b").trim() },
     themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? null,
     statusBarStyle: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute("content") ?? null,
     els: { phone: box(".phone"), appbar: box(".appbar"), screen: box(".screen"), island: box(".wolt") ?? box(".tabbar"), promo: box(".promostrip") },

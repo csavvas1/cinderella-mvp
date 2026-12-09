@@ -142,6 +142,16 @@ body {
   pointer-events: none; transition: opacity .15s ease;
 }
 
+:root { --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom); }
+/* iOS home-screen app blurs the top ~85px under the status bar; keep content below it. */
+@media (max-width: 460px) and (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --safe-t: calc(env(safe-area-inset-top) + 22px); }
+  }
+}
+/* set in main.tsx when iOS draws the app short of the screen: the home indicator is then outside the app */
+:root[data-shortvp] { --safe-b: 0px; }
+
 /* collapse the frame on real phones */
 @media (max-width: 460px) {
   /* Lock the page itself so ONLY .screen scrolls. Without this, iOS
@@ -184,13 +194,13 @@ body {
    overlaps the profile row, with only a tiny gap below it. */
 @media (max-width: 460px) {
   .appbar {
-    padding-top: calc(env(safe-area-inset-top) + 8px);
+    padding-top: calc(var(--safe-t) + 8px);
     padding-bottom: 10px;
   }
 }
 /* sub-pages have no app bar: just clear the (mock) status bar */
 .statusgap { flex: none; height: 30px; background: var(--bg); }
-@media (max-width: 460px) { .statusgap { height: calc(env(safe-area-inset-top) + 4px); } }
+@media (max-width: 460px) { .statusgap { height: calc(var(--safe-t) + 4px); } }
 .appbar__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* ---------- sponge mascot (transform/opacity only: runs on the compositor) ---------- */
 .msc { position: relative; display: inline-block; line-height: 0; vertical-align: middle; }
@@ -556,7 +566,7 @@ body {
 .ratestars button.on { color: var(--star); }
 .ratestars button.on svg { fill: currentColor; }
 .ratestars button:active { transform: scale(.9); }
-.loginlang { position: absolute; z-index: 2; top: calc(14px + env(safe-area-inset-top)); right: 16px; display: flex; padding: 3px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+.loginlang { position: absolute; z-index: 2; top: calc(14px + var(--safe-t)); right: 16px; display: flex; padding: 3px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
 .loginlang button { border: none; background: none; color: rgba(255,255,255,.6); font-size: 12px; font-weight: 800; letter-spacing: .3px; padding: 5px 11px; border-radius: 99px; cursor: pointer; }
 .loginlang button.active { background: rgba(255,255,255,.92); color: #111; }
 /* grouped settings list: one card, rows split by hairlines */
@@ -639,7 +649,7 @@ body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  bottom: calc(14px + var(--safe-b));
   z-index: 60;
   display: flex;
   gap: 8px;
@@ -791,7 +801,7 @@ body {
 
 .wolt {
   position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + var(--safe-b));
   z-index: 60; display: flex; align-items: center; gap: 9px;
   /* the container is only a positioning wrapper — let taps fall through the gaps
      around/between the pills to the page beneath (otherwise the island's box
@@ -917,7 +927,7 @@ body {
 .tabbar button.active.agent { color: var(--agent); background: var(--agent-soft); }
 
 /* ---------- generic ui ---------- */
-.pad { padding: 16px 18px calc(96px + env(safe-area-inset-bottom)); }
+.pad { padding: 16px 18px calc(96px + var(--safe-b)); }
 .h1 { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.3px; margin: 4px 0 2px; }
 .h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin: 18px 0 10px; letter-spacing: -0.1px; }
 .sub { color: var(--muted); font-size: 14px; margin: 0 0 8px; line-height: 1.45; }
@@ -1071,14 +1081,14 @@ body {
 .chathead {
   flex: none; display: flex; align-items: center; gap: 11px;
   /* clear the Dynamic Island / notch, then a tidy gap below it */
-  padding: calc(env(safe-area-inset-top) + 40px) 14px 11px;
+  padding: calc(var(--safe-t) + 40px) 14px 11px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   box-shadow: 0 1px 0 rgba(15,27,36,.02);
 }
 /* real phone: no mock Dynamic Island, so only clear the OS status bar */
 @media (max-width: 460px) {
-  .chathead { padding-top: calc(env(safe-area-inset-top) + 10px); }
+  .chathead { padding-top: calc(var(--safe-t) + 10px); }
 }
 .chathead__back {
   flex: none; width: 44px; height: 44px; margin-left: -10px;
@@ -1123,7 +1133,7 @@ body {
 }
 .chatview__scroll { flex: 1; min-height: 0; padding: 12px 14px; gap: 6px; }
 .chatview__bar {
-  flex: none; padding: 10px 12px calc(20px + env(safe-area-inset-bottom));
+  flex: none; padding: 10px 12px calc(20px + var(--safe-b));
   border-top: 1px solid var(--border); background: var(--bg); align-items: center; gap: 8px;
 }
 .chatview__bar .input {
@@ -1144,7 +1154,7 @@ body {
 .chatguard svg { flex: none; margin-top: 1px; }
 .chatfinished {
   flex: none; text-align: center; font-size: 12px; color: var(--muted);
-  padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border);
+  padding: 14px 16px calc(24px + var(--safe-b)); border-top: 1px solid var(--border);
 }
 /* message row = optional avatar + bubble (Messenger style) */
 .msgrow { display: flex; align-items: flex-end; gap: 6px; }
@@ -1492,13 +1502,13 @@ img.camthumb__img { object-fit: cover; }
 .camfull.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: shutterflash .15s ease; z-index: 210; }
 .camfull__top {
   position: relative; z-index: 205; display: flex; align-items: center; justify-content: center;
-  padding: calc(14px + env(safe-area-inset-top)) 56px 12px;
+  padding: calc(14px + var(--safe-t)) 56px 12px;
   background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0));
   color: #fff;
 }
 .camfull__close {
   position: absolute; z-index: 220;
-  top: calc(12px + env(safe-area-inset-top)); right: 14px;
+  top: calc(12px + var(--safe-t)); right: 14px;
   background: rgba(0,0,0,.55); border: none; color: #fff; cursor: pointer;
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
@@ -1513,7 +1523,7 @@ img.camthumb__img { object-fit: cover; }
 }
 .camfull__bottom {
   position: relative; z-index: 205; margin-top: auto;
-  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+  padding: 16px 16px calc(20px + var(--safe-b));
   background: linear-gradient(0deg, rgba(0,0,0,.6), rgba(0,0,0,0));
 }
 .camfull__thumbs { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; overflow-x: auto; }
@@ -1823,7 +1833,7 @@ input[type="range"]::-webkit-slider-thumb {
 .confbadge.wait { background: #fff7ed; color: #c2410c; }
 :root[data-theme="dark"] .confbadge.ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
 :root[data-theme="dark"] .confbadge.wait { background: rgba(249, 115, 22, .16); color: #fb923c; }
-.pad.pad--cta { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.pad.pad--cta { padding-bottom: calc(12px + var(--safe-b)); }
 .cdhead__av.avatar.lg { width: 56px; height: 56px; font-size: 24px; border-radius: 18px; }
 .cdhead__name { font-weight: 900; font-size: 16.5px; letter-spacing: -.2px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cdrating { display: inline-flex; align-items: center; gap: 5px; padding: 0; background: none; border: 0; cursor: pointer; color: var(--muted); font: inherit; }
@@ -1847,7 +1857,7 @@ input[type="range"]::-webkit-slider-thumb {
 .feesave__lbl { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .feesave__mini { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--green); }
 :root[data-theme="dark"] .feewas b, :root[data-theme="dark"] .feesave, :root[data-theme="dark"] .feesave__mini { color: #4ade80; }
-.cdcta { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; margin-top: 18px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--card); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
+.cdcta { position: sticky; bottom: calc(10px + var(--safe-b)); z-index: 20; margin-top: 18px; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--card); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
 .cdcta__sum { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
 .cdcta__total { font-size: 20px; font-weight: 900; letter-spacing: -.3px; line-height: 1; color: var(--text); white-space: nowrap; }
 .cdcta__sub { font-size: 12px; font-weight: 600; line-height: 1.1; color: var(--muted); white-space: nowrap; }
@@ -1869,7 +1879,7 @@ input[type="range"]::-webkit-slider-thumb {
 .modal.cdconfirm { display: flex; flex-direction: column; overflow: hidden; max-height: calc(100% - 16px); padding: 18px 0 0; }
 .cdconfirm__head { flex: none; padding: 0 18px 14px; }
 .cdconfirm__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 18px 4px; }
-.cdconfirm__foot { flex: none; padding: 0 18px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
+.cdconfirm__foot { flex: none; padding: 0 18px calc(16px + var(--safe-b)); background: var(--bg); }
 .cdconfirm__foot .cdconfirm__total { margin-top: 0; }
 .cdconfirm__foot .cdcta__btn--full { margin-top: 12px; }
 .cdconfirm__key { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 16px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; }
@@ -2021,7 +2031,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* Book: sticky CTA = just the button, with the sponge riding on its left edge */
 .booksum {
-  position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 20;
+  position: sticky; bottom: calc(80px + var(--safe-b)); z-index: 20;
   margin-top: 22px;
 }
 .booksum .btn.booksum__go {
@@ -2060,7 +2070,7 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(180deg, #14a3a0 0, #14a3a0 var(--strip-top), #0e7c7b 80%, #0b6a69 100%);
   transition: height .25s var(--ease-out), visibility 0s;
 }
-@media (max-width: 460px) { .promostrip { --strip-top: calc(env(safe-area-inset-top) + 6px); } }
+@media (max-width: 460px) { .promostrip { --strip-top: calc(var(--safe-t) + 6px); } }
 .promostrip.is-hidden {
   height: 0; visibility: hidden;
   transition: height .25s var(--ease-out), visibility 0s .25s;
@@ -2878,7 +2888,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .modal {
   width: 100%; background: var(--bg); color: var(--text); border-top-left-radius: 24px; border-top-right-radius: 24px;
-  padding: 18px 18px calc(24px + env(safe-area-inset-bottom));
+  padding: 18px 18px calc(24px + var(--safe-b));
   box-shadow: 0 -10px 40px rgba(0,0,0,.3); animation: slideup .4s cubic-bezier(.32,.72,.35,1);
   max-height: 86%; overflow-y: auto;
   scrollbar-width: none; -ms-overflow-style: none;
@@ -2890,7 +2900,7 @@ input[type="range"]::-webkit-slider-thumb {
 /* Modals opened from a swipeable tab page sit above the floating island, so lift
    the sheet up to clear it (island bottom 16px + ~40px tall + a small gap). */
 .swipe__page .modal {
-  margin-bottom: calc(74px + env(safe-area-inset-bottom));
+  margin-bottom: calc(74px + var(--safe-b));
   border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
 }
 
@@ -3153,7 +3163,7 @@ input[type="range"]::-webkit-slider-thumb {
 .revsheet__sum { flex: none; display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
 .revsheet__num { font-size: 15px; font-weight: 900; line-height: 1; color: var(--text); }
 .rvstars { display: inline-flex; gap: 1px; color: var(--star); }
-.revsheet__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.revsheet__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(18px + var(--safe-b)); }
 .revcard { flex: none; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--card); cursor: pointer; }
 .revcard__top { display: flex; align-items: center; gap: 10px; }
 .revcard__init { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--indigo-soft); color: var(--indigo-ink); font-size: 14px; font-weight: 800; }
@@ -3260,7 +3270,7 @@ input[type="range"]::-webkit-slider-thumb {
 .sheet {
   background: var(--card);
   border-radius: 24px 22px 0 0;
-  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+  padding: 10px 20px calc(24px + var(--safe-b));
   box-shadow: 0 -8px 30px rgba(0, 0, 0, .18);
   animation: sheetup .26s cubic-bezier(.22, 1, .36, 1);
 }
