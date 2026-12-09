@@ -2060,12 +2060,7 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(180deg, #14a3a0 0, #14a3a0 var(--strip-top), #0e7c7b 80%, #0b6a69 100%);
   transition: height .25s var(--ease-out), visibility 0s;
 }
-@media (max-width: 460px) {
-  .promostrip { --strip-top: calc(env(safe-area-inset-top) + 6px); }
-  :root[data-promo]:not([data-splash]),
-  :root[data-promo]:not([data-splash]) body,
-  :root[data-promo]:not([data-splash]) .stage { background: #14a3a0; }
-}
+@media (max-width: 460px) { .promostrip { --strip-top: calc(env(safe-area-inset-top) + 6px); } }
 .promostrip.is-hidden {
   height: 0; visibility: hidden;
   transition: height .25s var(--ease-out), visibility 0s .25s;

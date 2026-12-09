@@ -31,7 +31,6 @@ function countdown(ms: number) {
   return d > 0 ? `${t("{n}d", { n: d })} ${hms}` : hms;
 }
 
-export const PROMO_TOP = "#14a3a0";
 const BUBBLES = 11;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -39,7 +38,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 let dismissedThisSession = false;
 
 export default function PromoBanner({ hidden }: { hidden: boolean }) {
-  const { addresses, dark } = useStore();
+  const { addresses } = useStore();
   const [open, setOpen] = useState(false);
   const [propOpen, setPropOpen] = useState(false);
   const [closed, setClosed] = useState(dismissedThisSession);
@@ -47,20 +46,6 @@ export default function PromoBanner({ hidden }: { hidden: boolean }) {
   const promo = activeFeePromo("customers");
   const left = promo ? dayMs(promo.endsOn) + 86_400_000 - now : 0;
   const live = !!promo && !closed && left > 0;
-  const showing = live && !hidden;
-
-  // iOS paints the status bar / island area from theme-color and the page background.
-  useEffect(() => {
-    if (!showing) return;
-    const root = document.documentElement;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    root.setAttribute("data-promo", "");
-    meta?.setAttribute("content", PROMO_TOP);
-    return () => {
-      root.removeAttribute("data-promo");
-      meta?.setAttribute("content", dark ? "#0c1619" : "#f6f4ef");
-    };
-  }, [showing, dark]);
 
   useEffect(() => {
     if (!live || hidden) return;

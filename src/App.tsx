@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
-import PromoBanner, { PROMO_TOP } from "./components/PromoBanner";
+import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
 import TabBar from "./components/TabBar";
 import PullToRefresh from "./components/PullToRefresh";
@@ -614,8 +614,7 @@ export default function App() {
     const root = document.documentElement;
     root.toggleAttribute("data-splash", branded);
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", branded ? "#073a3b"
-        : root.hasAttribute("data-promo") ? PROMO_TOP : dark ? "#0c1619" : "#f6f4ef");
+      ?.setAttribute("content", branded ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef");
   }, [branded, dark]);
   useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.
