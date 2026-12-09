@@ -1,18 +1,68 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, X } from "lucide-react";
 import { activeFeePromo, getConfig, monetisationEnabled } from "../data/platform";
+import { useStore } from "../context/AppStore";
+import { PropertySheet } from "../screens/customer/Account";
 import { t, LOCALE } from "../lib/i18n";
 
-const nicosiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia" }).format(new Date());
+const TZ = "Europe/Nicosia";
+const nicosiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const dayMs = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 const fmt = (iso: string) =>
   new Date(dayMs(iso)).toLocaleDateString(LOCALE, { day: "numeric", month: "short", timeZone: "UTC" });
 const pct = (r: number) => `${+(r * 100).toFixed(1)}%`;
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
-export default function PromoBanner({ onBook }: { onBook?: () => void }) {
+// Cyprus wall-clock "now" as a UTC timestamp, so it can be compared with dayMs().
+const WALL = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+function nicosiaWallMs() {
+  const p: Record<string, string> = {};
+  for (const x of WALL.formatToParts(new Date())) p[x.type] = x.value;
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+}
+function countdown(ms: number) {
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const hms = `${pad2(Math.floor((s % 86400) / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+  return d > 0 ? `${t("{n}d", { n: d })} ${hms}` : hms;
+}
+
+const BUBBLES = 11;
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+// Session-only dismiss: survives tab/role switches, resets on reload.
+let dismissedThisSession = false;
+
+export default function PromoBanner({ hidden }: { hidden: boolean }) {
+  const { addresses } = useStore();
   const [open, setOpen] = useState(false);
+  const [propOpen, setPropOpen] = useState(false);
+  const [closed, setClosed] = useState(dismissedThisSession);
+  const [now, setNow] = useState(nicosiaWallMs);
   const promo = activeFeePromo("customers");
+  const left = promo ? dayMs(promo.endsOn) + 86_400_000 - now : 0;
+  const live = !!promo && !closed && left > 0;
+
+  useEffect(() => {
+    if (!live || hidden) return;
+    setNow(nicosiaWallMs());
+    const id = window.setInterval(() => setNow(nicosiaWallMs()), 1000);
+    return () => window.clearInterval(id);
+  }, [live, hidden]);
+
+  const bubbles = useMemo(() => Array.from({ length: BUBBLES }, () => ({
+    "--s": `${rnd(8, 24).toFixed(1)}px`,
+    "--x": `${rnd(0, 96).toFixed(1)}%`,
+    "--dx": `${rnd(-14, 14).toFixed(1)}px`,
+    "--ry": `${rnd(-90, -20).toFixed(0)}px`,
+    "--d": `${rnd(4, 7).toFixed(2)}s`,
+    "--delay": `-${rnd(0, 7).toFixed(2)}s`,
+  }) as CSSProperties), []);
+
   if (!promo) return null;
 
   const daysLeft = Math.round((dayMs(promo.endsOn) - dayMs(nicosiaToday())) / 86_400_000);
@@ -24,17 +74,27 @@ export default function PromoBanner({ onBook }: { onBook?: () => void }) {
   const alertTitle = promo.alertTitle?.trim() || headline;
   const host = document.querySelector(".phone") ?? document.body;
 
+  function dismiss() {
+    dismissedThisSession = true;
+    setClosed(true);
+  }
+
   return (
     <>
-      <button type="button" className="promob" onClick={() => setOpen(true)} aria-label={t("See offer details")}>
-        <span className="promob__ic"><BadgePercent size={17} strokeWidth={2.4} /></span>
-        <span className="promob__txt">
-          <b>{alertTitle}</b>
-          <small>{promo.alertBody?.trim() || title}</small>
-        </span>
-        <span className="promob__chip">{ends}</span>
-        <ChevronRight size={16} strokeWidth={2.6} className="promob__go" />
-      </button>
+      <div className={"promostrip" + (hidden || !live ? " is-hidden" : "")}>
+        <div className="promostrip__bubbles" aria-hidden="true">
+          {bubbles.map((style, i) => <span key={i} className="promostrip__bub" style={style} />)}
+        </div>
+        <div className="promostrip__row">
+          <button type="button" className="promostrip__x" onClick={dismiss} aria-label={t("Close")}>
+            <X size={13} strokeWidth={3} />
+          </button>
+          <button type="button" className="promostrip__main" onClick={() => setOpen(true)}>
+            <span className="promostrip__ttl">{alertTitle}</span>
+            <span className="promostrip__cd">{countdown(Math.max(0, left))}<ChevronRight size={12} strokeWidth={3} /></span>
+          </button>
+        </div>
+      </div>
 
       {open && createPortal(
         <div className="modal__backdrop center" onClick={() => setOpen(false)}>
@@ -71,11 +131,12 @@ export default function PromoBanner({ onBook }: { onBook?: () => void }) {
                 </div>
               </li>
             </ul>
-            <button type="button" className="btn" onClick={() => { setOpen(false); onBook?.(); }}>{t("Book now")}</button>
+            <button type="button" className="btn" onClick={() => { setOpen(false); if (addresses.length === 0) setPropOpen(true); }}>{t("Book now")}</button>
           </div>
         </div>,
         host,
       )}
+      {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} />}
     </>
   );
 }

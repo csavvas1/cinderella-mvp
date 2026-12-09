@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
+import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
 import TabBar from "./components/TabBar";
 import PullToRefresh from "./components/PullToRefresh";
@@ -371,6 +372,7 @@ function Shell() {
 
   return (
     <>
+      {onTab && role === "customer" && <PromoBanner hidden={pathname !== "/book"} />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (

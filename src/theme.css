@@ -2049,45 +2049,74 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes bk-buddy-pop { 0% { transform: scale(.8) translateY(6px); } 60% { transform: scale(1.1) translateY(-4px); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bcard--flash, .bk-buddy--pop { animation: none; } }
 
-/* Book: active customer fee promo — banner + details modal */
-.promob {
-  position: relative; overflow: hidden; isolation: isolate;
-  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 8px 10px 8px 8px;
-  border: 0; border-radius: 14px; cursor: pointer; text-align: left; font: inherit; color: #fff;
-  background: linear-gradient(110deg, #0b5f5e 0%, #0e7c7b 30%, #14a093 60%, #0e7c7b 80%, #0b5f5e 100%);
-  background-size: 220% 100%;
-  box-shadow: 0 0 0 1px rgba(255, 196, 92, .55) inset, 0 8px 20px -10px rgba(14, 124, 123, .85);
-  animation: promob-in .5s var(--ease-spring), promob-flow 6s ease-in-out infinite alternate;
+/* Wolt-style promo strip above the app bar (customer Book tab). The app bar
+   that follows becomes the top of a rounded sheet overlapping the strip. */
+.promostrip {
+  --strip-top: 48px; /* desktop mock: clear the dynamic island (ends at 45px) */
+  position: relative; z-index: 1; flex: none; overflow: hidden;
+  height: calc(var(--strip-top) + 66px); /* 44px row + 22px under the sheet */
+  color: #fff;
+  background: linear-gradient(160deg, #14a3a0 0%, #0e7c7b 55%, #0a5f5e 100%);
+  transition: height .25s var(--ease-out), visibility 0s;
 }
-.promob::after {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.32) 50%, transparent 62%);
-  transform: translateX(-100%); animation: promob-shine 3.2s ease-in-out .8s infinite;
+@media (max-width: 460px) { .promostrip { --strip-top: calc(env(safe-area-inset-top) + 4px); } }
+.promostrip.is-hidden {
+  height: 0; visibility: hidden;
+  transition: height .25s var(--ease-out), visibility 0s .25s;
 }
-.promob:active { transform: scale(.985); }
-.promob__ic {
-  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 50%; color: #0b5f5e;
-  background: linear-gradient(140deg, #ffd27a, #ffb13d);
+.promostrip__row {
+  position: absolute; z-index: 1; left: 14px; right: 14px; top: var(--strip-top); height: 44px;
+  display: flex; align-items: center; gap: 8px;
 }
-.promob__ic::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: 0 0 0 0 rgba(255, 190, 80, .7); animation: promob-pulse 2s ease-out infinite;
+.promostrip__x {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  color: #fff; background: rgba(0, 0, 0, .22);
 }
-.promob__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-.promob__txt b, .promob__txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.promob__txt b { font-family: var(--font-display); font-size: 14px; font-weight: 800; letter-spacing: -.1px; }
-.promob__txt small { font-size: 11.5px; opacity: .9; }
-.promob__chip {
-  flex: none; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap;
-  color: #5a3a00; background: #ffc45c;
+.promostrip__main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.promob__go { flex: none; margin-left: -4px; opacity: .85; }
-@keyframes promob-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes promob-flow { from { background-position: 0% 0; } to { background-position: 100% 0; } }
-@keyframes promob-shine { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
-@keyframes promob-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 190, 80, .7); } 70%, 100% { box-shadow: 0 0 0 8px rgba(255, 190, 80, 0); } }
-@media (prefers-reduced-motion: reduce) { .promob, .promob::after, .promob__ic::before { animation: none; } }
+.promostrip__ttl {
+  flex: 1; min-width: 0; font-family: var(--font-display); font-size: 14px; font-weight: 800; letter-spacing: -.2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.promostrip__cd {
+  flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 5px 8px 5px 10px;
+  border-radius: 999px; background: #fff; color: #0f1b24;
+  font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+  transition: transform .15s var(--ease-out);
+}
+.promostrip__main:active .promostrip__cd { transform: scale(.95); }
+.promostrip__bubbles { position: absolute; inset: 0; pointer-events: none; }
+.promostrip__bub {
+  position: absolute; bottom: -30px; left: var(--x); width: var(--s); height: var(--s);
+  border-radius: 50%; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(circle at 30% 28%, rgba(255,255,255,.95) 0 7%, rgba(255,255,255,.18) 18%,
+    rgba(255,255,255,.05) 55%, rgba(190,255,250,.35) 72%, rgba(255,255,255,.55) 100%);
+  box-shadow: inset -2px -3px 6px rgba(255, 210, 255, .25), inset 2px 2px 5px rgba(160, 255, 240, .3);
+  animation: promostrip-rise var(--d) linear var(--delay) infinite;
+}
+@keyframes promostrip-rise {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate(var(--dx), -62px) scale(1); }
+  90% { opacity: .9; }
+  100% { transform: translate(calc(var(--dx) * -.6), -128px) scale(1.08); opacity: 0; }
+}
+.promostrip.is-hidden .promostrip__bub { animation-play-state: paused; }
+
+.promostrip + .appbar {
+  transition: margin-top .25s var(--ease-out), padding-top .25s var(--ease-out), border-radius .25s var(--ease-out);
+}
+.promostrip:not(.is-hidden) + .appbar {
+  margin-top: -22px; padding-top: 14px; border-radius: 22px 22px 0 0;
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, .12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .promostrip__bub { animation: none; opacity: .55; transform: translateY(var(--ry)); }
+  .promostrip, .promostrip.is-hidden, .promostrip + .appbar { transition: none; }
+}
 
 .modal__backdrop.center .modal.promom { padding: 0; overflow: hidden; }
 .promom__hero {
