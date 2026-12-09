@@ -82,6 +82,98 @@ const THEME_OPTS = [
   { v: "dark", t: t("Dark") },
 ] as const;
 
+// Temporary admin layout diagnostics; remove together with public.screen_info.
+const SCREEN_LOG_KEY = "cind-screen-log";
+const SCREEN_LOG_CAP = 150;
+let screenLogSent = 0;
+let screenLogStop: (() => void) | null = null;
+
+function screenSnapshot(event: string) {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;"
+    + "padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"
+    + "box-sizing:border-box;width:100vw;height:100dvh";
+  document.body.appendChild(probe);
+  const pc = getComputedStyle(probe);
+  const safe = { top: pc.paddingTop, right: pc.paddingRight, bottom: pc.paddingBottom, left: pc.paddingLeft };
+  const dvh = probe.getBoundingClientRect().height;
+  probe.style.height = "100svh"; const svh = probe.getBoundingClientRect().height;
+  probe.style.height = "100lvh"; const lvh = probe.getBoundingClientRect().height;
+  probe.style.height = "100vh"; const vh = probe.getBoundingClientRect().height;
+  document.body.removeChild(probe);
+  const box = (sel: string) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) };
+  };
+  const vv = window.visualViewport;
+  return {
+    event, path: location.hash || "#/",
+    ua: navigator.userAgent, ver: APP_VERSION,
+    standalone: (navigator as { standalone?: boolean }).standalone ?? null,
+    displayMode: ["standalone", "fullscreen", "minimal-ui", "browser"].find((m) => matchMedia(`(display-mode: ${m})`).matches) ?? null,
+    dark: matchMedia("(prefers-color-scheme: dark)").matches,
+    orientation: screen.orientation?.type ?? null,
+    dpr: devicePixelRatio,
+    screen: { w: screen.width, h: screen.height, availH: screen.availHeight },
+    inner: { w: innerWidth, h: innerHeight }, outer: { w: outerWidth, h: outerHeight },
+    client: { w: document.documentElement.clientWidth, h: document.documentElement.clientHeight },
+    vv: vv ? { w: vv.width, h: vv.height, top: vv.offsetTop } : null,
+    units: { vh, dvh, svh, lvh },
+    safe,
+    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? null,
+    statusBarStyle: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute("content") ?? null,
+    els: { phone: box(".phone"), appbar: box(".appbar"), screen: box(".screen"), island: box(".wolt") ?? box(".tabbar"), promo: box(".promostrip") },
+    bg: { html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor },
+  };
+}
+
+function startScreenLog() {
+  if (screenLogStop) return;
+  localStorage.setItem(SCREEN_LOG_KEY, "1");
+  const events = new Set<string>();
+  let timer = 0;
+  const queue = (event: string) => {
+    events.add(event);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const event = [...events].join("+");
+      events.clear();
+      if (screenLogSent >= SCREEN_LOG_CAP) return;
+      screenLogSent++;
+      supabase.from("screen_info").insert({ data: screenSnapshot(event) }).then(() => {});
+    }, 800);
+  };
+  const onResize = () => queue("resize");
+  const onVv = () => queue("viewport");
+  const onVis = () => { if (document.visibilityState === "visible") queue("resume"); };
+  // HashRouter navigates with pushState, which fires no event, so watch the hash.
+  let lastPath = location.hash;
+  const routeTimer = window.setInterval(() => {
+    if (location.hash !== lastPath) { lastPath = location.hash; queue("route"); }
+  }, 500);
+  window.addEventListener("resize", onResize);
+  window.visualViewport?.addEventListener("resize", onVv);
+  document.addEventListener("visibilitychange", onVis);
+  queue("start");
+  screenLogStop = () => {
+    clearTimeout(timer);
+    clearInterval(routeTimer);
+    window.removeEventListener("resize", onResize);
+    window.visualViewport?.removeEventListener("resize", onVv);
+    document.removeEventListener("visibilitychange", onVis);
+  };
+}
+
+function stopScreenLog() {
+  localStorage.removeItem(SCREEN_LOG_KEY);
+  screenLogStop?.();
+  screenLogStop = null;
+}
+
+if (localStorage.getItem(SCREEN_LOG_KEY) === "1") startScreenLog();
+
 export default function Account() {
   const {
     userName, userEmail, userPhone, setUserPhone, accountNo,
@@ -181,46 +273,10 @@ export default function Account() {
   const [rateBusy, setRateBusy] = useState(false);
   const [rateDone, setRateDone] = useState(false);
   const [rateErr, setRateErr] = useState("");
-  const [screenSent, setScreenSent] = useState<"" | "busy" | "ok" | "err">("");
-  async function sendScreenInfo() {
-    if (screenSent === "busy") return;
-    setScreenSent("busy");
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;"
-      + "padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"
-      + "box-sizing:border-box;width:100vw;height:100dvh";
-    document.body.appendChild(probe);
-    const pc = getComputedStyle(probe);
-    const dvh = probe.getBoundingClientRect().height;
-    probe.style.height = "100svh"; const svh = probe.getBoundingClientRect().height;
-    probe.style.height = "100lvh"; const lvh = probe.getBoundingClientRect().height;
-    probe.style.height = "100vh"; const vh = probe.getBoundingClientRect().height;
-    document.body.removeChild(probe);
-    const box = (sel: string) => {
-      const el = document.querySelector(sel);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) };
-    };
-    const vv = window.visualViewport;
-    const data = {
-      ua: navigator.userAgent, ver: APP_VERSION,
-      standalone: (navigator as { standalone?: boolean }).standalone ?? null,
-      displayMode: ["standalone", "fullscreen", "minimal-ui", "browser"].find((m) => matchMedia(`(display-mode: ${m})`).matches) ?? null,
-      dpr: devicePixelRatio,
-      screen: { w: screen.width, h: screen.height, availH: screen.availHeight },
-      inner: { w: innerWidth, h: innerHeight }, outer: { w: outerWidth, h: outerHeight },
-      client: { w: document.documentElement.clientWidth, h: document.documentElement.clientHeight },
-      vv: vv ? { w: vv.width, h: vv.height, top: vv.offsetTop } : null,
-      units: { vh, dvh, svh, lvh },
-      safe: { top: pc.paddingTop, right: pc.paddingRight, bottom: pc.paddingBottom, left: pc.paddingLeft },
-      themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? null,
-      statusBarStyle: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute("content") ?? null,
-      els: { phone: box(".phone"), appbar: box(".appbar"), screen: box(".screen"), island: box(".wolt") ?? box(".tabbar"), promo: box(".promostrip") },
-      bg: { html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor },
-    };
-    const { error } = await supabase.from("screen_info").insert({ data });
-    setScreenSent(error ? "err" : "ok");
+  const [screenLive, setScreenLive] = useState(() => !!screenLogStop);
+  function toggleScreenLog() {
+    if (screenLogStop) stopScreenLog(); else startScreenLog();
+    setScreenLive(!!screenLogStop);
   }
   async function submitRating() {
     if (!rateStars || rateBusy) return;
@@ -1295,14 +1351,12 @@ export default function Account() {
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
         {isAdmin && myUid && (
-          <div className="setrow setrow--tap" onClick={sendScreenInfo}>
+          <div className="setrow setrow--tap" onClick={toggleScreenLog}>
             <div className="setrow__main">
               <span className="setrow__ic"><Smartphone size={17} /></span>
-              <span className="setrow__label">
-                {screenSent === "busy" ? t("Sending…") : screenSent === "ok" ? t("Sent") : screenSent === "err" ? t("Couldn't send. Please try again.") : t("Screen info")}
-              </span>
+              <span className="setrow__label">{t("Screen info")}</span>
             </div>
-            {screenSent === "ok" ? <Check size={16} /> : <span className="dayrow__chev"><ChevronRight size={16} /></span>}
+            <div className={"switch" + (screenLive ? " on" : "")}><div className="switch__dot" /></div>
           </div>
         )}
       </div>
