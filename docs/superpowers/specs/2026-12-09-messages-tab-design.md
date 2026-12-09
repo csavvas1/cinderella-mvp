@@ -1,7 +1,7 @@
 # Messages tab redesign
 
 Date: 2026-12-09
-Scope: `src/screens/customer/Messages.tsx` (ThreadList + header), `src/components/Mascot.tsx`, `src/theme.css`, `src/context/AppStore.tsx`, `src/data/i18n-el.ts`.
+Scope: `src/screens/customer/Messages.tsx` (ThreadList + header), `src/components/Mascot.tsx`, `src/theme.css`, `src/data/i18n-el.ts`, new `supabase/agent_auto_message.sql`.
 
 ## Goal
 
@@ -101,16 +101,29 @@ No behaviour change. The template is still sent into each booking's cleaner thre
   - Same profile field as customers (`autoMessageTemplate`, `auto_message_template` column via `writeProfile`).
   - An account is either customer or agent per login, so there is no clash.
   - Agents default to an empty template: nothing is sent until they save one. The demo seed's `DEFAULT_AUTO_TEMPLATE` applies only to the customer demo account.
-- **Trigger**: in the job status update path, when an agent (`isAgentActor`) moves a job to `approved` from a manual accept, and the agent's template is non-empty:
-  1. `createThread(job.customerUid, currentKey, job.id, subject)` to get or create the customer–agent thread.
-  2. `addMessage(threadId, msg)` with the rendered template, so it goes through the normal persist + realtime + push path.
-- **Placeholders**, via the existing `renderTemplate`:
-  - `{guest}`: the client's first name, else "there".
-  - `{property}`: the booking's property nickname, else the first part of the job address.
-  - `{date}`: the job date, formatted as elsewhere.
+- **When it's sent**: the job becomes accepted, either by a manual agent accept or by auto-accept.
+  - Auto-accepted jobs are created on the customer's device, which cannot read the agent's profile, so the send happens in the database, not the client.
+- **Database** (new file `supabase/agent_auto_message.sql`, idempotent, deployed via the Management API):
+  - `alter table users add column if not exists auto_message_template text;`
+    - The column is missing in production today, so template saves currently fail silently.
+  - `alter table jobs add column if not exists auto_message_sent_at timestamptz;`
+    - Guarantees the message is sent at most once per job.
+  - A `security definer` trigger function `send_agent_auto_message()`:
+    - Runs `after insert or update of status on jobs`.
+    - Fires when `new.status = 'approved'`, `new.cleaner_uid` and `new.customer_uid` are set, `new.auto_message_sent_at` is null, and the agent's trimmed `auto_message_template` is non-empty.
+    - Upserts `message_threads (customer_id, cleaner_id)` on its unique pair, setting `job_id` and bumping `last_message_at`.
+    - Inserts into `messages` with `from_user_id = cleaner_uid`. The existing contact-masking trigger still applies.
+    - Stamps `jobs.auto_message_sent_at = now()`.
+    - Wrapped in an exception block so a failure never blocks the job update.
+- **Placeholders**, rendered in SQL to match `renderTemplate`:
+  - `{guest}`: the client's first name (`users.name`), else "there".
+  - `{property}`: the linked booking's `address_nickname`, else the first comma part of `jobs.address`.
+  - `{date}`: the job date as `DD Mon`.
   - `{cleaner}`: the agent's name.
-- **Out of scope**: auto-accepted jobs (they arrive already approved without an agent action). No message is sent for them in this version.
-- **Failures**: a failed send shows the standard "Not sent" state with retry in the thread, like any other message. No extra UI.
+- **Delivery**:
+  - The client sees the message through the existing realtime subscription.
+  - No separate push for it: the client already gets the "booking accepted" notification, and a second push would double up.
+- **Failures**: logged with `raise warning`. The job update still succeeds and no message is sent. No extra UI.
 
 ## Strings
 
@@ -138,4 +151,8 @@ No behaviour change. The template is still sent into each booking's cleaner thre
   - grouping order;
   - platform marks only on Pro guest threads.
 - Reduced-motion screenshot shows a static mascot.
-- The agent auto message is checked on a real agent account: accepting a job posts the template into the client thread once. No messages are sent to real users during testing.
+- The agent auto message is checked with two test accounts (agent + customer). Test both paths:
+  - a manual accept;
+  - an auto-accepted booking.
+
+  Each posts the template into the client thread exactly once. Re-approving a modified job does not resend. An empty template sends nothing. No messages are sent to real users during testing.
