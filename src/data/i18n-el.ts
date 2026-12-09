@@ -1183,6 +1183,7 @@ const EL: Record<string, string> = {
   "Only the platform service fee is reduced. Your cleaner is paid in full.": "Μειώνεται μόνο η χρέωση υπηρεσίας της πλατφόρμας. Ο καθαριστής σου πληρώνεται κανονικά.",
   "Book now": "Κλείσε τώρα",
   "{n}d": "{n}η",
+  "Screen info": "Πληροφορίες οθόνης",
 };
 
 export default EL;
