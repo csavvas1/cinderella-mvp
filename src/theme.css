@@ -2054,23 +2054,29 @@ input[type="range"]::-webkit-slider-thumb {
 .promostrip {
   --strip-top: 48px; /* desktop mock: clear the dynamic island (ends at 45px) */
   position: relative; z-index: 1; flex: none; overflow: hidden;
-  height: calc(var(--strip-top) + 66px); /* 44px row + 22px under the sheet */
+  height: calc(var(--strip-top) + 74px); /* 52px row + 22px under the sheet */
   color: #fff;
-  background: linear-gradient(160deg, #14a3a0 0%, #0e7c7b 55%, #0a5f5e 100%);
+  /* top edge stays solid #14a3a0 so it meets the status bar colour seamlessly */
+  background: linear-gradient(180deg, #14a3a0 0%, #14a3a0 30%, #0e7c7b 75%, #0b6a69 100%);
   transition: height .25s var(--ease-out), visibility 0s;
 }
-@media (max-width: 460px) { .promostrip { --strip-top: calc(env(safe-area-inset-top) + 4px); } }
+@media (max-width: 460px) {
+  .promostrip { --strip-top: calc(env(safe-area-inset-top) + 6px); }
+  :root[data-promo]:not([data-splash]),
+  :root[data-promo]:not([data-splash]) body,
+  :root[data-promo]:not([data-splash]) .stage { background: #14a3a0; }
+}
 .promostrip.is-hidden {
   height: 0; visibility: hidden;
   transition: height .25s var(--ease-out), visibility 0s .25s;
 }
 .promostrip__row {
-  position: absolute; z-index: 1; left: 14px; right: 14px; top: var(--strip-top); height: 44px;
-  display: flex; align-items: center; gap: 8px;
+  position: absolute; z-index: 1; left: 14px; right: 14px; top: var(--strip-top); height: 52px;
+  display: flex; align-items: center; gap: 10px;
 }
 .promostrip__x {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
   color: #fff; background: rgba(0, 0, 0, .22);
 }
 .promostrip__main {
@@ -2078,13 +2084,13 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .promostrip__ttl {
-  flex: 1; min-width: 0; font-family: var(--font-display); font-size: 14px; font-weight: 800; letter-spacing: -.2px;
+  flex: 1; min-width: 0; font-family: var(--font-display); font-size: 15.5px; font-weight: 800; letter-spacing: -.2px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .promostrip__cd {
-  flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 5px 8px 5px 10px;
+  flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 6px 9px 6px 11px;
   border-radius: 999px; background: #fff; color: #0f1b24;
-  font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
   transition: transform .15s var(--ease-out);
 }
 .promostrip__main:active .promostrip__cd { transform: scale(.95); }
@@ -2100,9 +2106,9 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes promostrip-rise {
   0% { transform: translate(0, 0) scale(.6); opacity: 0; }
   10% { opacity: 1; }
-  50% { transform: translate(var(--dx), -62px) scale(1); }
+  50% { transform: translate(var(--dx), -70px) scale(1); }
   90% { opacity: .9; }
-  100% { transform: translate(calc(var(--dx) * -.6), -128px) scale(1.08); opacity: 0; }
+  100% { transform: translate(calc(var(--dx) * -.6), -144px) scale(1.08); opacity: 0; }
 }
 .promostrip.is-hidden .promostrip__bub { animation-play-state: paused; }
 
