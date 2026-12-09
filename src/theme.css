@@ -10,8 +10,6 @@
   --sun-soft: #fff4d6;
   --sun-ring: #f0b232;
 
-  /* floating bottom island: sits just above the home indicator */
-  --island-b: max(12px, calc(env(safe-area-inset-bottom) - 12px));
   --bg-page: #efebe3;
   --bg: #f6f4ef;
   --card: #ffffff;
@@ -151,10 +149,9 @@ body {
      "fixed" header down with it. Pinning html/body/stage/phone and giving
      .screen the sole overflow makes the header truly static. */
   html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: pan-x pan-y; }
-  html, body, #root { height: var(--app-h, 100%); }
-  .stage { padding: 0; height: var(--app-h, 100dvh); overflow: hidden; }
+  .stage { padding: 0; height: 100dvh; overflow: hidden; }
   .phone {
-    width: 100vw; height: var(--app-h, 100dvh); max-height: var(--app-h, 100dvh);
+    width: 100vw; height: 100dvh; max-height: 100dvh;
     border-radius: 0; box-shadow: none;
     overflow: hidden;
   }
@@ -187,8 +184,7 @@ body {
    overlaps the profile row, with only a tiny gap below it. */
 @media (max-width: 460px) {
   .appbar {
-    /* extra gap keeps the profile/bell clear of iOS's soft edge under the status bar */
-    padding-top: calc(env(safe-area-inset-top) + 16px);
+    padding-top: calc(env(safe-area-inset-top) + 8px);
     padding-bottom: 10px;
   }
 }
@@ -643,7 +639,7 @@ body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: var(--island-b);
+  bottom: calc(14px + env(safe-area-inset-bottom));
   z-index: 60;
   display: flex;
   gap: 8px;
@@ -795,7 +791,7 @@ body {
 
 .wolt {
   position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: var(--island-b);
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 60; display: flex; align-items: center; gap: 9px;
   /* the container is only a positioning wrapper — let taps fall through the gaps
      around/between the pills to the page beneath (otherwise the island's box
@@ -921,7 +917,7 @@ body {
 .tabbar button.active.agent { color: var(--agent); background: var(--agent-soft); }
 
 /* ---------- generic ui ---------- */
-.pad { padding: 16px 18px calc(80px + var(--island-b)); }
+.pad { padding: 16px 18px calc(96px + env(safe-area-inset-bottom)); }
 .h1 { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.3px; margin: 4px 0 2px; }
 .h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin: 18px 0 10px; letter-spacing: -0.1px; }
 .sub { color: var(--muted); font-size: 14px; margin: 0 0 8px; line-height: 1.45; }
@@ -2025,7 +2021,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* Book: sticky CTA = just the button, with the sponge riding on its left edge */
 .booksum {
-  position: sticky; bottom: calc(64px + var(--island-b)); z-index: 20;
+  position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 20;
   margin-top: 22px;
 }
 .booksum .btn.booksum__go {
@@ -2892,9 +2888,9 @@ input[type="range"]::-webkit-slider-thumb {
 .modal:focus { outline: none; }
 @keyframes slideup { from { transform: translateY(100%);} to { transform: none; } }
 /* Modals opened from a swipeable tab page sit above the floating island, so lift
-   the sheet up to clear it (island ~40px tall + a small gap). */
+   the sheet up to clear it (island bottom 16px + ~40px tall + a small gap). */
 .swipe__page .modal {
-  margin-bottom: calc(58px + var(--island-b));
+  margin-bottom: calc(74px + env(safe-area-inset-bottom));
   border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
 }
 
