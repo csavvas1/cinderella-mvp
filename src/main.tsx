@@ -34,6 +34,20 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// iOS home-screen app (edge-to-edge) reports 100dvh short by the status-bar height,
+// leaving a band at the bottom. There the window is the whole screen in portrait.
+// navigator.standalone is iOS-only; Android's screen.height includes system bars.
+const iosStandalone = (navigator as { standalone?: boolean }).standalone === true;
+function setAppHeight() {
+  const portrait = innerWidth < innerHeight;
+  const h = iosStandalone && portrait ? Math.max(innerHeight, screen.height) : 0;
+  if (h) document.documentElement.style.setProperty("--app-h", `${h}px`);
+  else document.documentElement.style.removeProperty("--app-h");
+}
+setAppHeight();
+addEventListener("resize", setAppHeight);
+addEventListener("orientationchange", setAppHeight);
+
 // iOS Safari ignores user-scalable=no; block pinch-zoom on the app shell (the map keeps its own pinch).
 const onMap = (t: EventTarget | null) => t instanceof Element && !!t.closest(".leaflet-container");
 document.addEventListener("gesturestart", (e) => { if (!onMap(e.target)) e.preventDefault(); }, { passive: false });

@@ -151,9 +151,10 @@ body {
      "fixed" header down with it. Pinning html/body/stage/phone and giving
      .screen the sole overflow makes the header truly static. */
   html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: pan-x pan-y; }
-  .stage { padding: 0; height: 100dvh; overflow: hidden; }
+  html, body, #root { height: var(--app-h, 100%); }
+  .stage { padding: 0; height: var(--app-h, 100dvh); overflow: hidden; }
   .phone {
-    width: 100vw; height: 100dvh; max-height: 100dvh;
+    width: 100vw; height: var(--app-h, 100dvh); max-height: var(--app-h, 100dvh);
     border-radius: 0; box-shadow: none;
     overflow: hidden;
   }
@@ -186,7 +187,8 @@ body {
    overlaps the profile row, with only a tiny gap below it. */
 @media (max-width: 460px) {
   .appbar {
-    padding-top: calc(env(safe-area-inset-top) + 8px);
+    /* extra gap keeps the profile/bell clear of iOS's soft edge under the status bar */
+    padding-top: calc(env(safe-area-inset-top) + 16px);
     padding-bottom: 10px;
   }
 }
