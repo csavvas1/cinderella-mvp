@@ -85,7 +85,7 @@ export default function Jobs() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Jobs")} sub={t("Requests and upcoming cleans")} scene="jobs" />
+      <PageHeader title={t("Jobs")} scene="jobs" />
       <div className="jobs__summary">
         <span><b style={{ color: "var(--amber)" }}>{nPending}</b> {t("pending")}</span>
         <span className="dot-sep">·</span>

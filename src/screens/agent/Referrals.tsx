@@ -90,7 +90,7 @@ export default function Referrals() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Earnings")} sub={t("Work pay and referral bonus")} scene="earn" />
+      <PageHeader title={t("Earnings")} scene="earn" />
 
       {/* TOTAL THIS MONTH — work + referral combined. This card is the single
           place the referral money is shown as a figure (no duplicate below). */}

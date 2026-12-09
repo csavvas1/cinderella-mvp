@@ -14,7 +14,7 @@ export default function Calendar() {
     (j.status === "approved" || j.status === "pending" || j.status === "completed"));
   return (
     <div className="pad">
-      <PageHeader title={t("Calendar")} sub={t("Your cleaning schedule")} scene="calendar" />
+      <PageHeader title={t("Calendar")} scene="calendar" />
       <JobCalendar jobs={visible} daySchedule={agentProfile.daySchedule ?? {}} />
     </div>
   );

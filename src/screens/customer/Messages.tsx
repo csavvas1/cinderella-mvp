@@ -57,7 +57,7 @@ function otherUid(t: ChatThread, myUid: string | null): string | undefined {
 }
 
 export default function Messages() {
-  const { messageThreads, markThreadRead, role } = useStore();
+  const { messageThreads, markThreadRead } = useStore();
   const loc = useLocation();
   // allow deep-link: /messages?thread=ID
   const initial = new URLSearchParams(loc.search).get("thread");
@@ -81,7 +81,7 @@ export default function Messages() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Messages")} sub={role === "agent" ? t("Chats with your clients") : t("Chats with your cleaners and guests")} scene="chat" />
+      <PageHeader title={t("Messages")} scene="chat" />
       <ThreadList onOpen={open} />
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
           escapes the tab pager / pull-to-refresh height chain, the header pins,

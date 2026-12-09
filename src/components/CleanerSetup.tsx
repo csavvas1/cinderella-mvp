@@ -224,7 +224,6 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
             <div className="setuphead__title">
               {inReview ? t("Application sent") : agentStatus === "changes" ? t("A few changes needed") : allDone ? t("Ready to submit") : t("Set up your profile")}
             </div>
-            <div className="setuphead__sub">{t("Complete each step, then send your profile for review.")}</div>
           </div>
           <div className={"setupring" + (allDone ? " is-full" : "")} role="img" aria-label={t("{done} of {total}", { done: doneCount, total: steps.length })}>
             <svg viewBox="0 0 68 68" width="68" height="68">
