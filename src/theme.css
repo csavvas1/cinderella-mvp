@@ -501,14 +501,14 @@ body {
 /* account section divider heading */
 .acct-sec {
   font-size: 19px; font-weight: 900; letter-spacing: -0.3px;
-  color: var(--text); margin: 30px 0 4px;
+  color: var(--text); margin: 26px 0 4px;
 }
 .acct-sec--agent { color: var(--agent); }
 .acct-sec + .card { margin-top: 10px; }
 /* account subsection header: one style for every group (+ optional inline action) */
 .acct-h {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 30px; margin: 26px 4px 8px;
+  min-height: 30px; margin: 22px 4px 8px;
 }
 .acct-sec + .acct-h { margin-top: 12px; }
 .acct-h__t {
@@ -578,8 +578,6 @@ body {
   text-align: center; font-size: 11px; font-weight: 800; color: var(--muted);
   text-transform: uppercase; letter-spacing: .4px;
 }
-/* keep the header scene clear of the sheet's close button */
-.acctsheet .phead { padding-right: 40px; }
 
 .iconbtn {
   border: 1px solid var(--border); background: var(--surface);
@@ -674,20 +672,13 @@ body {
 .profcard--v2 .profcard__val { font-size: 14px; color: var(--text); font-weight: 500; min-width: 0; }
 .profcard__chev { color: var(--muted); font-size: 18px; flex-shrink: 0; }
 
-/* ---------- pro-looking account profile card ---------- */
-.pcard {
-  position: relative; cursor: pointer;
-  border-radius: 16px; padding: 16px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgba(14,124,123,0.10), transparent 55%),
-    var(--card);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-  transition: border-color .15s, box-shadow .15s;
-}
-@media (hover: hover) { .pcard:hover { border-color: color-mix(in srgb, var(--indigo) 40%, var(--border)); } }
-.pcard:active { transform: scale(.985); }
+/* ---------- account profile row ---------- */
 .pcard__top { display: flex; align-items: center; gap: 12px; }
+/* right padding keeps the chevron clear of the sheet's close button */
+.acct-me { cursor: pointer; margin-top: 8px; padding: 0 44px 0 2px; }
+.acct-me:active { opacity: .7; }
+.acct-me .pcard__avataredit { border-color: var(--bg-page); }
+.acct-grp { margin-top: 18px; }
 .pcard__avatar {
   position: relative; padding: 0; border: none; cursor: pointer;
   width: 46px; min-width: 46px; height: 46px; flex: 0 0 46px;
@@ -713,14 +704,6 @@ body {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pcard__member { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 1px; font-variant-numeric: tabular-nums; }
-.pcard__rows { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
-.pcard__row { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.pcard__ic { color: var(--muted); flex-shrink: 0; }
-.pcard__val {
-  font-size: 14px; color: var(--text); font-weight: 500; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.pcard__val--warn { color: var(--amber); font-weight: 700; }
 .vdoc__photo {
   width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px;
   display: grid; place-items: center; overflow: hidden;

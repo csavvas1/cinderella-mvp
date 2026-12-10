@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -8,7 +8,7 @@ import DetailsModal from "../../components/DetailsModal";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
-import Mascot, { PageHeader } from "../../components/Mascot";
+import Mascot from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import { APP_NAME, APP_VERSION, SUPPORT_EMAIL } from "../../data/brand";
@@ -232,6 +232,10 @@ export default function Account() {
   const [showListings, setShowListings] = useState(false); // full-screen My Listings view
   const [showReviews, setShowReviews] = useState(false); // full-screen customer reviews of me
   const [showAddCard, setShowAddCard] = useState(false);
+  const [showPayments, setShowPayments] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
   const [beds24Busy, setBeds24Busy] = useState<string | null>(null);
   const [beds24Err, setBeds24Err] = useState<string | null>(null);
@@ -846,42 +850,17 @@ export default function Account() {
         </div>
       )}
 
-      {/* PAYMENT — hidden during the free launch (no in-app charges) */}
-      {monetisationEnabled() && (
-        <>
-          <div className="acct-h">
-            <span className="acct-h__t">{t("Payment methods")}</span>
-            <button className="acct-h__add" onClick={() => setShowAddCard(true)}><Plus size={15} strokeWidth={2.6} /> {t("Add")}</button>
+      <div className="card setgroup acct-grp">
+        {/* PAYMENT — hidden during the free launch (no in-app charges) */}
+        {monetisationEnabled() && (
+          <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic"><Wallet size={17} /></span>
+              <span className="setrow__label">{t("Payment methods")}</span>
+            </div>
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
-          <div className="card setgroup">
-            {cards.map((c) => (
-              <div key={c.id} className="setrow">
-                <div className="setrow__main">
-                  <BrandIcon brand={c.brand} />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="setrow__label paycard__name">{cardLabel(c)}</div>
-                    {cardExpiry(c) && <div className="setrow__sub">{cardExpiry(c)}</div>}
-                  </div>
-                </div>
-                <button className="setrow__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>
-              </div>
-            ))}
-            {cards.length === 0 && (
-              <div className="setrow setrow--tap" onClick={() => setShowAddCard(true)}>
-                <div className="setrow__main">
-                  <span className="setrow__ic"><Plus size={17} /></span>
-                  <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add card")}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {monetisationEnabled() && showAddCard && <AddCardSheet onClose={() => setShowAddCard(false)} />}
-
-      <div className="acct-h"><span className="acct-h__t">{t("Activity")}</span></div>
-      <div className="card setgroup">
+        )}
         <div className="setrow setrow--tap" onClick={() => setShowHistory(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><ClipboardList size={17} /></span>
@@ -900,6 +879,39 @@ export default function Account() {
           </div>
         )}
       </div>
+
+      {monetisationEnabled() && showPayments && (
+        <div className="modal__backdrop" onClick={() => setShowPayments(false)}>
+          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 14 }}>
+              <b style={{ fontSize: 16 }}>{t("Payment methods")}</b>
+              <button className="iconbtn" onClick={() => setShowPayments(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+          <div className="card setgroup">
+            {cards.map((c) => (
+              <div key={c.id} className="setrow">
+                <div className="setrow__main">
+                  <BrandIcon brand={c.brand} />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="setrow__label paycard__name">{cardLabel(c)}</div>
+                    {cardExpiry(c) && <div className="setrow__sub">{cardExpiry(c)}</div>}
+                  </div>
+                </div>
+                <button className="setrow__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>
+              </div>
+            ))}
+            <div className="setrow setrow--tap" onClick={() => setShowAddCard(true)}>
+              <div className="setrow__main">
+                <span className="setrow__ic"><Plus size={17} /></span>
+                <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add card")}</span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      )}
+
+      {monetisationEnabled() && showAddCard && <AddCardSheet onClose={() => setShowAddCard(false)} />}
 
       {showHistory && (
         <div className="modal__backdrop" onClick={closeHistory}>
@@ -1157,40 +1169,24 @@ export default function Account() {
 
   return (
     <div className="pad">
-      <PageHeader title={<>{(agentProfile.displayName || userName) ? t("Hi {name}!", { name: (agentProfile.displayName || userName).split(" ")[0] }) : t("Hi there!")}</>} scene="hello" />
-
       {/* ===================== PROFILE ===================== */}
-      <div className="pcard">
-        <div className="pcard__top">
-          <input ref={photoInput} type="file" accept="image/*" hidden
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
-          <button type="button" className="pcard__avatar"
-            onClick={(e) => { e.stopPropagation(); e.preventDefault(); photoInput.current?.click(); }}
-            title={t("Change photo")}>
-            {agentProfile.photoUrl
-              ? <img src={agentProfile.photoUrl} alt={t("Profile")} className="pcard__avatarimg" />
-              : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
-            <span className="pcard__avataredit"><Camera size={12} strokeWidth={2.4} /></span>
-          </button>
-          <div className="pcard__id">
-            <div className="pcard__name">{agentProfile.displayName || userName || t("Your account")}</div>
-            {accountNo && <div className="pcard__member">{t("Member #{n}", { n: accountNo })}</div>}
-          </div>
+      <div className="pcard__top acct-me" onClick={() => setEditProfile(true)}>
+        <input ref={photoInput} type="file" accept="image/*" hidden
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
+        <button type="button" className="pcard__avatar"
+          onClick={(e) => { e.stopPropagation(); e.preventDefault(); photoInput.current?.click(); }}
+          title={t("Change photo")}>
+          {agentProfile.photoUrl
+            ? <img src={agentProfile.photoUrl} alt={t("Profile")} className="pcard__avatarimg" />
+            : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
+          <span className="pcard__avataredit"><Camera size={12} strokeWidth={2.4} /></span>
+        </button>
+        <div className="pcard__id">
+          <div className="pcard__name">{agentProfile.displayName || userName || t("Your account")}</div>
+          {accountNo && <div className="pcard__member">{t("Member #{n}", { n: accountNo })}</div>}
         </div>
-        <div className="pcard__rows" onClick={() => setEditProfile(true)} style={{ cursor: "pointer" }}>
-          <div className="pcard__row">
-            <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></svg>
-            <span className="pcard__val">{userEmail}</span>
-            <span className="pcard__chev" style={{ marginLeft: "auto" }}><ChevronRight size={16} /></span>
-          </div>
-          {userPhone.trim() && (
-            <div className="pcard__row">
-              <svg className="pcard__ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L20 13l1 4v2a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" /></svg>
-              <span className="pcard__val">{userPhone}</span>
-            </div>
-          )}
-        </div>
+        <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
 
       {!userPhone.trim() && (
@@ -1218,126 +1214,21 @@ export default function Account() {
 
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
-      {/* ===================== SETTINGS (shared) ===================== */}
-      <div className="acct-h"><span className="acct-h__t">{t("Settings")}</span></div>
-      <div className="card setgroup">
-        {agentActivated && (
-          <div className="setrow">
-            <div className="setrow__main">
-              <span className="setrow__ic"><Smartphone size={17} /></span>
-              <span className="setrow__label">{t("Open on launch")}</span>
-            </div>
-            <div className="segmini">
-              {([{ v: "customer", t: t("Customer") }, { v: "agent", t: t("Cleaner") }] as const).map((o) => (
-                <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        {agentActivated && (
-          <div className="setrow setrow--tap" onClick={() => setShowOff(true)}>
-            <div className="setrow__main">
-              <span className="setrow__ic"><Sparkles size={17} /></span>
-              <span className="setrow__label">{t("Deactivate cleaner mode")}</span>
-            </div>
-            <span className="dayrow__chev"><ChevronRight size={16} /></span>
-          </div>
-        )}
-        {bioAvail && (
-          <div className="setrow setrow--tap" style={{ cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
-            onClick={() => { if (!bioBusy) toggleBio(); }}>
-            <div className="setrow__main">
-              <span className="setrow__ic"><ScanFace size={17} /></span>
-              <span className="setrow__label">{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</span>
-            </div>
-            <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
-          </div>
-        )}
-        <div className="setrow">
-          <div className="setrow__main">
-            <span className="setrow__ic"><Palette size={17} /></span>
-            <span className="setrow__label">{t("Appearance")}</span>
-          </div>
-          <div className="segmini">
-            {THEME_OPTS.map((o) => (
-              <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>
-            ))}
-          </div>
-        </div>
-        <div className="setrow">
-          <div className="setrow__main">
-            <span className="setrow__ic"><Globe size={17} /></span>
-            <span className="setrow__label">{t("Language")}</span>
-          </div>
-          <div className="segmini">
-            {LANG_OPTS.map((o) => (
-              <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => { if (o.v !== lang) setLanguage(o.v); }}>{o.t}</button>
-            ))}
-          </div>
-        </div>
-      </div>
-      {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
-
-      <div className="acct-h"><span className="acct-h__t">{t("Notifications")}</span></div>
-      <div className="card setgroup">
-        <div className="setrow setrow--tap" style={{ cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
-          onClick={() => { if (!pushBusy) togglePush(); }}>
+      <div className="card setgroup acct-grp">
+        <div className="setrow setrow--tap" onClick={() => setShowNotifs(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><Bell size={17} /></span>
-            <span className="setrow__label">{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications")}</span>
+            <span className="setrow__label">{t("Notifications")}</span>
           </div>
-          <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-        <div className="setrow setrow--head">
-          <span />
-          <div className="setrow__cols"><span>{t("Push")}</span><span>{t("Email")}</span></div>
-        </div>
-        <div className="setrow">
+        <div className="setrow setrow--tap" onClick={() => setShowSettings(true)}>
           <div className="setrow__main">
-            <span className="setrow__ic"><CalendarCheck size={17} /></span>
-            <span className="setrow__label">{t("Bookings and activity")}</span>
+            <span className="setrow__ic"><Settings size={17} /></span>
+            <span className="setrow__label">{t("Settings")}</span>
           </div>
-          <div className="setrow__cols">
-            <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>
-            <div role="switch" aria-checked={emailNotifications} aria-label={t("Email")} className={"switch" + (emailNotifications ? " on" : "")} onClick={() => setEmailNotifications(!emailNotifications)}><div className="switch__dot" /></div>
-          </div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-        <div className="setrow">
-          <div className="setrow__main">
-            <span className="setrow__ic"><Tag size={17} /></span>
-            <span className="setrow__label">{t("Offers and promotions")}</span>
-          </div>
-          <div className="setrow__cols">
-            <div role="switch" aria-checked={promoPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (promoPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setPromoPush(!promoPush)}><div className="switch__dot" /></div>
-            <div role="switch" aria-checked={marketingOptIn} aria-label={t("Email")} className={"switch" + (marketingOptIn ? " on" : "")} onClick={() => setMarketingOptIn(!marketingOptIn)}><div className="switch__dot" /></div>
-          </div>
-        </div>
-      </div>
-      {pushErr && <div className="loginerr" style={{ marginTop: 8 }}>{pushErr}</div>}
-      {typeof Notification !== "undefined" && Notification.permission === "denied" && (
-        <div className="note amber" style={{ marginTop: 8 }}>
-          {t("Notifications are blocked in your browser. Click the lock/site icon in the address bar → allow Notifications, then try again.")}
-        </div>
-      )}
-      {(() => {
-        // iOS only allows Web Push once the app is INSTALLED to the home screen
-        // (not in a Safari tab). Tell the user instead of failing silently.
-        const ua = navigator.userAgent || "";
-        const isIOS = /iPhone|iPad|iPod/i.test(ua);
-        const standalone = window.matchMedia?.("(display-mode: standalone)").matches
-          || (navigator as unknown as { standalone?: boolean }).standalone === true;
-        if (isIOS && !standalone) {
-          return (
-            <div className="note amber" style={{ marginTop: 8 }}>
-              {t("On iPhone, notifications work only after you add the app to your Home Screen: tap")} <b>{t("Share")}</b> → <b>{t("Add to Home Screen")}</b>, {t("then open it from the icon and turn this on.")}
-            </div>
-          );
-        }
-        return null;
-      })()}
-
-      <div className="acct-h"><span className="acct-h__t">{t("Support")}</span></div>
-      <div className="card setgroup">
         <a className="setrow setrow--tap" href={supportHref} style={{ textDecoration: "none", color: "inherit" }}>
           <div className="setrow__main">
             <span className="setrow__ic"><LifeBuoy size={17} /></span>
@@ -1361,34 +1252,16 @@ export default function Account() {
             <div className={"switch" + (screenLive ? " on" : "")}><div className="switch__dot" /></div>
           </div>
         )}
-      </div>
-
-      <div className="acct-h"><span className="acct-h__t">{t("Privacy")}</span></div>
-      <div className="card setgroup">
-        <div className="setrow setrow--tap" onClick={() => setShowLegal(true)}>
+        <div className="setrow setrow--tap" onClick={() => setShowPrivacy(true)}>
           <div className="setrow__main">
-            <span className="setrow__ic"><Scale size={17} /></span>
-            <span className="setrow__label">{t("Legal & policies")}</span>
-          </div>
-          <span className="dayrow__chev"><ChevronRight size={16} /></span>
-        </div>
-        <div className="setrow setrow--tap" onClick={downloadMyData}>
-          <div className="setrow__main">
-            <span className="setrow__ic"><Download size={17} /></span>
-            <span className="setrow__label">{exporting ? t("Preparing…") : t("Download my data")}</span>
-          </div>
-          <span className="dayrow__chev"><ChevronRight size={16} /></span>
-        </div>
-        <div className="setrow setrow--tap" onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
-          <div className="setrow__main">
-            <span className="setrow__ic setrow__ic--red"><Trash2 size={17} /></span>
-            <span className="setrow__label" style={{ color: "var(--red)" }}>{t("Delete account")}</span>
+            <span className="setrow__ic"><ShieldCheck size={17} /></span>
+            <span className="setrow__label">{t("Privacy")}</span>
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
       </div>
 
-      <div className="card setgroup" style={{ marginTop: 22 }}>
+      <div className="card setgroup acct-grp">
         <div className="setrow setrow--tap" style={{ cursor: "pointer" }} onClick={() => logout()}>
           <div className="setrow__main">
             <span className="setrow__ic setrow__ic--red"><LogOut size={17} /></span>
@@ -1397,6 +1270,173 @@ export default function Account() {
         </div>
       </div>
       <div className="acct-ver">{APP_NAME} {APP_VERSION}</div>
+
+      {showNotifs && (
+        <div className="modal__backdrop" onClick={() => setShowNotifs(false)}>
+          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 14 }}>
+              <b style={{ fontSize: 16 }}>{t("Notifications")}</b>
+              <button className="iconbtn" onClick={() => setShowNotifs(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="card setgroup">
+              <div className="setrow setrow--tap" style={{ cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
+                onClick={() => { if (!pushBusy) togglePush(); }}>
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Bell size={17} /></span>
+                  <span className="setrow__label">{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications")}</span>
+                </div>
+                <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+              </div>
+              <div className="setrow setrow--head">
+                <span />
+                <div className="setrow__cols"><span>{t("Push")}</span><span>{t("Email")}</span></div>
+              </div>
+              <div className="setrow">
+                <div className="setrow__main">
+                  <span className="setrow__ic"><CalendarCheck size={17} /></span>
+                  <span className="setrow__label">{t("Bookings and activity")}</span>
+                </div>
+                <div className="setrow__cols">
+                  <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>
+                  <div role="switch" aria-checked={emailNotifications} aria-label={t("Email")} className={"switch" + (emailNotifications ? " on" : "")} onClick={() => setEmailNotifications(!emailNotifications)}><div className="switch__dot" /></div>
+                </div>
+              </div>
+              <div className="setrow">
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Tag size={17} /></span>
+                  <span className="setrow__label">{t("Offers and promotions")}</span>
+                </div>
+                <div className="setrow__cols">
+                  <div role="switch" aria-checked={promoPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (promoPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setPromoPush(!promoPush)}><div className="switch__dot" /></div>
+                  <div role="switch" aria-checked={marketingOptIn} aria-label={t("Email")} className={"switch" + (marketingOptIn ? " on" : "")} onClick={() => setMarketingOptIn(!marketingOptIn)}><div className="switch__dot" /></div>
+                </div>
+              </div>
+            </div>
+            {pushErr && <div className="loginerr" style={{ marginTop: 8 }}>{pushErr}</div>}
+            {typeof Notification !== "undefined" && Notification.permission === "denied" && (
+              <div className="note amber" style={{ marginTop: 8 }}>
+                {t("Notifications are blocked in your browser. Click the lock/site icon in the address bar → allow Notifications, then try again.")}
+              </div>
+            )}
+            {(() => {
+              // iOS only allows Web Push once the app is INSTALLED to the home screen
+              // (not in a Safari tab). Tell the user instead of failing silently.
+              const ua = navigator.userAgent || "";
+              const isIOS = /iPhone|iPad|iPod/i.test(ua);
+              const standalone = window.matchMedia?.("(display-mode: standalone)").matches
+                || (navigator as unknown as { standalone?: boolean }).standalone === true;
+              if (isIOS && !standalone) {
+                return (
+                  <div className="note amber" style={{ marginTop: 8 }}>
+                    {t("On iPhone, notifications work only after you add the app to your Home Screen: tap")} <b>{t("Share")}</b> → <b>{t("Add to Home Screen")}</b>, {t("then open it from the icon and turn this on.")}
+                  </div>
+                );
+              }
+              return null;
+            })()}
+          </div>
+        </div>
+      )}
+      {showSettings && (
+        <div className="modal__backdrop" onClick={() => setShowSettings(false)}>
+          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 14 }}>
+              <b style={{ fontSize: 16 }}>{t("Settings")}</b>
+              <button className="iconbtn" onClick={() => setShowSettings(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="card setgroup">
+              {agentActivated && (
+                <div className="setrow">
+                  <div className="setrow__main">
+                    <span className="setrow__ic"><Smartphone size={17} /></span>
+                    <span className="setrow__label">{t("Open on launch")}</span>
+                  </div>
+                  <div className="segmini">
+                    {([{ v: "customer", t: t("Customer") }, { v: "agent", t: t("Cleaner") }] as const).map((o) => (
+                      <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {agentActivated && (
+                <div className="setrow setrow--tap" onClick={() => setShowOff(true)}>
+                  <div className="setrow__main">
+                    <span className="setrow__ic"><Sparkles size={17} /></span>
+                    <span className="setrow__label">{t("Deactivate cleaner mode")}</span>
+                  </div>
+                  <span className="dayrow__chev"><ChevronRight size={16} /></span>
+                </div>
+              )}
+              {bioAvail && (
+                <div className="setrow setrow--tap" style={{ cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
+                  onClick={() => { if (!bioBusy) toggleBio(); }}>
+                  <div className="setrow__main">
+                    <span className="setrow__ic"><ScanFace size={17} /></span>
+                    <span className="setrow__label">{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</span>
+                  </div>
+                  <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
+                </div>
+              )}
+              <div className="setrow">
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Palette size={17} /></span>
+                  <span className="setrow__label">{t("Appearance")}</span>
+                </div>
+                <div className="segmini">
+                  {THEME_OPTS.map((o) => (
+                    <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="setrow">
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Globe size={17} /></span>
+                  <span className="setrow__label">{t("Language")}</span>
+                </div>
+                <div className="segmini">
+                  {LANG_OPTS.map((o) => (
+                    <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => { if (o.v !== lang) setLanguage(o.v); }}>{o.t}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
+          </div>
+        </div>
+      )}
+      {showPrivacy && (
+        <div className="modal__backdrop" onClick={() => setShowPrivacy(false)}>
+          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 14 }}>
+              <b style={{ fontSize: 16 }}>{t("Privacy")}</b>
+              <button className="iconbtn" onClick={() => setShowPrivacy(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="card setgroup">
+              <div className="setrow setrow--tap" onClick={() => setShowLegal(true)}>
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Scale size={17} /></span>
+                  <span className="setrow__label">{t("Legal & policies")}</span>
+                </div>
+                <span className="dayrow__chev"><ChevronRight size={16} /></span>
+              </div>
+              <div className="setrow setrow--tap" onClick={downloadMyData}>
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Download size={17} /></span>
+                  <span className="setrow__label">{exporting ? t("Preparing…") : t("Download my data")}</span>
+                </div>
+                <span className="dayrow__chev"><ChevronRight size={16} /></span>
+              </div>
+              <div className="setrow setrow--tap" onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
+                <div className="setrow__main">
+                  <span className="setrow__ic setrow__ic--red"><Trash2 size={17} /></span>
+                  <span className="setrow__label" style={{ color: "var(--red)" }}>{t("Delete account")}</span>
+                </div>
+                <span className="dayrow__chev"><ChevronRight size={16} /></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showDelete && (
         <div className="modal__backdrop" onClick={() => !deleting && setShowDelete(false)}>
