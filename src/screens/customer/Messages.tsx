@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban, Zap, ChevronRight, Search } from "lucide-react";
+import { X, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban, Search } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useLocation, useNavigate } from "react-router-dom";
 import BackButton from "../../components/BackButton";
 import PlatformIcon from "../../components/PlatformIcon";
-import Mascot, { mascotReact, PageHeader } from "../../components/Mascot";
+import Mascot, { mascotReact, TitlePeek } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
@@ -31,14 +31,14 @@ function initialsOf(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-function ThreadAvatar({ t, size = 30, photo, name }: { t: ChatThread; size?: number; photo?: string; name?: string }) {
+function ThreadAvatar({ t, size = 30, photo, name, initials }: { t: ChatThread; size?: number; photo?: string; name?: string; initials?: boolean }) {
   if (photo) {
     return (
       <img src={photo} alt="" className="threadrow__photo"
         style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover" }} />
     );
   }
-  if (t.kind === "cleaner") {
+  if (t.kind === "cleaner" || initials) {
     const label = name || t.guest || "";
     const tint = AV_TINTS[[...label].reduce((h, c) => h + c.charCodeAt(0), 0) % AV_TINTS.length];
     return (
@@ -81,7 +81,10 @@ export default function Messages() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Messages")} scene="chat" />
+      <div className="msgtitle">
+        <h1 className="h1">{t("Messages")}</h1>
+        <TitlePeek />
+      </div>
       <ThreadList onOpen={open} />
       {/* Open chat is a full-screen overlay rendered into the phone frame, so it
           escapes the tab pager / pull-to-refresh height chain, the header pins,
@@ -92,7 +95,7 @@ export default function Messages() {
 }
 
 function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role } = useStore();
+  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role, addresses, bookings } = useStore();
   const nav = useNavigate();
   const lastMsg = useMemo(() => {
     const m = new Map<string, ChatMessage>();
@@ -131,25 +134,66 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
     const job = t.jobId ? jobs.find((j) => j.id === t.jobId) : undefined;
     return job?.address || t.property || "";
   };
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const list = useMemo(
     () => [...messageThreads]
+      .filter((t) => !unreadOnly || t.unread)
       .filter((t) => (nameOf(t) + t.subject + propOf(t)).toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => b.lastAt - a.lastAt),
-    [messageThreads, q, jobs] // eslint-disable-line react-hooks/exhaustive-deps
+    [messageThreads, q, jobs, unreadOnly] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const grouped = role !== "agent" && (pro || addresses.length >= 2);
+  const groupOf = (th: ChatThread) => {
+    if (th.kind === "guest") return th.property || "";
+    const job = th.jobId ? jobs.find((j) => j.id === th.jobId) : undefined;
+    const booking = th.jobId ? bookings.find((b) => b.jobId === th.jobId || (!!job?.bookingId && b.id === job.bookingId)) : undefined;
+    return booking?.addressNickname || job?.address.split(",")[0].trim() || th.property || "";
+  };
+  // list is newest first, so Map insertion order = groups by their newest thread
+  const groups = useMemo(() => {
+    if (!grouped) return [];
+    const m = new Map<string, ChatThread[]>();
+    for (const th of list) { const k = groupOf(th); m.set(k, [...(m.get(k) ?? []), th]); }
+    const out = [...m.entries()].filter(([k]) => k);
+    if (m.has("")) out.push(["", m.get("")!]);
+    return out;
+  }, [list, grouped, bookings]); // eslint-disable-line react-hooks/exhaustive-deps
   // search only surfaces once there are enough threads to warrant it
   const showSearch = messageThreads.length > 6;
+  const showAuto = role === "agent" || pro;
+  const row = (th: ChatThread) => {
+    const name = nameOf(th);
+    const at = lastMsg.get(th.id)?.at ?? th.lastAt;
+    return (
+      <button key={th.id} className={"threadrow" + (th.unread ? " threadrow--unread" : "")} onClick={() => onOpen(th.id)}>
+        <span className="threadrow__av"><ThreadAvatar t={th} size={40} photo={photoOf(th)} name={name} initials /></span>
+        <div className="threadrow__body">
+          <div className="threadrow__top">
+            <span className="threadrow__name">{name}</span>
+            {pro && th.kind === "guest" && <span className="threadrow__plat"><PlatformIcon platform={th.platform} size={15} /></span>}
+            <span className="threadrow__time">{listTime(at)}</span>
+          </div>
+          <div className="threadrow__bottom">
+            <span className="threadrow__preview">{previewOf(th)}</span>
+            {th.unread && <span className="threadrow__dot" aria-label={t("Unread")} />}
+          </div>
+        </div>
+      </button>
+    );
+  };
   return (
     <>
-      {pro && (
-        <button type="button" className="autorow" onClick={() => setAutoOpen(true)}>
-          <span className="autorow__ic"><Zap size={18} /></span>
-          <span className="autorow__txt">
-            <b>{t("Auto message on booking")}</b>
-            <span>{t("Greets your guest when a cleaning is booked")}</span>
-          </span>
-          <ChevronRight size={18} className="autorow__chev" />
-        </button>
+      {messageThreads.length > 0 && (
+        <div className="msgfilters">
+          <button type="button" className={"msgchip" + (!unreadOnly ? " msgchip--on" : "")} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>{t("All")}</button>
+          <button type="button" className={"msgchip" + (unreadOnly ? " msgchip--on" : "")} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>{t("Unread")}</button>
+          {showAuto && (
+            <button type="button" className="msgpill" onClick={() => setAutoOpen(true)}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
+              {t("Auto send")}
+            </button>
+          )}
+        </div>
       )}
       {showSearch && (
         <div className="msgsearch">
@@ -171,28 +215,22 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </div>
       ) : list.length === 0 && (
-        <div className="note">{t("No chats match your search.")}</div>
+        <div className="note">{unreadOnly && !q ? t("No unread messages") : t("No chats match your search.")}</div>
       )}
       <div className="threadlist">
-        {list.map((th) => {
-          const name = nameOf(th);
-          const at = lastMsg.get(th.id)?.at ?? th.lastAt;
-          return (
-            <button key={th.id} className={"threadrow" + (th.unread ? " threadrow--unread" : "")} onClick={() => onOpen(th.id)}>
-              <span className="threadrow__av"><ThreadAvatar t={th} size={52} photo={photoOf(th)} name={name} /></span>
-              <div className="threadrow__body">
-                <div className="threadrow__top">
-                  <span className="threadrow__name">{name}</span>
-                  <span className="threadrow__time">{listTime(at)}</span>
+        {grouped
+          ? groups.map(([k, ths]) => (
+            <div key={k || "_"} style={{ display: "contents" }}>
+              {k && (
+                <div className="threadgrp">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+                  <span>{k}</span>
                 </div>
-                <div className="threadrow__bottom">
-                  <span className="threadrow__preview">{previewOf(th)}</span>
-                  {th.unread && <span className="threadrow__dot" aria-label={t("Unread")} />}
-                </div>
-              </div>
-            </button>
-          );
-        })}
+              )}
+              <div className="threadbox">{ths.map(row)}</div>
+            </div>
+          ))
+          : list.map(row)}
       </div>
       {autoOpen && <AutomationModal onClose={() => setAutoOpen(false)} />}
     </>

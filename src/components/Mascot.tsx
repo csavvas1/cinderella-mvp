@@ -761,3 +761,65 @@ export function PageHeader({ title, scene }: { title: ReactNode; scene: SceneKin
     </div>
   );
 }
+
+function PeekSvg({ children }: { children: ReactNode }) {
+  return <svg viewBox="0 0 120 120">{children}</svg>;
+}
+
+// Mascot peeking up from behind the end of a page title; decorative only.
+export function TitlePeek() {
+  return (
+    <span className="tpeek" aria-hidden="true">
+      <span className="tpeek__rise"><span className="tpeek__squash"><span className="tpeek__breath"><span className="tpeek__lean">
+        <span className="tpeek__lay tpeek__rarm">
+          <PeekSvg><rect x="91" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} /></PeekSvg>
+        </span>
+        <span className="tpeek__lay">
+          <PeekSvg>
+            <rect x="20" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} transform="rotate(28 24.5 72)" />
+            <path d="M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z" fill={BODY} />
+            <path d="M98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C31 104 24.5 100 22.5 93 C30 97 40 98 52 98 L78 98 C88 98 93 93 93 84 L93 48 Z" fill={BODY_SHADE} opacity="0.7" />
+            <g fill={PORE} opacity="0.6">
+              <circle cx="32" cy="62" r="3" /><circle cx="88" cy="60" r="2.5" /><circle cx="34" cy="90" r="2.4" />
+              <circle cx="84" cy="92" r="3" /><circle cx="91" cy="77" r="1.7" /><circle cx="28.5" cy="77" r="1.6" />
+            </g>
+            <path d="M24 46 C24 34 32 27 44 27 L76 27 C88 27 96 34 96 46 L96 52 C78 57 42 57 24 52 Z" fill={SCRUB} />
+            <path d="M30 34 C34 30 39 29.5 45 29.5 L75 29.5 C81 29.5 86 30 90 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
+              <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" /><path d="M70 45 l3 -3" />
+              <path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
+            </g>
+            <ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
+            <ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" />
+            <path d="M54 78 Q60 84.5 66 78" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          </PeekSvg>
+        </span>
+        <span className="tpeek__lay tpeek__look tpeek__blink">
+          <PeekSvg><ellipse cx="48" cy="68" rx="4.4" ry="5.6" fill={INK} /><circle cx="49.6" cy="65.9" r="1.5" fill="#fff" /></PeekSvg>
+        </span>
+        <span className="tpeek__lay tpeek__eyeR">
+          <span className="tpeek__lay tpeek__look tpeek__blink">
+            <PeekSvg><ellipse cx="72" cy="68" rx="4.4" ry="5.6" fill={INK} /><circle cx="73.6" cy="65.9" r="1.5" fill="#fff" /></PeekSvg>
+          </span>
+        </span>
+        <span className="tpeek__lay tpeek__glass">
+          <span className="tpeek__lay">
+            <PeekSvg>
+              <rect x="92" y="83" width="9" height="17" rx="4.5" fill={BODY_SHADE} transform="rotate(-38 96.5 91)" />
+              <path d="M83 79 L96 93" stroke={SCRUB_DARK} strokeWidth="6.5" strokeLinecap="round" />
+              <circle cx="72" cy="68" r="14" fill="#e6f6f4" fillOpacity="0.5" stroke={SCRUB_DARK} strokeWidth="4.5" />
+            </PeekSvg>
+          </span>
+          <span className="tpeek__lay tpeek__lzoom">
+            <span className="tpeek__lay tpeek__lpup">
+              <PeekSvg><ellipse cx="72" cy="69" rx="6.6" ry="8.2" fill={INK} /><circle cx="74.6" cy="65.8" r="2.3" fill="#fff" /></PeekSvg>
+            </span>
+          </span>
+          <span className="tpeek__lay">
+            <PeekSvg><path d="M62.5 62 A10.5 10.5 0 0 1 68 57.4" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none" /></PeekSvg>
+          </span>
+        </span>
+      </span></span></span></span>
+    </span>
+  );
+}
