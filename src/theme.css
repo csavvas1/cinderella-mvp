@@ -744,15 +744,21 @@ body {
    instantly while the sheet finishes its slide-out */
 .acctsheet__backdrop.closing { animation: acctfadeout .3s ease forwards; pointer-events: none; }
 @keyframes acctfadeout { from { opacity: 1; } to { opacity: 0; } }
-/* iOS can't read a blurred backdrop's colour for the status bar, so give it a solid dimmed strip to read */
+/* Phone: the dim fades in below the status bar so the bar never has to change
+   colour. iOS can't read a blurred backdrop, so the tint strip declares the page
+   colour for it; content-box clip with no content height keeps it unpainted. */
 .acctsheet__tint { display: none; }
 @media (max-width: 460px) {
-  .acctsheet__tint {
-    display: block; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 91; pointer-events: none;
-    background: color-mix(in srgb, rgb(15 27 36) 35%, var(--bg));
+  .acctsheet__backdrop {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 24px);
+    mask-image: linear-gradient(180deg, transparent, #000 24px);
   }
-  :root:has(.promostrip:not(.is-hidden)) .acctsheet__tint { background: color-mix(in srgb, rgb(15 27 36) 35%, #14a3a0); }
-  .acctsheet__tint.closing { animation: acctfadeout .3s ease forwards; }
+  .acctsheet__tint {
+    display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 91; pointer-events: none;
+    box-sizing: border-box; height: 12px; padding-top: 12px;
+    background-color: var(--bg); background-clip: content-box;
+  }
+  :root:has(.promostrip:not(.is-hidden)) .acctsheet__tint { background-color: #14a3a0; }
 }
 /* seamless in/out: same easing curve both directions, no abrupt cut */
 .acctsheet.closing { animation: acctslidedown .3s cubic-bezier(.32,.72,.35,1) forwards; }
@@ -2068,7 +2074,7 @@ input[type="range"]::-webkit-slider-thumb {
   position: sticky; top: 0; z-index: 1; flex: none; overflow: hidden;
   height: calc(var(--strip-top) + 74px); /* 52px row + 22px under the sheet */
   color: #fff;
-  background: #14a3a0 linear-gradient(180deg, #14a3a0 0, #14a3a0 var(--strip-top), #0e7c7b 80%, #0b6a69 100%);
+  background: #14a3a0 linear-gradient(180deg, #14a3a0 0, #14a3a0 calc(var(--strip-top) + 14px), #0e7c7b 80%, #0b6a69 100%);
   transition: height .25s var(--ease-out), visibility 0s;
 }
 @media (max-width: 460px) { .promostrip { --strip-top: calc(var(--safe-t) + 6px); } }

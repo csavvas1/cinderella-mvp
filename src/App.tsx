@@ -437,7 +437,7 @@ function Shell() {
           route, the page you were on stays mounted behind it. */}
       {(accountOpen || acctClosing || swipeClosing) && (
         // Keyed on theme: iOS only re-reads the status-bar colour when a fixed element is added or removed.
-        <div key={dark ? "d" : "l"} className={"acctsheet__tint" + (acctClosing || swipeClosing ? " closing" : "")} />
+        <div key={dark ? "d" : "l"} className="acctsheet__tint" />
       )}
       {(accountOpen || acctClosing || swipeClosing) && (
         <div className={"acctsheet__backdrop" + (acctClosing || swipeClosing ? " closing" : "")} onClick={dismissAccount}>
