@@ -34,16 +34,6 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// iOS home-screen apps can be drawn a status bar short of the screen (873 of 932),
-// which leaves the home indicator outside the app; theme.css then drops the bottom inset.
-function markShortViewport() {
-  const ios = (navigator as { standalone?: boolean }).standalone === true;
-  const short = ios && innerWidth === screen.width && screen.height - document.documentElement.clientHeight >= 40;
-  document.documentElement.toggleAttribute("data-shortvp", short);
-}
-markShortViewport();
-addEventListener("resize", markShortViewport);
-
 // iOS Safari ignores user-scalable=no; block pinch-zoom on the app shell (the map keeps its own pinch).
 const onMap = (t: EventTarget | null) => t instanceof Element && !!t.closest(".leaflet-container");
 document.addEventListener("gesturestart", (e) => { if (!onMap(e.target)) e.preventDefault(); }, { passive: false });

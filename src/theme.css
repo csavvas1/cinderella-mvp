@@ -143,14 +143,6 @@ body {
 }
 
 :root { --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom); }
-/* iOS home-screen app blurs the top ~85px under the status bar; keep content below it. */
-@media (max-width: 460px) and (display-mode: standalone) {
-  @supports (-webkit-touch-callout: none) {
-    :root { --safe-t: calc(env(safe-area-inset-top) + 22px); }
-  }
-}
-/* set in main.tsx when iOS draws the app short of the screen: the home indicator is then outside the app */
-:root[data-shortvp] { --safe-b: 0px; }
 
 /* collapse the frame on real phones */
 @media (max-width: 460px) {
