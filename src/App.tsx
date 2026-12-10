@@ -613,8 +613,10 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute("data-splash", branded);
-    document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", branded ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef");
+    // iOS paints its solid status bar from the colour it reads at launch, so never brand it green there.
+    const ios = "standalone" in navigator;
+    const color = branded && !ios ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", color));
   }, [branded, dark]);
   useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.

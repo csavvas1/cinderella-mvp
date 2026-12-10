@@ -27,7 +27,7 @@ export default defineConfig({
         name: "Σιντερέλλα",
         short_name: "Σιντερέλλα",
         description: "Find a trusted cleaner in a few taps. Or earn as one.",
-        theme_color: "#073a3b",
+        theme_color: "#f6f4ef",
         background_color: "#073a3b",
         display: "standalone",
         orientation: "portrait",
