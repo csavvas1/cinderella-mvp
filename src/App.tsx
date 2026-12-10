@@ -113,7 +113,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 }
 
 function Shell() {
-  const { role, setRole, agentUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast } = useStore();
+  const { role, setRole, agentUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
 
@@ -435,6 +435,10 @@ function Shell() {
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
           route, the page you were on stays mounted behind it. */}
+      {(accountOpen || acctClosing || swipeClosing) && (
+        // Keyed on theme: iOS only re-reads the status-bar colour when a fixed element is added or removed.
+        <div key={dark ? "d" : "l"} className={"acctsheet__tint" + (acctClosing || swipeClosing ? " closing" : "")} />
+      )}
       {(accountOpen || acctClosing || swipeClosing) && (
         <div className={"acctsheet__backdrop" + (acctClosing || swipeClosing ? " closing" : "")} onClick={dismissAccount}>
           <div ref={sheetRef} className={"acctsheet" + (acctClosing ? " closing" : "")} onClick={(e) => e.stopPropagation()}

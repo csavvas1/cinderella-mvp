@@ -46,6 +46,14 @@ export default function PromoBanner() {
   const promo = activeFeePromo("customers");
   const left = promo ? dayMs(promo.endsOn) + 86_400_000 - now : 0;
   const live = !!promo && !closed && left > 0;
+  const [gone, setGone] = useState(!live);
+
+  // Unmount once collapsed: iOS only re-reads the status-bar colour when a sticky element is added or removed.
+  useEffect(() => {
+    if (live) { setGone(false); return; }
+    const id = window.setTimeout(() => setGone(true), 300);
+    return () => window.clearTimeout(id);
+  }, [live]);
 
   useEffect(() => {
     if (!live) return;
@@ -81,20 +89,22 @@ export default function PromoBanner() {
 
   return (
     <>
-      <div className={"promostrip" + (!live ? " is-hidden" : "")}>
-        <div className="promostrip__bubbles" aria-hidden="true">
-          {bubbles.map((style, i) => <span key={i} className="promostrip__bub" style={style} />)}
+      {!gone && (
+        <div className={"promostrip" + (!live ? " is-hidden" : "")}>
+          <div className="promostrip__bubbles" aria-hidden="true">
+            {bubbles.map((style, i) => <span key={i} className="promostrip__bub" style={style} />)}
+          </div>
+          <div className="promostrip__row">
+            <button type="button" className="promostrip__x" onClick={dismiss} aria-label={t("Close")}>
+              <X size={15} strokeWidth={3} />
+            </button>
+            <button type="button" className="promostrip__main" onClick={() => setOpen(true)}>
+              <span className="promostrip__ttl">{alertTitle}</span>
+              <span className="promostrip__cd">{countdown(Math.max(0, left))}<ChevronRight size={13} strokeWidth={3} /></span>
+            </button>
+          </div>
         </div>
-        <div className="promostrip__row">
-          <button type="button" className="promostrip__x" onClick={dismiss} aria-label={t("Close")}>
-            <X size={15} strokeWidth={3} />
-          </button>
-          <button type="button" className="promostrip__main" onClick={() => setOpen(true)}>
-            <span className="promostrip__ttl">{alertTitle}</span>
-            <span className="promostrip__cd">{countdown(Math.max(0, left))}<ChevronRight size={13} strokeWidth={3} /></span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {open && createPortal(
         <div className="modal__backdrop center" onClick={() => setOpen(false)}>
