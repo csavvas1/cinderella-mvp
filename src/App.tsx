@@ -255,18 +255,27 @@ function Shell() {
     setCloseHidden((scrollElRef.current?.scrollTop ?? 0) > 8);
   }
   const scrollArmed = useRef(false);
+  const scrollY0 = useRef(0);
   function onScrollTouchStart(e: React.TouchEvent) {
     // Only allow swipe-to-close on the main account view. If a sub-panel is open
     // (Rates & availability, Add property, etc. — rendered as .modal__backdrop
     // over the sheet), don't arm the close gesture.
     const subViewOpen = !!document.querySelector(".acctsheet .modal__backdrop:not(.modal__backdrop--out)");
     scrollArmed.current = !subViewOpen && (scrollElRef.current?.scrollTop ?? 0) <= 0;
-    if (scrollArmed.current) onDragStart(e);
+    scrollY0.current = e.touches[0].clientY;
   }
   function onScrollTouchMove(e: React.TouchEvent) {
     if (!scrollArmed.current) return;
     // if they've scrolled down in the meantime, hand control back to scrolling
     if ((scrollElRef.current?.scrollTop ?? 0) > 0) { scrollArmed.current = false; return; }
+    if (dragStart.current == null) {
+      // iOS sends every pixel of finger jitter; preventing even one early touchmove
+      // cancels native scrolling for the whole gesture, so only take over on a clear pull-down.
+      const dy = e.touches[0].clientY - scrollY0.current;
+      if (dy < -4) { scrollArmed.current = false; return; }
+      if (dy < 10) return;
+      onDragStart(e);
+    }
     onDragMove(e);
   }
   function onScrollTouchEnd() {
