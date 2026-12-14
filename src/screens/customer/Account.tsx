@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
 import DetailsModal from "../../components/DetailsModal";
+import RegisterCompany from "../business/RegisterCompany";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
@@ -191,7 +192,7 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
-    supportUnread, openSupport,
+    supportUnread, openSupport, company, companyUnlocked,
   } = useStore();
 
   const [pushBusy, setPushBusy] = useState(false);
@@ -237,6 +238,7 @@ export default function Account() {
   const [showPayments, setShowPayments] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showProps, setShowProps] = useState(false);
+  const [companyOpen, setCompanyOpen] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
@@ -1132,11 +1134,36 @@ export default function Account() {
       )}
 
 
+      {companyOpen && <RegisterCompany onClose={() => setCompanyOpen(false)} />}
+
       {role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
 
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       <div className="card setgroup acct-grp">
+        {/* COMPANY — register, or manage an existing one. Hidden for independent cleaners. */}
+        {!agentActivated && (
+          <div className="setrow setrow--tap" onClick={() => setCompanyOpen(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic"><Building2 size={17} /></span>
+              {company ? (
+                <div style={{ minWidth: 0 }}>
+                  <div className="setrow__label">{company.displayName || t("Your company")}</div>
+                  <div className="setrow__sub">
+                    {company.status === "approved" ? t("Approved")
+                      : company.status === "review" ? t("Under review")
+                      : company.status === "changes_requested" ? t("Changes requested")
+                      : company.status === "suspended" ? t("Suspended")
+                      : t("Setup not finished")}
+                  </div>
+                </div>
+              ) : (
+                <span className="setrow__label">{t("Register your cleaning company")}</span>
+              )}
+            </div>
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
+          </div>
+        )}
         <div className="setrow setrow--tap" onClick={() => setShowProps(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><Home size={17} /></span>
@@ -1289,14 +1316,17 @@ export default function Account() {
               <button className="iconbtn" onClick={() => setShowSettings(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <div className="card setgroup">
-              {agentActivated && (
+              {(agentActivated || companyUnlocked) && (
                 <div className="setrow">
                   <div className="setrow__main">
                     <span className="setrow__ic"><Smartphone size={17} /></span>
                     <span className="setrow__label">{t("Open on launch")}</span>
                   </div>
                   <div className="segmini">
-                    {([{ v: "customer", t: t("Customer") }, { v: "agent", t: t("Cleaner") }] as const).map((o) => (
+                    {([
+                      { v: "customer", t: t("Customer") },
+                      agentActivated ? { v: "agent" as const, t: t("Cleaner") } : { v: "business" as const, t: t("Business") },
+                    ] as const).map((o) => (
                       <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
                     ))}
                   </div>

@@ -3,13 +3,18 @@ import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
 import BecomeCleaner from "./BecomeCleaner";
 import CleanerSetup from "./CleanerSetup";
+import CompanySetup from "../screens/business/CompanySetup";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
-  const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, supportUnread } = useStore();
+  const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, supportUnread,
+    company, companyUnlocked } = useStore();
   const [becoming, setBecoming] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [companySetupOpen, setCompanySetupOpen] = useState(false);
   const agent = role === "agent";
+  const biz = role === "business";
+  const bizMode = !!company && !agentActivated;
   return (
     <div className="appbar">
       <div className="appbar__row">
@@ -30,24 +35,32 @@ export default function AppBar() {
           {supportUnread > 0 && !accountOpen && <span className="notifbadge notifbadge--ondark">{supportUnread > 9 ? "9+" : supportUnread}</span>}
         </button>
         <div className="roletoggle">
-          <button className={"roletoggle__cust" + (!agent ? " active" : "")} onClick={() => setRole("customer")}>
+          <button className={"roletoggle__cust" + (!agent && !biz ? " active" : "")} onClick={() => setRole("customer")}>
             <span>{t("Customer")}</span>
-            {/* only when AWAY (agent view) — in customer view the Calendar pill shows it */}
-            {agent && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
+            {/* only when AWAY (agent/business view) — in customer view the Calendar pill shows it */}
+            {(agent || biz) && customerBadge > 0 && <span className="notifbadge">{customerBadge > 9 ? "9+" : customerBadge}</span>}
           </button>
-          <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
-            onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
-            <span>{t("Agent")}</span>
-            {/* Only surface the count here when the agent is AWAY (customer view).
-                On the agent side the Jobs pill already shows it, so showing both
-                would duplicate the number — one badge, on the side you're not in. */}
-            {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
-          </button>
+          {bizMode ? (
+            <button className={"roletoggle__agent" + (biz ? " active agent" : "")}
+              onClick={() => (companyUnlocked ? setRole("business") : setCompanySetupOpen(true))}>
+              <span>{t("Business")}</span>
+            </button>
+          ) : (
+            <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
+              onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
+              <span>{t("Agent")}</span>
+              {/* Only surface the count here when the agent is AWAY (customer view).
+                  On the agent side the Jobs pill already shows it, so showing both
+                  would duplicate the number — one badge, on the side you're not in. */}
+              {!agent && agentBadge > 0 && <span className="notifbadge">{agentBadge > 9 ? "9+" : agentBadge}</span>}
+            </button>
+          )}
         </div>
         <NotificationBell />
       </div>
       {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}
       {setupOpen && <CleanerSetup onClose={() => setSetupOpen(false)} />}
+      {companySetupOpen && <CompanySetup onClose={() => setCompanySetupOpen(false)} />}
     </div>
   );
 }
