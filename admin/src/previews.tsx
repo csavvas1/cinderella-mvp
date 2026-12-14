@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, X } from "lucide-react";
+import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, Tag, X } from "lucide-react";
 import { Row, call } from "./api";
 
 // Look-alikes of what users see in the app (PromoBanner, NotificationBell, OS push) — keep in sync with src/theme.css.
@@ -86,7 +86,13 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
             <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
             <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
             <h2>{shownTitle}</h2>
-            <p className="promom__sub">{title}{shownTitle !== fee && <> · <span className="promom__fee">{fee}</span></>}</p>
+            <p className={"promom__sub" + (pctValue > 0 ? " is-stack" : "")}>
+              <span>{title}</span>
+              {(pctValue > 0 || shownTitle !== fee) && <>{pctValue <= 0 && "·"}<span className={"promom__fee" + (pctValue > 0 ? " is-disc" : "")}>
+                {pctValue > 0 && <span className="promom__tag"><Tag size={11} strokeWidth={2.8} />Discount</span>}
+                {shownTitle !== fee && <span>{fee}</span>}
+              </span></>}
+            </p>
           </div>
           <ul className="promom__list">
             <li>

@@ -1187,7 +1187,7 @@ const EL: Record<string, string> = {
   "{n} days left": "Απομένουν {n} μέρες",
   "No service fee": "Χωρίς χρέωση υπηρεσίας",
   "{pct} service fee": "{pct} χρέωση υπηρεσίας",
-  "Usually {pct}": "Συνήθως {pct}",
+  "Discount": "Έκπτωση",
   "Limited-time offer": "Προσφορά περιορισμένου χρόνου",
   "See offer details": "Δες τις λεπτομέρειες της προσφοράς",
   "Book any time in this window. The cleaning itself can be on a later date.": "Κλείσε οποιαδήποτε στιγμή μέσα σε αυτό το διάστημα. Ο καθαρισμός μπορεί να γίνει και αργότερα.",
