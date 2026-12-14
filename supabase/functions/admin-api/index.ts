@@ -8,7 +8,8 @@
 //        | "saveSettings" | "addUser" | "setRole" | "setAdmin" | "removeUser"
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
-//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind", ...params }
+//        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind"
+//        | "companies" | "companyDetail" | "decideCompany" | "setCompanyCommission" | "setCompanySuspended", ...params }
 // Service-role bearer (pg_cron) may only call { action: "digest", dryRun? }.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -1061,6 +1062,110 @@ async function decideApplication(p: Row) {
   return { id, decision, note: note || null };
 }
 
+// ---- Companies (business accounts) ----------------------------------------
+const COMPANY_STATUSES = ["setup", "review", "changes_requested", "approved", "suspended"];
+const IBAN_RE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
+
+function ibanValid(raw: unknown): boolean {
+  const s = String(raw ?? "").replace(/\s+/g, "").toUpperCase();
+  if (!IBAN_RE.test(s)) return false;
+  const r = s.slice(4) + s.slice(0, 4);
+  let m = 0;
+  for (const ch of r) {
+    const v = ch >= "A" ? ch.charCodeAt(0) - 55 : Number(ch);
+    m = (v >= 10 ? m * 100 + v : m * 10 + v) % 97;
+  }
+  return m === 1;
+}
+
+async function ownersOf(ids: string[]): Promise<Record<string, Row>> {
+  if (!ids.length) return {};
+  const rows: Row[] = await q(admin.from("users").select("id, name, email, phone, account_no").in("id", ids));
+  return Object.fromEntries(rows.map((u) => [u.id, u]));
+}
+
+async function companies(p: Row) {
+  const status = p.status === "all" ? null : COMPANY_STATUSES.includes(p.status) ? p.status : "review";
+  let query = admin.from("companies")
+    .select("id, owner_id, legal_name, display_name, logo_url, cities, status, commission_override, created_at, approved_at")
+    .order("created_at", { ascending: true }).limit(200);
+  if (status) query = query.eq("status", status);
+  const rows: Row[] = await q(query);
+  const owners = await ownersOf([...new Set(rows.map((r) => r.owner_id as string))]);
+  return rows.map((r) => ({ ...r, owner: owners[r.owner_id] ?? null }));
+}
+
+async function companyDetail(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const c: Row | null = await q(admin.from("companies").select("*").eq("id", p.id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  const owners = await ownersOf([c.owner_id]);
+  const [insurance] = c.insurance_url ? await signEvidence([c.insurance_url]) : [null];
+  return { ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null };
+}
+
+function companyMissing(c: Row): string | null {
+  const pos = (n: unknown) => Number.isFinite(Number(n)) && Number(n) > 0;
+  if (!String(c.legal_name ?? "").trim() || !String(c.display_name ?? "").trim()) return "Company details missing";
+  if (!c.logo_url) return "Logo missing";
+  if (!Array.isArray(c.cities) || !c.cities.length) return "Cities missing";
+  if (!pos(c.rate_card?.weekday) || !pos(c.rate_card?.weekend)) return "Rate card missing";
+  if (!ibanValid(c.payout?.iban) || !String(c.payout?.holder ?? "").trim()) return "Payout details missing";
+  return null;
+}
+
+async function decideCompany(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const id = p.id as string;
+  const decision = p.decision === "approve" ? "approve" : p.decision === "changes" ? "changes" : null;
+  if (!decision) throw new Error("bad decision");
+  const note = String(p.note ?? "").trim().slice(0, 600);
+  const c: Row | null = await q(admin.from("companies").select("*").eq("id", id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  if (decision === "approve") {
+    const missing = companyMissing(c);
+    if (missing) throw new Error(missing);
+    await q(admin.from("companies").update({
+      status: "approved", review_note: null, approved_at: c.approved_at ?? new Date().toISOString(),
+    }).eq("id", id));
+    await notify(c.owner_id, "customer", "company_approved", "Your company is approved",
+      "You can now switch to Business and start adding your team.");
+  } else {
+    if (!note) throw new Error("Add a note for the company");
+    await q(admin.from("companies").update({ status: "changes_requested", review_note: note }).eq("id", id));
+    await notify(c.owner_id, "customer", "company_changes", "Changes requested", note, {}, false);
+  }
+  return { id, name: c.display_name as string, decision, note: note || null };
+}
+
+async function setCompanyCommission(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const v = p.value === null || p.value === "" || p.value === undefined ? null : Number(p.value);
+  if (v !== null && !(Number.isFinite(v) && v >= 0 && v <= 1)) throw new Error("Commission must be between 0% and 100%");
+  const c: Row | null = await q(admin.from("companies").select("id, display_name, commission_override").eq("id", p.id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  await q(admin.from("companies").update({ commission_override: v }).eq("id", p.id));
+  return { id: c.id as string, name: c.display_name as string, from: c.commission_override, to: v };
+}
+
+async function setCompanySuspended(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const on = p.suspended === true;
+  const reason = String(p.reason ?? "").trim().slice(0, 600);
+  const c: Row | null = await q(admin.from("companies").select("id, owner_id, display_name, approved_at").eq("id", p.id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  if (on) {
+    if (!reason) throw new Error("Add a reason");
+    await q(admin.from("companies").update({ status: "suspended", review_note: reason }).eq("id", p.id));
+    await notify(c.owner_id, "customer", "company_suspended", "Company suspended", reason, {}, false);
+  } else {
+    await q(admin.from("companies").update({ status: c.approved_at ? "approved" : "review", review_note: null }).eq("id", p.id));
+    await notify(c.owner_id, "customer", "company_unsuspended", "Your company is active again",
+      "Your team is visible to customers again.");
+  }
+  return { id: c.id as string, name: c.display_name as string, suspended: on, reason: reason || null };
+}
+
 async function userDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
@@ -1537,14 +1642,15 @@ async function supportList(p: Row) {
 }
 
 async function navCounts() {
-  const [bookings, test, supportMsgs, supportResolved, reports, apps] = await Promise.all([
+  const [bookings, test, supportMsgs, supportResolved, reports, apps, comps] = await Promise.all([
     q(admin.from("bookings").select("user_id, refund").eq("refund->>status", "pending").limit(10000)),
     testUserIds(),
     q(admin.from("support_messages").select("user_id, from_admin").order("created_at", { ascending: false }).limit(5000)),
     q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
     admin.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
     admin.from("users").select("id", { count: "exact", head: true }).eq("is_agent", true).eq("agent_status", "review"),
-  ]) as [Row[], Set<string>, Row[], Row[], { count: number | null }, { count: number | null }];
+    admin.from("companies").select("id", { count: "exact", head: true }).eq("status", "review"),
+  ]) as [Row[], Set<string>, Row[], Row[], { count: number | null }, { count: number | null }, { count: number | null }];
   const real = bookings.filter((b) => !test.has(b.user_id));
   const resolved = new Set(supportResolved.map((t) => t.user_id));
   const last = new Map<string, Row>();
@@ -1554,6 +1660,7 @@ async function navCounts() {
     refunds: real.length,
     reports: reports.count ?? 0,
     applications: apps.count ?? 0,
+    companies: comps.count ?? 0,
   };
 }
 
@@ -1911,6 +2018,23 @@ serve("admin-api", async (req) => {
       case "decideApplication": {
         const r = await decideApplication(body);
         await logAction(uid, "decide_application", "user", r.id, { decision: r.decision, note: r.note });
+        return json(r);
+      }
+      case "companies": return json(await companies(body));
+      case "companyDetail": return json(await companyDetail(body));
+      case "decideCompany": {
+        const r = await decideCompany(body);
+        await logAction(uid, "decide_company", "company", r.id, { company: r.name, decision: r.decision, note: r.note });
+        return json(r);
+      }
+      case "setCompanyCommission": {
+        const r = await setCompanyCommission(body);
+        await logAction(uid, "set_company_commission", "company", r.id, { company: r.name, from: r.from, to: r.to });
+        return json(r);
+      }
+      case "setCompanySuspended": {
+        const r = await setCompanySuspended(body);
+        await logAction(uid, r.suspended ? "suspend_company" : "unsuspend_company", "company", r.id, { company: r.name, reason: r.reason });
         return json(r);
       }
       case "decideRefund": {
