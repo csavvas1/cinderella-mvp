@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
+import { Activity, Building2, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
 import { call, setOnAuthFail, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -15,6 +15,8 @@ import Support from "./screens/Support";
 import System from "./screens/System";
 import Announcements from "./screens/Announcements";
 import Finance from "./screens/Finance";
+import Companies from "./screens/Companies";
+import CompanyDetail from "./screens/CompanyDetail";
 
 function SearchBox() {
   const nav = useNavigate();
@@ -27,7 +29,7 @@ function SearchBox() {
   );
 }
 
-type Counts = { support: number; refunds: number; reports: number; applications: number };
+type Counts = { support: number; refunds: number; reports: number; applications: number; companies: number };
 
 function chime() {
   try {
@@ -77,6 +79,7 @@ function SideNav({ email }: { email?: string }) {
       <NavLink to="/" end><LayoutDashboard size={17} /> Overview<Badge n={c ? c.support + c.refunds + c.reports : 0} /></NavLink>
       <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings<Badge n={c?.refunds} /></NavLink>
       <NavLink to="/users"><Users size={17} /> Users<Badge n={c?.applications} /></NavLink>
+      <NavLink to="/companies"><Building2 size={17} /> Companies<Badge n={c?.companies} /></NavLink>
       <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
       <NavLink to="/reports"><Flag size={17} /> Reports<Badge n={c?.reports} /></NavLink>
       <NavLink to="/support"><LifeBuoy size={17} /> Support<Badge n={c?.support} /></NavLink>
@@ -157,6 +160,8 @@ export default function App() {
           <Route path="/broadcasts" element={<Navigate to="/announcements" replace />} />
           <Route path="/system" element={<System />} />
           <Route path="/finance" element={<Finance />} />
+          <Route path="/companies" element={<Companies />} />
+          <Route path="/companies/:id" element={<CompanyDetail />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

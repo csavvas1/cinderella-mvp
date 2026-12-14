@@ -45,10 +45,10 @@ export function money(n: unknown): string {
 
 const TONE: Record<string, string> = {
   confirmed: "green", approved: "green", verified: "green", upcoming: "green",
-  awaiting: "amber", pending: "amber", submitted: "amber",
+  awaiting: "amber", pending: "amber", submitted: "amber", review: "amber",
   completed: "teal",
-  cancelled: "red", declined: "red", rejected: "red",
-  modified: "purple",
+  cancelled: "red", declined: "red", rejected: "red", suspended: "red",
+  modified: "purple", changes_requested: "purple",
 };
 
 export function Pill({ s }: { s?: string | null }) {
