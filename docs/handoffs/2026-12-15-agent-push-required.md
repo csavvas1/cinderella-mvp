@@ -110,3 +110,26 @@ Customers get the same *locked transactional alerts*, but a **soft gate, not a h
 - [ ] Run migration via `sb_sql.mjs`, verify.
 - [ ] Playwright check: agent with push off → gate shows; enable → gate clears; Accept blocked server-side without sub.
 - [ ] Commit only own files, push (Vercel auto-deploy).
+
+## 10. Business accounts tie-ins (added 2026-12-14 evening)
+Business accounts Phase 1 is live (last commits fac88ae, 6e06ea0; spec `docs/superpowers/specs/2026-12-14-business-accounts-design.md`, plan `docs/superpowers/plans/2026-12-14-business-accounts-phase1.md`). Three account types now need notification rules: **company owner** (customer account + Business side), **staff** (Phase 2, `is_agent = true`, work-only) and the existing agent/customer.
+
+### Current state
+- Company decisions notify the owner from admin-api (`supabase/functions/admin-api/index.ts` `decideCompany` ~1127, `setCompanySuspended` ~1164):
+  - kinds `company_approved` (push), `company_changes` (in-app only), `company_suspended` (in-app only), `company_unsuspended` (push).
+  - All use `audience: "customer"` (the `notifications.audience` check only allows `customer | agent`). `NotificationBell.tsx:58` maps the business role to the customer audience; non-booking alerts open `/business/jobs`.
+- **Spec gap:** the spec says company approved / changes requested also go by **email (Resend)**. Not built yet.
+
+### What to do (fold into the tasks above)
+- [ ] **Task 3/8, owner row:** when the user owns a company, show a locked row "Business alerts — always on" in the notifications modal. It covers company approved / changes requested / suspended / reactivated now, and later staff joined, staff setup complete, schedule request, staff left, and a new request on a staff job. Promos stay optional.
+- [ ] **Task 4, email:** always email `company_approved`, `company_changes`, `company_suspended` (service messages, ignore `email_notifications`). Use the push-fallback helper for the rest. Add the 4 company kinds to the locked-kinds list in the senders.
+- [ ] **Owner gate = soft**, like customers: the owner isn't bookable themselves, so no hard block. Show a prompt on the Business side if push isn't ok ("Turn on notifications so you don't miss staff and job updates"). Revisit in Phase 5, when owners accept or reassign staff jobs. Email fallback covers them until then.
+- [ ] **Staff (Phase 2) get the agent hard gate automatically** (`is_agent = true`, so they're in `public_agents`). When building Phase 2:
+  - add "Turn on notifications" as a required step in the staff setup (photo + ID + notifications);
+  - the staff Account sheet "Notifications" shows the locked "Job alerts" row;
+  - the pause message for staff says "Turn them on to receive jobs from <Company>".
+- [ ] **Owner visibility of paused staff (Phase 2/5):** the Team tab shows "Paused — notifications off" per staff member. The owner gets a notification when a staff member becomes paused, so they can chase them.
+- [ ] **`agent-job-update` 409 `push_required`:** check the subscriptions of the job's `cleaner_uid`, not the caller. In Phase 5 the owner can accept on behalf of staff, so a caller-based check would be wrong.
+- [ ] **`public_agents` ordering:** this task adds the push-subscription filter. Phase 3 re-creates the same view (company_id / name / logo, hide suspended companies' staff). Phase 3 must copy the live definition (`pg_get_viewdef`) again so it keeps the push filter.
+- [ ] **Admin Issues / test exclusion (do first):** the e2e customer owns a company during `e2e/business.spec.ts` (deleted in cleanup). Excluding test accounts from Issues already covers it.
+- [ ] i18n (Greek): "Business alerts — always on", the owner prompt, and staff pause copy.
