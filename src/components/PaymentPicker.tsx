@@ -32,6 +32,21 @@ export function cardExpiry(c: Card): string | undefined {
   return t("Exp {date}", { date: `${String(c.expMonth).padStart(2, "0")}/${String(c.expYear).slice(-2)}` });
 }
 
+export function cardMMYY(c: Card): string {
+  if (!c.expMonth || !c.expYear) return "";
+  return `${String(c.expMonth).padStart(2, "0")}/${String(c.expYear).slice(-2)}`;
+}
+
+// Payouts store no card id, so "same card I pay with" is matched by masked number + expiry.
+export function cardAsPayout(c: Card, holder: string) {
+  return { payoutType: "card" as const, payoutName: holder, payoutNumber: "•••• " + c.last4, payoutExpiry: cardMMYY(c) };
+}
+
+export function payoutCardOf(cards: Card[], p: { payoutType: string; payoutNumber: string; payoutExpiry?: string }): Card | undefined {
+  if (p.payoutType !== "card") return undefined;
+  return cards.find((c) => "•••• " + c.last4 === p.payoutNumber && cardMMYY(c) === (p.payoutExpiry ?? ""));
+}
+
 export function BrandIcon({ brand }: { brand: string }) {
   if (brand === "applepay") {
     return (

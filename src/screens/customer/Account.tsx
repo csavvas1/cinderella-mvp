@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Landmark, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
-import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
+import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
 import DetailsModal from "../../components/DetailsModal";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
@@ -189,7 +189,7 @@ export default function Account() {
     agentProfile, setAgentProfile,
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
-    reviewsFor, myUid, role, isAdmin,
+    reviewsFor, myUid, role, isAdmin, agentStatus,
   } = useStore();
 
   const [pushBusy, setPushBusy] = useState(false);
@@ -819,12 +819,12 @@ export default function Account() {
       )}
 
       <div className="card setgroup acct-grp">
-        {/* PAYMENT — hidden during the free launch (no in-app charges) */}
-        {monetisationEnabled() && (
+        {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
+        {monetisationEnabled() && !agentActivated && (
           <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
             <div className="setrow__main">
-              <span className="setrow__ic"><Wallet size={17} /></span>
-              <span className="setrow__label">{t("Payment methods")}</span>
+              <span className="setrow__ic"><CreditCard size={17} /></span>
+              <span className="setrow__label">{t("Cards")}</span>
             </div>
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
@@ -847,39 +847,6 @@ export default function Account() {
           </div>
         )}
       </div>
-
-      {monetisationEnabled() && showPayments && (
-        <div className="modal__backdrop" onClick={() => setShowPayments(false)}>
-          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 14 }}>
-              <b style={{ fontSize: 16 }}>{t("Payment methods")}</b>
-              <button className="iconbtn" onClick={() => setShowPayments(false)} aria-label={t("Close")}><X size={16} /></button>
-            </div>
-          <div className="card setgroup">
-            {cards.map((c) => (
-              <div key={c.id} className="setrow">
-                <div className="setrow__main">
-                  <BrandIcon brand={c.brand} />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="setrow__label paycard__name">{cardLabel(c)}</div>
-                    {cardExpiry(c) && <div className="setrow__sub">{cardExpiry(c)}</div>}
-                  </div>
-                </div>
-                <button className="setrow__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>
-              </div>
-            ))}
-            <div className="setrow setrow--tap" onClick={() => setShowAddCard(true)}>
-              <div className="setrow__main">
-                <span className="setrow__ic"><Plus size={17} /></span>
-                <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add card")}</span>
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
-      )}
-
-      {monetisationEnabled() && showAddCard && <AddCardSheet onClose={() => setShowAddCard(false)} />}
 
       {showHistory && (
         <div className="modal__backdrop" onClick={closeHistory}>
@@ -1058,13 +1025,13 @@ export default function Account() {
                   : <span className="statuspill statuspill--warn">{t("Set up")}</span>;
               })()}
             </div>
-            <div className="setrow setrow--tap" onClick={() => setShowPayout(true)}>
+            <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
               <div className="setrow__main">
                 <span className="setrow__ic setrow__ic--agent"><Wallet size={17} /></span>
-                <span className="setrow__label">{t("Get paid")}</span>
+                <span className="setrow__label">{t("Payments")}</span>
               </div>
               {(() => {
-                if (!agentProfile.payoutType) return <span className="statuspill statuspill--warn">{t("Add card")}</span>;
+                if (!agentProfile.payoutType) return <span className="statuspill statuspill--warn">{t("Add payout")}</span>;
                 if (agentProfile.payoutType === "card") {
                   const st = cardExpiryStatus(agentProfile.payoutExpiry);
                   if (st === "expired") return <span className="statuspill statuspill--warn">{t("Card expired")}</span>;
@@ -1121,7 +1088,7 @@ export default function Account() {
               !rateSet && t("your rates"),
               !citySet && t("at least one city you work in"),
               !schedSet && t("a work schedule"),
-              !payoutSet && t("a payout method (Get paid)"),
+              !payoutSet && t("a payout method (Payments)"),
               !idVerified && t("identity verification"),
             ].filter(Boolean);
             return (
@@ -1512,6 +1479,115 @@ export default function Account() {
           </div>
         </div>
       )}
+
+      {/* payments: "Cards" for customers; with cleaner mode on, cards + payout in one screen */}
+      {showPayments && (() => {
+        const showCards = monetisationEnabled();
+        const sameCard = payoutCardOf(cards, agentProfile);
+        const canShare = showCards && cards.length > 0;
+        const payoutSt = agentProfile.payoutType === "card" ? cardExpiryStatus(agentProfile.payoutExpiry) : "none";
+        return (
+          <div className="modal__backdrop" onClick={() => setShowPayments(false)}>
+            <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+              <div className="between" style={{ marginBottom: 14 }}>
+                <b style={{ fontSize: 16 }}>{agentActivated ? t("Payments") : t("Cards")}</b>
+                <button className="iconbtn" onClick={() => setShowPayments(false)} aria-label={t("Close")}><X size={16} /></button>
+              </div>
+
+              {showCards && (
+                <>
+                  {agentActivated && <div className="acct-sec">{t("You pay with")}</div>}
+                  <div className="card setgroup">
+                    {cards.map((c) => (
+                      <div key={c.id} className="setrow">
+                        <div className="setrow__main">
+                          <BrandIcon brand={c.brand} />
+                          <div style={{ minWidth: 0 }}>
+                            <div className="setrow__label paycard__name">{cardLabel(c)}</div>
+                            {cardExpiry(c) && <div className="setrow__sub">{cardExpiry(c)}</div>}
+                          </div>
+                        </div>
+                        <button className="setrow__x" title={t("Remove")} aria-label={t("Remove")} onClick={() => deleteCard(c.id)}><X size={16} /></button>
+                      </div>
+                    ))}
+                    <div className="setrow setrow--tap" onClick={() => setShowAddCard(true)}>
+                      <div className="setrow__main">
+                        <span className="setrow__ic"><Plus size={17} /></span>
+                        <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add card")}</span>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {agentActivated && (
+                <>
+                  <div className="acct-sec">{t("Your earnings go to")}</div>
+                  <div className="card setgroup">
+                    {canShare && (
+                      <div className="setrow setrow--tap"
+                        onClick={() => {
+                          if (sameCard) setShowPayout(true);
+                          else setAgentProfile({ ...agentProfile, ...cardAsPayout(cards[0], agentProfile.payoutName || userName) });
+                        }}>
+                        <div className="setrow__main">
+                          <span className="setrow__ic setrow__ic--agent"><Copy size={17} /></span>
+                          <span className="setrow__label">{t("Same card I pay with")}</span>
+                        </div>
+                        <div className={"switch" + (sameCard ? " on" : "")}><div className="switch__dot" /></div>
+                      </div>
+                    )}
+                    {sameCard && cards.length > 1 && cards.map((c) => (
+                      <div key={c.id} className="setrow setrow--tap"
+                        onClick={() => setAgentProfile({ ...agentProfile, ...cardAsPayout(c, agentProfile.payoutName || userName) })}>
+                        <div className="setrow__main">
+                          <BrandIcon brand={c.brand} />
+                          <span className="setrow__label paycard__name">{cardLabel(c)}</span>
+                        </div>
+                        {c.id === sameCard.id && <Check size={17} style={{ color: "var(--indigo-ink)" }} />}
+                      </div>
+                    ))}
+                    {!sameCard && (agentProfile.payoutType ? (
+                      <div className="setrow setrow--tap" onClick={() => setShowPayout(true)}>
+                        <div className="setrow__main">
+                          <span className="setrow__ic setrow__ic--agent">{agentProfile.payoutType === "card" ? <CreditCard size={17} /> : <Landmark size={17} />}</span>
+                          <div style={{ minWidth: 0 }}>
+                            <div className="setrow__label paycard__name">{agentProfile.payoutNumber}</div>
+                            <div className="setrow__sub">
+                              {agentProfile.payoutName}
+                              {agentProfile.payoutType === "card" && agentProfile.payoutExpiry ? ` · ${t("Exp {date}", { date: agentProfile.payoutExpiry })}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                        {payoutSt === "expired"
+                          ? <span className="statuspill statuspill--warn">{t("Card expired")}</span>
+                          : <span className="tiny" style={{ color: "var(--indigo-ink)", fontWeight: 600 }}>{t("Change")}</span>}
+                      </div>
+                    ) : (
+                      <div className="setrow setrow--tap" onClick={() => setShowPayout(true)}>
+                        <div className="setrow__main">
+                          <span className="setrow__ic"><Plus size={17} /></span>
+                          <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add bank account or card")}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="note" style={{ marginTop: 10 }}>
+                    {sameCard
+                      ? t("Your earnings are sent to {card}. Payouts transfer a few days after each job.", { card: cardLabel(sameCard) })
+                      : t("Used only to send you your earnings. Payouts transfer a few days after each job.")}
+                  </div>
+                  {agentStatus === "approved" && (
+                    <div className="tiny muted" style={{ marginTop: 8 }}>{t("Changing where you get paid sends your profile for a quick re-check.")}</div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {showAddCard && <AddCardSheet onClose={() => setShowAddCard(false)} />}
 
       {/* payout */}
       {showPayout && (

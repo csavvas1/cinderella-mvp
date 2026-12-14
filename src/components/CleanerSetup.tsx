@@ -7,7 +7,8 @@ import TimeSelect from "./TimeSelect";
 import { uploadUserFile } from "../lib/supabase";
 import { CY_CITIES } from "../data/addressPresets";
 import { LANGUAGES, marketStats } from "../data/cleaners";
-import { cardExpiryStatus } from "../data/platform";
+import { cardExpiryStatus, monetisationEnabled } from "../data/platform";
+import { BrandIcon, cardLabel, cardAsPayout } from "./PaymentPicker";
 import { t, LOCALE } from "../lib/i18n";
 
 const EU_COUNTRIES = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
@@ -47,7 +48,7 @@ function Sheet({ title, onClose, children, compact }: { title: string; onClose: 
 export default function CleanerSetup({ onClose }: { onClose: () => void }) {
   const {
     userName, agentProfile, setAgentProfile, verification, submitVerification,
-    taxDetails, saveTaxDetails, agentStatus, agentReviewNote, submitForReview,
+    taxDetails, saveTaxDetails, agentStatus, agentReviewNote, submitForReview, cards,
   } = useStore();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editDay, setEditDay] = useState<string | null>(null);
@@ -191,7 +192,7 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
       open: () => setEditor("rates") },
     { key: "schedule", label: t("Work schedule"), icon: <CalendarClock size={18} />, done: workDays > 0,
       sub: workDays === 1 ? t("1 day a week") : workDays ? t("{n} days a week", { n: workDays }) : t("When you're available"), open: () => setEditor("schedule") },
-    { key: "payout", label: t("Get paid"), icon: <Wallet size={18} />, done: !!agentProfile.payoutType && cardExpiryStatus(agentProfile.payoutExpiry) !== "expired",
+    { key: "payout", label: t("Payout method"), icon: <Wallet size={18} />, done: !!agentProfile.payoutType && cardExpiryStatus(agentProfile.payoutExpiry) !== "expired",
       sub: agentProfile.payoutType ? agentProfile.payoutNumber || t("Added") : t("Where we send your earnings"), open: () => setEditor("payout") },
     { key: "identity", label: t("Identity verification"), icon: <ShieldCheck size={18} />, done: verifyStatus !== "none",
       sub: verifyStatus === "verified" ? t("Verified") : verifyStatus === "submitted" ? t("Submitted for review") : t("ID card or passport"), open: () => setEditor("identity") },
@@ -384,6 +385,24 @@ export default function CleanerSetup({ onClose }: { onClose: () => void }) {
 
       {editor === "payout" && (
         <Sheet title={t("Payout method")} onClose={() => setEditor(null)}>
+          {monetisationEnabled() && cards.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 0 }}>{t("Same card I pay with")}</div>
+              <div className="card setgroup" style={{ marginBottom: 14 }}>
+                {cards.map((c) => (
+                  <div key={c.id} className="setrow setrow--tap"
+                    onClick={() => { setAgentProfile({ ...agentProfile, ...cardAsPayout(c, agentProfile.payoutName || userName) }); setEditor(null); }}>
+                    <div className="setrow__main">
+                      <BrandIcon brand={c.brand} />
+                      <span className="setrow__label paycard__name">{cardLabel(c)}</span>
+                    </div>
+                    <span className="tiny" style={{ color: "var(--indigo-ink)", fontWeight: 600 }}>{t("Use")}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="label">{t("Or add a different one")}</div>
+            </>
+          )}
           <div className="seg" style={{ marginBottom: 12 }}>
             <button className={payType === "bank" ? "active" : ""} onClick={() => setPayType("bank")}>{t("Bank")}</button>
             <button className={payType === "card" ? "active" : ""} onClick={() => setPayType("card")}>{t("Card")}</button>
