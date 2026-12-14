@@ -1495,6 +1495,69 @@ async function resolveReport(p: Row, uid: string) {
   }).eq("id", p.id).select("*").single());
 }
 
+// ---------------------------------------------------------------------------
+// Support chat (support_messages): one conversation per user. A conversation
+// awaits a reply while its newest message is from the user and it isn't resolved.
+async function supportList(p: Row) {
+  const rows: Row[] = await q(admin.from("support_messages").select("user_id, from_admin, body, read, created_at")
+    .order("created_at", { ascending: false }).limit(5000));
+  const convs: Record<string, Row> = {};
+  for (const m of rows) {
+    const c = convs[m.user_id] ??= { user_id: m.user_id, last: m, unread: 0, total: 0 };
+    c.total++;
+    if (!m.from_admin && !m.read) c.unread++;
+  }
+  const ids = Object.keys(convs);
+  const threads: Row[] = ids.length ? await q(admin.from("support_threads").select("*").in("user_id", ids)) : [];
+  const resolved = new Map(threads.filter((t) => t.resolved_at).map((t) => [t.user_id, t.resolved_at]));
+  const users = await userMap(ids);
+  let list = Object.values(convs).map((c) => ({
+    ...c,
+    user: users[c.user_id] ?? null,
+    resolved_at: resolved.get(c.user_id) ?? null,
+    awaiting: !c.last.from_admin && !resolved.has(c.user_id),
+  }));
+  const awaiting = list.filter((c) => c.awaiting).length;
+  if (p.status === "awaiting") list = list.filter((c) => c.awaiting);
+  else if (p.status === "resolved") list = list.filter((c) => c.resolved_at);
+  return { awaiting, rows: list };
+}
+
+async function supportCount() {
+  const { count } = await admin.from("support_messages").select("id", { count: "exact", head: true }).eq("from_admin", false).eq("read", false);
+  return { unread: count ?? 0 };
+}
+
+async function supportThread(p: Row) {
+  if (!isUuid(p.userId)) throw new Error("bad user");
+  const messages: Row[] = (await q(admin.from("support_messages").select("id, from_admin, author_id, body, read, created_at")
+    .eq("user_id", p.userId).order("created_at", { ascending: false }).limit(300)) as Row[]).reverse();
+  await admin.from("support_messages").update({ read: true }).eq("user_id", p.userId).eq("from_admin", false).eq("read", false);
+  const thread: Row | null = await q(admin.from("support_threads").select("*").eq("user_id", p.userId).maybeSingle());
+  const users = await userMap([p.userId, ...messages.map((m) => m.author_id), thread?.resolved_by]);
+  return { messages, thread, users, user: users[p.userId] ?? null };
+}
+
+async function supportReply(p: Row, uid: string) {
+  if (!isUuid(p.userId)) throw new Error("bad user");
+  const body = String(p.body ?? "").trim().slice(0, 2000);
+  if (!body) throw new Error("Write a reply first");
+  const exists: Row | null = await q(admin.from("users").select("id").eq("id", p.userId).maybeSingle());
+  if (!exists) throw new Error("User not found");
+  const msg: Row = await q(admin.from("support_messages").insert({ user_id: p.userId, from_admin: true, author_id: uid, body }).select("*").single());
+  await admin.from("support_threads").upsert({ user_id: p.userId, resolved_at: null, resolved_by: null });
+  try { await pushToUser(p.userId, "Cinderella support", body.length > 120 ? body.slice(0, 117) + "…" : body, "/?support=1"); } catch { /* push is best-effort */ }
+  return msg;
+}
+
+async function supportResolve(p: Row, uid: string) {
+  if (!isUuid(p.userId)) throw new Error("bad user");
+  const resolve = p.resolved !== false;
+  return await q(admin.from("support_threads").upsert({
+    user_id: p.userId, resolved_at: resolve ? new Date().toISOString() : null, resolved_by: resolve ? uid : null,
+  }).select("*").single());
+}
+
 const ADDRESS_FIELDS = "id, user_id, nickname, address, property_type, apartment_number, floor, bedrooms, bathrooms, kitchens, common_rooms, auto_dispatch";
 
 async function updateAddress(p: Row) {
@@ -1790,6 +1853,19 @@ serve("admin-api", async (req) => {
       case "resolveReport": {
         const r = await resolveReport(body, uid);
         await logAction(uid, "resolve_report", "report", body.id, { status: r.status, note: r.admin_note, reported_id: r.reported_id });
+        return json(r);
+      }
+      case "support": return json(await supportList(body));
+      case "supportCount": return json(await supportCount());
+      case "supportThread": return json(await supportThread(body));
+      case "supportReply": {
+        const r = await supportReply(body, uid);
+        await logAction(uid, "support_reply", "user", body.userId, { message_id: r.id, length: r.body.length });
+        return json(r);
+      }
+      case "supportResolve": {
+        const r = await supportResolve(body, uid);
+        await logAction(uid, r.resolved_at ? "support_resolve" : "support_reopen", "user", body.userId);
         return json(r);
       }
       case "updateAddress": {

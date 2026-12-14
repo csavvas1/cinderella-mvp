@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, CalendarCheck, Flag, LayoutDashboard, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
+import { Activity, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
 import { call, setOnAuthFail, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -11,6 +11,7 @@ import UsersList from "./screens/Users";
 import UserDetail from "./screens/UserDetail";
 import Search from "./screens/Search";
 import Reports from "./screens/Reports";
+import Support from "./screens/Support";
 import System from "./screens/System";
 import Announcements from "./screens/Announcements";
 import Finance from "./screens/Finance";
@@ -24,6 +25,18 @@ function SearchBox() {
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Account no, email, phone, ID…" />
     </form>
   );
+}
+
+function SupportLink() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const tick = () => call<{ unread: number }>("supportCount").then((r) => { if (live) setN(r.unread); }).catch(() => {});
+    tick();
+    const id = setInterval(tick, 30_000);
+    return () => { live = false; clearInterval(id); };
+  }, []);
+  return <NavLink to="/support"><LifeBuoy size={17} /> Support{n > 0 && <span className="navbadge">{n > 99 ? "99+" : n}</span>}</NavLink>;
 }
 
 const NO_ACCESS = "This account has no access to the admin dashboard.";
@@ -87,6 +100,7 @@ export default function App() {
         <NavLink to="/users"><Users size={17} /> Users</NavLink>
         <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
         <NavLink to="/reports"><Flag size={17} /> Reports</NavLink>
+        <SupportLink />
         <NavLink to="/announcements"><Megaphone size={17} /> Announcements</NavLink>
         <NavLink to="/system"><Activity size={17} /> System</NavLink>
         <div className="spacer" />
@@ -102,6 +116,7 @@ export default function App() {
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/search" element={<Search />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/support" element={<Support />} />
           <Route path="/announcements" element={<Announcements />} />
           <Route path="/broadcasts" element={<Navigate to="/announcements" replace />} />
           <Route path="/system" element={<System />} />

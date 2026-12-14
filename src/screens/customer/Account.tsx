@@ -11,7 +11,7 @@ import Dropdown from "../../components/Dropdown";
 import Mascot from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
-import { APP_NAME, APP_VERSION, SUPPORT_EMAIL } from "../../data/brand";
+import { APP_VERSION } from "../../data/brand";
 import { LANGUAGES, marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
@@ -190,6 +190,7 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
+    supportUnread, openSupport,
   } = useStore();
 
   const [pushBusy, setPushBusy] = useState(false);
@@ -277,8 +278,6 @@ export default function Account() {
     if (screenLogStop) stopScreenLog(); else startScreenLog();
     setScreenLive(!!screenLogStop);
   }
-  const supportSubject = `${APP_NAME} · ${t("Support")}${accountNo ? ` #${accountNo}` : ""}`;
-  const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(supportSubject)}&body=${encodeURIComponent(`\n\n---\n${APP_VERSION} · ${navigator.userAgent}`)}`;
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
 
@@ -1164,13 +1163,14 @@ export default function Account() {
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-        <a className="setrow setrow--tap" href={supportHref} style={{ textDecoration: "none", color: "inherit" }}>
+        <div className="setrow setrow--tap" onClick={openSupport}>
           <div className="setrow__main">
             <span className="setrow__ic"><LifeBuoy size={17} /></span>
             <span className="setrow__label">{t("Help & support")}</span>
           </div>
+          {supportUnread > 0 && <span className="setrow__badge">{supportUnread > 9 ? "9+" : supportUnread}</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
-        </a>
+        </div>
         {isAdmin && myUid && (
           <div className="setrow setrow--tap" onClick={toggleScreenLog}>
             <div className="setrow__main">

@@ -5,6 +5,7 @@ import AppBar from "./components/AppBar";
 import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
 import TabBar from "./components/TabBar";
+import SupportChat from "./components/SupportChat";
 import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
@@ -113,6 +114,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 }
 
 function Shell() {
+  const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
   const { role, setRole, agentUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -373,6 +375,15 @@ function Shell() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Support-reply push lands on ?support=1: open the account sheet + the chat.
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("support") == null) return;
+    openAccount(); openSupport();
+    sp.delete("support");
+    window.history.replaceState({}, "", window.location.pathname + (sp.toString() ? `?${sp}` : "") + window.location.hash);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!errorToast) return;
     const t = setTimeout(dismissErrorToast, 4000);
@@ -467,6 +478,7 @@ function Shell() {
           </div>
         </div>
       )}
+      {supportOpen && <SupportChat onClose={closeSupport} />}
     </>
   );
 }

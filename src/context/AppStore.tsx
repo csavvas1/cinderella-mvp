@@ -86,6 +86,15 @@ type UserReviews = Record<string, Review[]>;
 
 export type ThemePref = "system" | "light" | "dark";
 
+export interface SupportMessage {
+  id: string;
+  fromAdmin: boolean;
+  body: string;
+  read: boolean;
+  at: number;
+  status?: "sending" | "failed";
+}
+
 function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && window.matchMedia
     ? window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -513,6 +522,15 @@ interface AppState {
   openAccount: () => void;
   closeAccount: () => void;
 
+  // in-app support chat (one conversation per user, answered from the admin dashboard)
+  supportMessages: SupportMessage[];
+  supportUnread: number;
+  supportOpen: boolean;
+  openSupport: () => void;
+  closeSupport: () => void;
+  sendSupport: (body: string) => Promise<boolean>;
+  markSupportRead: () => void;
+
   // real biometric (Face ID / Touch ID) via WebAuthn — see src/lib/webauthn.ts
   biometricEnabled: boolean;
   biometricEmail: string | null;     // account tied to biometric unlock
@@ -735,6 +753,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [taxDetails, setTaxDetails] = useState<TaxDetails | null>(null);
   const [taxHoldDue, setTaxHoldDue] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([]);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(
     typeof Notification !== "undefined" && Notification.permission === "granted"
   );
@@ -1762,6 +1782,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, currentKey]);
+
+  // ---- support chat: load my conversation + stream new messages ----
+  useEffect(() => {
+    setSupportMessages([]);
+    if (!isRealUser || !currentKey) return;
+    const uid = currentKey;
+    type Row = { id: string; from_admin: boolean; body: string; read: boolean; created_at: string };
+    const toMsg = (r: Row): SupportMessage => ({ id: r.id, fromAdmin: r.from_admin, body: r.body, read: r.read, at: new Date(r.created_at).getTime() });
+    let active = true;
+    supabase.from("support_messages").select("id,from_admin,body,read,created_at")
+      .eq("user_id", uid).order("created_at", { ascending: true }).limit(500)
+      .then(({ data }) => { if (active && data) setSupportMessages((data as Row[]).map(toMsg)); });
+    const ch = supabase
+      .channel("support-" + uid)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages", filter: "user_id=eq." + uid }, (payload) => {
+        const m = toMsg(payload.new as Row);
+        setSupportMessages((p) => (p.some((x) => x.id === m.id) ? p : [...p, m]));
+      })
+      .subscribe();
+    return () => { active = false; supabase.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedIn, currentKey]);
+
+  async function sendSupport(text: string): Promise<boolean> {
+    const body = text.trim().slice(0, 2000);
+    if (!body || !isRealUser || !currentKey) return false;
+    const id = crypto.randomUUID();
+    setSupportMessages((p) => [...p.filter((m) => !(m.status === "failed" && m.body === body)), { id, fromAdmin: false, body, read: false, at: Date.now(), status: "sending" }]);
+    const { error } = await supabase.from("support_messages").insert({ id, user_id: currentKey, author_id: currentKey, body });
+    setSupportMessages((p) => p.map((m) => (m.id === id ? { ...m, status: error ? "failed" : undefined } : m)));
+    return !error;
+  }
+
+  function markSupportRead() {
+    if (!isRealUser || !currentKey) return;
+    if (!supportMessages.some((m) => m.fromAdmin && !m.read)) return;
+    setSupportMessages((p) => p.map((m) => (m.fromAdmin ? { ...m, read: true } : m)));
+    supabase.from("support_messages").update({ read: true })
+      .eq("user_id", currentKey).eq("from_admin", true).eq("read", false).then(() => {});
+  }
 
   // ---- live data: re-hydrate when my data changes ----
   // Keeps the calendar, property list, notifications, cards, verification and
@@ -3086,6 +3146,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     accountOpen,
     openAccount: () => setAccountOpen(true),
     closeAccount: () => setAccountOpen(false),
+    supportMessages,
+    supportUnread: supportMessages.filter((m) => m.fromAdmin && !m.read).length,
+    supportOpen,
+    openSupport: () => setSupportOpen(true),
+    closeSupport: () => setSupportOpen(false),
+    sendSupport,
+    markSupportRead,
 
     biometricEnabled,
     biometricEmail,
