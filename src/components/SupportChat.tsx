@@ -50,7 +50,7 @@ export default function SupportChat({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div className="chatview chatview--support" style={kbInset ? { bottom: kbInset } : undefined}
-      role="dialog" aria-modal="true" aria-label={t("Help & support")}>
+      role="dialog" aria-modal="true" aria-label={t("Chat with support")}>
       <div className="chathead">
         <button className="chathead__back" onClick={onClose} aria-label={t("Back")}>
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>

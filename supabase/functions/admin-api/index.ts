@@ -103,7 +103,7 @@ async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01", monthEnd = monthEndOf(today);
   const since24h = new Date(Date.now() - 86400e3).toISOString();
-  const [users, bookings, jobs, subs, openReports, fnErrors, test] = await Promise.all([
+  const [users, bookings, jobs, subs, openReports, fnErrors, test, supportMsgs, supportResolved] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, cleaner_commission, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
@@ -111,7 +111,9 @@ async function overview() {
     q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
     q(admin.from("function_errors").select("fn").gte("at", since24h).limit(5000)),
     testUserIds(),
-  ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Set<string>];
+    q(admin.from("support_messages").select("user_id, from_admin, created_at").order("created_at", { ascending: false }).limit(5000)),
+    q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
+  ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Set<string>, Row[], Row[]];
 
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const real = bookings.filter((b) => !test.has(b.user_id));
@@ -131,7 +133,18 @@ async function overview() {
     };
   };
 
+  const resolvedSupport = new Set(supportResolved.map((t) => t.user_id));
+  const lastByUser = new Map<string, Row>();
+  for (const m of supportMsgs) if (!lastByUser.has(m.user_id)) lastByUser.set(m.user_id, m);
+  const supportWaiting = [...lastByUser.values()].filter((m) => !m.from_admin && !resolvedSupport.has(m.user_id));
+
   const stats = {
+    support: {
+      awaiting: supportWaiting.length,
+      oldest: supportWaiting.reduce<string | null>((o, m) => (!o || m.created_at < o ? m.created_at : o), null),
+    },
+    awaitingCleaner: real.filter((b) => b.status === "awaiting").length,
+    openReports: openReports.length,
     users: users.length,
     agents: users.filter((u) => u.is_agent).length,
     newUsers7d: users.filter((u) => Date.now() - Date.parse(u.created_at) < 7 * 86400e3).length,

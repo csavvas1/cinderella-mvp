@@ -6,6 +6,13 @@ import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
 import { PromoPreview } from "../previews";
 
+function ago(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (m < 60) return `${m}m ago`;
+  if (m < 1440) return `${Math.round(m / 60)}h ago`;
+  return `${Math.round(m / 1440)}d ago`;
+}
+
 export default function Overview() {
   const nav = useNavigate();
   const { data, error, updatedAt } = useApi<Row>("overview", {}, 10000);
@@ -28,14 +35,21 @@ export default function Overview() {
           {!data && <Loading error={error} loading={!error} />}
           {s && (
             <>
+          <div className="section-title">Needs you</div>
+          <div className="grid stats">
+            <Stat to="/support" label="Support awaiting reply" value={s.support.awaiting} hot={s.support.awaiting > 0}
+              sub={s.support.oldest ? `oldest ${ago(s.support.oldest)}` : "All answered"} />
+            <Stat to="/bookings?refund=pending&who=real" label="Refunds pending" value={s.refundsPending.count} hot={s.refundsPending.count > 0}
+              sub={s.refundsPending.count ? money(s.refundsPending.value) : "None"} />
+            <Stat to="/bookings?status=awaiting&who=real" label="Awaiting cleaner" value={s.awaitingCleaner} sub="Not accepted yet" />
+            <Stat to="/reports" label="Open reports" value={s.openReports} hot={s.openReports > 0} sub={s.openReports ? "From chat" : "None"} />
+          </div>
+
           <div className="section-title">Money</div>
           <div className="grid stats">
             <Stat to={monthDone} label="Commission this month" value={money(mo.commission)} />
             <Stat to={allDone} label="Commission all time" value={money(all.commission)} />
             <Stat to="/bookings?refund=approved&who=real" label="Refunded" value={money(all.refunds)} />
-            {s.refundsPending.count > 0 && (
-              <Stat to="/bookings?refund=pending&who=real" label="Refunds pending" value={s.refundsPending.count} sub={money(s.refundsPending.value)} />
-            )}
             <Stat label="Net" value={money(all.net)} />
           </div>
 

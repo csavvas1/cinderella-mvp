@@ -65,7 +65,7 @@ export function Card({ title, right, children, className = "" }: { title?: React
   );
 }
 
-export function Stat({ label, value, sub, to }: { label: string; value: ReactNode; sub?: ReactNode; to?: string }) {
+export function Stat({ label, value, sub, to, hot }: { label: string; value: ReactNode; sub?: ReactNode; to?: string; hot?: boolean }) {
   const body = (
     <>
       <div className="label">{label}{to && <ChevronRight size={14} className="go" />}</div>
@@ -73,7 +73,8 @@ export function Stat({ label, value, sub, to }: { label: string; value: ReactNod
       {sub != null && <div className="sub">{sub}</div>}
     </>
   );
-  return to ? <Link to={to} className="card stat click">{body}</Link> : <div className="card stat">{body}</div>;
+  const cls = `card stat${hot ? " hot" : ""}`;
+  return to ? <Link to={to} className={`${cls} click`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 export function KV({ items }: { items: [string, ReactNode][] }) {

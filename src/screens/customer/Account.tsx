@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Landmark, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -12,6 +12,7 @@ import Mascot from "../../components/Mascot";
 import TimeSelect from "../../components/TimeSelect";
 import CameraCapture, { type CapturedPhoto } from "../../components/CameraCapture";
 import { APP_VERSION } from "../../data/brand";
+import { platformName } from "../../data/ical";
 import { LANGUAGES, marketStats } from "../../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
@@ -487,13 +488,8 @@ export default function Account() {
   const disputes = bookings.filter((b) => b.refund);
   const disputesActionNeeded = disputes.filter((b) => b.refund!.status === "pending" && !b.refund!.agentResponse).length;
 
-  // Split properties by whether they're linked to any booking channel. Unlinked
-  // ones stay in the inline Account list; linked ones move into the dedicated
-  // "Linked properties" view (opened via the button below the list).
-  const isLinked = (addrId: string) =>
-    connectedListings.some((l) => l.addressId === addrId && l.beds24PropertyId);
-  const unlinkedAddresses = addresses.filter((a) => !isLinked(a.id));
-  const linkedAddresses = addresses.filter((a) => isLinked(a.id));
+  const channelsOf = (addrId: string) => [...new Set(connectedListings
+    .filter((l) => l.addressId === addrId && l.beds24PropertyId).map((l) => platformName(l.platform)))];
 
   // On the cleaner side the cleaner section leads; customers see theirs first.
   const customerSection = (
@@ -501,14 +497,29 @@ export default function Account() {
       {/* ===================== CUSTOMER ===================== */}
       {agentActivated && <div className="acct-sec">{t("Customer")}</div>}
 
-      {/* PROPERTIES — inline list of UNLINKED properties (linked ones live in the
-          dedicated view opened by the button below) */}
       <div className="acct-h">
         <span className="acct-h__t">{t("My properties")}</span>
         <button className="acct-h__add" onClick={() => setAddChoice(true)}><Plus size={15} strokeWidth={2.6} /> {t("Add")}</button>
       </div>
 
-      {unlinkedAddresses.map((a) => (
+      {addresses.length === 0 && (
+        <button className="propempty" onClick={() => setAddChoice(true)}>
+          <span className="propempty__ic"><Plus size={18} strokeWidth={2.4} /></span>
+          <span className="acct-launch__txt">
+            <span>{t("Add your first property")}</span>
+            <span className="acct-launch__sub">{t("Save it once, then book a clean in two taps.")}</span>
+          </span>
+        </button>
+      )}
+
+      {addresses.map((a) => {
+        const channels = channelsOf(a.id);
+        const facts = [
+          a.propertyType === "house" ? t("House") : t("Apartment"),
+          a.bedrooms ? t("{n} bed", { n: a.bedrooms }) : null,
+          a.bathrooms ? t("{n} bath", { n: a.bathrooms }) : null,
+        ].filter(Boolean).join(" · ");
+        return (
         <div key={a.id} className="propcard">
           <div className="propcard__top">
             {/* tint the house icon (sky) whenever the property is shared; a small
@@ -530,6 +541,15 @@ export default function Account() {
               {a.nickname !== a.address && (
                 <div className="tiny muted" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.address}</div>
               )}
+              <div className="propcard__meta">
+                <span>{facts}</span>
+                {channels.length > 0 && (
+                  <button className="propcard__sync" onClick={() => setShowListings(true)}>
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
+                    {channels.join(", ")}
+                  </button>
+                )}
+              </div>
             </div>
             <button className="iconbtn" aria-label={t("Actions for {name}", { name: a.nickname })} aria-expanded={propMenu === a.id}
               onClick={() => setPropMenu(propMenu === a.id ? null : a.id)}>
@@ -546,9 +566,15 @@ export default function Account() {
               <button className="propactions__btn" onClick={() => { setPropMenu(null); setPropSheet({ editing: a }); }}>
                 <Pencil size={15} /> {t("Edit")}
               </button>
-              <button className="propactions__btn propactions__btn--danger" onClick={() => { setPropMenu(null); setRemoveProp(a); }}>
-                <Trash2 size={15} /> {a.isShared ? t("Leave") : t("Remove")}
-              </button>
+              {channels.length > 0 ? (
+                <button className="propactions__btn" onClick={() => { setPropMenu(null); setShowListings(true); }}>
+                  <Globe size={15} /> {t("Booking sites")}
+                </button>
+              ) : (
+                <button className="propactions__btn propactions__btn--danger" onClick={() => { setPropMenu(null); setRemoveProp(a); }}>
+                  <Trash2 size={15} /> {a.isShared ? t("Leave") : t("Remove")}
+                </button>
+              )}
             </div>
           )}
 
@@ -570,22 +596,8 @@ export default function Account() {
             </div>
           )}
         </div>
-      ))}
-
-      {/* LINKED PROPERTIES — button opens the dedicated view (only shown once at
-          least one property is connected to a channel) */}
-      {linkedAddresses.length > 0 && (
-        <button className="acct-launch" onClick={() => setShowListings(true)}>
-          <span className="acct-launch__ic">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
-          </span>
-          <span className="acct-launch__txt">
-            <span>{t("Linked properties")}</span>
-            <span className="acct-launch__sub">{t("{n} connected to booking sites", { n: linkedAddresses.length })}</span>
-          </span>
-          <span className="connect-cta__chev"><ChevronRight size={16} /></span>
-        </button>
-      )}
+        );
+      })}
 
       {/* ADD CHOICE — small centered popup: link accounts (auto) or add manually */}
       {addChoice && (
@@ -816,36 +828,6 @@ export default function Account() {
           </div>
         </div>
       )}
-
-      <div className="card setgroup acct-grp">
-        {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
-        {monetisationEnabled() && !agentActivated && (
-          <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
-            <div className="setrow__main">
-              <span className="setrow__ic"><CreditCard size={17} /></span>
-              <span className="setrow__label">{t("Cards")}</span>
-            </div>
-            <span className="dayrow__chev"><ChevronRight size={16} /></span>
-          </div>
-        )}
-        <div className="setrow setrow--tap" onClick={() => setShowHistory(true)}>
-          <div className="setrow__main">
-            <span className="setrow__ic"><ClipboardList size={17} /></span>
-            <span className="setrow__label">{t("Booking history")}</span>
-          </div>
-          <span className="dayrow__chev"><ChevronRight size={16} /></span>
-        </div>
-        {/* EXPENSE STATEMENTS — only relevant once payments exist */}
-        {monetisationEnabled() && (
-          <div className="setrow setrow--tap" onClick={() => setShowExp(true)}>
-            <div className="setrow__main">
-              <span className="setrow__ic"><Receipt size={17} /></span>
-              <span className="setrow__label">{t("Expense statements")}</span>
-            </div>
-            <span className="dayrow__chev"><ChevronRight size={16} /></span>
-          </div>
-        )}
-      </div>
 
       {showHistory && (
         <div className="modal__backdrop" onClick={closeHistory}>
@@ -1149,6 +1131,33 @@ export default function Account() {
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       <div className="card setgroup acct-grp">
+        {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
+        {monetisationEnabled() && !agentActivated && (
+          <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic"><CreditCard size={17} /></span>
+              <span className="setrow__label">{t("Cards")}</span>
+            </div>
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
+          </div>
+        )}
+        <div className="setrow setrow--tap" onClick={() => setShowHistory(true)}>
+          <div className="setrow__main">
+            <span className="setrow__ic"><ClipboardList size={17} /></span>
+            <span className="setrow__label">{t("Booking history")}</span>
+          </div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
+        </div>
+        {/* EXPENSE STATEMENTS — only relevant once payments exist */}
+        {monetisationEnabled() && (
+          <div className="setrow setrow--tap" onClick={() => setShowExp(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic"><Receipt size={17} /></span>
+              <span className="setrow__label">{t("Expense statements")}</span>
+            </div>
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
+          </div>
+        )}
         <div className="setrow setrow--tap" onClick={() => setShowNotifs(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><Bell size={17} /></span>
@@ -1165,8 +1174,8 @@ export default function Account() {
         </div>
         <div className="setrow setrow--tap" onClick={openSupport}>
           <div className="setrow__main">
-            <span className="setrow__ic"><LifeBuoy size={17} /></span>
-            <span className="setrow__label">{t("Help & support")}</span>
+            <span className="setrow__ic"><MessageCircle size={17} /></span>
+            <span className="setrow__label">{t("Chat with support")}</span>
           </div>
           {supportUnread > 0 && <span className="setrow__badge">{supportUnread > 9 ? "9+" : supportUnread}</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>

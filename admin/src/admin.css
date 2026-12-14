@@ -76,6 +76,8 @@ a.stat.click:hover { border-color: var(--indigo); box-shadow: 0 2px 10px rgba(14
 .stat .label { display: flex; justify-content: space-between; align-items: center; }
 .stat .go { color: var(--muted); flex: none; }
 a.stat.click:hover .go { color: var(--indigo); }
+.stat.hot { background: #fffaf1; border-color: #f3dcb5; box-shadow: inset 3px 0 0 var(--amber); }
+.stat.hot .value { color: var(--amber); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .muted { color: var(--muted); }
