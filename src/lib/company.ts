@@ -77,13 +77,27 @@ export function companyToRow(p: CompanyPatch): Partial<CompanyRow> {
 
 export const IBAN_RE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
+export function ibanValid(raw: string): boolean {
+  const s = raw.replace(/\s+/g, "").toUpperCase();
+  if (!IBAN_RE.test(s)) return false;
+  const r = s.slice(4) + s.slice(0, 4);
+  let m = 0;
+  for (const ch of r) {
+    const v = ch >= "A" ? ch.charCodeAt(0) - 55 : Number(ch);
+    m = (v >= 10 ? m * 100 + v : m * 10 + v) % 97;
+  }
+  return m === 1;
+}
+
+const posRate = (n?: number) => Number.isFinite(n) && (n as number) > 0;
+
 export function companyChecklist(c: Company) {
   return {
     details: !!c.legalName.trim() && !!c.displayName.trim(),
     logo: !!c.logoUrl,
     cities: c.cities.length > 0,
-    rates: (c.rateCard.weekday ?? 0) > 0 && (c.rateCard.weekend ?? 0) > 0,
-    payout: !!c.payout && IBAN_RE.test(c.payout.iban) && !!c.payout.holder.trim(),
+    rates: posRate(c.rateCard.weekday) && posRate(c.rateCard.weekend),
+    payout: !!c.payout && ibanValid(c.payout.iban) && !!c.payout.holder.trim(),
     insurance: !!c.insuranceUrl,                       // optional
   };
 }

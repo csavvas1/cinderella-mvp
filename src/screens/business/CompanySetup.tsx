@@ -4,7 +4,7 @@ import { AlertCircle, Building2, Camera, ChevronRight, Euro, EyeOff, FileText, I
 import { useStore } from "../../context/AppStore";
 import { uploadUserFile } from "../../lib/supabase";
 import { CY_CITIES } from "../../data/addressPresets";
-import { IBAN_RE, companyChecklist, companyReady, type Company } from "../../lib/company";
+import { ibanValid, companyChecklist, companyReady, type CompanyPatch } from "../../lib/company";
 import { t } from "../../lib/i18n";
 
 type Editor = null | "details" | "logo" | "cities" | "rates" | "payout" | "insurance";
@@ -40,6 +40,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const { company, saveCompany, submitCompany, setRole } = useStore();
   const [editor, setEditor] = useState<Editor>(null);
   const [busy, setBusy] = useState(false);
+  const [cityBusy, setCityBusy] = useState(false);
   const [err, setErr] = useState("");
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitErr, setSubmitErr] = useState("");
@@ -82,7 +83,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
     setEditor(e);
   }
 
-  async function save(patch: Partial<Company>) {
+  async function save(patch: CompanyPatch) {
     setErr(""); setBusy(true);
     const res = await saveCompany(patch);
     setBusy(false);
@@ -108,17 +109,19 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   }
 
   async function toggleCity(city: string) {
+    if (cityBusy) return;
     const cities = c.cities.includes(city) ? c.cities.filter((x) => x !== city) : [...c.cities, city];
-    setErr("");
+    setErr(""); setCityBusy(true);
     const res = await saveCompany({ cities });
+    setCityBusy(false);
     if (res.error) setErr(res.error);
   }
 
   const ibanClean = iban.replace(/\s+/g, "").toUpperCase();
-  const ibanOk = IBAN_RE.test(ibanClean);
+  const ibanOk = ibanValid(ibanClean);
   const wkdayN = Number(wkday.replace(",", "."));
   const wkendN = Number(wkend.replace(",", "."));
-  const ratesOk = wkdayN > 0 && wkendN > 0;
+  const ratesOk = Number.isFinite(wkdayN) && wkdayN > 0 && Number.isFinite(wkendN) && wkendN > 0;
 
   const steps: { key: string; label: string; sub: string; icon: ReactNode; done: boolean; open: () => void }[] = [
     { key: "details", label: t("Company details"), icon: <Building2 size={18} />, done: k.details,
@@ -247,7 +250,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
         <Sheet title={t("Cities served")} onClose={() => setEditor(null)} compact>
           <div className="citychips">
             {CY_CITIES.map((city) => (
-              <button key={city} type="button" className={"citychip" + (c.cities.includes(city) ? " active" : "")} onClick={() => void toggleCity(city)}>{city}</button>
+              <button key={city} type="button" className={"citychip" + (c.cities.includes(city) ? " active" : "")} disabled={cityBusy} onClick={() => void toggleCity(city)}>{city}</button>
             ))}
           </div>
           {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
