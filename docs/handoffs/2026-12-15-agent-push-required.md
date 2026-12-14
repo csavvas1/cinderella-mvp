@@ -14,9 +14,9 @@ Approach agreed 2026-12-14:
   - Promo push/email remains consent-based (opt-in, switchable).
   - Job alerts = service messages necessary for the contract → no marketing consent needed (GDPR Art. 6(1)(b), ePrivacy marketing rules don't apply).
 
-## Open question (ask user first)
-1. While paused, should the cleaner also be **hidden from customer search** (`public_agents` view), or only blocked from accepting? Recommendation: hide — otherwise customers book someone who won't see it.
-2. Still unanswered from 12-14: exclude test/admin accounts (testUserIds) from admin Issues?
+## Decisions (user, 2026-12-14)
+1. **YES — paused cleaners are hidden from customer search** (`public_agents` view requires a push subscription) and blocked from accepting.
+2. **YES — exclude test/admin accounts (testUserIds + `admins` table uids) from admin Issues** (and therefore from the digest, which reuses overview()). Do this first — small, independent.
 
 ## Current state (code map)
 
@@ -67,7 +67,7 @@ Approach agreed 2026-12-14:
 ### 2. Server-side enforcement
 - [ ] Migration `supabase/agent_push_required.sql` (additive):
   - `users.push_paused_at timestamptz` (null = active) or compute live from `exists(push_subscriptions where user_id=…)`. Recommendation: compute live — no stale state.
-  - If user says "hide when paused": add `and exists (select 1 from push_subscriptions s where s.user_id = u.id)` to `public_agents` view. **Re-create view carefully — copy current definition from DB first (`pg_get_viewdef`).**
+  - Hide when paused (decided): add `and exists (select 1 from push_subscriptions s where s.user_id = u.id)` to `public_agents` view. **Re-create view carefully — copy current definition from DB first (`pg_get_viewdef`).**
 - [ ] `agent-job-update`: reject accept (`approved`) if agent has 0 push subscriptions → 409 `push_required`.
 - [ ] Watch: e2e.cleaner has 0 push subs → e2e accept tests will break. Seed a fake subscription row for e2e users (other session owns `e2e/*` — coordinate or add the seed in SQL, not in their files).
 
