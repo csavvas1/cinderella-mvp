@@ -86,12 +86,9 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
             <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
             <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
             <h2>{shownTitle}</h2>
-            <p className={"promom__sub" + (pctValue > 0 ? " is-stack" : "")}>
-              <span>{title}</span>
-              {(pctValue > 0 || shownTitle !== fee) && <>{pctValue <= 0 && "·"}<span className={"promom__fee" + (pctValue > 0 ? " is-disc" : "")}>
-                {pctValue > 0 && <span className="promom__tag"><Tag size={11} strokeWidth={2.8} />Discount</span>}
-                {shownTitle !== fee && <span>{fee}</span>}
-              </span></>}
+            <p className="promom__sub">
+              <span>{title}</span>·
+              <span className="promom__fee"><Tag size={13} strokeWidth={2.6} />{shownTitle !== fee ? fee : "Discount"}</span>
             </p>
           </div>
           <ul className="promom__list">

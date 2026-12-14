@@ -115,12 +115,9 @@ export default function PromoBanner() {
               <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
               <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
               <h2 id="promo-title">{alertTitle}</h2>
-              <p className={"promom__sub" + (promo.rate > 0 ? " is-stack" : "")}>
-                <span>{title}</span>
-                {(promo.rate > 0 || alertTitle !== fee) && <>{promo.rate <= 0 && "·"}<span className={"promom__fee" + (promo.rate > 0 ? " is-disc" : "")}>
-                  {promo.rate > 0 && <span className="promom__tag"><Tag size={11} strokeWidth={2.8} />{t("Discount")}</span>}
-                  {alertTitle !== fee && <span>{fee}</span>}
-                </span></>}
+              <p className="promom__sub">
+                <span>{title}</span>·
+                <span className="promom__fee"><Tag size={13} strokeWidth={2.6} />{alertTitle !== fee ? fee : t("Discount")}</span>
               </p>
             </div>
             <ul className="promom__list">
