@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, FileText, Globe, LifeBuoy, LogOut, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -271,48 +271,16 @@ export default function Account() {
   const [showOff, setShowOff] = useState(false);
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [showLegal, setShowLegal] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
-  const [showRate, setShowRate] = useState(false);
-  const [rateStars, setRateStars] = useState(0);
-  const [rateMsg, setRateMsg] = useState("");
-  const [rateBusy, setRateBusy] = useState(false);
-  const [rateDone, setRateDone] = useState(false);
-  const [rateErr, setRateErr] = useState("");
   const [screenLive, setScreenLive] = useState(() => !!screenLogStop);
   function toggleScreenLog() {
     if (screenLogStop) stopScreenLog(); else startScreenLog();
     setScreenLive(!!screenLogStop);
   }
-  async function submitRating() {
-    if (!rateStars || rateBusy) return;
-    setRateBusy(true); setRateErr("");
-    const { error } = myUid
-      ? await supabase.from("app_feedback").insert({ rating: rateStars, message: rateMsg.trim() || null, app_version: APP_VERSION })
-      : { error: null };
-    setRateBusy(false);
-    if (error) { setRateErr(t("Couldn't send. Please try again.")); return; }
-    setRateDone(true);
-  }
   const supportSubject = `${APP_NAME} · ${t("Support")}${accountNo ? ` #${accountNo}` : ""}`;
   const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(supportSubject)}&body=${encodeURIComponent(`\n\n---\n${APP_VERSION} · ${navigator.userAgent}`)}`;
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
-
-  async function downloadMyData() {
-    if (exporting) return;
-    setExporting(true);
-    const { data, error } = await supabase.rpc("export_my_data");
-    setExporting(false);
-    if (error) { alert(t("Could not export your data. Please try again.")); return; }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `cinderella-data-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
 
   async function deleteMyAccount() {
     setDeleting(true);
@@ -1236,13 +1204,6 @@ export default function Account() {
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </a>
-        <div className="setrow setrow--tap" onClick={() => { setRateStars(0); setRateMsg(""); setRateDone(false); setRateErr(""); setShowRate(true); }}>
-          <div className="setrow__main">
-            <span className="setrow__ic"><Star size={17} /></span>
-            <span className="setrow__label">{t("Rate the app")}</span>
-          </div>
-          <span className="dayrow__chev"><ChevronRight size={16} /></span>
-        </div>
         {isAdmin && myUid && (
           <div className="setrow setrow--tap" onClick={toggleScreenLog}>
             <div className="setrow__main">
@@ -1269,7 +1230,6 @@ export default function Account() {
           </div>
         </div>
       </div>
-      <div className="acct-ver">{APP_NAME} {APP_VERSION}</div>
 
       {showNotifs && (
         <div className="modal__backdrop" onClick={() => setShowNotifs(false)}>
@@ -1419,13 +1379,6 @@ export default function Account() {
                 </div>
                 <span className="dayrow__chev"><ChevronRight size={16} /></span>
               </div>
-              <div className="setrow setrow--tap" onClick={downloadMyData}>
-                <div className="setrow__main">
-                  <span className="setrow__ic"><Download size={17} /></span>
-                  <span className="setrow__label">{exporting ? t("Preparing…") : t("Download my data")}</span>
-                </div>
-                <span className="dayrow__chev"><ChevronRight size={16} /></span>
-              </div>
               <div className="setrow setrow--tap" onClick={() => { setDeleteErr(""); setShowDelete(true); }}>
                 <div className="setrow__main">
                   <span className="setrow__ic setrow__ic--red"><Trash2 size={17} /></span>
@@ -1454,39 +1407,6 @@ export default function Account() {
 
       {/* ===================== MODALS ===================== */}
 
-      {showRate && (
-        <div className="modal__backdrop" onClick={() => !rateBusy && setShowRate(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            {rateDone ? (
-              <>
-                <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("Thank you!")}</b></div>
-                <p className="sub" style={{ textAlign: "center" }}>{t("Your feedback helps us make the app better.")}</p>
-                <div style={{ height: 12 }} />
-                <button className="btn" onClick={() => setShowRate(false)}>{t("Done")}</button>
-              </>
-            ) : (
-              <>
-                <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("How do you like {app}?", { app: APP_NAME })}</b></div>
-                <div className="ratestars">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button key={n} type="button" aria-label={tn(n, "{n} star", "{n} stars")}
-                      className={n <= rateStars ? "on" : ""} onClick={() => setRateStars(n)}>
-                      <Star size={34} />
-                    </button>
-                  ))}
-                </div>
-                <textarea className="input" rows={3} maxLength={2000} value={rateMsg} onChange={(e) => setRateMsg(e.target.value)}
-                  placeholder={t("Anything we could do better? (optional)")} style={{ resize: "none" }} />
-                {rateErr && <p className="sub" style={{ textAlign: "center", color: "var(--red)" }}>{rateErr}</p>}
-                <div style={{ height: 12 }} />
-                <button className="btn" disabled={!rateStars || rateBusy} onClick={submitRating}>{rateBusy ? t("Sending…") : t("Send")}</button>
-                <div style={{ height: 8 }} />
-                <button className="btn secondary" disabled={rateBusy} onClick={() => setShowRate(false)}>{t("Cancel")}</button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
       {showOff && (
         <div className="modal__backdrop" onClick={() => setShowOff(false)}>
