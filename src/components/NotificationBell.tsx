@@ -55,6 +55,7 @@ function KindIcon({ kind }: { kind: string }) {
 
 export default function NotificationBell() {
   const { role, notifications, unreadCount, markNotificationsRead, clearNotifications } = useStore();
+  const aud = role === "business" ? "customer" : role;
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(open, () => setOpen(false));
@@ -63,19 +64,21 @@ export default function NotificationBell() {
     const next = !open;
     setOpen(next);
     // Opening the panel marks the current side's alerts as read.
-    if (next && unreadCount > 0) markNotificationsRead(role);
+    if (next && unreadCount > 0) markNotificationsRead(aud);
   }
 
   function openNotif(n: AppNotification) {
     setOpen(false);
     if (n.kind === "broadcast" || n.kind === "admin_message") {
-      nav(role === "agent" ? "/agent/jobs" : "/book");
+      nav(role === "agent" ? "/agent/jobs" : role === "business" ? "/business/jobs" : "/book");
       return;
     }
     if (role === "agent") {
       // agent alerts deep-link to the job; fall back to the jobs list
       if (n.jobId) nav("/agent/job/" + n.jobId);
       else nav("/agent/jobs");
+    } else if (role === "business") {
+      nav("/business/jobs");
     } else {
       // customer alerts deep-link to the specific booking in the calendar. Stash
       // the target so Bookings can highlight/scroll to it, then navigate.
@@ -99,7 +102,7 @@ export default function NotificationBell() {
           <div className="notifpop__head">
             <b>{t("Notifications")}</b>
             {notifications.length > 0 && (
-              <button className="notifpop__clear" onClick={() => clearNotifications(role)}>{t("Clear all")}</button>
+              <button className="notifpop__clear" onClick={() => clearNotifications(aud)}>{t("Clear all")}</button>
             )}
           </div>
           {notifications.length === 0 ? (

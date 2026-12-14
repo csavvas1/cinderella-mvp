@@ -1,4 +1,4 @@
-export type Role = "customer" | "agent";
+export type Role = "customer" | "agent" | "business";
 
 export interface Review {
   id: string;

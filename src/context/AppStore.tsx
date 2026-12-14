@@ -17,6 +17,7 @@ import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
+import { type Company, type CompanyRow, rowToCompany, companyToRow } from "../lib/company";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -122,6 +123,7 @@ interface AccountData {
   favourites?: string[]; // cleaner ids
   launchSide?: "customer" | "agent" | "business" | "ask"; // which side opens on launch
   businessCustomer?: { companyName: string; vatNo?: string } | null;
+  company?: Company | null;
   accountKind?: "customer" | "staff";
   agentProfile?: AgentProfile; // per-account; blank for new cleaners
   customerRep?: CustomerReputation; // this account's reputation AS a customer (rated by agents)
@@ -201,7 +203,8 @@ function bellHidesForAgent(role: Role, kind: string): boolean {
 }
 // Admin broadcasts are written once per user, so they show on both sides of a dual-role account.
 function inFeed(role: Role, n: { audience: string; kind: string }): boolean {
-  return (n.audience === role || n.kind === "broadcast") && !bellHidesForAgent(role, n.kind);
+  const aud = role === "business" ? "customer" : role;
+  return (n.audience === aud || n.kind === "broadcast") && !bellHidesForAgent(role, n.kind);
 }
 
 // Does a booking patch change the schedule the cleaner actually cares about
@@ -461,6 +464,11 @@ interface AppState {
   agentStatus: AgentStatus;
   agentReviewNote: string;
   agentUnlocked: boolean;       // approved at least once: agent views open
+  company: Company | null;
+  companyUnlocked: boolean;                       // approved (or approved before and not suspended)
+  registerCompany: () => Promise<{ error?: string }>;
+  saveCompany: (patch: Partial<Company>) => Promise<{ error?: string }>;
+  submitCompany: () => Promise<{ error?: string }>;
   agentLivePending: boolean;    // approved, "you're live" not shown yet
   markAgentLiveSeen: () => void;
   submitForReview: () => Promise<{ error?: string }>;
@@ -776,6 +784,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // accounts saved before the approval flow existed: an active cleaner was already live
   const agentStatus: AgentStatus = acct.agentStatus ?? (acct.agentActivated ? "approved" : "setup");
   const agentUnlocked = agentStatus === "approved" || !!acct.agentApprovedAt;
+  const company = acct.company ?? null;
+  const companyUnlocked = !!company && company.status !== "suspended" && (company.status === "approved" || !!company.approvedAt);
 
   // A "real" user = a Supabase-authenticated account (not the local demo). Only
   // real users write their profile through to Postgres.
@@ -1187,6 +1197,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         ({ docId: r.doc_id, version: r.version, acceptedAt: new Date(r.accepted_at).getTime() }));
     } catch { /* ignore */ }
 
+    let company: Company | null | undefined;
+    try {
+      const { data } = await supabase.from("companies").select("*").eq("owner_id", uid).maybeSingle();
+      company = data ? rowToCompany(data as CompanyRow) : null;
+    } catch { /* keep cached */ }
+
     // load saved properties (addresses). RLS returns the user's own properties
     // AND any shared with them (partner). Tag the shared ones so the UI can show
     // a badge + hide owner-only controls. (No user_id filter, so shared rows come
@@ -1310,6 +1326,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           pro: profile?.pro ?? base.pro,
           // fall back to local: signup seeds it before the users-row write lands
           businessCustomer: profile?.businessCustomer ?? base.businessCustomer ?? null,
+          company: company !== undefined ? company : base.company,
           accountKind: profile?.accountKind ?? base.accountKind,
           autoMessageTemplate: profile?.autoMessageTemplate ?? base.autoMessageTemplate,
           emailNotifications: profile?.emailNotifications ?? base.emailNotifications,
@@ -1353,6 +1370,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (applyLaunchSide) {
       const pref = profile?.launchSide ?? "customer";
       if (pref === "agent" && profile?.agentActivated && (review?.agentStatus === "approved" || review?.agentApprovedAt)) setRole("agent");
+      else if (pref === "business" && company && company.status !== "suspended" && (company.status === "approved" || company.approvedAt)) setRole("business");
       else if (pref === "customer") setRole("customer");
     }
     // if this device already granted push, make sure its subscription is saved
@@ -1874,6 +1892,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "connected_listings" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "external_bookings" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "consents" }, bump)
+      .on("postgres_changes", { event: "*", schema: "public", table: "companies", filter: `owner_id=eq.${uid}` },
+        (p) => { if (p.new && (p.new as CompanyRow).id) patchAcct({ company: rowToCompany(p.new as CompanyRow) }); })
       .on("postgres_changes", { event: "*", schema: "public", table: "reviews" }, bumpReviews)
       .subscribe();
     return () => { if (timer) clearTimeout(timer); if (revTimer) clearTimeout(revTimer); supabase.removeChannel(ch); };
@@ -2980,6 +3000,45 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setTimeout(() => setAccounts((p) => (p[key]
         ? { ...p, [key]: { ...p[key], agentStatus: "approved", agentReviewNote: undefined, agentApprovedAt: p[key].agentApprovedAt ?? Date.now() } }
         : p)), 2500);
+      return {};
+    },
+    company,
+    companyUnlocked,
+    registerCompany: async () => {
+      if (company) return {};
+      if (!isRealUser) {
+        patchAcct({ company: { id: "demo-company", legalName: "", displayName: acct.name, cities: [], rateCard: {}, status: "setup" } });
+        return {};
+      }
+      if (!currentKey) return { error: t("Please sign in again.") };
+      const { data, error } = await supabase.from("companies")
+        .insert({ owner_id: currentKey, display_name: acct.name }).select("*").single();
+      if (error) return { error: error.message };
+      patchAcct({ company: rowToCompany(data as CompanyRow) });
+      return {};
+    },
+    saveCompany: async (patch) => {
+      if (!company) return { error: t("Register your company first.") };
+      patchAcct({ company: { ...company, ...patch } });
+      if (!isRealUser) return {};
+      const { error } = await supabase.from("companies").update(companyToRow(patch)).eq("id", company.id);
+      return error ? { error: error.message } : {};
+    },
+    submitCompany: async () => {
+      if (!company) return { error: t("Register your company first.") };
+      if (!isRealUser) {
+        patchAcct({ company: { ...company, status: "review" } });
+        const key = currentKey;
+        if (!key) return {};
+        setTimeout(() => setAccounts((p) => {
+          const a = p[key]; if (!a?.company) return p;
+          return { ...p, [key]: { ...a, company: { ...a.company, status: "approved", approvedAt: new Date().toISOString() } } };
+        }), 2500);
+        return {};
+      }
+      const { error } = await supabase.from("companies").update({ status: "review" }).eq("id", company.id);
+      if (error) return { error: error.message };
+      patchAcct({ company: { ...company, status: "review", reviewNote: undefined } });
       return {};
     },
     deactivateAgent: () => {

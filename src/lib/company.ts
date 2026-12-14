@@ -1,0 +1,92 @@
+export type CompanyStatus = "setup" | "review" | "approved" | "changes_requested" | "suspended";
+
+export interface CompanyRateCard { weekday?: number; weekend?: number }
+export interface CompanyPayout { iban: string; holder: string }
+
+export interface Company {
+  id: string;
+  legalName: string;
+  displayName: string;
+  regNo?: string;
+  vatNo?: string;
+  logoUrl?: string;
+  cities: string[];
+  rateCard: CompanyRateCard;
+  payout?: CompanyPayout | null;
+  insuranceUrl?: string;
+  status: CompanyStatus;
+  reviewNote?: string;
+  commissionOverride?: number | null;
+  approvedAt?: string;
+}
+
+export interface CompanyRow {
+  id: string;
+  owner_id: string;
+  legal_name: string;
+  display_name: string;
+  reg_no: string | null;
+  vat_no: string | null;
+  logo_url: string | null;
+  cities: string[] | null;
+  rate_card: CompanyRateCard | null;
+  payout: CompanyPayout | null;
+  insurance_url: string | null;
+  status: CompanyStatus;
+  review_note: string | null;
+  commission_override: number | string | null;
+  approved_at: string | null;
+}
+
+export function rowToCompany(r: CompanyRow): Company {
+  return {
+    id: r.id,
+    legalName: r.legal_name ?? "",
+    displayName: r.display_name ?? "",
+    regNo: r.reg_no ?? undefined,
+    vatNo: r.vat_no ?? undefined,
+    logoUrl: r.logo_url ?? undefined,
+    cities: r.cities ?? [],
+    rateCard: r.rate_card ?? {},
+    payout: r.payout ?? null,
+    insuranceUrl: r.insurance_url ?? undefined,
+    status: r.status,
+    reviewNote: r.review_note ?? undefined,
+    commissionOverride: r.commission_override == null ? null : Number(r.commission_override),
+    approvedAt: r.approved_at ?? undefined,
+  };
+}
+
+// Only owner-editable columns. status/review_note/commission_override/approved_at are
+// set by the server (companies_guard ignores client writes to them).
+export function companyToRow(p: Partial<Company>): Partial<CompanyRow> {
+  const o: Partial<CompanyRow> = {};
+  if (p.legalName !== undefined) o.legal_name = p.legalName.trim();
+  if (p.displayName !== undefined) o.display_name = p.displayName.trim();
+  if (p.regNo !== undefined) o.reg_no = p.regNo.trim() || null;
+  if (p.vatNo !== undefined) o.vat_no = p.vatNo.trim() || null;
+  if (p.logoUrl !== undefined) o.logo_url = p.logoUrl || null;
+  if (p.cities !== undefined) o.cities = p.cities;
+  if (p.rateCard !== undefined) o.rate_card = p.rateCard;
+  if (p.payout !== undefined) o.payout = p.payout;
+  if (p.insuranceUrl !== undefined) o.insurance_url = p.insuranceUrl || null;
+  return o;
+}
+
+export const IBAN_RE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
+
+export function companyChecklist(c: Company) {
+  return {
+    details: !!c.legalName.trim() && !!c.displayName.trim(),
+    logo: !!c.logoUrl,
+    cities: c.cities.length > 0,
+    rates: (c.rateCard.weekday ?? 0) > 0 && (c.rateCard.weekend ?? 0) > 0,
+    payout: !!c.payout && IBAN_RE.test(c.payout.iban) && !!c.payout.holder.trim(),
+    insurance: !!c.insuranceUrl,                       // optional
+  };
+}
+
+export function companyReady(c: Company): boolean {
+  const k = companyChecklist(c);
+  return k.details && k.logo && k.cities && k.rates && k.payout;
+}
