@@ -23,6 +23,9 @@ export default function CompanyDetail() {
   if (!c) return <Loading error={error} loading={loading} />;
   const rateVal = rate ?? pct(c.commission_override);
   const iban = String(c.payout?.iban ?? "");
+  const locked = busy || loading;
+  const rateNum = rate === null || rate === "" ? NaN : Number(rate);
+  const rateOk = Number.isFinite(rateNum) && rateNum >= 0 && rateNum <= 100;
   const reviewable = c.status === "review" || c.status === "changes_requested";
 
   function suspend() {
@@ -41,6 +44,7 @@ export default function CompanyDetail() {
         </div>
         <Pill s={c.status} />
       </div>
+      {(err || error) && <div className="err mb">{err || error}</div>}
 
       <Card title="Details">
         <KV items={[
@@ -64,8 +68,8 @@ export default function CompanyDetail() {
           <textarea className="mb" rows={2} maxLength={600} value={note} placeholder="Note to the company (required for changes)"
             onChange={(e) => setNote(e.target.value)} style={{ width: "100%" }} />
           <div className="row">
-            <button className="btn primary" disabled={busy} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
-            <button className="btn" disabled={busy || !note.trim() || c.status !== "review"} onClick={() => run("decideCompany", { decision: "changes", note })}>Request changes</button>
+            <button className="btn primary" disabled={locked} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
+            <button className="btn" disabled={locked || !note.trim() || c.status !== "review"} onClick={() => run("decideCompany", { decision: "changes", note })}>Request changes</button>
           </div>
         </Card>
       )}
@@ -75,20 +79,19 @@ export default function CompanyDetail() {
         <div className="row">
           <input className="pct" inputMode="decimal" value={rateVal} placeholder="12.5"
             onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ""))} /> %
-          <button className="btn primary" disabled={busy || rate === null || rate === ""}
-            onClick={() => run("setCompanyCommission", { value: Number(rate) / 100 })}>Save</button>
-          <button className="btn" disabled={busy || c.commission_override == null}
+          <button className="btn primary" disabled={locked || !rateOk}
+            onClick={() => run("setCompanyCommission", { value: rateNum / 100 })}>Save</button>
+          <button className="btn" disabled={locked || c.commission_override == null}
             onClick={() => run("setCompanyCommission", { value: null })}>Clear</button>
         </div>
       </Card>
 
       <Card title="Suspension">
         {c.status === "suspended"
-          ? <button className="btn" disabled={busy} onClick={() => { if (confirm(`Lift the suspension on ${c.display_name}?`)) run("setCompanySuspended", { suspended: false }); }}>Unsuspend</button>
-          : <button className="btn" disabled={busy} onClick={suspend}>Suspend company</button>}
+          ? <button className="btn" disabled={locked} onClick={() => { if (confirm(`Lift the suspension on ${c.display_name}?`)) run("setCompanySuspended", { suspended: false }); }}>Unsuspend</button>
+          : <button className="btn" disabled={locked} onClick={suspend}>Suspend company</button>}
       </Card>
 
-      {err && <div className="err">{err}</div>}
     </>
   );
 }
