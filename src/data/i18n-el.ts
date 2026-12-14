@@ -79,7 +79,7 @@ const EL: Record<string, string> = {
   "€{n}/hr": "€{n}/ώρα",
   "€{rate}/hr": "€{rate}/ώρα",
   "€/hr avg": "€/ώρα μ.ό.",
-  "€14.99/mo per connected property. Cancel anytime.": "€14.99/μήνα ανά συνδεδεμένο ακίνητο. Ακύρωσε όποτε θες.",
+  "€{price}/mo per connected property. Cancel anytime.": "€{price}/μήνα ανά συνδεδεμένο ακίνητο. Ακύρωσε όποτε θες.",
   "100% goes to the cleaner. A little thanks for a great job.": "Το 100% πηγαίνει στον καθαριστή. Ένα μικρό ευχαριστώ για την εξαιρετική δουλειά.",
   "100+ jobs": "100+ εργασίες",
   "a payout method (Payments)": "τρόπο είσπραξης (Πληρωμές)",

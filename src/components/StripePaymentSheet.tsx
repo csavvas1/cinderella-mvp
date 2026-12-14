@@ -5,6 +5,7 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { useStore } from "../context/AppStore";
 import { startCheckout } from "../data/beds24";
 import { t } from "../lib/i18n";
+import { getConfig } from "../data/platform";
 
 // Collect a card to activate the subscription. Called on the FIRST property
 // connect (when the user has no active subscription yet). Uses the clientSecret
@@ -76,7 +77,7 @@ export default function StripePaymentSheet({
           <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
         </div>
         <p className="sub" style={{ marginTop: 0, fontSize: 12 }}>
-          {t("€14.99/mo per connected property. Cancel anytime.")}
+          {t("€{price}/mo per connected property. Cancel anytime.", { price: getConfig().propertyPriceEur.toFixed(2) })}
         </p>
         {!PK && <div className="note amber">{t("Payments not configured.")}</div>}
         {err && <div className="note amber">{err}</div>}

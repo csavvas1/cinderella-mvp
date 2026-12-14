@@ -9,7 +9,7 @@
 //   2. Beds24 POST /properties (1 unit)  [proven this session]
 //   3. insert a connected_listings row with the beds24 ids + billing_active
 //   4. bump the Stripe "Property Connection" subscription-item quantity so the
-//      client is billed 14.99/mo (Stripe auto-prorates a mid-month add).
+//      client is billed the monthly price (Stripe auto-prorates a mid-month add).
 //      Stripe is OPTIONAL here: if STRIPE_SECRET_KEY is unset we skip billing
 //      (channel-manager works without money plumbing during buildout).
 //   5. audit into billing_events.
@@ -95,10 +95,15 @@ serve("connect-property", async (req) => {
     }).select().single();
   if (lerr) return json({ error: `db insert failed: ${lerr.message}`, beds24PropertyId: propertyId }, 500);
 
-  // 5. audit
+  // 5. audit (price = admin-set platform_settings.property_price_eur)
+  let price: number | null = null;
+  if (billingActive) {
+    const { data: ps } = await admin.from("platform_settings").select("property_price_eur").eq("id", 1).maybeSingle();
+    price = Number(ps?.property_price_eur ?? 14.99);
+  }
   await admin.from("billing_events").insert({
     user_id: userId, kind: "property_connected",
-    stripe_ref: stripeItemId, amount: billingActive ? 14.99 : null,
+    stripe_ref: stripeItemId, amount: price,
     meta: { beds24_property_id: propertyId, address_id: addressId },
   });
 

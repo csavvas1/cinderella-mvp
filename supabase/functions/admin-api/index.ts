@@ -1389,9 +1389,12 @@ async function saveSettings(p: Row, uid: string) {
   const cleanerRate = pct(p.cleanerCommissionRate, cur.cleaner_commission_rate, "Cleaner commission");
   const proRate = pct(p.proServiceFeeRate, cur.pro_service_fee_rate, "Pro service fee");
   if (cleanerRate > 0) anyPaid = true;
+  const price = p.propertyPriceEur === undefined ? Number(cur.property_price_eur ?? 14.99) : Number(p.propertyPriceEur);
+  if (!Number.isFinite(price) || price < 0 || price > 999) throw new Error("Property price must be €0–999");
   return await q(admin.from("platform_settings")
     .update({
       commission_tiers: tiers, cleaner_commission_rate: cleanerRate, pro_service_fee_rate: proRate,
+      property_price_eur: Math.round(price * 100) / 100,
       monetisation_enabled: anyPaid, updated_at: new Date().toISOString(), updated_by: uid,
     })
     .eq("id", 1).select("*").single());
@@ -1953,6 +1956,7 @@ serve("admin-api", async (req) => {
         const pick = (s: Row) => ({
           commission_tiers: s.commission_tiers, monetisation_enabled: s.monetisation_enabled,
           cleaner_commission_rate: s.cleaner_commission_rate, pro_service_fee_rate: s.pro_service_fee_rate,
+          property_price_eur: s.property_price_eur,
         });
         await logAction(uid, "save_settings", "platform_settings", "1", { before: pick(before), after: pick(after) });
         return json(after);

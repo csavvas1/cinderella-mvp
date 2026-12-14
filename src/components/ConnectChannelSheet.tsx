@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { X, Check } from "lucide-react";
 import type { PropertyAddress } from "../types";
 import { useStore } from "../context/AppStore";
-import { monetisationEnabled } from "../data/platform";
+import { getConfig, monetisationEnabled } from "../data/platform";
 import PlatformIcon from "./PlatformIcon";
 import { t } from "../lib/i18n";
 
@@ -10,18 +10,7 @@ import { t } from "../lib/i18n";
 // Front-end only: shows how connecting listings will look + feel. No backend
 // calls yet (OAuth sign-in is Beds24 Partner-gated; wired later). Each platform
 // mock-connects (Sign in → Connecting… → ✓ Confirmed). A live cost calculator
-// sums the fee as connections are confirmed.
-//
-// Pricing (cost-plus, hidden breakdown — client sees one rate):
-//   monthly = (BASE + UNIT×apartments + LINK×connections) × MARKUP
-// tuned so a typical 1-apt / 1-2 connection client lands near €9.99 — cheaper
-// than competitors (Turno/Doinn €15-30) while ~4-5× our Beds24 cost.
-
-const BASE = 12.90;   // Beds24 base (our cost, per client share)
-const UNIT = 2.60;    // per apartment
-const LINK = 0.55;    // per OTA connection
-const DISC = 0.65;    // Beds24 channel-only −35%
-const MARKUP = 2.6;   // our margin multiplier (keeps us cheapest + profitable)
+// shows the monthly price (admin-set, per connected property).
 
 type Status = "idle" | "connecting" | "confirmed";
 
@@ -75,10 +64,7 @@ export default function ConnectChannelSheet({
     [status],
   );
 
-  const monthly = useMemo(() => {
-    const raw = (BASE + UNIT * apartments + LINK * Math.max(confirmedCount, 1)) * DISC * MARKUP;
-    return raw;
-  }, [confirmedCount]);
+  const monthly = getConfig().propertyPriceEur * apartments;
 
   function connect(id: string) {
     if (status[id] === "confirmed" || status[id] === "connecting") return;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Briefcase, Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minus, Pencil, Plus, Trash2, Users, Wallet, X } from "lucide-react";
+import { Briefcase, Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minus, Pencil, Plug, Plus, Trash2, Users, Wallet, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
@@ -188,16 +188,17 @@ function IssuesHelp({ onClose }: { onClose: () => void }) {
 
 type Tier = { id: string; label: string; minMonthlyHours: number; rate: number };
 type Form = Record<string, { pct: string; hours: string }>;
-type FeeView = "customers" | "cleaners" | "business";
+type FeeView = "customers" | "cleaners" | "business" | "api";
 
 const FEE_GROUPS: Record<FeeView, { title: string; sub: string; Icon: typeof Users }> = {
   customers: { title: "Customers", sub: "added on top", Icon: Users },
   cleaners: { title: "Cleaners", sub: "taken from payout", Icon: Wallet },
   business: { title: "Business", sub: "added on top", Icon: Briefcase },
+  api: { title: "Channel manager", sub: "per connected property", Icon: Plug },
 };
 
-function FeeRow({ title, hint, pct, was, changed, onPct }: {
-  title: string; hint?: ReactNode; pct: string; was: number; changed: boolean; onPct: (v: string) => void;
+function FeeRow({ title, hint, pct, was, changed, onPct, eur }: {
+  title: string; hint?: ReactNode; pct: string; was: number; changed: boolean; onPct: (v: string) => void; eur?: boolean;
 }) {
   return (
     <div className={`frow ${changed ? "changed" : ""}`}>
@@ -206,8 +207,9 @@ function FeeRow({ title, hint, pct, was, changed, onPct }: {
         {hint && <span className="frow__hint">{hint}</span>}
       </div>
       <span className="frow__in">
-        {changed && Number(pct) !== was && <s>{was}%</s>}
-        <input className="pct" type="number" min={0} max={50} step={0.5} value={pct} onChange={(e) => onPct(e.target.value)} />%
+        {changed && Number(pct) !== was && <s>{eur ? `€${was.toFixed(2)}` : `${was}%`}</s>}
+        {eur ? <>€<input className="pct eur" type="number" min={0} max={999} step={0.01} value={pct} onChange={(e) => onPct(e.target.value)} /></>
+          : <><input className="pct" type="number" min={0} max={50} step={0.5} value={pct} onChange={(e) => onPct(e.target.value)} />%</>}
       </span>
     </div>
   );
@@ -232,12 +234,14 @@ function CommissionSettings() {
   const [form, setForm] = useState<Form>({});
   const [cleanerPct, setCleanerPct] = useState("0");
   const [proPct, setProPct] = useState("0");
+  const [propPrice, setPropPrice] = useState("14.99");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [tab, setTab] = useState<"standard" | "promos">("standard");
   const cur = saved ?? data;
   const tiers: Tier[] = cur ? [...cur.commission_tiers.residential, ...cur.commission_tiers.business] : [];
   const asPct = (r: unknown) => +(Number(r ?? 0) * 100).toFixed(2);
+  const priceWas = Number(cur?.property_price_eur ?? 14.99);
 
   useEffect(() => {
     if (!cur) return;
@@ -248,6 +252,7 @@ function CommissionSettings() {
     setForm(f);
     setCleanerPct(String(asPct(cur.cleaner_commission_rate)));
     setProPct(String(asPct(cur.pro_service_fee_rate)));
+    setPropPrice(Number(cur.property_price_eur ?? 14.99).toFixed(2));
   }, [cur]);
 
   if (!cur) return <Card title="Fees"><Loading error={error} loading={loading} /></Card>;
@@ -255,7 +260,8 @@ function CommissionSettings() {
   const pcts = tiers.map((t) => Number(form[t.id]?.pct ?? 0));
   const willBePaid = pcts.some((p) => p > 0) || Number(cleanerPct) > 0;
   const dirty = tiers.some((t) => Number(form[t.id]?.pct) !== +(t.rate * 100).toFixed(2) || Number(form[t.id]?.hours) !== t.minMonthlyHours)
-    || Number(cleanerPct) !== asPct(cur.cleaner_commission_rate) || Number(proPct) !== asPct(cur.pro_service_fee_rate);
+    || Number(cleanerPct) !== asPct(cur.cleaner_commission_rate) || Number(proPct) !== asPct(cur.pro_service_fee_rate)
+    || Number(propPrice) !== priceWas;
   const set = (id: string, k: "pct" | "hours", v: string) => setForm((f) => ({ ...f, [id]: { ...f[id], [k]: v } }));
   const res = [...(cur.commission_tiers.residential as Tier[])].sort((a, b) => a.minMonthlyHours - b.minMonthlyHours);
   const biz = cur.commission_tiers.business as Tier[];
@@ -283,6 +289,7 @@ function CommissionSettings() {
       for (const t of tiers) body[t.id] = { rate: Number(form[t.id].pct) / 100, minMonthlyHours: Number(form[t.id].hours) };
       const r = await call<Row>("saveSettings", {
         tiers: body, cleanerCommissionRate: Number(cleanerPct) / 100, proServiceFeeRate: Number(proPct) / 100,
+        propertyPriceEur: Number(propPrice),
       });
       setSaved(r);
       setMsg({ ok: true, text: "Saved — applies to new bookings from now on." });
@@ -317,6 +324,11 @@ function CommissionSettings() {
       </FeeGroup>
       <FeeGroup view="business">
         {biz.map((t) => tierRow(t, "business"))}
+      </FeeGroup>
+      <FeeGroup view="api">
+        <FeeRow title="Monthly price" eur
+          pct={propPrice} was={priceWas} changed={Number(propPrice) !== priceWas}
+          onPct={setPropPrice} />
       </FeeGroup>
       <div className="between" style={{ marginTop: 14 }}>
         <span className="muted small">

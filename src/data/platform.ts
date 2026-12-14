@@ -74,6 +74,8 @@ export interface PlatformConfig {
   cleanerCommissionRate: number;
   // Service fee for Pro customers; they pay the lower of this and their tier.
   proServiceFeeRate: number;
+  // Monthly price (EUR) per property connected to the channel manager.
+  propertyPriceEur: number;
   // Promotional rates by booking (creation) date, per audience; lowest active wins.
   feePromos: FeePromo[];
   referral: ReferralConfig;
@@ -98,6 +100,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   },
   cleanerCommissionRate: 0,
   proServiceFeeRate: 0,
+  propertyPriceEur: 14.99,
   feePromos: [],
   referral: {
     enabled: true,
