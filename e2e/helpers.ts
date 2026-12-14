@@ -5,6 +5,9 @@ export async function signIn(page: Page, user: { email: string; password: string
   await page.addLocatorHandler(page.getByRole("button", { name: "Not now" }), async (b) => { await b.click(); });
   const prefs = page.locator(".modal", { hasText: "Your preferences" });
   await page.addLocatorHandler(prefs, async (m) => { await m.getByRole("button", { name: "Continue", exact: true }).click(); });
+  // "You're live" is remembered per device, so every fresh browser context sees it.
+  const live = page.locator(".modal", { hasText: "You're live" });
+  await page.addLocatorHandler(live, async (m) => { await m.getByRole("button", { name: "Go to Jobs" }).click(); });
   await page.goto("/");
 
   const email = page.locator("#li-email");

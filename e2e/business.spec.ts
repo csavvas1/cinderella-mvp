@@ -38,20 +38,15 @@ test("customer registers a company, admin approves, owner opens the business sid
     approved_at: new Date().toISOString(),
   });
 
-  const companyLoad = page.waitForResponse((response) =>
-    response.request().method() === "GET" && response.url().includes("/rest/v1/companies"),
-  );
   await page.reload();
-  await companyLoad;
-  await page.getByRole("button", { name: "Business", exact: true }).click();
+  // The cached draft company can win until the store finishes its refresh;
+  // until then Business opens the setup sheet instead of switching.
   const companySetup = page.getByRole("dialog", { name: "Company setup" });
-  if (await companySetup.isVisible({ timeout: 1_000 }).catch(() => false)) {
-    // Dismiss the setup sheet if the reload restored its cached draft state.
-    await expect(companySetup.getByText("Approved")).toBeVisible();
-    await companySetup.getByRole("button", { name: "Close" }).first().click();
+  await expect(async () => {
+    if (await companySetup.isVisible()) await companySetup.getByRole("button", { name: "Close" }).first().click();
     await page.getByRole("button", { name: "Business", exact: true }).click();
-  }
-  await expect(page).toHaveURL(/#\/business\/jobs/);
+    await expect(page).toHaveURL(/#\/business\/jobs/, { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByText("Team jobs").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Team" })).toBeVisible();
 

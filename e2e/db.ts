@@ -56,6 +56,9 @@ export async function resetFixtures() {
   const a = env.cleaner.id;
   const version = (id: string) => LEGAL_DOCS.find((d) => d.id === id)!.version;
 
+  // The cleaner must be approved to appear in public_agents.
+  await rest("PATCH", `users?id=eq.${a}&is_test=eq.true`, { agent_status: "approved" });
+
   // Customer starts without consents so the consent screen is exercised.
   await rest("DELETE", `consents?user_id=eq.${c}`);
   await rest(

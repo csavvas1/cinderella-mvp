@@ -27,14 +27,15 @@ test.describe.serial("customer books, cleaner accepts and messages", () => {
 
     const jobs = await rest(
       "GET",
-      `jobs?customer_uid=eq.${env.customer.id}&select=status,cleaner_uid,rate_per_hour,cleaner_pay,duration_hours`,
+      `jobs?customer_uid=eq.${env.customer.id}&select=status,cleaner_uid,rate_per_hour,cleaner_pay,cleaner_commission,duration_hours`,
     );
     expect(jobs).toHaveLength(1);
     expect(jobs[0].cleaner_uid).toBe(env.cleaner.id);
     expect(Number(jobs[0].duration_hours)).toBe(2);
     // Server-side price trigger: weekday rate of the test cleaner is 15/h.
     expect(Number(jobs[0].rate_per_hour)).toBe(15);
-    expect(Number(jobs[0].cleaner_pay)).toBe(30);
+    // jobs.cleaner_pay is net of the admin-editable cleaner commission.
+    expect(Number(jobs[0].cleaner_pay) + Number(jobs[0].cleaner_commission)).toBeCloseTo(30, 2);
   });
 
   test("cleaner accepts the job and messages the customer", async ({ page }) => {
@@ -58,7 +59,7 @@ test.describe.serial("customer books, cleaner accepts and messages", () => {
 
     await msgBtn.click();
     await page.getByPlaceholder("Message…").fill(message);
-    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.locator(".bubble.me", { hasText: message })).toBeVisible();
     // The bubble is optimistic; wait for the row to land before the page closes.
     await expect
