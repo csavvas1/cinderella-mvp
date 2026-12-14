@@ -333,7 +333,8 @@ interface AppState {
   loggedIn: boolean;
   authLoading: boolean;                              // true until the initial Supabase session resolves
   login: (email: string, password: string) => Promise<{ error?: string }>;   // Supabase sign-in
-  signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string) => Promise<{ error?: string }>;   // Supabase sign-up
+  signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string,
+    business?: { companyName: string; vatNo?: string } | null) => Promise<{ error?: string }>;   // Supabase sign-up
   loginDemo: () => void;                             // local-only seeded demo account
   logout: (opts?: { forget?: boolean }) => void;
   changePassword: (newPassword: string) => Promise<{ error?: string }>;  // Supabase password update
@@ -1373,7 +1374,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   // real sign-up (email + password). Trigger creates the users row; we then write
   // phone + referral code. Consent is captured later on the mandatory screen.
-  async function doSignup(email: string, password: string, name: string, phone?: string, referredByCode?: string): Promise<{ error?: string }> {
+  async function doSignup(email: string, password: string, name: string, phone?: string, referredByCode?: string,
+    business?: { companyName: string; vatNo?: string } | null): Promise<{ error?: string }> {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(), password,
       options: { data: { name } },
@@ -1382,7 +1384,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const uid = data.user.id;
     const code = referredByCode?.trim().toUpperCase() || undefined;
     // seed local shell immediately so the app is usable without waiting on the row
-    setAccounts((p) => ({ ...p, [uid]: emptyAccount(name || "New user", code, false, phone?.trim() || "") }));
+    const biz = business?.companyName.trim() ? { companyName: business.companyName.trim(), vatNo: business.vatNo?.trim() || undefined } : null;
+    setAccounts((p) => ({ ...p, [uid]: { ...emptyAccount(name || "New user", code, false, phone?.trim() || ""), businessCustomer: biz } }));
     setCurrentKey(uid);
     setCurrentEmail(data.user.email ?? email.trim());
     setLastAccount({ email: data.user.email ?? email.trim(), name });
@@ -1395,6 +1398,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     supabase.from("users").update({
       name, phone: phone?.trim() || null, referred_by_code: code ?? null,
       referral_code: makeReferralCode(uid),
+      business_customer: biz ? { company_name: biz.companyName, vat_no: biz.vatNo ?? null } : null,
     }).eq("id", uid).then(({ error: e }) => {
       // eslint-disable-next-line no-console
       if (e) console.error("signup profile write failed:", e.message);

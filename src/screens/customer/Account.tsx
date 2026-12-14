@@ -179,7 +179,7 @@ if (localStorage.getItem(SCREEN_LOG_KEY) === "1") startScreenLog();
 
 export default function Account() {
   const {
-    userName, userEmail, userPhone, setUserPhone, accountNo,
+    userName, userEmail, userPhone, setUserPhone, businessCustomer, setBusinessCustomer, accountNo,
     addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember, joinProperty,
     cards, deleteCard, logout, themePref, setThemePref,
     agentActivated, deactivateAgent, bookings, updateBooking, notify,
@@ -1127,12 +1127,8 @@ export default function Account() {
       )}
 
       {editProfile && (
-        <DetailsModal
-          email={userEmail} phone={userPhone}
-          onClose={() => setEditProfile(false)}
-          onSavePhone={setUserPhone}
-          onChangePassword={changePassword}
-        />
+        <DetailsModal email={userEmail} phone={userPhone} business={businessCustomer} onSaveBusiness={setBusinessCustomer}
+          onClose={() => setEditProfile(false)} onSavePhone={setUserPhone} onChangePassword={changePassword} />
       )}
 
 

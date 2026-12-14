@@ -3,21 +3,25 @@ import { X } from "lucide-react";
 import { isBiometricAvailable, prefetchBiometricOptions, verifyBiometric } from "../lib/webauthn";
 import { t } from "../lib/i18n";
 
-type Editing = null | "phone" | "password";
+type Editing = null | "phone" | "password" | "business";
 
 export default function DetailsModal({
-  email, phone, onClose, onSavePhone, onChangePassword,
+  email, phone, business, onClose, onSavePhone, onSaveBusiness, onChangePassword,
 }: {
   email: string;
   phone: string;
+  business: { companyName: string; vatNo?: string } | null;
   onClose: () => void;
   onSavePhone: (v: string) => void;
+  onSaveBusiness: (b: { companyName: string; vatNo?: string } | null) => void;
   onChangePassword: (newPassword: string) => Promise<{ error?: string }>;
 }) {
   const [editing, setEditing] = useState<Editing>(null);
 
   // phone draft — saved directly (no SMS verification)
   const [phoneDraft, setPhoneDraft] = useState(phone);
+  const [bizName, setBizName] = useState(business?.companyName ?? "");
+  const [bizVat, setBizVat] = useState(business?.vatNo ?? "");
 
   // password change — wired to Supabase. A logged-in session can set a new
   // password without re-entering the old one; the real password is never shown
@@ -100,6 +104,29 @@ export default function DetailsModal({
           </div>
         ) : (
           <DetailRow label={t("Phone")} value={phone || t("Not set")} onEdit={() => { setPhoneDraft(phone); setEditing("phone"); }} />
+        )}
+
+        {/* BUSINESS — books on the business commission tier */}
+        {editing === "business" ? (
+          <div className="card">
+            <div className="label">{t("Company name")}</div>
+            <input className="input" value={bizName} onChange={(e) => setBizName(e.target.value)} autoFocus />
+            <div className="label">{t("VAT number (optional)")}</div>
+            <input className="input" value={bizVat} onChange={(e) => setBizVat(e.target.value)} />
+            <div className="row" style={{ gap: 8, marginTop: 10 }}>
+              <button className="btn sm secondary grow" onClick={() => setEditing(null)}>{t("Cancel")}</button>
+              <button className="btn sm grow" disabled={!bizName.trim()} style={{ opacity: bizName.trim() ? 1 : 0.5 }}
+                onClick={() => { onSaveBusiness({ companyName: bizName.trim(), vatNo: bizVat.trim() || undefined }); setEditing(null); }}>{t("Save")}</button>
+            </div>
+            {business && (
+              <button className="btn sm secondary" style={{ marginTop: 8 }}
+                onClick={() => { onSaveBusiness(null); setBizName(""); setBizVat(""); setEditing(null); }}>{t("I don't book for a business")}</button>
+            )}
+          </div>
+        ) : (
+          <DetailRow label={t("Business")}
+            value={business ? business.companyName + (business.vatNo ? ` · ${business.vatNo}` : "") : t("Not set")}
+            onEdit={() => { setBizName(business?.companyName ?? ""); setBizVat(business?.vatNo ?? ""); setEditing("business"); }} />
         )}
 
         {/* PASSWORD — change only (behind a biometric gate); the current password

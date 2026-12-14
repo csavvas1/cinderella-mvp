@@ -98,6 +98,9 @@ export default function Login() {
   const [mode, setMode] = useState<"in" | "up">(() => (captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
+  const [isBiz, setIsBiz] = useState(false);
+  const [bizName, setBizName] = useState("");
+  const [bizVat, setBizVat] = useState("");
   const fullName = `${name.trim()} ${surname.trim()}`.trim();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -176,13 +179,14 @@ export default function Login() {
     if (!email.trim() || !password) { setErr(t("Enter your email and password.")); return; }
     if (mode === "up") {
       if (!fullName) { setErr(t("Enter your name.")); return; }
+      if (isBiz && !bizName.trim()) { setErr(t("Enter your company name.")); return; }
       if (password.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
       if (password !== confirm) { setErr(t("Passwords don't match.")); return; }
     }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
     const res = mode === "up"
-      ? await signup(email, password, fullName, "", refCode || undefined)
+      ? await signup(email, password, fullName, "", refCode || undefined, isBiz ? { companyName: bizName, vatNo: bizVat } : null)
       : await login(email, password);
     setBusy(false);
     if (res.error) {
@@ -319,6 +323,24 @@ export default function Login() {
                     <input id="su-surname" className="input" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
                   </div>
                 </div>
+                <div style={{ height: 10 }} />
+                <div className="row between" role="switch" aria-checked={isBiz} tabIndex={0} data-testid="su-biz-switch"
+                  onClick={() => setIsBiz((v) => !v)}
+                  onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setIsBiz((v) => !v); } }}
+                  style={{ cursor: "pointer" }}>
+                  <b style={{ fontSize: 14 }}>{t("Signing up for a business?")}</b>
+                  <div className={"switch" + (isBiz ? " on" : "")}><div className="switch__dot" /></div>
+                </div>
+                {isBiz && (
+                  <>
+                    <div style={{ height: 10 }} />
+                    <label className="flabel" htmlFor="su-biz-name">{t("Company name")}</label>
+                    <input id="su-biz-name" className="input" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} />
+                    <div style={{ height: 10 }} />
+                    <label className="flabel" htmlFor="su-biz-vat">{t("VAT number (optional)")}</label>
+                    <input id="su-biz-vat" className="input" value={bizVat} onChange={(e) => setBizVat(e.target.value)} />
+                  </>
+                )}
                 <div style={{ height: 10 }} />
               </>
             )}
