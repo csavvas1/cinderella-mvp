@@ -17,7 +17,7 @@ import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib
 import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
-import { type Company, type CompanyRow, rowToCompany, companyToRow } from "../lib/company";
+import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -467,7 +467,7 @@ interface AppState {
   company: Company | null;
   companyUnlocked: boolean;                       // approved (or approved before and not suspended)
   registerCompany: () => Promise<{ error?: string }>;
-  saveCompany: (patch: Partial<Company>) => Promise<{ error?: string }>;
+  saveCompany: (patch: CompanyPatch) => Promise<{ error?: string }>;
   submitCompany: () => Promise<{ error?: string }>;
   agentLivePending: boolean;    // approved, "you're live" not shown yet
   markAgentLiveSeen: () => void;
@@ -1199,8 +1199,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     let company: Company | null | undefined;
     try {
-      const { data } = await supabase.from("companies").select("*").eq("owner_id", uid).maybeSingle();
-      company = data ? rowToCompany(data as CompanyRow) : null;
+      const { data, error } = await supabase.from("companies").select("*").eq("owner_id", uid).maybeSingle();
+      if (!error) company = data ? rowToCompany(data as CompanyRow) : null;
     } catch { /* keep cached */ }
 
     // load saved properties (addresses). RLS returns the user's own properties
@@ -3022,10 +3022,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       patchAcct({ company: { ...company, ...patch } });
       if (!isRealUser) return {};
       const { error } = await supabase.from("companies").update(companyToRow(patch)).eq("id", company.id);
-      return error ? { error: error.message } : {};
+      if (error) { patchAcct({ company }); return { error: error.message }; }
+      return {};
     },
     submitCompany: async () => {
       if (!company) return { error: t("Register your company first.") };
+      if (company.status !== "setup" && company.status !== "changes_requested") return {};
+      if (!companyReady(company)) return { error: t("Finish the setup checklist first.") };
       if (!isRealUser) {
         patchAcct({ company: { ...company, status: "review" } });
         const key = currentKey;

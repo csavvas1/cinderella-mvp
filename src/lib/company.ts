@@ -59,7 +59,9 @@ export function rowToCompany(r: CompanyRow): Company {
 
 // Only owner-editable columns. status/review_note/commission_override/approved_at are
 // set by the server (companies_guard ignores client writes to them).
-export function companyToRow(p: Partial<Company>): Partial<CompanyRow> {
+export type CompanyPatch = Partial<Omit<Company, "id" | "status" | "reviewNote" | "commissionOverride" | "approvedAt">>;
+
+export function companyToRow(p: CompanyPatch): Partial<CompanyRow> {
   const o: Partial<CompanyRow> = {};
   if (p.legalName !== undefined) o.legal_name = p.legalName.trim();
   if (p.displayName !== undefined) o.display_name = p.displayName.trim();
