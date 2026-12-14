@@ -109,10 +109,10 @@ export default function DetailsModal({
         {/* BUSINESS — books on the business commission tier */}
         {editing === "business" ? (
           <div className="card">
-            <div className="label">{t("Company name")}</div>
-            <input className="input" value={bizName} onChange={(e) => setBizName(e.target.value)} autoFocus />
-            <div className="label">{t("VAT number (optional)")}</div>
-            <input className="input" value={bizVat} onChange={(e) => setBizVat(e.target.value)} />
+            <label className="label" htmlFor="dm-biz-name" style={{ display: "block" }}>{t("Company name")}</label>
+            <input id="dm-biz-name" className="input" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} autoFocus />
+            <label className="label" htmlFor="dm-biz-vat" style={{ display: "block" }}>{t("VAT number (optional)")}</label>
+            <input id="dm-biz-vat" className="input" value={bizVat} onChange={(e) => setBizVat(e.target.value)} />
             <div className="row" style={{ gap: 8, marginTop: 10 }}>
               <button className="btn sm secondary grow" onClick={() => setEditing(null)}>{t("Cancel")}</button>
               <button className="btn sm grow" disabled={!bizName.trim()} style={{ opacity: bizName.trim() ? 1 : 0.5 }}

@@ -1308,7 +1308,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           accountNo: profile?.accountNo ?? base.accountNo,
           favourites: profile?.favourites ?? base.favourites,
           pro: profile?.pro ?? base.pro,
-          businessCustomer: profile ? profile.businessCustomer ?? null : base.businessCustomer,
+          // fall back to local: signup seeds it before the users-row write lands
+          businessCustomer: profile?.businessCustomer ?? base.businessCustomer ?? null,
           accountKind: profile?.accountKind ?? base.accountKind,
           autoMessageTemplate: profile?.autoMessageTemplate ?? base.autoMessageTemplate,
           emailNotifications: profile?.emailNotifications ?? base.emailNotifications,
@@ -1395,14 +1396,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // new account starts unverified — show the banner + send the welcome/verify email
     setEmailVerified(false);
     // write-through phone + referral + name to the (trigger-created) users row
-    supabase.from("users").update({
+    const { error: e } = await supabase.from("users").update({
       name, phone: phone?.trim() || null, referred_by_code: code ?? null,
       referral_code: makeReferralCode(uid),
       business_customer: biz ? { company_name: biz.companyName, vat_no: biz.vatNo ?? null } : null,
-    }).eq("id", uid).then(({ error: e }) => {
-      // eslint-disable-next-line no-console
-      if (e) console.error("signup profile write failed:", e.message);
-    });
+    }).eq("id", uid);
+    // eslint-disable-next-line no-console
+    if (e) console.error("signup profile write failed:", e.message);
     // fire the branded welcome + verify email (best-effort; needs a live session)
     void sendWelcomeEmail(name);
     return {};

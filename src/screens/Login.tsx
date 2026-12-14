@@ -376,7 +376,7 @@ export default function Login() {
           </button>
 
           <button type="button" className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
-            onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); } else { setMode("in"); setEmail(""); } }}>
+            onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setBizVat(""); } else { setMode("in"); setEmail(""); } }}>
             {mode === "in" ? t("Create a new account") : t("I already have an account")}
           </button>
 
