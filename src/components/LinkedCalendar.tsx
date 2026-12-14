@@ -234,7 +234,7 @@ export default function LinkedCalendar({ extra = [], addresses = [], listings = 
                 </div>
                 {!prop.autoDispatch && (
                   <p className="tiny muted" style={{ marginTop: 6 }}>
-                    {t("Auto-cleaning is off for {name}. Turn it on in Account → Linked properties to book automatically.", { name: prop.nickname })}
+                    {t("Auto-cleaning is off for {name}. Turn it on in Account → My properties to book automatically.", { name: prop.nickname })}
                   </p>
                 )}
                 {needs ? (

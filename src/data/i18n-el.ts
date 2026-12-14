@@ -148,7 +148,7 @@ const EL: Record<string, string> = {
   "Auto-book cleaning on checkout": "Αυτόματη κράτηση καθαρισμού στο check-out",
   "Auto-cleaning · {n} cleaner": "Αυτόματος καθαρισμός · {n} καθαριστής",
   "Auto-cleaning · {n} cleaners": "Αυτόματος καθαρισμός · {n} καθαριστές",
-  "Auto-cleaning is off for {name}. Turn it on in Account → Linked properties to book automatically.": "Ο αυτόματος καθαρισμός είναι ανενεργός για το {name}. Ενεργοποίησέ τον στο Λογαριασμός → Συνδεδεμένα ακίνητα για αυτόματες κρατήσεις.",
+  "Auto-cleaning is off for {name}. Turn it on in Account → My properties to book automatically.": "Ο αυτόματος καθαρισμός είναι ανενεργός για το {name}. Ενεργοποίησέ τον στο Λογαριασμός → Τα ακίνητά μου για αυτόματες κρατήσεις.",
   "Auto-cleaning off": "Αυτόματος καθαρισμός ανενεργός",
   "Automation": "Αυτοματισμός",
   "Available": "Διαθέσιμος",

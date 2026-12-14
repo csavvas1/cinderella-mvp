@@ -1149,6 +1149,9 @@ body {
   display: inline-grid; place-items: center;
   background: var(--red); color: #fff; font-size: 11.5px; font-weight: 800;
 }
+.setrow__count {
+  margin-left: auto; margin-right: 4px; font-size: 13px; font-weight: 700; color: var(--muted);
+}
 .chatbar__quick, .chatbar__send {
   flex: none; width: 38px; height: 38px; border-radius: 999px; border: none; cursor: pointer;
   display: grid; place-items: center;

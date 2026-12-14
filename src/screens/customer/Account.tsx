@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -236,6 +236,7 @@ export default function Account() {
   const [showAddCard, setShowAddCard] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showProps, setShowProps] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
@@ -494,12 +495,16 @@ export default function Account() {
   // On the cleaner side the cleaner section leads; customers see theirs first.
   const customerSection = (
     <>
-      {/* ===================== CUSTOMER ===================== */}
-      {agentActivated && <div className="acct-sec">{t("Customer")}</div>}
-
-      <div className="acct-h">
-        <span className="acct-h__t">{t("My properties")}</span>
-        <button className="acct-h__add" onClick={() => setAddChoice(true)}><Plus size={15} strokeWidth={2.6} /> {t("Add")}</button>
+      {/* MY PROPERTIES — opened from the first row of the general group */}
+      {showProps && (
+      <div className="modal__backdrop" onClick={() => { setShowProps(false); setPropMenu(null); }}>
+      <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+      <div className="between" style={{ marginBottom: 14 }}>
+        <b style={{ fontSize: 16 }}>{t("My properties")}</b>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="acct-h__add" onClick={() => setAddChoice(true)}><Plus size={15} strokeWidth={2.6} /> {t("Add")}</button>
+          <button className="iconbtn" onClick={() => { setShowProps(false); setPropMenu(null); }} aria-label={t("Close")}><X size={16} /></button>
+        </div>
       </div>
 
       {addresses.length === 0 && (
@@ -598,6 +603,9 @@ export default function Account() {
         </div>
         );
       })}
+      </div>
+      </div>
+      )}
 
       {/* ADD CHOICE — small centered popup: link accounts (auto) or add manually */}
       {addChoice && (
@@ -1131,6 +1139,14 @@ export default function Account() {
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       <div className="card setgroup acct-grp">
+        <div className="setrow setrow--tap" onClick={() => setShowProps(true)}>
+          <div className="setrow__main">
+            <span className="setrow__ic"><Home size={17} /></span>
+            <span className="setrow__label">{t("My properties")}</span>
+          </div>
+          {addresses.length > 0 && <span className="setrow__count">{addresses.length}</span>}
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
+        </div>
         {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
         {monetisationEnabled() && !agentActivated && (
           <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
