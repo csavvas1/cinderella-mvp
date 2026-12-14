@@ -35,16 +35,17 @@ async function shrinkImage(file: Blob, name: string): Promise<{ file: Blob; name
   }
 }
 
-// Upload a photo under <uid>/<folder>/. ID + dispute evidence goes to the
-// private `evidence` bucket and comes back as a signed URL; everything else
-// (profile photos, job proofs) stays in the public `proofs` bucket.
+// Upload a photo under <uid>/<folder>/. ID, dispute evidence and company
+// documents go to the private `evidence` bucket and come back as a signed URL;
+// everything else (profile photos, job proofs, company logos) stays in the
+// public `proofs` bucket.
 export async function uploadUserFile(folder: string, file: Blob, name: string): Promise<{ url: string; path: string }> {
   const { data: sess } = await supabase.auth.getSession();
   const uid = sess.session?.user.id;
   if (!uid) throw new Error("Please sign in first.");
   ({ file, name } = await shrinkImage(file, name));
   const path = `${uid}/${folder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${name.replace(/[^\w.]+/g, "_")}`;
-  const priv = folder === "id" || folder === "dispute";
+  const priv = folder === "id" || folder === "dispute" || folder === "company-docs";
   const bucket = priv ? "evidence" : "proofs";
   const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type || undefined });
   if (error) throw error;
