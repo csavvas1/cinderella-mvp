@@ -196,7 +196,7 @@ begin
        and date_trunc('month', b.date::date) = date_trunc('month', new.date::date)
        and b.status not in ('cancelled', 'declined')
        and b.id is distinct from new.id;
-    select case when business_customer is not null then 'business' else 'residential' end, coalesce(pro, false)
+    select case when coalesce(trim(business_customer->>'company_name'), '') <> '' then 'business' else 'residential' end, coalesce(pro, false)
       into kind, is_pro from users where id = new.user_id;
     kind := coalesce(kind, 'residential');
     select coalesce((t->>'rate')::numeric, 0) into fee

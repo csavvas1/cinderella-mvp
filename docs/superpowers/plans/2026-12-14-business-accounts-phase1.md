@@ -149,7 +149,7 @@ alter table bookings add column if not exists company_id uuid references compani
 
 -- ---------- companies guard (mirrors users_agent_status_guard) ----------
 create or replace function companies_guard() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql set search_path = public as $$  -- NOT security definer: is_server_role() would then always be true
 begin
   if is_server_role() then return new; end if;
   if tg_op = 'INSERT' then
