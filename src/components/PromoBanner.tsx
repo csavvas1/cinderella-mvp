@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, Tag, X } from "lucide-react";
 import { activeFeePromo } from "../data/platform";
 import { useStore } from "../context/AppStore";
@@ -34,16 +35,20 @@ function countdown(ms: number) {
 const BUBBLES = 11;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-// Session-only dismiss: shared by every tab and role switch, resets on reload.
-let dismissedThisSession = false;
+type Audience = "customers" | "cleaners";
 
-export default function PromoBanner() {
+// Session-only dismiss per audience: shared by every tab and role switch, resets on reload.
+const dismissedThisSession = new Set<Audience>();
+
+export default function PromoBanner({ audience = "customers" }: { audience?: Audience }) {
   const { addresses } = useStore();
+  const nav = useNavigate();
+  const cleaner = audience === "cleaners";
   const [open, setOpen] = useState(false);
   const [propOpen, setPropOpen] = useState(false);
-  const [closed, setClosed] = useState(dismissedThisSession);
+  const [closed, setClosed] = useState(() => dismissedThisSession.has(audience));
   const [now, setNow] = useState(nicosiaWallMs);
-  const promo = activeFeePromo("customers");
+  const promo = activeFeePromo(audience);
   const left = promo ? dayMs(promo.endsOn) + 86_400_000 - now : 0;
   const live = !!promo && !closed && left > 0;
   const [gone, setGone] = useState(!live);
@@ -75,14 +80,31 @@ export default function PromoBanner() {
 
   const daysLeft = Math.round((dayMs(promo.endsOn) - dayMs(nicosiaToday())) / 86_400_000);
   const ends = daysLeft <= 0 ? t("Ends today") : daysLeft === 1 ? t("Ends tomorrow") : t("{n} days left", { n: daysLeft });
-  const headline = promo.rate <= 0 ? t("No service fee") : t("{pct} service fee", { pct: pct(promo.rate) });
-  const fee = t("{pct} service fee", { pct: pct(Math.max(0, promo.rate)) });
+  const headline = cleaner
+    ? (promo.rate <= 0 ? t("No commission") : t("{pct} commission", { pct: pct(promo.rate) }))
+    : (promo.rate <= 0 ? t("No service fee") : t("{pct} service fee", { pct: pct(promo.rate) }));
+  const fee = cleaner
+    ? t("{pct} commission", { pct: pct(Math.max(0, promo.rate)) })
+    : t("{pct} service fee", { pct: pct(Math.max(0, promo.rate)) });
+  const items = cleaner
+    ? [
+        t("Applies to jobs booked in this window. The cleaning itself can be on a later date."),
+        t("Nothing to do. The lower commission is already in the payouts you see."),
+        t("You keep more of every job"),
+        t("Only the platform commission is reduced. Your rates stay the same."),
+      ]
+    : [
+        t("Book any time in this window. The cleaning itself can be on a later date."),
+        t("No code needed. The reduced fee is already in the prices you see."),
+        t("Cleaner rates stay the same"),
+        t("Only the platform service fee is reduced. Your cleaner is paid in full."),
+      ];
   const title = promo.label?.trim() || t("Limited-time offer");
   const alertTitle = promo.alertTitle?.trim() || headline;
   const host = document.querySelector(".phone") ?? document.body;
 
   function dismiss() {
-    dismissedThisSession = true;
+    dismissedThisSession.add(audience);
     setClosed(true);
   }
 
@@ -125,25 +147,27 @@ export default function PromoBanner() {
                 <span><CalendarDays size={18} strokeWidth={2} /></span>
                 <div>
                   <b>{fmt(promo.startsOn)} – {fmt(promo.endsOn)}</b>
-                  <small>{t("Book any time in this window. The cleaning itself can be on a later date.")}</small>
+                  <small>{items[0]}</small>
                 </div>
               </li>
               <li>
                 <span><Sparkles size={18} strokeWidth={2} /></span>
                 <div>
                   <b>{t("Applied automatically")}</b>
-                  <small>{t("No code needed. The reduced fee is already in the prices you see.")}</small>
+                  <small>{items[1]}</small>
                 </div>
               </li>
               <li>
                 <span><HandCoins size={18} strokeWidth={2} /></span>
                 <div>
-                  <b>{t("Cleaner rates stay the same")}</b>
-                  <small>{t("Only the platform service fee is reduced. Your cleaner is paid in full.")}</small>
+                  <b>{items[2]}</b>
+                  <small>{items[3]}</small>
                 </div>
               </li>
             </ul>
-            <button type="button" className="btn" onClick={() => { setOpen(false); if (addresses.length === 0) setPropOpen(true); }}>{t("Book now")}</button>
+            {cleaner
+              ? <button type="button" className="btn" onClick={() => { setOpen(false); nav("/agent/jobs"); }}>{t("See jobs")}</button>
+              : <button type="button" className="btn" onClick={() => { setOpen(false); if (addresses.length === 0) setPropOpen(true); }}>{t("Book now")}</button>}
           </div>
         </div>,
         host,

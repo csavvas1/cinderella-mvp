@@ -1196,6 +1196,12 @@ const EL: Record<string, string> = {
   "Cleaner rates stay the same": "Οι τιμές των καθαριστών μένουν ίδιες",
   "Only the platform service fee is reduced. Your cleaner is paid in full.": "Μειώνεται μόνο η χρέωση υπηρεσίας της πλατφόρμας. Ο καθαριστής σου πληρώνεται κανονικά.",
   "Book now": "Κλείσε τώρα",
+  "No commission": "Χωρίς προμήθεια",
+  "{pct} commission": "{pct} προμήθεια",
+  "Applies to jobs booked in this window. The cleaning itself can be on a later date.": "Ισχύει για εργασίες που κλείνονται μέσα σε αυτό το διάστημα. Ο καθαρισμός μπορεί να γίνει και αργότερα.",
+  "Nothing to do. The lower commission is already in the payouts you see.": "Δεν χρειάζεται να κάνεις τίποτα. Η μειωμένη προμήθεια περιλαμβάνεται ήδη στις πληρωμές που βλέπεις.",
+  "You keep more of every job": "Κρατάς περισσότερα από κάθε εργασία",
+  "Only the platform commission is reduced. Your rates stay the same.": "Μειώνεται μόνο η προμήθεια της πλατφόρμας. Οι τιμές σου μένουν ίδιες.",
   "{n}d": "{n}η",
   "Screen info": "Πληροφορίες οθόνης",
 };

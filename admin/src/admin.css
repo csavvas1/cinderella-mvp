@@ -106,8 +106,7 @@ code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; fon
 .pmsg { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border-radius: 10px; background: #e3f4e8; color: var(--green); font-size: 13px; font-weight: 600; }
 .pmsg.bad { background: #fde6e6; color: var(--red); }
 .pmsg .iconbtn { color: inherit; }
-.pmodal { max-width: 520px; transition: max-width .2s; }
-.pmodal.wide { max-width: 720px; }
+.pmodal { max-width: 720px; }
 .pf-preview .pv { margin-top: 0; }
 .pf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
 .pf-head h3 { margin: 0; font-size: 16px; font-weight: 800; }

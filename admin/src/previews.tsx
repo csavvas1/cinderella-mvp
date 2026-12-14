@@ -10,7 +10,29 @@ const dayMs = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 
 const fmt = (iso: string) => new Date(dayMs(iso)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const pct = (p: number) => `${+p.toFixed(1)}%`;
 
-export const promoHeadline = (p: number) => (p <= 0 ? "No service fee" : `${pct(p)} service fee`);
+const feeWord = (cleaners: boolean) => (cleaners ? "commission" : "service fee");
+export const promoHeadline = (p: number, cleaners = false) => (p <= 0 ? `No ${feeWord(cleaners)}` : `${pct(p)} ${feeWord(cleaners)}`);
+
+const COPY = {
+  customers: {
+    screen: "Book screen", sheet: "Book a cleaner", cta: "Book now", who: "Customers",
+    items: [
+      "Book any time in this window. The cleaning itself can be on a later date.",
+      "No code needed. The reduced fee is already in the prices you see.",
+      "Cleaner rates stay the same",
+      "Only the platform service fee is reduced. Your cleaner is paid in full.",
+    ],
+  },
+  cleaners: {
+    screen: "Jobs screen", sheet: "Jobs", cta: "See jobs", who: "Cleaners",
+    items: [
+      "Applies to jobs booked in this window. The cleaning itself can be on a later date.",
+      "Nothing to do. The lower commission is already in the payouts you see.",
+      "You keep more of every job",
+      "Only the platform commission is reduced. Your rates stay the same.",
+    ],
+  },
+};
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const WALL = new Intl.DateTimeFormat("en-GB", {
@@ -35,10 +57,12 @@ const BUBBLES = [
   "--s": `${s}px`, "--x": `${x}%`, "--dx": `${i % 2 ? -8 : 10}px`, "--d": `${d}s`, "--delay": `${delay}s`,
 }) as CSSProperties);
 
-export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, today }: {
-  label: string; pctValue: number; alertTitle: string;
+export function PromoPreview({ audience = "customers", label, pctValue, alertTitle, startsOn, endsOn, today }: {
+  audience?: "customers" | "cleaners"; label: string; pctValue: number; alertTitle: string;
   startsOn: string; endsOn: string; today: string;
 }) {
+  const cleaners = audience === "cleaners";
+  const c = COPY[audience];
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn);
   const asOf = valid && startsOn > today ? startsOn : today;
   const upcoming = asOf !== today;
@@ -51,15 +75,15 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
   const left = valid ? dayMs(endsOn) + 86_400_000 - (upcoming ? dayMs(asOf) : now) : 0;
   const daysLeft = valid ? Math.round((dayMs(endsOn) - dayMs(asOf)) / 86_400_000) : 0;
   const ends = daysLeft <= 0 ? "Ends today" : daysLeft === 1 ? "Ends tomorrow" : `${daysLeft} days left`;
-  const headline = promoHeadline(pctValue);
-  const fee = `${pct(Math.max(0, pctValue))} service fee`;
+  const headline = promoHeadline(pctValue, cleaners);
+  const fee = `${pct(Math.max(0, pctValue))} ${feeWord(cleaners)}`;
   const title = label.trim() || "Limited-time offer";
   const shownTitle = alertTitle.trim() || headline;
 
   return (
     <div className="pv">
       <div className="pv-col">
-        <div className="pv-cap">Book screen{upcoming && ` · as on ${fmt(asOf)}`}</div>
+        <div className="pv-cap">{c.screen}{upcoming && ` · as on ${fmt(asOf)}`}</div>
         <div className="pv-phone">
           <div className="pv-strip">
             <div className="pv-strip__bubbles" aria-hidden="true">
@@ -72,11 +96,11 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
             </div>
           </div>
           <div className="pv-sheet">
-            <div className="pv-h">Book a cleaner</div>
+            <div className="pv-h">{c.sheet}</div>
             <div className="pv-skel" /><div className="pv-skel short" /><div className="pv-skel tall" />
           </div>
         </div>
-        <div className="small muted" style={{ marginTop: 6 }}>Countdown ends at midnight Cyprus time on the last day. Customers can close the strip for the session.</div>
+        <div className="small muted" style={{ marginTop: 6 }}>Countdown ends at midnight Cyprus time on the last day. {c.who} can close the strip for the session.</div>
       </div>
       <div className="pv-col">
         <div className="pv-cap">After tapping the banner</div>
@@ -94,18 +118,18 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
           <ul className="promom__list">
             <li>
               <span><CalendarDays size={18} strokeWidth={2} /></span>
-              <div><b>{valid ? `${fmt(startsOn)} – ${fmt(endsOn)}` : "…"}</b><small>Book any time in this window. The cleaning itself can be on a later date.</small></div>
+              <div><b>{valid ? `${fmt(startsOn)} – ${fmt(endsOn)}` : "…"}</b><small>{c.items[0]}</small></div>
             </li>
             <li>
               <span><Sparkles size={18} strokeWidth={2} /></span>
-              <div><b>Applied automatically</b><small>No code needed. The reduced fee is already in the prices you see.</small></div>
+              <div><b>Applied automatically</b><small>{c.items[1]}</small></div>
             </li>
             <li>
               <span><HandCoins size={18} strokeWidth={2} /></span>
-              <div><b>Cleaner rates stay the same</b><small>Only the platform service fee is reduced. Your cleaner is paid in full.</small></div>
+              <div><b>{c.items[2]}</b><small>{c.items[3]}</small></div>
             </li>
           </ul>
-          <div className="pv-appbtn">Book now</div>
+          <div className="pv-appbtn">{c.cta}</div>
         </div>
       </div>
     </div>

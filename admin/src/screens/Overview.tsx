@@ -4,7 +4,7 @@ import { Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minu
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
-import { PromoPreview } from "../previews";
+import { PromoPreview, promoHeadline } from "../previews";
 
 function monthLabel(from: string, to: string) {
   const d = (s: string, o: Intl.DateTimeFormatOptions) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
@@ -410,14 +410,13 @@ function Promos() {
   const [formErr, setFormErr] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [showEnded, setShowEnded] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   const list: Row[] = data?.promos ?? [];
   const events: Row[] = ev.data ?? [];
   const current = list.filter((p) => p.state === "active" || p.state === "upcoming");
   const ended = list.filter((p) => p.state !== "active" && p.state !== "upcoming");
   const liveN = current.filter((p) => p.state === "active").length;
 
-  const close = () => { setForm(null); setFormErr(null); setShowPreview(false); };
+  const close = () => { setForm(null); setFormErr(null); };
   const open = (kind: PromoForm["kind"], r?: Row) => {
     setErr(null); setNote(null); setFormErr(null);
     setForm(r
@@ -521,26 +520,25 @@ function Promos() {
           : <div className="pempty">None yet. Tick “Save as event” when adding a promo.</div>}
       </div>}
 
-      {form && <PromoEditor form={form} today={today} busy={busy} err={formErr} showPreview={showPreview}
-        onPreview={() => setShowPreview((v) => !v)} set={set} setFlag={setFlag} onSave={save} onClose={close} />}
+      {form && <PromoEditor form={form} today={today} busy={busy} err={formErr} set={set} setFlag={setFlag} onSave={save} onClose={close} />}
     </>
   );
 }
 
-function PromoEditor({ form, today, busy, err, showPreview, onPreview, set, setFlag, onSave, onClose }: {
-  form: PromoForm; today: string; busy: boolean; err: string | null; showPreview: boolean; onPreview: () => void;
+function PromoEditor({ form, today, busy, err, set, setFlag, onSave, onClose }: {
+  form: PromoForm; today: string; busy: boolean; err: string | null;
   set: (k: "audience" | "label" | "startsOn" | "endsOn" | "pct" | "alertTitle" | "alertBody", v: string) => void;
   setFlag: (k: "saveAsEvent" | "repeatYearly", v: boolean) => void; onSave: () => void; onClose: () => void;
 }) {
   const cust = form.audience === "customers";
   const days = /^\d{4}-\d{2}-\d{2}$/.test(form.startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(form.endsOn) && form.endsOn >= form.startsOn
     ? spanDays(form.startsOn, form.endsOn) : 0;
-  const suggested = form.pct === "" || Number(form.pct) <= 0 ? "No service fee" : `${+Number(form.pct).toFixed(2)}% service fee`;
+  const suggested = promoHeadline(form.pct === "" ? 0 : Number(form.pct), !cust);
   const showFlags = form.kind === "event" || !form.id;
 
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className={`modal pmodal ${cust && showPreview ? "wide" : ""}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="modal pmodal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="pf-head">
           <h3>{form.kind === "event" ? "Edit event" : form.id ? "Edit promo" : "New promo"}</h3>
           <button className="iconbtn" aria-label="Close" onClick={onClose}><X size={18} /></button>
@@ -562,14 +560,13 @@ function PromoEditor({ form, today, busy, err, showPreview, onPreview, set, setF
           </label>
           <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
           <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
-          {cust && <label className="field pf-wide"><span>Banner title <span className="pf-opt">· optional</span></span>
+          <label className="field pf-wide"><span>Banner title <span className="pf-opt">· optional</span></span>
             <input value={form.alertTitle} maxLength={60} placeholder={suggested} onChange={(e) => set("alertTitle", e.target.value)} />
-          </label>}
+          </label>
         </div>
         <div className="pf-hint">
           {days > 0 && <b>{plural(days, "day")} · </b>}
           Applies to bookings made in this window — the cleaning can be later.
-          {!cust && " Cleaners see it in their payout, no banner."}
         </div>
 
         {err && <div className="pmsg bad" style={{ marginTop: 12 }}><span>{err}</span></div>}
@@ -581,20 +578,15 @@ function PromoEditor({ form, today, busy, err, showPreview, onPreview, set, setF
           {showFlags && (form.kind === "event" || form.saveAsEvent) && (
             <label className="chk small"><input type="checkbox" checked={form.repeatYearly} onChange={(e) => setFlag("repeatYearly", e.target.checked)} /> Repeat yearly</label>
           )}
-          {cust && <button type="button" className="linkbtn" style={{ margin: 0 }} onClick={onPreview}>
-            <ChevronDown size={14} style={{ transform: showPreview ? "rotate(180deg)" : undefined }} /> Preview
-          </button>}
           <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={onSave}>
             {busy ? "Saving…" : form.kind === "event" ? "Save event" : form.id ? "Save" : "Add promo"}
           </button>
         </div>
 
-        {cust && showPreview && (
-          <div className="pf-preview">
-            <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
+        <div className="pf-preview">
+          <PromoPreview audience={form.audience} label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
               startsOn={form.startsOn} endsOn={form.endsOn} today={today} />
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

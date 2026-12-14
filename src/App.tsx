@@ -392,7 +392,7 @@ function Shell() {
 
   return (
     <>
-      {onTab && role === "customer" && <PromoBanner />}
+      {onTab && role !== "business" && <PromoBanner key={role} audience={role === "agent" ? "cleaners" : "customers"} />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {verifyToast && (
