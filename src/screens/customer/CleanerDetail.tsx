@@ -78,7 +78,7 @@ export default function CleanerDetail() {
     const mKey = d.slice(0, 7);
     const mHrs = customerMonthHours(myBookings, d) + (extraHrs[mKey] ?? 0);
     extraHrs[mKey] = (extraHrs[mKey] ?? 0) + hours;
-    return { wk, r, pay, ...priceJob(pay, "residential", mHrs) };
+    return { wk, r, pay, ...priceJob(pay, undefined, mHrs) };
   });
   // open-ended series: price one cycle (week / 2 weeks), not the 26-week generation horizon
   const openEnded = recurring && !draft.endDate;
@@ -163,7 +163,7 @@ export default function CleanerDetail() {
       const basePay = +(r * hours).toFixed(2);
       const mHrs = customerMonthHours(myBookings, d) + (extraHrs[d.slice(0, 7)] ?? 0);
       extraHrs[d.slice(0, 7)] = (extraHrs[d.slice(0, 7)] ?? 0) + hours;
-      const { commission, cleanerPay, customerTotal } = priceJob(basePay, "residential", mHrs);
+      const { commission, cleanerPay, customerTotal } = priceJob(basePay, undefined, mHrs);
 
       newBookings.push({
         id: bid,

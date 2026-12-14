@@ -836,7 +836,7 @@ function EditModal({ booking, onClose, onSave }: {
 
   function save() {
     const rate = rateFor(date);
-    const { commission, cleanerPay, customerTotal } = priceJob(+(rate * duration).toFixed(2), "residential", monthHrs(date));
+    const { commission, cleanerPay, customerTotal } = priceJob(+(rate * duration).toFixed(2), undefined, monthHrs(date));
     onSave({
       date, time, durationHours: duration, cardId, cleanerId,
       cleanerName: chosen?.name ?? booking.cleanerName, cleanerPhoto: chosen?.photo ?? booking.cleanerPhoto,
@@ -916,7 +916,7 @@ function EditModal({ booking, onClose, onSave }: {
           {(() => {
             const rate = rateFor(date);
             const subtotal = +(rate * duration).toFixed(2);
-            const priced = priceJob(subtotal, "residential", monthHrs(date));
+            const priced = priceJob(subtotal, undefined, monthHrs(date));
             const newTotal = priced.customerTotal;
             const blocked = !currentAvailable && !alternatives.find((a) => a.id === cleanerId);
             return (

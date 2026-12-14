@@ -566,7 +566,9 @@ export interface ProfileFields {
   name: string;
   phone: string;
   agentActivated: boolean;
-  launchSide: "customer" | "agent" | "ask";
+  launchSide: "customer" | "agent" | "business" | "ask";
+  businessCustomer?: { companyName: string; vatNo?: string } | null;
+  accountKind?: "customer" | "staff";
   agentProfile?: AgentProfile;
   referralCode?: string;
   referredByCode?: string;
@@ -592,6 +594,8 @@ export interface UsersRow {
   phone: string | null;
   is_agent: boolean | null;
   launch_side: string | null;
+  business_customer?: { company_name?: string; vat_no?: string | null } | null;
+  account_kind?: string | null;
   customer_rating: number | null;
   customer_reviews_count: number | null;
   customer_cancellations: number | null;
@@ -618,6 +622,10 @@ export function rowToProfile(row: UsersRow): ProfileFields {
     phone: row.phone ?? "",
     agentActivated: !!row.is_agent,
     launchSide: (row.launch_side as ProfileFields["launchSide"]) ?? "customer",
+    businessCustomer: row.business_customer?.company_name
+      ? { companyName: row.business_customer.company_name, vatNo: row.business_customer.vat_no ?? undefined }
+      : null,
+    accountKind: row.account_kind === "staff" ? "staff" : "customer",
     agentProfile: row.agent_profile ?? undefined,
     referralCode: row.referral_code ?? undefined,
     referredByCode: row.referred_by_code ?? undefined,
@@ -648,6 +656,11 @@ export function profileToRow(patch: Partial<ProfileFields>): Record<string, unkn
   if (patch.phone !== undefined) out.phone = patch.phone;
   if (patch.agentActivated !== undefined) out.is_agent = patch.agentActivated;
   if (patch.launchSide !== undefined) out.launch_side = patch.launchSide;
+  if (patch.businessCustomer !== undefined) {
+    out.business_customer = patch.businessCustomer
+      ? { company_name: patch.businessCustomer.companyName.trim(), vat_no: patch.businessCustomer.vatNo?.trim() || null }
+      : null;
+  }
   if (patch.agentProfile !== undefined) out.agent_profile = patch.agentProfile;
   if (patch.referralCode !== undefined) out.referral_code = patch.referralCode;
   if (patch.referredByCode !== undefined) out.referred_by_code = patch.referredByCode;

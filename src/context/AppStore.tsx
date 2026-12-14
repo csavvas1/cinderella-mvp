@@ -8,7 +8,7 @@ import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type Em
 import { DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
-import { priceJob, customerMonthHours, cleanerNet, setCustomerPro } from "../data/platform";
+import { priceJob, customerMonthHours, cleanerNet, setCustomerPro, setCustomerKind } from "../data/platform";
 import { supabase } from "../lib/supabase";
 import { quietBoot } from "../lib/boot";
 import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
@@ -120,7 +120,9 @@ interface AccountData {
   agentApprovedAt?: number;     // first approval; agent views stay unlocked after it
   agentLiveSeen?: boolean;      // "you're live" shown on this device
   favourites?: string[]; // cleaner ids
-  launchSide?: "customer" | "agent" | "ask"; // which side opens on launch
+  launchSide?: "customer" | "agent" | "business" | "ask"; // which side opens on launch
+  businessCustomer?: { companyName: string; vatNo?: string } | null;
+  accountKind?: "customer" | "staff";
   agentProfile?: AgentProfile; // per-account; blank for new cleaners
   customerRep?: CustomerReputation; // this account's reputation AS a customer (rated by agents)
   referralCode?: string;        // this account's own code to share
@@ -462,8 +464,10 @@ interface AppState {
   markAgentLiveSeen: () => void;
   submitForReview: () => Promise<{ error?: string }>;
 
-  launchSide: "customer" | "agent" | "ask";
-  setLaunchSide: (s: "customer" | "agent" | "ask") => void;
+  launchSide: "customer" | "agent" | "business" | "ask";
+  setLaunchSide: (s: "customer" | "agent" | "business" | "ask") => void;
+  businessCustomer: { companyName: string; vatNo?: string } | null;
+  setBusinessCustomer: (b: { companyName: string; vatNo?: string } | null) => void;
 
   customerRep: CustomerReputation; // current account's reputation as a customer
 
@@ -765,6 +769,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // current account view (falls back to empty when logged out)
   const acct = (currentKey && accounts[currentKey]) || emptyAccount("Guest");
   setCustomerPro(!!acct.pro);
+  setCustomerKind(acct.businessCustomer ? "business" : "residential");
   // agent profile is per-account now
   const agentProfile = acct.agentProfile ?? blankAgentProfile();
   // accounts saved before the approval flow existed: an active cleaner was already live
@@ -991,7 +996,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const wknd = (() => { const d = new Date(date + "T00:00:00").getDay(); return d === 0 || d === 6; })();
     const rate = wknd ? cleaner.rateWeekend : cleaner.rateWeekday;
     const basePay = +(rate * hours).toFixed(2);
-    const { commission, cleanerPay, customerTotal, cleanerNet: jobPay } = priceJob(basePay, "residential", customerMonthHours(acct.bookings, date));
+    const { commission, cleanerPay, customerTotal, cleanerNet: jobPay } = priceJob(basePay, undefined, customerMonthHours(acct.bookings, date));
     const jobSlotIds = new Set(jobs.map((j) => j.bookingId ?? j.id));
     const slots: SlotBooking[] = [
       ...jobs.map((j) => ({
@@ -1302,6 +1307,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           accountNo: profile?.accountNo ?? base.accountNo,
           favourites: profile?.favourites ?? base.favourites,
           pro: profile?.pro ?? base.pro,
+          businessCustomer: profile ? profile.businessCustomer ?? null : base.businessCustomer,
+          accountKind: profile?.accountKind ?? base.accountKind,
           autoMessageTemplate: profile?.autoMessageTemplate ?? base.autoMessageTemplate,
           emailNotifications: profile?.emailNotifications ?? base.emailNotifications,
           pushNotifications: profile?.pushNotifications ?? base.pushNotifications,
@@ -2944,6 +2951,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     customerRep: acct.customerRep ?? { rating: 0, reviewsCount: 0 },
     referralCode: acct.referralCode ?? makeReferralCode(acct.name),
     referredByCode: acct.referredByCode,
+    businessCustomer: acct.businessCustomer ?? null,
+    setBusinessCustomer: (b) => { patchAcct({ businessCustomer: b }); writeProfile({ businessCustomer: b }); },
     referees: currentKey === DEMO_EMAIL ? demoReferees() : realReferees,
     agentActivated: !!acct.agentActivated,
     activateAgent: () => { patchAcct({ agentActivated: true, agentStatus }); writeProfile({ agentActivated: true }); },

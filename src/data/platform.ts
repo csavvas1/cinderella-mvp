@@ -142,6 +142,12 @@ export function setCustomerPro(pro: boolean): void {
   customerPro = pro;
 }
 
+// Signed-in customer's account kind (business when users.business_customer is set).
+let customerKind: AccountKind = "residential";
+export function setCustomerKind(kind: AccountKind): void {
+  customerKind = kind;
+}
+
 // ---- card expiry monitoring -------------------------------------------------
 // Parse "MM/YY" and classify so the UI can flag expired / soon-to-expire cards.
 export function cardExpiryStatus(mmYY?: string): "none" | "ok" | "soon" | "expired" {
@@ -161,7 +167,7 @@ export function cardExpiryStatus(mmYY?: string): "none" | "ok" | "soon" | "expir
 // Pick the commission rate for a job given the account kind and the customer's
 // hours booked so far that month (volume tiers). Highest threshold met wins.
 export function commissionRate(
-  accountKind: AccountKind = "residential",
+  accountKind: AccountKind = customerKind,
   monthlyHours = 0
 ): number {
   const rate = regularCommissionRate(accountKind, monthlyHours);
@@ -171,7 +177,7 @@ export function commissionRate(
 
 // Tier/Pro rate before any promo — used to show what the promo saves.
 export function regularCommissionRate(
-  accountKind: AccountKind = "residential",
+  accountKind: AccountKind = customerKind,
   monthlyHours = 0
 ): number {
   const tiers = getConfig().commissionTiers[accountKind] ?? getConfig().commissionTiers.residential;
@@ -217,7 +223,7 @@ export function customerMonthHours(
 // The next (better = lower-rate) commission tier the customer can still unlock
 // this month, plus the current tier. Returns next=null when already at the best.
 export function nextCommissionTier(
-  accountKind: AccountKind = "residential",
+  accountKind: AccountKind = customerKind,
   monthlyHours = 0
 ): { current: CommissionTier; next: CommissionTier | null; hoursToNext: number } {
   const tiers = getConfig().commissionTiers[accountKind] ?? getConfig().commissionTiers.residential;
@@ -239,7 +245,7 @@ export function nextCommissionTier(
 //   cleanerNet        = basePay - cleanerCommission (what the cleaner receives)
 export function priceJob(
   basePay: number,
-  accountKind: AccountKind = "residential",
+  accountKind: AccountKind = customerKind,
   monthlyHours = 0
 ) {
   const cleanerPay = +basePay.toFixed(2);
