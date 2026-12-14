@@ -36,3 +36,7 @@ admin/*.tsbuildinfo
 # playwright
 test-results/
 playwright-report/
+
+# build caches / dev leftovers
+*.tsbuildinfo
+dev-dist/
