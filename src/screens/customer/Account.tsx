@@ -1094,23 +1094,25 @@ export default function Account() {
   return (
     <div className="pad">
       {/* ===================== PROFILE ===================== */}
-      <div className="pcard__top acct-me" onClick={() => setEditProfile(true)}>
+      <div className="acct-hero">
         <input ref={photoInput} type="file" accept="image/*" hidden
-          onClick={(e) => e.stopPropagation()}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
-        <button type="button" className="pcard__avatar"
-          onClick={(e) => { e.stopPropagation(); e.preventDefault(); photoInput.current?.click(); }}
-          title={t("Change photo")}>
+        <button type="button" className="acct-hero__av"
+          onClick={() => photoInput.current?.click()}
+          title={t("Change photo")} aria-label={t("Change photo")}>
           {agentProfile.photoUrl
-            ? <img src={agentProfile.photoUrl} alt={t("Profile")} className="pcard__avatarimg" />
+            ? <img src={agentProfile.photoUrl} alt={t("Profile")} />
             : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
-          <span className="pcard__avataredit"><Camera size={12} strokeWidth={2.4} /></span>
+          <span className="acct-hero__cam"><Camera size={13} strokeWidth={2.4} /></span>
         </button>
-        <div className="pcard__id">
-          <div className="pcard__name">{agentProfile.displayName || userName || t("Your account")}</div>
-          {accountNo && <div className="pcard__member">{t("Member #{n}", { n: accountNo })}</div>}
+        <div className="acct-hero__name">{agentProfile.displayName || userName || t("Your account")}</div>
+        {userEmail && <div className="acct-hero__email">{userEmail}</div>}
+        <div className="acct-hero__chips">
+          {accountNo && <span className="acct-hero__chip">{t("Member #{n}", { n: accountNo })}</span>}
+          <button type="button" className="acct-hero__edit" onClick={() => setEditProfile(true)}>
+            <Pencil size={13} strokeWidth={2.4} /> {t("Edit profile")}
+          </button>
         </div>
-        <span className="dayrow__chev"><ChevronRight size={16} /></span>
       </div>
 
       {!userPhone.trim() && (
@@ -1144,7 +1146,6 @@ export default function Account() {
             <span className="setrow__ic"><Home size={17} /></span>
             <span className="setrow__label">{t("My properties")}</span>
           </div>
-          {addresses.length > 0 && <span className="setrow__count">{addresses.length}</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
         {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
@@ -1214,14 +1215,9 @@ export default function Account() {
         </div>
       </div>
 
-      <div className="card setgroup acct-grp">
-        <div className="setrow setrow--tap" style={{ cursor: "pointer" }} onClick={() => logout()}>
-          <div className="setrow__main">
-            <span className="setrow__ic setrow__ic--red"><LogOut size={17} /></span>
-            <span className="setrow__label" style={{ color: "var(--red)" }}>{t("Sign out")}</span>
-          </div>
-        </div>
-      </div>
+      <button type="button" className="signout" onClick={() => logout()}>
+        <LogOut size={17} strokeWidth={2.4} /> {t("Sign out")}
+      </button>
 
       {showNotifs && (
         <div className="modal__backdrop" onClick={() => setShowNotifs(false)}>

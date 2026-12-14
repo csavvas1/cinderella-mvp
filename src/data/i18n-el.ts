@@ -505,6 +505,7 @@ const EL: Record<string, string> = {
   "May": "Μάιος",
   "Maybe later": "Ίσως αργότερα",
   "Member #{n}": "Μέλος #{n}",
+  "Edit profile": "Επεξεργασία προφίλ",
   "Message cleaner": "Μήνυμα στον καθαριστή",
   "Message customer": "Μήνυμα στον πελάτη",
   "Message guest": "Μήνυμα στον επισκέπτη",

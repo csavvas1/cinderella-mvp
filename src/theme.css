@@ -676,11 +676,62 @@ body {
 
 /* ---------- account profile row ---------- */
 .pcard__top { display: flex; align-items: center; gap: 12px; }
-/* right padding keeps the chevron clear of the sheet's close button */
-.acct-me { cursor: pointer; margin-top: 8px; padding: 0 44px 0 2px; }
-.acct-me:active { opacity: .7; }
-.acct-me .pcard__avataredit { border-color: var(--bg-page); }
 .acct-grp { margin-top: 18px; }
+/* account hero: centred so it stays clear of the sheet's close button */
+.acct-hero {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  text-align: center; padding: 18px 8px 4px; margin: 0 -4px;
+}
+.acct-hero::before {
+  content: ""; position: absolute; z-index: 0; top: -6px; left: 50%; width: 220px; height: 150px;
+  transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(closest-side, var(--indigo-soft), transparent);
+}
+.acct-hero > * { position: relative; z-index: 1; }
+.acct-hero__av {
+  position: relative; width: 84px; height: 84px; flex: none; padding: 0; cursor: pointer;
+  border-radius: 999px; border: 3px solid var(--card);
+  display: grid; place-items: center;
+  font-size: 34px; font-weight: 800; color: #fff;
+  background: linear-gradient(145deg, var(--indigo), var(--indigo-ink));
+  box-shadow: 0 0 0 2px var(--indigo-soft), 0 10px 24px rgba(14,124,123,0.28);
+}
+.acct-hero__av img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 999px; object-fit: cover; }
+.acct-hero__av:active { transform: scale(.97); }
+.acct-hero__cam {
+  position: absolute; right: -2px; bottom: 0;
+  width: 28px; height: 28px; border-radius: 999px;
+  display: grid; place-items: center; color: #fff;
+  background: var(--indigo); border: 3px solid var(--bg-page);
+}
+.acct-hero__name {
+  margin-top: 12px; max-width: 100%;
+  font-size: 21px; font-weight: 900; letter-spacing: -0.4px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.acct-hero__email {
+  margin-top: 2px; max-width: 100%;
+  font-size: 13.5px; font-weight: 600; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.acct-hero__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.acct-hero__chip, .acct-hero__edit {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px;
+  border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.acct-hero__chip { background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+.acct-hero__edit { cursor: pointer; border: none; background: var(--indigo-soft); color: var(--indigo-ink); }
+.acct-hero__edit:active { opacity: .7; }
+.signout {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 52px; margin-top: 18px; cursor: pointer;
+  border-radius: var(--radius); border: 1px solid rgba(220,38,38,0.18);
+  background: #fef2f2; color: var(--red);
+  font: inherit; font-size: 14.5px; font-weight: 800;
+}
+.signout:active { transform: scale(.985); opacity: .85; }
+:root[data-theme="dark"] .signout { background: #2a1214; border-color: rgba(248,113,113,0.22); }
 .pcard__avatar {
   position: relative; padding: 0; border: none; cursor: pointer;
   width: 46px; min-width: 46px; height: 46px; flex: 0 0 46px;
@@ -930,6 +981,8 @@ body {
   padding: 14px; box-shadow: var(--shadow);
 }
 .card + .card { margin-top: 12px; }
+/* .card's 14px padding would otherwise pad the first/last rows taller than the rest */
+.card.setgroup { padding-top: 0; padding-bottom: 0; }
 
 .row { display: flex; align-items: center; gap: 12px; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1148,9 +1201,6 @@ body {
   margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   display: inline-grid; place-items: center;
   background: var(--red); color: #fff; font-size: 11.5px; font-weight: 800;
-}
-.setrow__count {
-  margin-left: auto; margin-right: 4px; font-size: 13px; font-weight: 700; color: var(--muted);
 }
 .chatbar__quick, .chatbar__send {
   flex: none; width: 38px; height: 38px; border-radius: 999px; border: none; cursor: pointer;
