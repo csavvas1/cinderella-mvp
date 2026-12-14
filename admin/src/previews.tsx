@@ -136,6 +136,110 @@ export function PromoPreview({ audience = "customers", label, pctValue, alertTit
   );
 }
 
+export const EXAMPLE_JOB = { rate: 15, hours: 3 };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const eur = (n: number) => `€${n.toFixed(2)}`;
+
+function PriceBox({ fee, paid, label = "Service fee" }: { fee: number; paid: boolean; label?: string }) {
+  const base = EXAMPLE_JOB.rate * EXAMPLE_JOB.hours;
+  return (
+    <div className="fpv-price">
+      <div className="fpv-line"><span>Cleaning (€{EXAMPLE_JOB.rate}/h × {EXAMPLE_JOB.hours}h)</span><b>{eur(base)}</b></div>
+      {paid && <div className="fpv-line"><span>{label}</span><b>{eur(fee)}</b></div>}
+      <div className="fpv-div" />
+      <div className="fpv-line"><b>Total</b><span className="fpv-total">{eur(base + (paid ? fee : 0))}</span></div>
+    </div>
+  );
+}
+
+export function FeesPreview({ view, paid, std, vol, pro, biz, cleaner }: {
+  view: "customers" | "cleaners" | "business"; paid: boolean;
+  std: number; vol?: { pct: number; hours: number }; pro: number; biz: number; cleaner: number;
+}) {
+  const base = EXAMPLE_JOB.rate * EXAMPLE_JOB.hours;
+  const fee = (p: number) => (paid ? r2((base * p) / 100) : 0);
+  const sub = `${EXAMPLE_JOB.hours}h at €${EXAMPLE_JOB.rate}/h`;
+
+  if (view === "cleaners") {
+    const cut = fee(cleaner);
+    const net = r2(base - cut);
+    return (
+      <div className="pv fpv">
+        <div className="pv-col">
+          <div className="pv-cap">Jobs screen</div>
+          <div className="pv-phone">
+            <div className="pv-h">Jobs</div>
+            <div className="fpv-job">
+              <div className="fpv-job__time"><b>10:00</b><span>13:00</span></div>
+              <div><b>Anna P.</b><small>Regular · {EXAMPLE_JOB.hours}h · {eur(net)}</small></div>
+            </div>
+            <div className="pv-skel" /><div className="pv-skel" />
+          </div>
+        </div>
+        <div className="fpv-side">
+          <div className="pv-cap">How it's worked out</div>
+          <div className="fpv-price">
+            <div className="fpv-line"><span>Job price</span><b>{eur(base)}</b></div>
+            {paid && <div className="fpv-line"><span>Commission ({pct(cleaner)})</span><b className="fpv-neg">−{eur(cut)}</b></div>}
+            <div className="fpv-div" />
+            <div className="fpv-line"><b>Cleaner gets</b><span className="fpv-total">{eur(net)}</span></div>
+          </div>
+          <p className="fpv-note">Cleaners only see the amount they get. The customer's service fee doesn't change it.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const isBiz = view === "business";
+  const mainPct = isBiz ? biz : std;
+  const alts = isBiz ? [] : [
+    ...(vol ? [{ who: `Books ${vol.hours}h+ a month`, p: vol.pct }] : []),
+    { who: "Pro customer", p: Math.min(pro, std), note: pro >= std ? "Same as standard" : undefined },
+  ];
+  return (
+    <div className="pv fpv">
+      <div className="pv-col">
+        <div className="pv-cap">{isBiz ? "Business account · booking" : "Booking screen"}</div>
+        <div className="pv-phone">
+          <div className="fpv-who">
+            <span className="fpv-av">M</span>
+            <div><b>Maria K.</b><small>{sub}{isBiz && " · Business"}</small></div>
+          </div>
+          <PriceBox fee={fee(mainPct)} paid={paid} />
+          <div className="pv-appbtn">Book now</div>
+        </div>
+      </div>
+      {alts.length > 0 && (
+        <div className="fpv-side">
+          <div className="pv-cap">Other customers</div>
+          <div className="fpv-alts">
+            {alts.map((a) => (
+              <div key={a.who} className="fpv-alt">
+                <b>{a.who}</b>
+                <span>{paid ? <>Fee {eur(fee(a.p))} · Total <b>{eur(base + fee(a.p))}</b></> : "No fee"}</span>
+                {a.note && <small>{a.note}</small>}
+              </div>
+            ))}
+          </div>
+          <p className="fpv-note">Pro customers pay the lower of their Pro rate and their usual rate. A live promo can lower it further.</p>
+        </div>
+      )}
+      {isBiz && (
+        <div className="fpv-side">
+          <div className="pv-cap">Compared with</div>
+          <div className="fpv-alts">
+            <div className="fpv-alt">
+              <b>Standard customer</b>
+              <span>{paid ? <>Fee {eur(fee(std))} · Total <b>{eur(base + fee(std))}</b></> : "No fee"}</span>
+            </div>
+          </div>
+          <p className="fpv-note">Applies to every booking made from a business account instead of the customer rates.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const MegaphoneIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />

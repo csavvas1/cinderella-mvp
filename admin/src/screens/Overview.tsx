@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Briefcase, Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minus, Pencil, Plus, Trash2, Users, Wallet, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
-import { PromoPreview, promoHeadline } from "../previews";
+import { EXAMPLE_JOB, FeesPreview, PromoPreview, promoHeadline } from "../previews";
 
 function monthLabel(from: string, to: string) {
   const d = (s: string, o: Intl.DateTimeFormatOptions) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
@@ -188,12 +188,47 @@ function IssuesHelp({ onClose }: { onClose: () => void }) {
 
 type Tier = { id: string; label: string; minMonthlyHours: number; rate: number };
 type Form = Record<string, { pct: string; hours: string }>;
+type FeeView = "customers" | "cleaners" | "business";
 
-const HINT: Record<string, (t: Tier) => string> = {
-  "res-base": () => "All bookings",
-  "res-vol": (t) => `${t.minMonthlyHours}h > bookings (customer)`,
-  "biz-base": () => "Business accounts",
+const FEE_GROUPS: Record<FeeView, { title: string; sub: string; Icon: typeof Users; sign: string }> = {
+  customers: { title: "Customers", sub: "Service fee added on top of the cleaner's price", Icon: Users, sign: "+" },
+  cleaners: { title: "Cleaners", sub: "Commission taken from each job payout", Icon: Wallet, sign: "−" },
+  business: { title: "Business", sub: "Service fee for business accounts", Icon: Briefcase, sign: "+" },
 };
+const EX_BASE = EXAMPLE_JOB.rate * EXAMPLE_JOB.hours;
+
+function FeeRow({ view, title, hint, pct, was, changed, onPct, onFocus }: {
+  view: FeeView; title: string; hint: ReactNode; pct: string; was: number; changed: boolean;
+  onPct: (v: string) => void; onFocus: () => void;
+}) {
+  const amt = (EX_BASE * Math.max(0, Number(pct) || 0)) / 100;
+  return (
+    <div className={`frow ${changed ? "changed" : ""}`}>
+      <div className="frow__main">
+        <div className="frow__title">{title}</div>
+        <div className="frow__hint">{hint}</div>
+      </div>
+      <span className="frow__ex" title={`On a €${EX_BASE} job`}>{FEE_GROUPS[view].sign}€{amt.toFixed(2)}</span>
+      <span className="frow__in">
+        {changed && Number(pct) !== was && <s>{was}%</s>}
+        <input className="pct" type="number" min={0} max={50} step={0.5} value={pct} onFocus={onFocus} onChange={(e) => onPct(e.target.value)} />%
+      </span>
+    </div>
+  );
+}
+
+function FeeGroup({ view, active, children }: { view: FeeView; active: boolean; children: ReactNode }) {
+  const g = FEE_GROUPS[view];
+  return (
+    <section className={`fgroup ${view} ${active ? "on" : ""}`}>
+      <div className="fgroup__head">
+        <span className="fgroup__ic"><g.Icon size={14} strokeWidth={2.4} /></span>
+        <b>{g.title}</b><span className="muted">{g.sub}</span>
+      </div>
+      <div className="plist">{children}</div>
+    </section>
+  );
+}
 
 function CommissionSettings() {
   const { data, error, loading } = useApi<Row>("settings");
@@ -204,6 +239,7 @@ function CommissionSettings() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [tab, setTab] = useState<"standard" | "promos">("standard");
+  const [view, setView] = useState<FeeView>("customers");
   const cur = saved ?? data;
   const tiers: Tier[] = cur ? [...cur.commission_tiers.residential, ...cur.commission_tiers.business] : [];
   const asPct = (r: unknown) => +(Number(r ?? 0) * 100).toFixed(2);
@@ -226,6 +262,25 @@ function CommissionSettings() {
   const dirty = tiers.some((t) => Number(form[t.id]?.pct) !== +(t.rate * 100).toFixed(2) || Number(form[t.id]?.hours) !== t.minMonthlyHours)
     || Number(cleanerPct) !== asPct(cur.cleaner_commission_rate) || Number(proPct) !== asPct(cur.pro_service_fee_rate);
   const set = (id: string, k: "pct" | "hours", v: string) => setForm((f) => ({ ...f, [id]: { ...f[id], [k]: v } }));
+  const num = (s: string | false | undefined) => Math.max(0, Number(s) || 0);
+  const res = [...(cur.commission_tiers.residential as Tier[])].sort((a, b) => a.minMonthlyHours - b.minMonthlyHours);
+  const biz = cur.commission_tiers.business as Tier[];
+  const stdT = res.find((t) => t.minMonthlyHours === 0);
+  const volT = res.find((t) => t.minMonthlyHours > 0);
+  const tierRow = (t: Tier, v: FeeView) => {
+    const was = +(t.rate * 100).toFixed(2);
+    const f = form[t.id];
+    const hours = t.minMonthlyHours > 0;
+    return (
+      <FeeRow key={t.id} view={v} title={v === "business" ? "Service fee" : t.label}
+        hint={hours
+          ? <>Customers who book <input className="pct hrs" type="number" min={1} max={744} step={1} value={f?.hours ?? ""} onFocus={() => setView(v)} onChange={(e) => set(t.id, "hours", e.target.value)} /> h or more a month</>
+          : v === "business" ? "Every booking from a business account" : "Every booking"}
+        pct={f?.pct ?? ""} was={was}
+        changed={Number(f?.pct) !== was || (hours && Number(f?.hours) !== t.minMonthlyHours)}
+        onPct={(x) => set(t.id, "pct", x)} onFocus={() => setView(v)} />
+    );
+  };
 
   async function save() {
     if (willBePaid && !cur!.monetisation_enabled &&
@@ -258,40 +313,38 @@ function CommissionSettings() {
         <button className={tab === "promos" ? "on" : ""} onClick={() => setTab("promos")}>Promos</button>
       </div>
       {tab === "promos" ? <Promos /> : <>
-      <div className="tablewrap">
-        <table>
-          <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
-          <tbody>
-            {tiers.map((t) => (
-              <tr key={t.id}>
-                <td style={{ fontWeight: 600 }}>Service fee · {t.label}</td>
-                <td className="muted">{HINT[t.id]?.(t) ?? ""}</td>
-                <td className="num">
-                  <input className="pct" type="number" min={0} max={50} step={0.5} value={form[t.id]?.pct ?? ""} onChange={(e) => set(t.id, "pct", e.target.value)} /> %
-                </td>
-                <td className="num">
-                  {t.minMonthlyHours > 0
-                    ? <input className="pct" type="number" min={1} max={744} step={1} value={form[t.id]?.hours ?? ""} onChange={(e) => set(t.id, "hours", e.target.value)} />
-                    : <span className="muted">—</span>}
-                </td>
-              </tr>
+      {!willBePaid && <div className="fnote">All rates are 0%, so the app is free. Set any rate above 0% to turn fees on.</div>}
+      <FeeGroup view="customers" active={view === "customers"}>
+        {res.map((t) => tierRow(t, "customers"))}
+        <FeeRow view="customers" title="Pro" hint="Pro customers pay this or their usual rate, whichever is lower"
+          pct={proPct} was={asPct(cur.pro_service_fee_rate)} changed={Number(proPct) !== asPct(cur.pro_service_fee_rate)}
+          onPct={setProPct} onFocus={() => setView("customers")} />
+      </FeeGroup>
+      <FeeGroup view="cleaners" active={view === "cleaners"}>
+        <FeeRow view="cleaners" title="Commission" hint="Taken from what the cleaner gets for each job"
+          pct={cleanerPct} was={asPct(cur.cleaner_commission_rate)} changed={Number(cleanerPct) !== asPct(cur.cleaner_commission_rate)}
+          onPct={setCleanerPct} onFocus={() => setView("cleaners")} />
+      </FeeGroup>
+      <FeeGroup view="business" active={view === "business"}>
+        {biz.map((t) => tierRow(t, "business"))}
+      </FeeGroup>
+
+      <div className="fpreview">
+        <div className="fpreview__head">
+          <span className="pv-cap" style={{ margin: 0 }}>Preview · €{EXAMPLE_JOB.rate}/h × {EXAMPLE_JOB.hours}h job</span>
+          <div className="seg">
+            {(Object.keys(FEE_GROUPS) as FeeView[]).map((k) => (
+              <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{FEE_GROUPS[k].title}</button>
             ))}
-            <tr>
-              <td style={{ fontWeight: 600 }}>Service fee · Pro</td>
-              <td className="muted">Pro customers pay the lower of this and their tier</td>
-              <td className="num"><input className="pct" type="number" min={0} max={50} step={0.5} value={proPct} onChange={(e) => setProPct(e.target.value)} /> %</td>
-              <td className="num"><span className="muted">—</span></td>
-            </tr>
-            <tr>
-              <td style={{ fontWeight: 600 }}>Cleaner commission</td>
-              <td className="muted">Deducted from the cleaner's payout</td>
-              <td className="num"><input className="pct" type="number" min={0} max={50} step={0.5} value={cleanerPct} onChange={(e) => setCleanerPct(e.target.value)} /> %</td>
-              <td className="num"><span className="muted">—</span></td>
-            </tr>
-          </tbody>
-        </table>
+          </div>
+        </div>
+        <FeesPreview
+          view={view} paid={willBePaid} std={num(stdT && form[stdT.id]?.pct)}
+          vol={volT ? { pct: num(form[volT.id]?.pct), hours: num(form[volT.id]?.hours) } : undefined}
+          pro={num(proPct)} biz={num(biz[0] && form[biz[0].id]?.pct)} cleaner={num(cleanerPct)}
+        />
       </div>
-      <div className="between" style={{ marginTop: 12 }}>
+      <div className="between" style={{ marginTop: 14 }}>
         <span className="muted small">
           Changed {fmtTime(cur.updated_at)}
         </span>
