@@ -103,14 +103,17 @@ function monthEndOf(day: string): string {
 async function overview() {
   const today = nicosiaDate(0), tomorrow = nicosiaDate(1);
   const monthStart = today.slice(0, 8) + "01", monthEnd = monthEndOf(today);
-  const since24h = new Date(Date.now() - 86400e3).toISOString();
+  const resolutions = await q(admin.from("admin_issue_resolutions").select("key, resolved_at")) as Row[];
+  const resolvedKeys = new Set(resolutions.map((r) => r.key));
+  const errorsResolvedAt = resolutions.find((r) => r.key === "function_errors")?.resolved_at as string | undefined;
+  const errorsSince = errorsResolvedAt ?? new Date(Date.now() - 7 * 86400e3).toISOString();
   const [users, bookings, jobs, subs, openReports, fnErrors, test, supportMsgs, supportResolved] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, cleaner_commission, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("user_reports").select("id, reported_id, reason, created_at").eq("status", "open").order("created_at")),
-    q(admin.from("function_errors").select("fn").gte("at", since24h).limit(5000)),
+    q(admin.from("function_errors").select("fn").gt("at", errorsSince).limit(5000)),
     testUserIds(),
     q(admin.from("support_messages").select("user_id, from_admin, created_at").order("created_at", { ascending: false }).limit(5000)),
     q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
@@ -192,18 +195,25 @@ async function overview() {
     }
   }
   for (const r of openReports) {
-    issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
+    issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, reportId: r.id, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
   }
   if (fnErrors.length) {
     const byFn: Record<string, number> = {};
     for (const e of fnErrors) byFn[e.fn] = (byFn[e.fn] ?? 0) + 1;
     const top = Object.entries(byFn).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f, n]) => `${f} (${n})`).join(", ");
-    issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} in the last 24h`, detail: top, count: fnErrors.length, userId: null, who: null, link: "/system" });
+    const since = errorsResolvedAt ? `since resolved ${new Date(errorsResolvedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Nicosia" })}` : "in the last 7 days";
+    issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} ${since}`, detail: top, count: fnErrors.length, userId: null, who: null, link: "/system" });
   }
+  for (const i of issues) i.key = i.kind === "function_errors" ? "function_errors" : `${i.kind}:${i.reportId ?? i.jobId ?? i.bookingId ?? i.userId}`;
+  const open = issues.filter((i) => i.kind === "function_errors" || !resolvedKeys.has(i.key));
+  // Once the underlying condition clears, forget the resolution so a recurrence alerts again.
+  const liveKeys = new Set(issues.map((i) => i.key));
+  const stale = [...resolvedKeys].filter((k) => k !== "function_errors" && !liveKeys.has(k));
+  if (stale.length) await admin.from("admin_issue_resolutions").delete().in("key", stale);
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
-  issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
+  open.sort((a, b) => rank[a.severity] - rank[b.severity]);
 
-  return { stats, issues, today, monthStart, monthEnd };
+  return { stats, issues: open, today, monthStart, monthEnd };
 }
 
 // ---------------------------------------------------------------------------
@@ -1986,6 +1996,14 @@ serve("admin-api", async (req) => {
       case "deleteEvent": {
         const r = await deleteEvent(body);
         await logAction(uid, "delete_event", "promo_event", r.id, { label: r.label, audience: r.audience, starts_on: r.starts_on, ends_on: r.ends_on, rate: r.rate, auto_yearly: r.auto_yearly });
+        return json({ ok: true });
+      }
+      case "resolveIssue": {
+        const key = String(body.key ?? "").slice(0, 200), kind = String(body.kind ?? "").slice(0, 50);
+        if (!key || !kind) throw new Error("key and kind required");
+        const title = body.title ? String(body.title).slice(0, 300) : null;
+        await q(admin.from("admin_issue_resolutions").upsert({ key, kind, title, resolved_at: new Date().toISOString(), resolved_by: uid }));
+        await logAction(uid, "resolve_issue", "issue", key, { kind, title });
         return json({ ok: true });
       }
       case "reports": return json(await reportsList(body));

@@ -13,8 +13,24 @@ function monthLabel(from: string, to: string) {
 
 export default function Overview() {
   const nav = useNavigate();
-  const { data, error, updatedAt } = useApi<Row>("overview", {}, 10000);
+  const { data, error, updatedAt, reload } = useApi<Row>("overview", {}, 10000);
   const [help, setHelp] = useState(false);
+  const [resolved, setResolved] = useState<Set<string>>(new Set());
+  const [resolveErr, setResolveErr] = useState("");
+  const issues: Row[] = (data?.issues ?? []).filter((i: Row) => !resolved.has(i.key));
+
+  const resolveIssue = async (i: Row) => {
+    if (!confirm(`Mark as resolved?\n\n${i.title}\n\nIt will be removed from Issues and only comes back if the problem happens again.`)) return;
+    setResolveErr("");
+    setResolved((s) => new Set(s).add(i.key));
+    try {
+      await call("resolveIssue", { key: i.key, kind: i.kind, title: i.title });
+      reload();
+    } catch (e) {
+      setResolved((s) => { const n = new Set(s); n.delete(i.key); return n; });
+      setResolveErr(e instanceof Error ? e.message : String(e));
+    }
+  };
   const s = data?.stats;
   const mo = s?.month;
   const monthDone = `/bookings?status=completed&who=real&from=${data?.monthStart}&to=${data?.monthEnd}`;
@@ -50,19 +66,23 @@ export default function Overview() {
         {data ? (
           <Card
             className="grow"
-            title={`Issues (${data.issues.length})`}
+            title={`Issues (${issues.length})`}
             right={<button className="iconbtn" title="What can appear here" aria-label="What can appear here" onClick={() => setHelp(true)}><Info size={18} /></button>}
           >
-            {data.issues.length === 0 ? (
+            {resolveErr && <div className="err small mb">{resolveErr}</div>}
+            {issues.length === 0 ? (
               <div className="ok"><CheckCircle2 size={18} /> No issues detected</div>
             ) : (
-              data.issues.map((i: Row, n: number) => (
-                <div className={`issue ${i.link ? "click" : ""}`} key={n} onClick={() => i.link && nav(i.link)}>
+              issues.map((i: Row) => (
+                <div className={`issue ${i.link ? "click" : ""}`} key={i.key} onClick={() => i.link && nav(i.link)}>
                   <span className={`dot ${i.severity}`} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600 }}>{i.title}</div>
                     <div className="muted small">{[i.who, i.detail].filter(Boolean).join(" · ")}</div>
                   </div>
+                  <button className="btn sm issue__resolve" title="Mark as resolved" onClick={(e) => { e.stopPropagation(); resolveIssue(i); }}>
+                    <CheckIcon size={14} /> Resolve
+                  </button>
                   {i.link && <ChevronRight size={16} className="muted" />}
                 </div>
               ))
@@ -149,7 +169,7 @@ const ISSUE_TYPES: [string, string, string, string][] = [
   ["medium", "Refund requested", "Customer asked for a refund that is still pending.", "Customer's refunds"],
   ["medium", "Live job with no cleaner account", "Active job with no cleaner account linked.", "Customer's order"],
   ["medium", "Cleaner won't get alerts", "Cleaner has upcoming jobs but push notifications are off on every device.", "Cleaner's profile"],
-  ["medium", "Edge function errors", "A server function failed in the last 24h (top 5 shown).", "System"],
+  ["medium", "Edge function errors", "A server function failed since you last resolved this (or in the last 7 days). Top 5 shown.", "System"],
   ["low", "Past date but not completed", "Cleaning date has passed but the booking is still confirmed/upcoming.", "Customer's order"],
 ];
 
@@ -181,6 +201,9 @@ function IssuesHelp({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
         </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          Issues stay until you press <b>Resolve</b> or the problem is fixed. A resolved issue only comes back if the problem clears and then happens again.
+        </p>
       </div>
     </div>
   );

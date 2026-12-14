@@ -265,6 +265,7 @@ tr.open td { background: var(--indigo-soft); }
 tr.expand > td { background: #fbfaf7; padding: 14px 16px; }
 .issue.click { cursor: pointer; border-radius: 8px; padding-left: 6px; padding-right: 6px; }
 .issue.click:hover { background: var(--surface); }
+.issue__resolve { align-self: center; flex-shrink: 0; }
 .review { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .review:last-child { border-bottom: 0; }
 
