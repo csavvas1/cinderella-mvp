@@ -1538,7 +1538,7 @@ async function supportList(p: Row) {
 
 async function navCounts() {
   const [bookings, test, supportMsgs, supportResolved, reports, apps] = await Promise.all([
-    q(admin.from("bookings").select("user_id, status, refund").or("status.eq.awaiting,refund->>status.eq.pending").limit(10000)),
+    q(admin.from("bookings").select("user_id, refund").eq("refund->>status", "pending").limit(10000)),
     testUserIds(),
     q(admin.from("support_messages").select("user_id, from_admin").order("created_at", { ascending: false }).limit(5000)),
     q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
@@ -1551,8 +1551,7 @@ async function navCounts() {
   for (const m of supportMsgs) if (!last.has(m.user_id)) last.set(m.user_id, m);
   return {
     support: [...last.values()].filter((m) => !m.from_admin && !resolved.has(m.user_id)).length,
-    refunds: real.filter((b) => refundStatus(b) === "pending").length,
-    awaiting: real.filter((b) => b.status === "awaiting").length,
+    refunds: real.length,
     reports: reports.count ?? 0,
     applications: apps.count ?? 0,
   };

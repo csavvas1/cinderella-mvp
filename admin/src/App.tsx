@@ -27,7 +27,7 @@ function SearchBox() {
   );
 }
 
-type Counts = { support: number; refunds: number; awaiting: number; reports: number; applications: number };
+type Counts = { support: number; refunds: number; reports: number; applications: number };
 
 function chime() {
   try {
@@ -53,7 +53,7 @@ function useNavCounts(): Counts | null {
     let live = true;
     const tick = () => call<Counts>("navCounts").then((r) => {
       if (!live) return;
-      const total = r.support + r.refunds + r.awaiting + r.reports;
+      const total = r.support + r.refunds + r.reports;
       if (prev.current !== null && total > prev.current) chime();
       prev.current = total;
       document.title = total ? `(${total}) Cinderella Admin` : "Cinderella Admin";
@@ -74,8 +74,8 @@ function SideNav({ email }: { email?: string }) {
     <nav className="side">
       <div className="brand">Cinderella<small>Admin</small></div>
       <SearchBox />
-      <NavLink to="/" end><LayoutDashboard size={17} /> Overview<Badge n={c ? c.support + c.refunds + c.awaiting + c.reports : 0} /></NavLink>
-      <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings<Badge n={c ? c.refunds + c.awaiting : 0} /></NavLink>
+      <NavLink to="/" end><LayoutDashboard size={17} /> Overview<Badge n={c ? c.support + c.refunds + c.reports : 0} /></NavLink>
+      <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings<Badge n={c?.refunds} /></NavLink>
       <NavLink to="/users"><Users size={17} /> Users<Badge n={c?.applications} /></NavLink>
       <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
       <NavLink to="/reports"><Flag size={17} /> Reports<Badge n={c?.reports} /></NavLink>

@@ -34,10 +34,9 @@ export default function Overview() {
             <>
           <div className="section-title">Needs you</div>
           <div className="grid stats">
-            <Stat to="/support" label="Customer query" value={s.support.awaiting} hot={s.support.awaiting > 0} />
+            <Stat to="/support" label="Customer queries" value={s.support.awaiting} hot={s.support.awaiting > 0} />
             <Stat to="/bookings?refund=pending&who=real" label="Pending refunds" value={s.refundsPending.count} hot={s.refundsPending.count > 0} />
-            <Stat to="/bookings?status=awaiting&who=real" label="Cleaner verification" value={s.awaitingCleaner} hot={s.awaitingCleaner > 0} />
-            <Stat to="/reports" label="Refund requests" value={s.openReports} hot={s.openReports > 0} />
+            <Stat to="/reports" label="Chat reports" value={s.openReports} hot={s.openReports > 0} />
           </div>
 
           <div className="section-title">Monthly Statistics · {monthLabel(data.monthStart, data.monthEnd)}</div>
