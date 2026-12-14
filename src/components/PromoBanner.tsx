@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, X } from "lucide-react";
-import { activeFeePromo, getConfig, monetisationEnabled } from "../data/platform";
+import { activeFeePromo } from "../data/platform";
 import { useStore } from "../context/AppStore";
 import { PropertySheet } from "../screens/customer/Account";
 import { t, LOCALE } from "../lib/i18n";
@@ -76,8 +76,7 @@ export default function PromoBanner() {
   const daysLeft = Math.round((dayMs(promo.endsOn) - dayMs(nicosiaToday())) / 86_400_000);
   const ends = daysLeft <= 0 ? t("Ends today") : daysLeft === 1 ? t("Ends tomorrow") : t("{n} days left", { n: daysLeft });
   const headline = promo.rate <= 0 ? t("No service fee") : t("{pct} service fee", { pct: pct(promo.rate) });
-  const base = getConfig().commissionTiers.residential.find((x) => x.minMonthlyHours === 0)?.rate ?? 0;
-  const usual = monetisationEnabled() && base > promo.rate ? t("Usually {pct}", { pct: pct(base) }) : "";
+  const fee = t("{pct} service fee", { pct: pct(Math.max(0, promo.rate)) });
   const title = promo.label?.trim() || t("Limited-time offer");
   const alertTitle = promo.alertTitle?.trim() || headline;
   const host = document.querySelector(".phone") ?? document.body;
@@ -116,7 +115,7 @@ export default function PromoBanner() {
               <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
               <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
               <h2 id="promo-title">{alertTitle}</h2>
-              <p>{alertTitle !== headline && <>{headline} · </>}{title}{usual && <> · <s>{usual}</s></>}</p>
+              <p className="promom__sub">{title}{alertTitle !== fee && <> · <span className="promom__fee">{fee}</span></>}</p>
             </div>
             <ul className="promom__list">
               <li>

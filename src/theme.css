@@ -2243,7 +2243,12 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .promom__hero h2 { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 900; letter-spacing: -.4px; line-height: 1.1; }
 .promom__hero p { margin: 6px 0 0; font-size: 14px; opacity: .9; }
-.promom__hero s { opacity: .8; }
+.promom__hero .promom__sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; opacity: 1; }
+.promom__fee {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+  font-family: var(--font-display); font-size: 13.5px; font-weight: 900; letter-spacing: -.1px; color: #5a3a00;
+  background: linear-gradient(140deg, #ffe08f, #ffb13d); box-shadow: 0 2px 8px rgba(0, 0, 0, .18), inset 0 0 0 1px rgba(255, 255, 255, .45);
+}
 .promom__list { list-style: none; margin: 0; padding: 16px 18px 4px; display: flex; flex-direction: column; gap: 14px; }
 .promom__list li { display: flex; gap: 12px; align-items: flex-start; }
 .promom__list li > span {

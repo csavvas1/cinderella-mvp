@@ -257,7 +257,7 @@ function CommissionSettings() {
         <button className={tab === "standard" ? "on" : ""} onClick={() => setTab("standard")}>Standard</button>
         <button className={tab === "promos" ? "on" : ""} onClick={() => setTab("promos")}>Promos</button>
       </div>
-      {tab === "promos" ? <Promos usualPct={cur.monetisation_enabled ? asPct(cur.commission_tiers.residential.find((t: Tier) => t.minMonthlyHours === 0)?.rate) : 0} /> : <>
+      {tab === "promos" ? <Promos /> : <>
       <div className="tablewrap">
         <table>
           <thead><tr><th>Fee</th><th>Applies to</th><th className="num">Rate</th><th className="num">Hours</th></tr></thead>
@@ -328,7 +328,7 @@ const addDays = (d: string, n: number) => {
 const pctOf = (r: unknown) => String(+(Number(r) * 100).toFixed(2));
 const asAudience = (a: unknown): Audience => (a === "cleaners" ? "cleaners" : "customers");
 
-function Promos({ usualPct }: { usualPct: number }) {
+function Promos() {
   const { data, error, loading, reload } = useApi<Row>("promos");
   const ev = useApi<Row[]>("events");
   const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
@@ -519,7 +519,7 @@ function Promos({ usualPct }: { usualPct: number }) {
         <div className="section-title" style={{ marginTop: 18, marginBottom: 0 }}>Preview</div>
         {form.audience === "customers"
           ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
-              startsOn={form.startsOn} endsOn={form.endsOn} today={today} usualPct={usualPct} />
+              startsOn={form.startsOn} endsOn={form.endsOn} today={today} />
           : <div className="muted small" style={{ marginTop: 6 }}>Cleaners don't see a banner. The lower commission shows in their payout for jobs booked in this window.</div>}
       </div>
     </>

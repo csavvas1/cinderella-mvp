@@ -35,9 +35,9 @@ const BUBBLES = [
   "--s": `${s}px`, "--x": `${x}%`, "--dx": `${i % 2 ? -8 : 10}px`, "--d": `${d}s`, "--delay": `${delay}s`,
 }) as CSSProperties);
 
-export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, today, usualPct }: {
+export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, today }: {
   label: string; pctValue: number; alertTitle: string;
-  startsOn: string; endsOn: string; today: string; usualPct: number;
+  startsOn: string; endsOn: string; today: string;
 }) {
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn);
   const asOf = valid && startsOn > today ? startsOn : today;
@@ -52,7 +52,7 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
   const daysLeft = valid ? Math.round((dayMs(endsOn) - dayMs(asOf)) / 86_400_000) : 0;
   const ends = daysLeft <= 0 ? "Ends today" : daysLeft === 1 ? "Ends tomorrow" : `${daysLeft} days left`;
   const headline = promoHeadline(pctValue);
-  const usual = usualPct > pctValue ? `Usually ${pct(usualPct)}` : "";
+  const fee = `${pct(Math.max(0, pctValue))} service fee`;
   const title = label.trim() || "Limited-time offer";
   const shownTitle = alertTitle.trim() || headline;
 
@@ -86,7 +86,7 @@ export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, to
             <span className="promom__badge"><Sparkles size={14} strokeWidth={2.4} /> {ends}</span>
             <span className="promom__ic"><BadgePercent size={34} strokeWidth={1.8} /></span>
             <h2>{shownTitle}</h2>
-            <p>{shownTitle !== headline && <>{headline} · </>}{title}{usual && <> · <s>{usual}</s></>}</p>
+            <p className="promom__sub">{title}{shownTitle !== fee && <> · <span className="promom__fee">{fee}</span></>}</p>
           </div>
           <ul className="promom__list">
             <li>
