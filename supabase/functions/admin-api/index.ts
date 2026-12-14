@@ -1122,6 +1122,9 @@ async function decideCompany(p: Row) {
   const note = String(p.note ?? "").trim().slice(0, 600);
   const c: Row | null = await q(admin.from("companies").select("*").eq("id", id).maybeSingle());
   if (!c) throw new Error("Company not found");
+  if (c.status === "suspended") throw new Error("Company is suspended — unsuspend it instead");
+  if (decision === "approve" && !["review", "changes_requested"].includes(c.status)) throw new Error("Company hasn't been submitted for review");
+  if (decision === "changes" && c.status !== "review") throw new Error("Company isn't awaiting review");
   if (decision === "approve") {
     const missing = companyMissing(c);
     if (missing) throw new Error(missing);
@@ -1152,8 +1155,9 @@ async function setCompanySuspended(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const on = p.suspended === true;
   const reason = String(p.reason ?? "").trim().slice(0, 600);
-  const c: Row | null = await q(admin.from("companies").select("id, owner_id, display_name, approved_at").eq("id", p.id).maybeSingle());
+  const c: Row | null = await q(admin.from("companies").select("id, owner_id, display_name, status, approved_at").eq("id", p.id).maybeSingle());
   if (!c) throw new Error("Company not found");
+  if (!on && c.status !== "suspended") throw new Error("Company isn't suspended");
   if (on) {
     if (!reason) throw new Error("Add a reason");
     await q(admin.from("companies").update({ status: "suspended", review_note: reason }).eq("id", p.id));
