@@ -47,6 +47,7 @@ export async function cleanup() {
   await rest("DELETE", `bookings?or=(user_id.in.${both},cleaner_id.in.${both})`);
   await rest("DELETE", `jobs?or=(customer_uid.in.${both},cleaner_uid.in.${both})`);
   await rest("DELETE", `addresses?user_id=eq.${c}`);
+  await rest("DELETE", `companies?owner_id=eq.${c}`);
 }
 
 export async function resetFixtures() {
