@@ -43,6 +43,7 @@ window.addEventListener("vite:preloadError", (e) => {
 // Tab order per side — swipe navigation cycles within the current side only.
 const CUSTOMER_TABS = ["/book", "/bookings", "/messages"];
 const AGENT_TABS = ["/agent/jobs", "/agent/calendar", "/messages", "/agent/referrals"];
+const BUSINESS_TABS = ["/business/jobs", "/business/calendar", "/messages", "/business/team"];
 
 // The page component shown for each swipeable tab path.
 const TAB_PAGE: Record<string, () => JSX.Element> = {
@@ -52,6 +53,9 @@ const TAB_PAGE: Record<string, () => JSX.Element> = {
   "/agent/jobs": () => <Jobs />,
   "/agent/calendar": () => <Calendar />,
   "/agent/referrals": () => <Referrals />,
+  "/business/jobs": () => <BusinessJobs />,
+  "/business/calendar": () => <BusinessCalendar />,
+  "/business/team": () => <BusinessTeam />,
 };
 
 import Login from "./screens/Login";
@@ -64,6 +68,9 @@ import Messages from "./screens/customer/Messages";
 import Jobs from "./screens/agent/Jobs";
 import Calendar from "./screens/agent/Calendar";
 import Referrals from "./screens/agent/Referrals";
+import BusinessJobs from "./screens/business/Jobs";
+import BusinessCalendar from "./screens/business/Calendar";
+import BusinessTeam from "./screens/business/Team";
 
 // Detail screens load on demand; Shell warms them once the app is idle so a
 // tap rarely waits on the network.
@@ -115,7 +122,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
-  const { role, setRole, agentUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
+  const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
 
@@ -153,7 +160,7 @@ function Shell() {
   // Instagram-style swipe pager between the current side's tabs. Only the tab
   // pages (Book/Bookings, Jobs/Calendar/Refer) are swipeable; detail pages
   // (cleaner, job, reviews, confirmed) fall through to the router below.
-  const tabs = role === "agent" ? AGENT_TABS : CUSTOMER_TABS;
+  const tabs = role === "agent" ? AGENT_TABS : role === "business" ? BUSINESS_TABS : CUSTOMER_TABS;
   const tabIndex = tabs.indexOf(pathname);
   const onTab = tabIndex !== -1;
   // Play a slide-down exit while keeping the sheet mounted. We flip accountOpen
@@ -324,13 +331,14 @@ function Shell() {
   // on a pull-to-refresh re-hydrate (Shell stays mounted there), so it won't
   // yank an in-app user around.
   useEffect(() => {
-    nav(role === "agent" ? "/agent/jobs" : "/book", { replace: true });
+    nav(role === "agent" ? "/agent/jobs" : role === "business" ? "/business/jobs" : "/book", { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // agent views stay locked until the cleaner is approved
+  // agent and business views stay locked until the account is approved
   useEffect(() => {
     if (role === "agent" && !agentUnlocked) setRole("customer");
-  }, [role, agentUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (role === "business" && !companyUnlocked) setRole("customer");
+  }, [role, agentUnlocked, companyUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function goLive(to: string) {
     markAgentLiveSeen();
@@ -341,8 +349,10 @@ function Shell() {
   // Keep the URL on the correct side when the role toggle flips.
   useEffect(() => {
     const onAgent = pathname.startsWith("/agent");
+    const onBiz = pathname.startsWith("/business");
     if (role === "agent" && !onAgent) nav("/agent/jobs");
-    if (role === "customer" && onAgent) nav("/book");
+    if (role === "business" && !onBiz && !pathname.startsWith("/messages")) nav("/business/jobs");
+    if (role === "customer" && (onAgent || onBiz)) nav("/book");
   }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Book form draft only lives inside the Book <-> cleaner-list hop. Leaving
@@ -356,7 +366,7 @@ function Shell() {
     if (!inBookFlow) sessionStorage.removeItem("book-form");
   }, [pathname]);
   useEffect(() => {
-    if (role === "agent") sessionStorage.removeItem("book-form");
+    if (role !== "customer") sessionStorage.removeItem("book-form");
   }, [role]);
 
   // Handle the verify-email redirect (?verified=1|0). On success, refresh the
@@ -443,7 +453,7 @@ function Shell() {
                   {/* Messages is a customer swipe-tab, but agents reach a specific
                       thread via this standalone route (e.g. from a JobDetail). */}
                   <Route path="/messages" element={<Messages />} />
-                  <Route path="*" element={<Navigate to={role === "agent" ? "/agent/jobs" : "/book"} replace />} />
+                  <Route path="*" element={<Navigate to={role === "agent" ? "/agent/jobs" : role === "business" ? "/business/jobs" : "/book"} replace />} />
                 </Routes>
               </Suspense>
             </div>

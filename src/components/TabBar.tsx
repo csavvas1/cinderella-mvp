@@ -36,6 +36,10 @@ function Icon({ name, filled }: { name: string; filled: boolean }) {
       return filled
         ? <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3.5" y="9" width="17" height="11" rx="2" fill="currentColor" /><path d="M3 8h18v3H3z" fill="currentColor" /><path d="M12 8v12" stroke="#fff" strokeWidth="1.6" /><path d="M12 8c-1.5-3-5-3-5-1s2.5 1 5 1Zm0 0c1.5-3 5-3 5-1s-2.5 1-5 1Z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
         : <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="9" width="17" height="11" rx="2" /><path d="M3 9h18v3H3zM12 9v11M12 9c-1.5-3-5-3-5-1s2.5 1 5 1Zm0 0c1.5-3 5-3 5-1s-2.5 1-5 1Z" /></svg>;
+    case "team": // Business team (two people)
+      return filled
+        ? <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="9" cy="8" r="3.4" fill="currentColor" /><path d="M2.5 19.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6Z" fill="currentColor" /><circle cx="17" cy="8.8" r="2.7" fill="currentColor" /><path d="M16.6 13.4c2.8.2 4.9 2.3 4.9 5.6h-4.3" fill="currentColor" /></svg>
+        : <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.4" /><path d="M2.5 19.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6Z" /><circle cx="17" cy="8.8" r="2.7" /><path d="M16.6 13.4c2.8.2 4.9 2.3 4.9 5.6h-4.3" /></svg>;
     default:
       return null;
   }
@@ -149,6 +153,35 @@ export default function TabBar() {
     );
   }
 
+  function businessContent() {
+    const jobsActive = isActive("/business/jobs");
+    const calActive = isActive("/business/calendar");
+    const msgActive = isActive("/messages");
+    const teamActive = isActive("/business/team");
+    // active tab index (Jobs=0, Calendar=1, Messages=2, Team=3)
+    const activeIdx = teamActive ? 3 : msgActive ? 2 : calActive ? 1 : 0;
+    const rel = (i: number) => i - activeIdx;
+    return (
+      <>
+        <button data-rel={rel(0)} aria-current={jobsActive ? "page" : undefined} className={"wolt__pill wolt__pill--agent" + (jobsActive ? " active" : "") + popCls("b-jobs")}
+          onClick={() => tap("b-jobs", () => (jobsActive ? scrollTop() : nav("/business/jobs")))}>
+          <span className="ic"><Icon name="jobs" filled /></span>
+          <span>{t("Jobs")}</span>
+        </button>
+        <button data-rel={rel(1)} aria-current={calActive ? "page" : undefined} className={"wolt__round" + (calActive ? " active" : "") + popCls("b-cal")} onClick={() => tap("b-cal", () => nav("/business/calendar"))} aria-label={t("Calendar")} title={t("Calendar")}>
+          <span className="ic"><Icon name="calendar" filled={false} /></span>
+        </button>
+        <button data-rel={rel(2)} aria-current={msgActive ? "page" : undefined} className={"wolt__round wolt__round--badged" + (msgActive ? " active" : "") + popCls("b-msg")} onClick={() => tap("b-msg", () => nav("/messages"))} aria-label={t("Messages")} title={t("Messages")}>
+          <span className="ic"><Icon name="messages" filled={false} /></span>
+          {unreadMessages > 0 && <span className="notifbadge notifbadge--ondark">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}
+        </button>
+        <button data-rel={rel(3)} aria-current={teamActive ? "page" : undefined} className={"wolt__round" + (teamActive ? " active" : "") + popCls("b-team")} onClick={() => tap("b-team", () => nav("/business/team"))} aria-label={t("Team")} title={t("Team")}>
+          <span className="ic"><Icon name="team" filled={false} /></span>
+        </button>
+      </>
+    );
+  }
+
   // current island: rise up when the account sheet closes
   const enterAnim = islandAnim ? " woltrise" : "";
 
@@ -156,7 +189,7 @@ export default function TabBar() {
 
   return (
     <nav className={"wolt" + enterAnim} aria-label={t("Main")}>
-      {agent ? agentContent() : customerContent()}
+      {agent ? agentContent() : role === "business" ? businessContent() : customerContent()}
     </nav>
   );
 }
