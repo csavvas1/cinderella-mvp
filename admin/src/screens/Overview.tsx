@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check as CheckIcon, CheckCircle2, ChevronRight, Info, Minus, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check as CheckIcon, CheckCircle2, ChevronDown, ChevronRight, Info, Minus, Pencil, Trash2, X } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
@@ -312,10 +312,9 @@ type PromoForm = {
   alertTitle: string; alertBody: string; saveAsEvent: boolean; repeatYearly: boolean;
 };
 type Note = { text: string; draft?: boolean } | null;
-const STATE_TONE: Record<string, string> = { active: "green", upcoming: "teal", ended: "" };
-const AUD: Record<Audience, { who: string; fee: string }> = {
-  customers: { who: "Customer", fee: "Service fee" },
-  cleaners: { who: "Cleaner", fee: "Commission" },
+const AUD: Record<Audience, { who: string; group: string; fee: string; tone: string }> = {
+  customers: { who: "Customer", group: "Customers", fee: "Service fee", tone: "teal" },
+  cleaners: { who: "Cleaner", group: "Cleaners", fee: "Commission", tone: "purple" },
 };
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -327,6 +326,82 @@ const addDays = (d: string, n: number) => {
 };
 const pctOf = (r: unknown) => String(+(Number(r) * 100).toFixed(2));
 const asAudience = (a: unknown): Audience => (a === "cleaners" ? "cleaners" : "customers");
+const dayNum = (d: string) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000);
+const spanDays = (a: string, b: string) => dayNum(b) - dayNum(a) + 1;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const fmtRange = (a: string, b: string) => (a.slice(0, 4) === b.slice(0, 4) ? `${fmtMonthDay(a)} – ${fmtDay(b)}` : `${fmtDay(a)} – ${fmtDay(b)}`);
+
+function whenText(p: Row, today: string) {
+  const t = dayNum(today);
+  if (p.state === "upcoming") {
+    const n = dayNum(p.starts_on) - t;
+    return n <= 1 ? "Starts tomorrow" : `Starts in ${n} days`;
+  }
+  if (p.state === "active") {
+    const n = dayNum(p.ends_on) - t;
+    return n <= 0 ? "Last day today" : n === 1 ? "Ends tomorrow" : `${n} days left`;
+  }
+  return `Ended ${fmtDay(p.ends_on)}`;
+}
+
+function PromoCard({ p, today, busy, editing, onEdit, onDelete }: {
+  p: Row; today: string; busy: boolean; editing: boolean; onEdit: () => void; onDelete: () => void;
+}) {
+  const aud = asAudience(p.audience);
+  return (
+    <div className={`pcard ${p.state ?? ""} ${editing ? "editing" : ""}`}>
+      <div className={`prate ${aud}`}><b>{pctOf(p.rate)}%</b><span>{aud === "cleaners" ? "commission" : "service fee"}</span></div>
+      <div style={{ minWidth: 0 }}>
+        <div className="pcard__title">{p.label} <span className={`pill ${AUD[aud].tone}`}>{AUD[aud].group}</span></div>
+        <div className="pmeta">
+          <CalendarDays size={13} /> {fmtRange(p.starts_on, p.ends_on)}
+          <span>·</span><span className="pwhen">{whenText(p, today)}</span>
+        </div>
+      </div>
+      <div className="pused" title="Bookings made with this promo">
+        {p.state !== "upcoming" && <><b>{p.bookings}</b><span>{p.bookings === 1 ? "booking" : "bookings"}</span></>}
+      </div>
+      <div className="pacts">
+        <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={onEdit}><Pencil size={15} /></button>
+        <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={onDelete}><Trash2 size={15} /></button>
+      </div>
+    </div>
+  );
+}
+
+function EventCard({ e, busy, editing, onEdit, onDelete, onApply, onRepeat }: {
+  e: Row; busy: boolean; editing: boolean; onEdit: () => void; onDelete: () => void; onApply: () => void; onRepeat: () => void;
+}) {
+  const aud = asAudience(e.audience);
+  const year = e.next.starts_on.slice(0, 4);
+  return (
+    <div className={`ecard ${editing ? "editing" : ""}`}>
+      <div className="ecard__top">
+        <div style={{ minWidth: 0 }}>
+          <div className="ecard__name">{e.label}</div>
+          <div className="ecard__sub"><span className={`pill ${AUD[aud].tone}`}>{AUD[aud].group}</span> {pctOf(e.rate)}% {AUD[aud].fee.toLowerCase()}</div>
+        </div>
+        <div className="pacts">
+          <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={onEdit}><Pencil size={15} /></button>
+          <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={onDelete}><Trash2 size={15} /></button>
+        </div>
+      </div>
+      <div className="ecard__dates">
+        <CalendarDays size={14} /> {fmtMonthDay(e.starts_on)} – {fmtMonthDay(e.ends_on)}
+        <span className="muted">· {plural(spanDays(e.starts_on, e.ends_on), "day")}</span>
+      </div>
+      <div className="ecard__foot">
+        <button type="button" role="switch" aria-checked={!!e.auto_yearly} className={`switch ${e.auto_yearly ? "on" : ""}`} disabled={busy} onClick={onRepeat}
+          title={e.auto_yearly ? "Added automatically 30 days before it starts. Click to stop." : "Click to add it automatically every year."}>
+          <span className="switch__track" /> Every year
+        </button>
+        {e.applied
+          ? <span className="pill green" style={{ textTransform: "none" }}><CheckIcon size={11} /> Added for {year}</span>
+          : <button className="btn primary sm" disabled={busy} onClick={onApply}>Apply for {year}</button>}
+      </div>
+    </div>
+  );
+}
 
 function Promos() {
   const { data, error, loading, reload } = useApi<Row>("promos");
@@ -337,17 +412,24 @@ function Promos() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
+  const [msgAt, setMsgAt] = useState<"top" | "form">("top");
+  const [showEnded, setShowEnded] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
   const list: Row[] = data?.promos ?? [];
   const events: Row[] = ev.data ?? [];
+  const live = list.filter((p) => p.state === "active");
+  const soon = list.filter((p) => p.state === "upcoming");
+  const ended = list.filter((p) => p.state !== "active" && p.state !== "upcoming");
 
   const reset = () => { setForm(blank()); setErr(null); };
   const load = (kind: PromoForm["kind"], r: Row) => {
     setErr(null); setNote(null);
     setForm({ kind, id: r.id, audience: asAudience(r.audience), label: r.label, startsOn: r.starts_on, endsOn: r.ends_on, pct: pctOf(r.rate), alertTitle: r.alert_title ?? "", alertBody: r.alert_body ?? "", saveAsEvent: false, repeatYearly: !!r.auto_yearly });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  async function run(fn: () => Promise<Note>) {
-    setBusy(true); setErr(null); setNote(null);
+  async function run(fn: () => Promise<Note>, at: "top" | "form" = "top") {
+    setBusy(true); setErr(null); setNote(null); setMsgAt(at);
     try { setNote(await fn()); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
@@ -370,7 +452,7 @@ function Promos() {
     if (f.saveAsEvent) ev.reload();
     if (r?.draft_id) return { text: f.saveAsEvent ? "Promo added and saved as an event." : "Promo added.", draft: true };
     return { text: "Promo saved." };
-  });
+  }, "form");
 
   const removePromo = (p: Row) => {
     const used = p.bookings ? `\n\n${p.bookings} booking${p.bookings === 1 ? "" : "s"} already made keep their promo fee.` : "";
@@ -411,116 +493,127 @@ function Promos() {
   const set = (k: "audience" | "label" | "startsOn" | "endsOn" | "pct" | "alertTitle" | "alertBody", v: string) => setForm((f) => ({ ...f, [k]: v }));
   const setFlag = (k: "saveAsEvent" | "repeatYearly", v: boolean) => setForm((f) => ({ ...f, [k]: v }));
 
+  const msg = (err || note) && (
+    <div className={`pmsg ${err ? "bad" : ""}`}>
+      <span>{err ?? <>{note!.text}{note!.draft && <> Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</>}</>}</span>
+      <button className="iconbtn" aria-label="Dismiss" onClick={() => { setErr(null); setNote(null); }}><X size={14} /></button>
+    </div>
+  );
+  const promoCard = (p: Row) => (
+    <PromoCard key={p.id} p={p} today={today} busy={busy} editing={form.kind === "promo" && form.id === p.id}
+      onEdit={() => load("promo", p)} onDelete={() => removePromo(p)} />
+  );
+  const step = (n: number, title: string, body: ReactNode) => (
+    <div className="pf-step"><span className="pf-num">{n}</span><div style={{ minWidth: 0 }}><h4>{title}</h4>{body}</div></div>
+  );
+  const days = /^\d{4}-\d{2}-\d{2}$/.test(form.startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(form.endsOn) && form.endsOn >= form.startsOn
+    ? spanDays(form.startsOn, form.endsOn) : 0;
+  const shownPct = form.pct === "" ? "…" : `${+Number(form.pct).toFixed(2)}%`;
+
   return (
     <>
+      {msgAt === "top" && msg}
+      <div className="ph" style={{ marginTop: 0 }}>
+        <h3>Running promos</h3>
+        {data && <span className="muted small">{live.length} live · {soon.length} coming up</span>}
+      </div>
       <Loading error={error} loading={loading && !data} />
-      {data && (
-        <div className="tablewrap">
-          <table>
-            <thead><tr><th>Promo</th><th>For</th><th>Booked between</th><th className="num">Rate</th><th className="num">Used</th><th /></tr></thead>
-            <tbody>
-              {list.map((p) => {
-                const a = AUD[p.audience as Audience] ?? AUD.customers;
-                return (
-                <tr key={p.id}>
-                  <td><span style={{ fontWeight: 600 }}>{p.label}</span> <span className={`pill ${STATE_TONE[p.state] ?? ""}`}>{p.state}</span></td>
-                  <td className="nowrap small">{a.who}</td>
-                  <td className="nowrap small">{fmtDay(p.starts_on)} – {fmtDay(p.ends_on)}</td>
-                  <td className="num nowrap" title={a.fee}>{+(Number(p.rate) * 100).toFixed(2)}% <span className="muted small">{a.fee.toLowerCase()}</span></td>
-                  <td className="num">{p.bookings}</td>
-                  <td className="num nowrap">
-                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => load("promo", p)}><Pencil size={15} /></button>
-                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => removePromo(p)}><Trash2 size={15} /></button>
-                  </td>
-                </tr>
-                );
-              })}
-              {!list.length && <tr><td colSpan={6} className="muted">No promos yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {data && <>
+        {!live.length && !soon.length && <div className="pempty">Nothing running or scheduled. Create a promo below or apply a saved event.</div>}
+        {live.length > 0 && <><div className="pgroup green"><i /> Live now</div><div className="plist">{live.map(promoCard)}</div></>}
+        {soon.length > 0 && <><div className="pgroup teal"><i /> Coming up</div><div className="plist">{soon.map(promoCard)}</div></>}
+        {ended.length > 0 && <>
+          <button className="linkbtn" onClick={() => setShowEnded((v) => !v)}>
+            <ChevronDown size={14} style={{ transform: showEnded ? "rotate(180deg)" : undefined }} /> {showEnded ? "Hide" : "Show"} {plural(ended.length, "past promo")}
+          </button>
+          {showEnded && <div className="plist">{ended.map(promoCard)}</div>}
+        </>}
+      </>}
 
-      <div className="section-title" style={{ marginTop: 16 }}>Saved events</div>
+      <div className="ph">
+        <h3>Saved events</h3>
+        <span className="muted small">Reusable promos, applied with one click</span>
+      </div>
       <Loading error={ev.error} loading={ev.loading && !ev.data} />
-      {ev.data && (
-        <div className="tablewrap">
-          <table>
-            <thead><tr><th>Event</th><th>For</th><th>Dates</th><th className="num">Rate</th><th>Repeats</th><th>Next</th><th /></tr></thead>
-            <tbody>
-              {events.map((e) => {
-                const a = AUD[asAudience(e.audience)];
-                return (
-                <tr key={e.id}>
-                  <td style={{ fontWeight: 600 }}>{e.label}</td>
-                  <td className="nowrap small">{a.who}</td>
-                  <td className="nowrap small">{fmtMonthDay(e.starts_on)} – {fmtMonthDay(e.ends_on)}</td>
-                  <td className="num nowrap" title={a.fee}>{pctOf(e.rate)}%</td>
-                  <td>
-                    <button className={`pill admintog ${e.auto_yearly ? "teal" : ""}`} disabled={busy} onClick={() => toggleRepeat(e)}
-                      title={e.auto_yearly ? "Added automatically 30 days before it starts. Click to stop." : "Click to add it automatically every year."}>
-                      {e.auto_yearly ? <><CheckIcon size={12} /> Every year</> : "Off"}
-                    </button>
-                  </td>
-                  <td className="nowrap small">
-                    {e.applied ? <span className="pill green">Applied {e.next.starts_on.slice(0, 4)}</span> : `${fmtDay(e.next.starts_on)}`}
-                  </td>
-                  <td className="num nowrap">
-                    <button className="btn" style={{ padding: "3px 10px" }} disabled={busy || e.applied} onClick={() => apply(e)}>Apply</button>
-                    <button className="iconbtn" title="Edit" aria-label="Edit" disabled={busy} onClick={() => load("event", e)}><Pencil size={15} /></button>
-                    <button className="iconbtn" title="Delete" aria-label="Delete" disabled={busy} onClick={() => removeEvent(e)}><Trash2 size={15} /></button>
-                  </td>
-                </tr>
-                );
-              })}
-              {!events.length && <tr><td colSpan={7} className="muted">No saved events. Tick "Save as event" when adding a promo to reuse it.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {ev.data && (events.length
+        ? <div className="egrid">
+            {events.map((e) => (
+              <EventCard key={e.id} e={e} busy={busy} editing={form.kind === "event" && form.id === e.id}
+                onEdit={() => load("event", e)} onDelete={() => removeEvent(e)} onApply={() => apply(e)} onRepeat={() => toggleRepeat(e)} />
+            ))}
+          </div>
+        : <div className="pempty">No saved events yet. Tick “Save as event” when creating a promo to reuse it next time.</div>)}
 
-      <div className="promo-form">
-        <div className="section-title" style={{ marginTop: 0 }}>{form.kind === "event" ? "Edit event" : form.id ? "Edit promo" : "New promo"}</div>
-        <div className="row mb">
-          <label className="field">Applies to
-            <select value={form.audience} onChange={(e) => set("audience", e.target.value)}>
-              <option value="customers">Customer</option>
-              <option value="cleaners">Cleaner</option>
-            </select>
-          </label>
-          <label className="field">Name<input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} /></label>
-          <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
-          <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
-          <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
+      <div className="promo-form" ref={formRef}>
+        <div className="pf-head">
+          <h3>{form.kind === "event" ? "Edit event" : form.id ? "Edit promo" : "New promo"}</h3>
+          {form.id && <button className="btn sm" disabled={busy} onClick={reset}>Cancel</button>}
         </div>
-        {form.audience === "customers" && <div className="row mb" style={{ alignItems: "flex-start" }}>
-          <label className="field" style={{ flex: "1 1 280px" }}>App banner title
+
+        {step(1, "Name & audience", (
+          <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+            <label className="field" style={{ flex: "1 1 200px" }}>Name
+              <input value={form.label} maxLength={60} placeholder="e.g. Christmas week" onChange={(e) => set("label", e.target.value)} />
+            </label>
+            <div className="field">For
+              <div className="seg">
+                {(["customers", "cleaners"] as const).map((a) => (
+                  <button key={a} type="button" className={form.audience === a ? "on" : ""} onClick={() => set("audience", a)}>{AUD[a].group}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {step(2, "Booking window", (<>
+          <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+            <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
+            <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
+            {days > 0 && <span className="pill teal pf-days">{plural(days, "day")}</span>}
+          </div>
+          <div className="pf-hint">Bookings made in this window get the promo rate. The cleaning itself can be later.</div>
+        </>))}
+
+        {step(3, form.audience === "customers" ? "Service fee" : "Cleaner commission", (<>
+          <label className="field"><span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} placeholder="0" onChange={(e) => set("pct", e.target.value)} /> %</span></label>
+          <div className="pf-hint">
+            {form.audience === "customers"
+              ? <>Customers pay <b>{shownPct}</b> service fee instead of their usual one.</>
+              : <>Cleaners pay <b>{shownPct}</b> commission instead of the usual one. They don't see a banner — it shows in their payout.</>}
+          </div>
+        </>))}
+
+        {form.audience === "customers" && step(4, "App banner", (<>
+          <label className="field">Title <span className="muted" style={{ fontWeight: 500 }}>(optional)</span>
             <input value={form.alertTitle} maxLength={60}
               placeholder={form.pct === "" || Number(form.pct) <= 0 ? "No service fee" : `${+Number(form.pct).toFixed(2)}% service fee`}
               onChange={(e) => set("alertTitle", e.target.value)} />
           </label>
-        </div>}
-        {(form.kind === "event" || !form.id) && <div className="row mb">
-          {form.kind === "promo" && !form.id && (
-            <label className="chk small"><input type="checkbox" checked={form.saveAsEvent} onChange={(e) => setFlag("saveAsEvent", e.target.checked)} /> Save as event</label>
-          )}
-          {(form.kind === "event" || (!form.id && form.saveAsEvent)) && (
-            <label className="chk small"><input type="checkbox" checked={form.repeatYearly} onChange={(e) => setFlag("repeatYearly", e.target.checked)} /> Repeat every year</label>
-          )}
-        </div>}
-        <div className="row">
+          <div className="pf-hint">Shown in the strip at the top of the Book screen. Leave empty to use the suggested title.</div>
+        </>))}
+
+        <div className="pf-foot">
+          {(form.kind === "event" || !form.id) && <div className="row" style={{ gap: 16 }}>
+            {form.kind === "promo" && !form.id && (
+              <label className="chk small"><input type="checkbox" checked={form.saveAsEvent} onChange={(e) => setFlag("saveAsEvent", e.target.checked)} /> Also save as event</label>
+            )}
+            {(form.kind === "event" || (!form.id && form.saveAsEvent)) && (
+              <label className="chk small"><input type="checkbox" checked={form.repeatYearly} onChange={(e) => setFlag("repeatYearly", e.target.checked)} /> Repeat every year</label>
+            )}
+          </div>}
           <button className="btn primary" disabled={busy || !form.label.trim() || form.pct === ""} onClick={save}>
             {busy ? "Saving…" : form.kind === "event" ? "Save event" : form.id ? "Save changes" : "Add promo"}
           </button>
-          {form.id && <button className="btn" disabled={busy} onClick={reset}>Cancel</button>}
-          {err ? <span className="err">{err}</span>
-            : note && <span className="okmsg">{note.text}{note.draft && <> Draft added to <Link to="/announcements">Announcements</Link> — review and send it there.</>}</span>}
         </div>
-        <div className="section-title" style={{ marginTop: 18, marginBottom: 0 }}>Preview</div>
-        {form.audience === "customers"
-          ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
-              startsOn={form.startsOn} endsOn={form.endsOn} today={today} />
-          : <div className="muted small" style={{ marginTop: 6 }}>Cleaners don't see a banner. The lower commission shows in their payout for jobs booked in this window.</div>}
+        {msgAt === "form" && msg}
+
+        <div className="pf-preview">
+          <h4>Preview</h4>
+          {form.audience === "customers"
+            ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
+                startsOn={form.startsOn} endsOn={form.endsOn} today={today} />
+            : <div className="muted small">Cleaners don't see a banner. The lower commission shows in their payout for jobs booked in this window.</div>}
+        </div>
       </div>
     </>
   );
