@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { BadgePercent, CalendarDays, ChevronRight, HandCoins, Sparkles, X } from "lucide-react";
 import { Row, call } from "./api";
 
@@ -12,34 +12,71 @@ const pct = (p: number) => `${+p.toFixed(1)}%`;
 
 export const promoHeadline = (p: number) => (p <= 0 ? "No service fee" : `${pct(p)} service fee`);
 
-export function PromoPreview({ label, pctValue, alertTitle, alertBody, startsOn, endsOn, today, usualPct }: {
-  label: string; pctValue: number; alertTitle: string; alertBody: string;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const WALL = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Nicosia", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+function nicosiaWallMs() {
+  const p: Record<string, string> = {};
+  for (const x of WALL.formatToParts(new Date())) p[x.type] = x.value;
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+}
+function countdown(ms: number) {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  const d = Math.floor(s / 86400);
+  const hms = `${pad2(Math.floor((s % 86400) / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+  return d > 0 ? `${d}d ${hms}` : hms;
+}
+const BUBBLES = [
+  [12, 6, 4.6, -1.2], [18, 22, 5.8, -3.9], [9, 38, 4.2, -2.5], [22, 55, 6.4, -0.6],
+  [14, 71, 5.1, -4.4], [10, 84, 4.8, -2.1], [16, 93, 6.1, -5.3],
+].map(([s, x, d, delay], i) => ({
+  "--s": `${s}px`, "--x": `${x}%`, "--dx": `${i % 2 ? -8 : 10}px`, "--d": `${d}s`, "--delay": `${delay}s`,
+}) as CSSProperties);
+
+export function PromoPreview({ label, pctValue, alertTitle, startsOn, endsOn, today, usualPct }: {
+  label: string; pctValue: number; alertTitle: string;
   startsOn: string; endsOn: string; today: string; usualPct: number;
 }) {
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn);
   const asOf = valid && startsOn > today ? startsOn : today;
+  const upcoming = asOf !== today;
+  const [now, setNow] = useState(nicosiaWallMs);
+  useEffect(() => {
+    if (upcoming) return;
+    const id = setInterval(() => setNow(nicosiaWallMs()), 1000);
+    return () => clearInterval(id);
+  }, [upcoming]);
+  const left = valid ? dayMs(endsOn) + 86_400_000 - (upcoming ? dayMs(asOf) : now) : 0;
   const daysLeft = valid ? Math.round((dayMs(endsOn) - dayMs(asOf)) / 86_400_000) : 0;
   const ends = daysLeft <= 0 ? "Ends today" : daysLeft === 1 ? "Ends tomorrow" : `${daysLeft} days left`;
   const headline = promoHeadline(pctValue);
   const usual = usualPct > pctValue ? `Usually ${pct(usualPct)}` : "";
   const title = label.trim() || "Limited-time offer";
   const shownTitle = alertTitle.trim() || headline;
-  const shownText = alertBody.trim() || title;
 
   return (
     <div className="pv">
       <div className="pv-col">
-        <div className="pv-cap">Book screen{asOf !== today && ` · as on ${fmt(asOf)}`}</div>
+        <div className="pv-cap">Book screen{upcoming && ` · as on ${fmt(asOf)}`}</div>
         <div className="pv-phone">
-          <div className="promob">
-            <span className="promob__ic"><BadgePercent size={17} strokeWidth={2.4} /></span>
-            <span className="promob__txt"><b>{shownTitle}</b><small>{shownText}</small></span>
-            <span className="promob__chip">{ends}</span>
-            <ChevronRight size={16} strokeWidth={2.6} className="promob__go" />
+          <div className="pv-strip">
+            <div className="pv-strip__bubbles" aria-hidden="true">
+              {BUBBLES.map((style, i) => <span key={i} className="pv-strip__bub" style={style} />)}
+            </div>
+            <div className="pv-strip__row">
+              <span className="pv-strip__x"><X size={15} strokeWidth={3} /></span>
+              <span className="pv-strip__ttl">{shownTitle}</span>
+              <span className="pv-strip__cd">{countdown(left)}<ChevronRight size={13} strokeWidth={3} /></span>
+            </div>
           </div>
-          <div className="pv-h">Book a cleaner</div>
-          <div className="pv-skel" /><div className="pv-skel short" /><div className="pv-skel tall" />
+          <div className="pv-sheet">
+            <div className="pv-h">Book a cleaner</div>
+            <div className="pv-skel" /><div className="pv-skel short" /><div className="pv-skel tall" />
+          </div>
         </div>
+        <div className="small muted" style={{ marginTop: 6 }}>Countdown ends at midnight Cyprus time on the last day. Customers can close the strip for the session.</div>
       </div>
       <div className="pv-col">
         <div className="pv-cap">After tapping the banner</div>

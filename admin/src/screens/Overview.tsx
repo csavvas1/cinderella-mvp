@@ -494,15 +494,10 @@ function Promos({ usualPct }: { usualPct: number }) {
           <label className="field">{AUD[form.audience].fee}<span><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} onChange={(e) => set("pct", e.target.value)} /> %</span></label>
         </div>
         {form.audience === "customers" && <div className="row mb" style={{ alignItems: "flex-start" }}>
-          <label className="field" style={{ flex: "1 1 180px" }}>App alert title
+          <label className="field" style={{ flex: "1 1 280px" }}>App banner title
             <input value={form.alertTitle} maxLength={60}
               placeholder={form.pct === "" || Number(form.pct) <= 0 ? "No service fee" : `${+Number(form.pct).toFixed(2)}% service fee`}
               onChange={(e) => set("alertTitle", e.target.value)} />
-          </label>
-          <label className="field" style={{ flex: "2 1 280px" }}>App alert text
-            <input value={form.alertBody} maxLength={140}
-              placeholder={form.label.trim() || "Limited-time offer"}
-              onChange={(e) => set("alertBody", e.target.value)} />
           </label>
         </div>}
         {(form.kind === "event" || !form.id) && <div className="row mb">
@@ -523,7 +518,7 @@ function Promos({ usualPct }: { usualPct: number }) {
         </div>
         <div className="section-title" style={{ marginTop: 18, marginBottom: 0 }}>Preview</div>
         {form.audience === "customers"
-          ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle} alertBody={form.alertBody}
+          ? <PromoPreview label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
               startsOn={form.startsOn} endsOn={form.endsOn} today={today} usualPct={usualPct} />
           : <div className="muted small" style={{ marginTop: 6 }}>Cleaners don't see a banner. The lower commission shows in their payout for jobs booked in this window.</div>}
       </div>
