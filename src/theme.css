@@ -178,7 +178,7 @@ body {
 .appbar {
   position: sticky; top: 0; z-index: 40;
   background: var(--bg);
-  padding: 30px 26px 12px;
+  padding: 50px 26px 12px; /* desktop mock: clear the dynamic island (ends at 45px) */
   border-bottom: 1px solid var(--border);
 }
 /* Real phone: pull the whole app up under the OS status bar. The status-bar
@@ -191,7 +191,7 @@ body {
   }
 }
 /* sub-pages have no app bar: just clear the (mock) status bar */
-.statusgap { flex: none; height: 30px; background: var(--bg); }
+.statusgap { flex: none; height: 50px; background: var(--bg); }
 @media (max-width: 460px) { .statusgap { height: calc(var(--safe-t) + 4px); } }
 .appbar__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* ---------- sponge mascot (transform/opacity only: runs on the compositor) ---------- */
@@ -4402,3 +4402,33 @@ input[type="range"]::-webkit-slider-thumb {
 .skel--card { height: 92px; border-radius: 16px; margin-bottom: 12px; }
 @keyframes skel-sweep { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .skel::after { animation: none; display: none; } }
+
+/* narrow phones (iPhone SE / mini, small Androids) */
+@media (max-width: 380px) {
+  .appbar { padding-left: 16px; padding-right: 16px; }
+  .pad { padding-left: 14px; padding-right: 14px; }
+  .propchips { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+  .h1 { font-size: 25px; }
+  .bk-head .h1 { font-size: 29px; }
+  .roletoggle button { padding: 6px 8px; font-size: 12.5px; }
+  .promostrip__row { left: 10px; right: 10px; gap: 8px; }
+  .promostrip__ttl { font-size: 14px; }
+  .promostrip__cd { padding: 5px 7px 5px 9px; font-size: 12px; }
+  .booksum .btn.booksum__go { padding: 0 14px 0 62px; font-size: 14.5px; }
+  .bk-chip { font-size: 12.5px; }
+  .bk-tgroup { font-size: 11.5px; gap: 3px; }
+}
+/* short screens: keep more of the form visible above the sticky CTA + tab island */
+@media (max-height: 700px) and (max-width: 460px) {
+  .bk-head .h1 { font-size: 27px; }
+  .booksum { margin-top: 14px; }
+  .booksum .btn.booksum__go { min-height: 48px; }
+}
+/* desktop phone mock: keep top chrome below the fake dynamic island (ends at 45px) */
+@media (min-width: 461px) {
+  .acctsheet { top: 52px; }
+  .chathead { padding-top: 50px; }
+  .consentscreen { padding-top: 52px; }
+  .camfull__top { padding-top: 52px; }
+  .camfull__close { top: 50px; }
+}
