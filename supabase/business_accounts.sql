@@ -110,6 +110,22 @@ drop trigger if exists companies_guard on companies;
 create trigger companies_guard before insert or update on companies
   for each row execute function companies_guard();
 
+-- and vice versa: a company owner cannot switch on independent agent mode
+create or replace function users_company_owner_guard() returns trigger
+language plpgsql security invoker set search_path = public as $$
+begin
+  if is_server_role() then return new; end if;
+  if coalesce(new.is_agent, false) and not coalesce(old.is_agent, false)
+     and exists (select 1 from companies where owner_id = new.id) then
+    raise exception 'Company owners cannot activate agent mode';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists users_company_owner_guard on users;
+create trigger users_company_owner_guard before update of is_agent on users
+  for each row execute function users_company_owner_guard();
+
 -- ---------- RLS ----------
 alter table companies enable row level security;
 alter table company_members enable row level security;
