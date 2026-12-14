@@ -54,7 +54,7 @@ function KindIcon({ kind }: { kind: string }) {
 }
 
 export default function NotificationBell() {
-  const { role, notifications, unreadCount, markNotificationsRead, clearNotifications } = useStore();
+  const { role, setRole, notifications, unreadCount, markNotificationsRead, clearNotifications } = useStore();
   const aud = role === "business" ? "customer" : role;
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
@@ -78,7 +78,12 @@ export default function NotificationBell() {
       if (n.jobId) nav("/agent/job/" + n.jobId);
       else nav("/agent/jobs");
     } else if (role === "business") {
-      nav("/business/jobs");
+      // owners get customer alerts too; booking ones belong to the customer side
+      if (n.bookingId) {
+        sessionStorage.setItem("focus-booking", n.bookingId);
+        setRole("customer");
+        nav("/bookings");
+      } else nav("/business/jobs");
     } else {
       // customer alerts deep-link to the specific booking in the calendar. Stash
       // the target so Bookings can highlight/scroll to it, then navigate.
