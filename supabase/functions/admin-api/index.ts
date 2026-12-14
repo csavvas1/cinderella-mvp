@@ -1536,9 +1536,26 @@ async function supportList(p: Row) {
   return { awaiting, rows: list };
 }
 
-async function supportCount() {
-  const { count } = await admin.from("support_messages").select("id", { count: "exact", head: true }).eq("from_admin", false).eq("read", false);
-  return { unread: count ?? 0 };
+async function navCounts() {
+  const [bookings, test, supportMsgs, supportResolved, reports, apps] = await Promise.all([
+    q(admin.from("bookings").select("user_id, status, refund").or("status.eq.awaiting,refund->>status.eq.pending").limit(10000)),
+    testUserIds(),
+    q(admin.from("support_messages").select("user_id, from_admin").order("created_at", { ascending: false }).limit(5000)),
+    q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
+    admin.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
+    admin.from("users").select("id", { count: "exact", head: true }).eq("is_agent", true).eq("agent_status", "review"),
+  ]) as [Row[], Set<string>, Row[], Row[], { count: number | null }, { count: number | null }];
+  const real = bookings.filter((b) => !test.has(b.user_id));
+  const resolved = new Set(supportResolved.map((t) => t.user_id));
+  const last = new Map<string, Row>();
+  for (const m of supportMsgs) if (!last.has(m.user_id)) last.set(m.user_id, m);
+  return {
+    support: [...last.values()].filter((m) => !m.from_admin && !resolved.has(m.user_id)).length,
+    refunds: real.filter((b) => refundStatus(b) === "pending").length,
+    awaiting: real.filter((b) => b.status === "awaiting").length,
+    reports: reports.count ?? 0,
+    applications: apps.count ?? 0,
+  };
 }
 
 async function supportThread(p: Row) {
@@ -1869,7 +1886,7 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "support": return json(await supportList(body));
-      case "supportCount": return json(await supportCount());
+      case "navCounts": return json(await navCounts());
       case "supportThread": return json(await supportThread(body));
       case "supportReply": {
         const r = await supportReply(body, uid);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { Activity, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
@@ -27,16 +27,66 @@ function SearchBox() {
   );
 }
 
-function SupportLink() {
-  const [n, setN] = useState(0);
+type Counts = { support: number; refunds: number; awaiting: number; reports: number; applications: number };
+
+function chime() {
+  try {
+    const ctx = new AudioContext();
+    [880, 1320].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      const t = ctx.currentTime + i * 0.18;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + 0.4);
+    });
+    setTimeout(() => ctx.close(), 1000);
+  } catch { /* audio blocked until first click on the page */ }
+}
+
+function useNavCounts(): Counts | null {
+  const [c, setC] = useState<Counts | null>(null);
+  const prev = useRef<number | null>(null);
   useEffect(() => {
     let live = true;
-    const tick = () => call<{ unread: number }>("supportCount").then((r) => { if (live) setN(r.unread); }).catch(() => {});
+    const tick = () => call<Counts>("navCounts").then((r) => {
+      if (!live) return;
+      const total = r.support + r.refunds + r.awaiting + r.reports;
+      if (prev.current !== null && total > prev.current) chime();
+      prev.current = total;
+      document.title = total ? `(${total}) Cinderella Admin` : "Cinderella Admin";
+      setC(r);
+    }).catch(() => {});
     tick();
-    const id = setInterval(tick, 30_000);
+    const id = setInterval(tick, 15_000);
     return () => { live = false; clearInterval(id); };
   }, []);
-  return <NavLink to="/support"><LifeBuoy size={17} /> Support{n > 0 && <span className="navbadge">{n > 99 ? "99+" : n}</span>}</NavLink>;
+  return c;
+}
+
+const Badge = ({ n }: { n?: number }) => (n ? <span className="navbadge">{n > 99 ? "99+" : n}</span> : null);
+
+function SideNav({ email }: { email?: string }) {
+  const c = useNavCounts();
+  return (
+    <nav className="side">
+      <div className="brand">Cinderella<small>Admin</small></div>
+      <SearchBox />
+      <NavLink to="/" end><LayoutDashboard size={17} /> Overview<Badge n={c ? c.support + c.refunds + c.awaiting + c.reports : 0} /></NavLink>
+      <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings<Badge n={c ? c.refunds + c.awaiting : 0} /></NavLink>
+      <NavLink to="/users"><Users size={17} /> Users<Badge n={c?.applications} /></NavLink>
+      <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
+      <NavLink to="/reports"><Flag size={17} /> Reports<Badge n={c?.reports} /></NavLink>
+      <NavLink to="/support"><LifeBuoy size={17} /> Support<Badge n={c?.support} /></NavLink>
+      <NavLink to="/announcements"><Megaphone size={17} /> Announcements</NavLink>
+      <NavLink to="/system"><Activity size={17} /> System</NavLink>
+      <div className="spacer" />
+      <div className="who">{email}</div>
+      <a href="#" onClick={(e) => { e.preventDefault(); signOut(); }}><LogOut size={17} /> Sign out</a>
+    </nav>
+  );
 }
 
 const NO_ACCESS = "This account has no access to the admin dashboard.";
@@ -92,21 +142,7 @@ export default function App() {
 
   return (
     <div className="layout">
-      <nav className="side">
-        <div className="brand">Cinderella<small>Admin</small></div>
-        <SearchBox />
-        <NavLink to="/" end><LayoutDashboard size={17} /> Overview</NavLink>
-        <NavLink to="/bookings"><CalendarCheck size={17} /> Bookings</NavLink>
-        <NavLink to="/users"><Users size={17} /> Users</NavLink>
-        <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
-        <NavLink to="/reports"><Flag size={17} /> Reports</NavLink>
-        <SupportLink />
-        <NavLink to="/announcements"><Megaphone size={17} /> Announcements</NavLink>
-        <NavLink to="/system"><Activity size={17} /> System</NavLink>
-        <div className="spacer" />
-        <div className="who">{session.user.email}</div>
-        <a href="#" onClick={(e) => { e.preventDefault(); signOut(); }}><LogOut size={17} /> Sign out</a>
-      </nav>
+      <SideNav email={session.user.email} />
       <main className="main">
         <Routes>
           <Route path="/" element={<Overview />} />

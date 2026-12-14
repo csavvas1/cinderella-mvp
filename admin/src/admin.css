@@ -76,8 +76,14 @@ a.stat.click:hover { border-color: var(--indigo); box-shadow: 0 2px 10px rgba(14
 .stat .label { display: flex; justify-content: space-between; align-items: center; }
 .stat .go { color: var(--muted); flex: none; }
 a.stat.click:hover .go { color: var(--indigo); }
-.stat.hot { background: #fffaf1; border-color: #f3dcb5; box-shadow: inset 3px 0 0 var(--amber); }
-.stat.hot .value { color: var(--amber); }
+.stat.hot { background: #fff4f4; border-color: #f5c2c2; box-shadow: inset 3px 0 0 var(--red); animation: hot-glow 1.8s ease-in-out infinite; }
+.stat.hot .value { color: var(--red); }
+.stat.hot .label { justify-content: flex-start; }
+.stat.hot .label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 6px; flex: none; animation: hot-dot 1.2s ease-in-out infinite; }
+.stat.hot .label .go { margin-left: auto; }
+@keyframes hot-glow { 0%, 100% { box-shadow: inset 3px 0 0 var(--red), 0 0 0 0 rgba(220, 38, 38, 0); } 50% { box-shadow: inset 3px 0 0 var(--red), 0 0 0 4px rgba(220, 38, 38, .2); } }
+@keyframes hot-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .stat.hot, .stat.hot .label::before { animation: none; } }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .muted { color: var(--muted); }

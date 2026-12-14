@@ -6,11 +6,9 @@ import { Card, Loading, Stat, fmtTime, money } from "../ui";
 import { Application } from "./Applications";
 import { PromoPreview } from "../previews";
 
-function ago(iso: string) {
-  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
-  if (m < 60) return `${m}m ago`;
-  if (m < 1440) return `${Math.round(m / 60)}h ago`;
-  return `${Math.round(m / 1440)}d ago`;
+function monthLabel(from: string, to: string) {
+  const d = (s: string, o: Intl.DateTimeFormatOptions) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
+  return `${d(from, { day: "numeric" })}–${d(to, { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
 export default function Overview() {
@@ -18,9 +16,8 @@ export default function Overview() {
   const { data, error, updatedAt } = useApi<Row>("overview", {}, 10000);
   const [help, setHelp] = useState(false);
   const s = data?.stats;
-  const all = s?.allTime, mo = s?.month;
-  const allDone = "/bookings?status=completed&who=real";
-  const monthDone = `${allDone}&from=${data?.monthStart}&to=${data?.monthEnd}`;
+  const mo = s?.month;
+  const monthDone = `/bookings?status=completed&who=real&from=${data?.monthStart}&to=${data?.monthEnd}`;
 
   return (
     <>
@@ -37,28 +34,17 @@ export default function Overview() {
             <>
           <div className="section-title">Needs you</div>
           <div className="grid stats">
-            <Stat to="/support" label="Support awaiting reply" value={s.support.awaiting} hot={s.support.awaiting > 0}
-              sub={s.support.oldest ? `oldest ${ago(s.support.oldest)}` : "All answered"} />
-            <Stat to="/bookings?refund=pending&who=real" label="Refunds pending" value={s.refundsPending.count} hot={s.refundsPending.count > 0}
-              sub={s.refundsPending.count ? money(s.refundsPending.value) : "None"} />
-            <Stat to="/bookings?status=awaiting&who=real" label="Awaiting cleaner" value={s.awaitingCleaner} sub="Not accepted yet" />
-            <Stat to="/reports" label="Open reports" value={s.openReports} hot={s.openReports > 0} sub={s.openReports ? "From chat" : "None"} />
+            <Stat to="/support" label="Customer query" value={s.support.awaiting} hot={s.support.awaiting > 0} />
+            <Stat to="/bookings?refund=pending&who=real" label="Pending refunds" value={s.refundsPending.count} hot={s.refundsPending.count > 0} />
+            <Stat to="/bookings?status=awaiting&who=real" label="Cleaner verification" value={s.awaitingCleaner} hot={s.awaitingCleaner > 0} />
+            <Stat to="/reports" label="Refund requests" value={s.openReports} hot={s.openReports > 0} />
           </div>
 
-          <div className="section-title">Money</div>
+          <div className="section-title">Monthly Statistics · {monthLabel(data.monthStart, data.monthEnd)}</div>
           <div className="grid stats">
-            <Stat to={monthDone} label="Commission this month" value={money(mo.commission)} />
-            <Stat to={allDone} label="Commission all time" value={money(all.commission)} />
-            <Stat to="/bookings?refund=approved&who=real" label="Refunded" value={money(all.refunds)} />
-            <Stat label="Net" value={money(all.net)} />
-          </div>
-
-          <div className="section-title">Activity</div>
-          <div className="grid stats">
-            <Stat to={`/bookings?status=active&who=real&from=${data.today}&to=${data.today}`} label="Cleanings today" value={s.today} />
-            <Stat to={monthDone} label="Completed this month" value={mo.completed} />
-            <Stat to={allDone} label="Paid to cleaners" value={money(all.cleanerPay)} />
-            <Stat to="/users" label="Users" value={s.users} sub={`${s.agents} cleaners`} />
+            <Stat to={monthDone} label="Commission" value={money(mo.commission)} />
+            <Stat to={`/bookings?refund=approved&who=real&from=${data.monthStart}&to=${data.monthEnd}`} label="Refunded" value={money(mo.refunds)} />
+            <Stat label="Net Profit" value={money(mo.net)} />
           </div>
             </>
           )}
