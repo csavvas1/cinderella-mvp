@@ -262,7 +262,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
           onClick={() => {
             if (l === lang) return;
             // language switch reloads the app; keep the user on the form they were on
-            try { sessionStorage.setItem("login-mode", mode); if (demoSignup) sessionStorage.setItem("demo-variant", "signup"); } catch { /* private mode */ }
+            try { sessionStorage.setItem("login-mode", mode); } catch { /* private mode */ }
             setLang(l);
           }}>{l === "en" ? "EN" : "ΕΛ"}</button>
       ))}

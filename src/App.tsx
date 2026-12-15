@@ -691,12 +691,13 @@ export default function App() {
   const [demoSignup, setDemoSignup] = useState(() => sessionStorage.getItem("demo-variant") === "signup");
   useEffect(() => {
     const v = sessionStorage.getItem("demo-variant");
-    sessionStorage.removeItem("demo-variant");
+    // signup keeps its flag: a first visit often reloads once when the service worker takes over
+    if (v !== "signup") sessionStorage.removeItem("demo-variant");
     if (v === "staff") sessionStorage.removeItem("demo-staff-new");
     if (v === "business" || v === "staff") loginDemo(v);
     else if ((v === "signup" || invite) && loggedIn) logout();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (loggedIn && demoSignup) setDemoSignup(false); }, [loggedIn, demoSignup]);
+  useEffect(() => { if (loggedIn && demoSignup) { sessionStorage.removeItem("demo-variant"); setDemoSignup(false); } }, [loggedIn, demoSignup]);
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };
   const branded = (splashUp || !loggedIn) && !recovering;
   useEffect(() => {
