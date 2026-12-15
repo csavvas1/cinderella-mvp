@@ -18,6 +18,8 @@ import { enablePush, disablePush, syncExistingSubscription, refreshPushHealth } 
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
+import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
+import { resetDemoTeam } from "../lib/team";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -81,6 +83,7 @@ export interface AgentProfile {
   payoutNumber: string; // IBAN or card last4-ish (masked display)
   payoutExpiry?: string; // card expiry "MM/YY" (drives expiry alerts)
   instantBook?: boolean; // false = every request needs manual accept (absent = on)
+  timeOff?: { from: string; to: string }[];
 }
 
 type UserReviews = Record<string, Review[]>;
@@ -203,8 +206,7 @@ function bellHidesForAgent(role: Role, kind: string): boolean {
 }
 // Admin broadcasts are written once per user, so they show on both sides of a dual-role account.
 function inFeed(role: Role, n: { audience: string; kind: string }): boolean {
-  const aud = role === "business" ? "customer" : role;
-  return (n.audience === aud || n.kind === "broadcast") && !bellHidesForAgent(role, n.kind);
+  return (n.audience === role || n.kind === "broadcast") && !bellHidesForAgent(role, n.kind);
 }
 
 // Does a booking patch change the schedule the cleaner actually cares about
@@ -338,7 +340,9 @@ interface AppState {
   login: (email: string, password: string) => Promise<{ error?: string }>;   // Supabase sign-in
   signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string,
     business?: { companyName: string; vatNo?: string } | null) => Promise<{ error?: string }>;   // Supabase sign-up
-  loginDemo: () => void;                             // local-only seeded demo account
+  loginDemo: (variant?: DemoVariant, name?: string) => void;        // local-only seeded demo account
+  isDemo: boolean;                                   // signed in to a local demo account
+  accountKind: "customer" | "staff";
   logout: (opts?: { forget?: boolean }) => void;
   changePassword: (newPassword: string) => Promise<{ error?: string }>;  // Supabase password update
   resetPassword: (email: string) => Promise<{ error?: string }>;         // send a password-reset email
@@ -440,6 +444,7 @@ interface AppState {
 
   jobs: Job[];
   addJob: (j: Job) => Promise<void>;
+  patchJobLocal: (id: string, patch: Partial<Job>) => void;   // UI-only update after a server-side change
   addJobs: (js: Job[]) => Promise<void>;
   setJobStatus: (id: string, status: Job["status"]) => void;
   saveJobPhotos: (jobId: string, kind: "before" | "after", urls: string[]) => void;
@@ -565,6 +570,23 @@ const KEY = "cinderella-state-v11";
 
 // Pre-registered demo accounts (so sign-in / social already "have" data).
 const DEMO_EMAIL = "savvas@cinderella.cy";
+export type DemoVariant = "customer" | "business" | "staff" | "signup";
+const DEMO_KEYS = [DEMO_EMAIL, BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL];
+const isDemoKey = (k: string | null | undefined) => !!k && DEMO_KEYS.includes(k);
+const DEMO_KEY_OF: Record<DemoVariant, string> = { customer: DEMO_EMAIL, business: BIZ_DEMO_EMAIL, staff: STAFF_DEMO_EMAIL, signup: SIGNUP_DEMO_EMAIL };
+function allConsents() {
+  return [...CUSTOMER_DOC_IDS, ...CLEANER_DOC_IDS].map((id) => ({ docId: id, version: getLegalDoc(id)?.version ?? 1, acceptedAt: Date.now() - 86400000 }));
+}
+function demoAccountFor(v: DemoVariant, name?: string): AccountData {
+  if (v === "customer") return seededAccount("Savvas");
+  if (v === "business") return { ...emptyAccount("Nikos Sparkle", undefined, true, "+357 99 222333"), company: demoCompany(), launchSide: "business", consents: allConsents() };
+  if (v === "staff") return {
+    ...emptyAccount("Elena Charalambous", undefined, true, "+357 99 111222"), accountKind: "staff",
+    agentActivated: true, agentStatus: "approved", agentApprovedAt: Date.now() - 30 * 86400000, agentLiveSeen: true,
+    agentProfile: { ...seededAgentProfile(), timeOff: demoStaffTimeOff() }, launchSide: "agent", consents: allConsents(),
+  };
+  return emptyAccount(name || "Demo Signup", undefined, true);
+}
 function seededAccount(name: string): AccountData {
   return {
     name,
@@ -790,7 +812,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   // A "real" user = a Supabase-authenticated account (not the local demo). Only
   // real users write their profile through to Postgres.
-  const isRealUser = !!currentKey && currentKey !== DEMO_EMAIL;
+  const isRealUser = !!currentKey && !isDemoKey(currentKey);
+  const isDemo = isDemoKey(currentKey);
 
   // Admin flag gates unfinished/mock features. The admins table is service-role
   // only, so ask admin-api: whoami answers 200 for admins, 403 for everyone else.
@@ -1281,7 +1304,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // assigned cleaner (cleaner_uid). Dedupe by id.
     let ownedJobs: Job[] | null = null;
     try {
-      const { data } = await supabase.from("jobs").select("*").or(`customer_uid.eq.${uid},cleaner_uid.eq.${uid}`);
+      const coId = company?.id;
+      const { data } = await supabase.from("jobs").select("*").or(`customer_uid.eq.${uid},cleaner_uid.eq.${uid}${coId ? `,company_id.eq.${coId}` : ""}`);
       if (data) {
         const seen = new Set<string>();
         ownedJobs = (data as JobRow[]).map(rowToJob).map(autoCompletePastJob).filter((j) => (seen.has(j.id) ? false : (seen.add(j.id), true)));
@@ -1447,7 +1471,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     // don't leave a real user's addresses/bookings/cards on a shared device;
     // everything is re-hydrated from Supabase on next sign-in
-    if (leaving && leaving !== DEMO_EMAIL) {
+    if (leaving && !isDemoKey(leaving)) {
       setAccounts((p) => {
         const old = p[leaving];
         if (!old) return p;
@@ -1462,11 +1486,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
 
   // local-only demo account — never touches Supabase, full seed data.
-  function loginDemo() {
-    setAccounts((p) => (p[DEMO_EMAIL] ? p : { ...p, [DEMO_EMAIL]: seededAccount("Savvas") }));
-    setCurrentKey(DEMO_EMAIL);
-    setCurrentEmail(DEMO_EMAIL);
-    setRole("customer");
+  function loginDemo(variant: DemoVariant = "customer", name?: string) {
+    resetDemoTeam(variant === "signup");
+    const key = DEMO_KEY_OF[variant];
+    // business/staff/signup demos always start fresh so the walkthrough is repeatable
+    setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: demoAccountFor(variant, name) }));
+    if (variant === "business" || variant === "staff") {
+      const demo = demoCompanyJobs().filter((j) => variant === "business" || j.cleanerUid === STAFF_DEMO_EMAIL);
+      setJobs((prev) => [...prev.filter((j) => !j.id.startsWith("dj")), ...demo]);
+    }
+    currentKeyRef.current = key; // session bootstrap may resolve before the re-render
+    setCurrentKey(key);
+    setCurrentEmail(key);
+    setRole(variant === "business" ? "business" : variant === "staff" ? "agent" : "customer");
     setLoggedIn(true);
   }
 
@@ -1552,7 +1584,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [loggedIn, currentKey]);
 
   useEffect(() => {
-    if (!loggedIn || currentKey === DEMO_EMAIL) { setBusySlots([]); return; }
+    if (!loggedIn || isDemoKey(currentKey)) { setBusySlots([]); return; }
     let active = true;
     const load = () => {
       supabase.rpc("cleaner_busy_slots").then(({ data, error }) => {
@@ -1914,7 +1946,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const s = data.session;
       if (s?.user) {
         hydrateProfile(s.user.id, s.user.email ?? "");
-      } else if (currentKey !== DEMO_EMAIL) {
+      } else if (!isDemoKey(currentKeyRef.current)) {
         // No Supabase session and not the local demo account => any persisted
         // "logged in" state is stale (e.g. a half-finished signup). Force back to
         // the Login screen so the user can't get trapped on the consent gate.
@@ -1934,7 +1966,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const key = currentKeyRef.current;
       if (session?.user) {
         if (key !== session.user.id) hydrateProfile(session.user.id, session.user.email ?? "");
-      } else if (key && key !== DEMO_EMAIL) {
+      } else if (key && !isDemoKey(key)) {
         // signed out of a real account
         setLoggedIn(false);
         setCurrentKey(null);
@@ -1953,6 +1985,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     login: doLogin,
     signup: doSignup,
     loginDemo,
+    isDemo,
+    accountKind: acct.accountKind ?? "customer",
     logout: doLogout,
     changePassword: async (newPassword) => {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
@@ -2773,6 +2807,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     jobs,
     addJob: (j) => { setJobs((p) => [j, ...p]); return dbInsertJobs([j]); },
+    patchJobLocal: (id, patch) => setJobs((p) => p.map((j) => (j.id === id ? { ...j, ...patch } : j))),
     addJobs: (js) => { setJobs((p) => [...js, ...p]); return dbInsertJobs(js); },
     dismissJob: (id) => {
       const job = jobs.find((j) => j.id === id);
@@ -2874,7 +2909,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       // calls would match nothing (they filter by customer_uid) — route through
       // the service-role Edge Function so the change persists + the customer is
       // updated/notified. Customer-side status changes keep the direct path.
-      const isAgentActor = job?.cleanerUid === currentKey;
+      const isAgentActor = job?.cleanerUid === currentKey || (!!company && !!job?.companyId && job.companyId === company.id);
       const jobCols: Record<string, unknown> = {
         status,
         ...(cleanerCancel ? { cleaner_cancelled_at: jobCancelIso } : {}),

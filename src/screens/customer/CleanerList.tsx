@@ -406,6 +406,7 @@ function CleanerCard({
       <Avatar photoUrl={c.photoUrl} emoji={c.photo} name={c.name} className="avatar lg" grayscale={busy} />
       <div className="clcard__mid">
         <div className="clcard__name"><span className="clcard__nm">{c.name}</span></div>
+        {c.companyName && <span className="cobadge">{c.companyLogo && <img src={c.companyLogo} alt="" />}{c.companyName}</span>}
         <div className="clcard__meta">
           <span className="stars"><Star size={13} fill="currentColor" strokeWidth={0} style={{ verticalAlign: "-2px" }} /> {c.rating.toFixed(1)}</span>
           <span className="muted tiny">({c.reviewsCount})</span>

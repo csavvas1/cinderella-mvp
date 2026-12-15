@@ -54,7 +54,7 @@ const AGENT_TABS = [
 ];
 
 export default function TabBar() {
-  const { role, accountOpen, agentBadge, customerBadge, unreadMessages } = useStore();
+  const { role, accountOpen, agentBadge, customerBadge, unreadMessages, accountKind } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const agent = role === "agent";
@@ -146,9 +146,9 @@ export default function TabBar() {
           <span className="ic"><Icon name="messages" filled={false} /></span>
           {unreadMessages > 0 && <span className="notifbadge notifbadge--ondark">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}
         </button>
-        <button data-rel={rel(3)} aria-current={referActive ? "page" : undefined} className={"wolt__round" + (referActive ? " active" : "") + popCls("a-earn")} onClick={() => tap("a-earn", () => nav("/agent/referrals"))} aria-label={t("Earnings")} title={t("Earnings")}>
+        {accountKind !== "staff" && <button data-rel={rel(3)} aria-current={referActive ? "page" : undefined} className={"wolt__round" + (referActive ? " active" : "") + popCls("a-earn")} onClick={() => tap("a-earn", () => nav("/agent/referrals"))} aria-label={t("Earnings")} title={t("Earnings")}>
           <span className="ic"><Icon name="earn" filled={false} /></span>
-        </button>
+        </button>}
       </>
     );
   }

@@ -93,9 +93,9 @@ function captureReferral(): string {
   return sessionStorage.getItem("pendingRef") || "";
 }
 
-export default function Login() {
-  const { login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
-  const [mode, setMode] = useState<"in" | "up">(() => (captureReferral() ? "up" : "in"));
+export default function Login({ demoSignup = false }: { demoSignup?: boolean } = {}) {
+  const { loginDemo, login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
+  const [mode, setMode] = useState<"in" | "up">(() => (demoSignup || captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [isBiz, setIsBiz] = useState(false);
@@ -168,7 +168,7 @@ export default function Login() {
   const bioForLast = biometricEnabled && biometricEmail === lastAccount?.email;
   // quick screen only makes sense when Face ID / biometric is set for the last
   // account; otherwise show the normal sign-in form (no lone arrow button).
-  const showQuick = bioForLast && !useDifferent && !refCode;
+  const showQuick = bioForLast && !useDifferent && !refCode && !demoSignup;
   useEffect(() => {
     if (showQuick && biometricEmail && biometricEmail !== DEMO_BIO_EMAIL) prefetchBiometricOptions(biometricEmail);
   }, [showQuick, biometricEmail]);
@@ -183,6 +183,7 @@ export default function Login() {
       if (password.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
       if (password !== confirm) { setErr(t("Passwords don't match.")); return; }
     }
+    if (demoSignup && mode === "up") { sessionStorage.setItem("demo-open-company", "1"); loginDemo("signup", fullName); return; }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
     const res = mode === "up"

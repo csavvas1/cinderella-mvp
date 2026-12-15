@@ -12,6 +12,9 @@ export interface PublicAgentRow {
   customer_rating: number | null;
   customer_reviews_count: number | null;
   account_no: number | null;
+  company_id?: string | null;
+  company_name?: string | null;
+  company_logo?: string | null;
 }
 
 // Adapt a real agent account into a Cleaner so it flows through the same browse
@@ -63,6 +66,9 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     workEnd: workEnd || "18:00",
     daySchedule: scheduledDays.length ? ds : undefined,
     extras: [],
+    timeOff: p.timeOff?.length ? p.timeOff : undefined,
+    companyName: r.company_name || undefined,
+    companyLogo: r.company_logo || undefined,
     instantBook: p.instantBook !== false,
   };
   return cleaner;
@@ -399,6 +405,7 @@ export function isCleanerFree(
     // Mock cleaners get the pseudo-random busy-day rule; real agents rely purely
     // on their declared working days + actual bookings.
     if (!isReal && !isCleanerAvailable(cleanerId, date)) return false;
+    if (cleaner?.timeOff?.some((o) => date >= o.from && date <= o.to)) return false;
     // must be within the cleaner's working days AND hours — a slot outside these
     // would otherwise show as bookable but only ever go to "pending", so exclude
     // it up front to avoid guaranteed rejections.

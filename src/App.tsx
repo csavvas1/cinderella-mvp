@@ -33,6 +33,26 @@ function captureJoinCode(): string {
 }
 captureJoinCode();
 
+// Walkthrough links (?demo=signup|business|staff) and staff invite links
+// (?invite=TOKEN). Stashed and stripped so a refresh doesn't replay them.
+function captureEntry() {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
+    const qIdx = hash.indexOf("?");
+    const hp = new URLSearchParams(qIdx >= 0 ? hash.slice(qIdx + 1) : "");
+    const demo = (sp.get("demo") || hp.get("demo") || "").trim();
+    const invite = (sp.get("invite") || hp.get("invite") || "").trim();
+    if (demo === "invite") sessionStorage.setItem("invite-token", "demo");
+    else if (demo) sessionStorage.setItem("demo-variant", demo);
+    if (invite) sessionStorage.setItem("invite-token", invite);
+    if (!demo && !invite) return;
+    sp.delete("demo"); sp.delete("invite");
+    window.history.replaceState({}, "", window.location.pathname + (sp.toString() ? `?${sp}` : "") + (qIdx >= 0 ? hash.slice(0, qIdx) : hash));
+  } catch { /* ignore */ }
+}
+captureEntry();
+
 // A lazy chunk from an older deploy can vanish before the new service worker
 // takes over; reload onto the current build instead of a broken screen.
 window.addEventListener("vite:preloadError", (e) => {
@@ -46,6 +66,7 @@ window.addEventListener("vite:preloadError", (e) => {
 // Tab order per side — swipe navigation cycles within the current side only.
 const CUSTOMER_TABS = ["/book", "/bookings", "/messages"];
 const AGENT_TABS = ["/agent/jobs", "/agent/calendar", "/messages", "/agent/referrals"];
+const STAFF_TABS = ["/agent/jobs", "/agent/calendar", "/messages"];
 const BUSINESS_TABS = ["/business/jobs", "/business/calendar", "/messages", "/business/team"];
 
 // The page component shown for each swipeable tab path.
@@ -62,6 +83,7 @@ const TAB_PAGE: Record<string, () => JSX.Element> = {
 };
 
 import Login from "./screens/Login";
+import InviteAccept from "./screens/InviteAccept";
 import ConsentScreen, { PrefsModal } from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
 import Bookings from "./screens/customer/Bookings";
@@ -125,7 +147,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
-  const { isRealUser } = useStore();
+  const { isRealUser, accountKind } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -164,7 +186,7 @@ function Shell() {
   // Instagram-style swipe pager between the current side's tabs. Only the tab
   // pages (Book/Bookings, Jobs/Calendar/Refer) are swipeable; detail pages
   // (cleaner, job, reviews, confirmed) fall through to the router below.
-  const tabs = role === "agent" ? AGENT_TABS : role === "business" ? BUSINESS_TABS : CUSTOMER_TABS;
+  const tabs = role === "agent" ? (accountKind === "staff" ? STAFF_TABS : AGENT_TABS) : role === "business" ? BUSINESS_TABS : CUSTOMER_TABS;
   const tabIndex = tabs.indexOf(pathname);
   const onTab = tabIndex !== -1;
   // Play a slide-down exit while keeping the sheet mounted. We flip accountOpen
@@ -402,6 +424,11 @@ function Shell() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Signup walkthrough: straight into company registration (Account picks up the flag).
+  useEffect(() => {
+    if (sessionStorage.getItem("demo-open-company")) openAccount();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Support-reply push lands on ?support=1: open the account sheet + the chat.
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -419,7 +446,7 @@ function Shell() {
 
   return (
     <>
-      {onTab && role !== "business" && <PromoBanner key={role} audience={role === "agent" ? "cleaners" : "customers"} />}
+      {onTab && role !== "business" && accountKind !== "staff" && <PromoBanner key={role} audience={role === "agent" ? "cleaners" : "customers"} />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
       {pushPaused && <AgentPushBanner health={pushHealth} onOpen={() => setPushCard(true)} />}
@@ -662,7 +689,17 @@ function useModalBehaviour() {
 }
 
 export default function App() {
-  const { loggedIn, recovering, needsCustomerConsent, needsPrefs, splashUp, dark } = useStore();
+  const { loggedIn, recovering, needsCustomerConsent, needsPrefs, splashUp, dark, loginDemo, logout, myUid } = useStore();
+  const [invite, setInvite] = useState(() => sessionStorage.getItem("invite-token") || "");
+  const [demoSignup, setDemoSignup] = useState(() => sessionStorage.getItem("demo-variant") === "signup");
+  useEffect(() => {
+    const v = sessionStorage.getItem("demo-variant");
+    sessionStorage.removeItem("demo-variant");
+    if (v === "business" || v === "staff") loginDemo(v);
+    else if ((v === "signup" || invite) && loggedIn) logout();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loggedIn && demoSignup) setDemoSignup(false); }, [loggedIn, demoSignup]);
+  const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };
   const branded = (splashUp || !loggedIn) && !recovering;
   useEffect(() => {
     const root = document.documentElement;
@@ -681,10 +718,10 @@ export default function App() {
   // content mounted under the curtain avoids the unmount/remount flash that used
   // to flicker between the login glide and the app appearing.
   const content = !loggedIn
-    ? <Login />
+    ? invite ? <InviteAccept token={invite} onDone={doneInvite} /> : <Login key={demoSignup ? "demo" : "real"} demoSignup={demoSignup} />
     : needsCustomerConsent
       ? <ConsentScreen />
-      : <><Shell />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
+      : <><Shell key={myUid ?? ""} />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
   return (
     <PhoneFrame>
       {content}

@@ -6,6 +6,7 @@ import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "..
 import AddCardSheet from "../../components/AddCardSheet";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
+import StaffSection from "../staff/StaffSection";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
@@ -192,8 +193,9 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
-    supportUnread, openSupport, company, companyUnlocked,
+    supportUnread, openSupport, company, companyUnlocked, accountKind,
   } = useStore();
+  const isStaff = accountKind === "staff";
 
   const [pushBusy, setPushBusy] = useState(false);
   const [pushErr, setPushErr] = useState("");
@@ -239,6 +241,9 @@ export default function Account() {
   const [showSettings, setShowSettings] = useState(false);
   const [showProps, setShowProps] = useState(false);
   const [companyOpen, setCompanyOpen] = useState(false);
+  useEffect(() => {
+    if (sessionStorage.getItem("demo-open-company")) { sessionStorage.removeItem("demo-open-company"); setCompanyOpen(true); }
+  }, []);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
@@ -1117,7 +1122,7 @@ export default function Account() {
         </div>
       </div>
 
-      {!userPhone.trim() && (
+      {!isStaff && !userPhone.trim() && (
         <div className="phonebanner" onClick={() => setEditProfile(true)}>
           <span className="phonebanner__ic">!</span>
           <span className="phonebanner__t">
@@ -1136,13 +1141,13 @@ export default function Account() {
 
       {companyOpen && <RegisterCompany onClose={() => setCompanyOpen(false)} />}
 
-      {role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
+      {isStaff ? <StaffSection /> : role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
 
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       <div className="card setgroup acct-grp">
         {/* COMPANY — register, or manage an existing one. Hidden for independent cleaners. */}
-        {!agentActivated && (
+        {!agentActivated && !isStaff && (
           <div className="setrow setrow--tap" onClick={() => setCompanyOpen(true)}>
             <div className="setrow__main">
               <span className="setrow__ic"><Building2 size={17} /></span>
@@ -1164,6 +1169,7 @@ export default function Account() {
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         )}
+        {!isStaff && (
         <div className="setrow setrow--tap" onClick={() => setShowProps(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><Home size={17} /></span>
@@ -1171,8 +1177,9 @@ export default function Account() {
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
+        )}
         {/* CARDS — hidden during the free launch; with cleaner mode on it merges into "Payments" */}
-        {monetisationEnabled() && !agentActivated && (
+        {monetisationEnabled() && !agentActivated && !isStaff && (
           <div className="setrow setrow--tap" onClick={() => setShowPayments(true)}>
             <div className="setrow__main">
               <span className="setrow__ic"><CreditCard size={17} /></span>
@@ -1181,6 +1188,7 @@ export default function Account() {
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         )}
+        {!isStaff && (
         <div className="setrow setrow--tap" onClick={() => setShowHistory(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><ClipboardList size={17} /></span>
@@ -1188,8 +1196,9 @@ export default function Account() {
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
+        )}
         {/* EXPENSE STATEMENTS — only relevant once payments exist */}
-        {monetisationEnabled() && (
+        {monetisationEnabled() && !isStaff && (
           <div className="setrow setrow--tap" onClick={() => setShowExp(true)}>
             <div className="setrow__main">
               <span className="setrow__ic"><Receipt size={17} /></span>

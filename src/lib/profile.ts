@@ -349,6 +349,7 @@ export interface JobRow {
   response: "accepted" | "declined" | null;
   outcome: "completed" | "cancelled" | "declined" | null;
   outcome_at: string | null;
+  company_id?: string | null;
 }
 
 export function rowToJob(r: JobRow): Job {
@@ -381,6 +382,7 @@ export function rowToJob(r: JobRow): Job {
     cleanerUid: r.cleaner_uid ?? undefined,
     customerUid: r.customer_uid ?? undefined,
     bookingId: r.booking_id ?? undefined,
+    companyId: r.company_id ?? undefined,
     autoAccepted: r.auto_accepted ?? undefined,
     seenByAgent: r.seen_by_agent ?? undefined,
     customerRating: r.customer_rating ?? undefined,

@@ -368,6 +368,9 @@ export default function CleanerDetail() {
             <button className={"heart" + (favourites.includes(cleaner.id) ? " on" : "")} style={{ fontSize: 22 }}
               onClick={() => toggleFavourite(cleaner.id)}>{favourites.includes(cleaner.id) ? <Heart size={18} fill="currentColor" /> : <Heart size={18} />}</button>
           </div>
+          {cleaner.companyName && (
+            <div className="cobadge cobadge--row">{cleaner.companyLogo && <img src={cleaner.companyLogo} alt="" />}{t("Works for {company}", { company: cleaner.companyName })}</div>
+          )}
           {languages.length > 0 && (
             <div className="cdlangs">
               <Languages size={13} aria-hidden="true" />
@@ -539,7 +542,7 @@ export default function CleanerDetail() {
                 <button className="iconbtn" onClick={() => setReviewOpen(false)} aria-label={t("Close")}><X size={16} /></button>
               </div>
               <div className="tiny muted">
-                {cleaner.name}{slot ? ` · ${slot.title}` : ""}
+                {t("Cleaner")}: {cleaner.name}{cleaner.companyName ? ` · ${cleaner.companyName}` : ""}{slot ? ` · ${slot.title}` : ""}
               </div>
             </div>
 

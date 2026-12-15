@@ -4,11 +4,14 @@ import NotificationBell from "./NotificationBell";
 import BecomeCleaner from "./BecomeCleaner";
 import CleanerSetup from "./CleanerSetup";
 import CompanySetup from "../screens/business/CompanySetup";
+import { useMyCompany } from "../screens/business/shared";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, supportUnread,
-    company, companyUnlocked } = useStore();
+    company, companyUnlocked, accountKind } = useStore();
+  const staff = accountKind === "staff";
+  const { data: mine } = useMyCompany(staff);
   const [becoming, setBecoming] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [companySetupOpen, setCompanySetupOpen] = useState(false);
@@ -34,6 +37,14 @@ export default function AppBar() {
           )}
           {supportUnread > 0 && !accountOpen && <span className="notifbadge notifbadge--ondark">{supportUnread > 9 ? "9+" : supportUnread}</span>}
         </button>
+        {staff ? (
+          <div className="companypill" aria-label={t("Your company")}>
+            <span className="companypill__logo">
+              {mine?.company.logoUrl ? <img src={mine.company.logoUrl} alt="" /> : (mine?.company.name || "·").slice(0, 1).toUpperCase()}
+            </span>
+            <span className="companypill__name">{mine?.company.name ?? ""}</span>
+          </div>
+        ) : (
         <div className="roletoggle">
           <button className={"roletoggle__cust" + (!agent && !biz ? " active" : "")} onClick={() => setRole("customer")}>
             <span>{t("Customer")}</span>
@@ -56,6 +67,7 @@ export default function AppBar() {
             </button>
           )}
         </div>
+        )}
         <NotificationBell />
       </div>
       {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}

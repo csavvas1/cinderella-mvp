@@ -38,6 +38,9 @@ export interface Cleaner {
   // schedule (e.g. Mon 09-12 + Sat 14-18) doesn't show false midday availability.
   daySchedule?: Record<string, { start: string; end: string }[]>;
   extras: string[];    // ["Ironing","Deep clean","Pet-friendly",...]
+  timeOff?: { from: string; to: string }[]; // ISO dates, inclusive
+  companyName?: string; // set when this cleaner works for a company
+  companyLogo?: string;
 }
 
 export interface Card {
@@ -245,6 +248,8 @@ export interface Job {
   cleanerUid?: string;   // the real agent account this job is assigned to (null for mock cleaners)
   customerUid?: string;  // the booker's account id (target for agent->customer alerts)
   bookingId?: string;
+  companyId?: string;    // set when the cleaner works for a company (owner sees it)
+  cleanerName?: string;  // owner view: which staff member has it
   externalBookingId?: string;  // the guest stay that generated this cleaning job
   autoAccepted?: boolean;
   // an auto-accepted job lands already "approved" (no accept needed) but is still
@@ -299,7 +304,7 @@ export interface CustomerReputation {
 // Which side of the app a notification is for. A single account can be both a
 // customer and an agent, so the bell shows only the alerts for the side you're
 // currently viewing.
-export type NotifAudience = "customer" | "agent";
+export type NotifAudience = "customer" | "agent" | "business";
 
 export type NotifKind =
   | "booking_new"        // agent: a customer booked / requested you
@@ -317,7 +322,15 @@ export type NotifKind =
   | "property_shared"    // customer: a partner shared a property with you
   | "message"            // both: a new chat message from the other party
   | "admin_message"      // both: a message from Cinderella support
-  | "broadcast";         // both: service notice or promotion sent to many users
+  | "broadcast"          // both: service notice or promotion sent to many users
+  | "staff_joined"       // business: an invited staff member set up their login
+  | "staff_left"         // business: a staff member left the team
+  | "schedule_request"   // business: staff asked for new hours / time off
+  | "schedule_changed"   // staff: the company changed your hours
+  | "schedule_decided"   // staff: your request was approved / declined
+  | "job_assigned"       // staff: the company gave you a job
+  | "job_declined_by_company" // staff: the company declined a request for you
+  | "company_approved" | "company_changes" | "company_suspended" | "company_unsuspended";
 
 // ---- legal consent proof ----
 // One acceptance record per legal document the user agreed to. Stores the exact
