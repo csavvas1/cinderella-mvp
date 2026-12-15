@@ -161,12 +161,14 @@ async function overview() {
   };
 
   const issues: Row[] = [];
+  const isTest = (...uids: (string | null | undefined)[]) => uids.some((u) => !!u && test.has(u));
   const who = (uid?: string | null) => (uid && userById[uid] ? userById[uid].name || userById[uid].email : null);
   const bLabel = (b: Row) => `${b.address_nickname || b.address || "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`.trim();
   const custLink = (b: Row) => `/users/${b.user_id}?tab=orders&order=${b.id}`;
   const pushB = (severity: string, kind: string, title: string, b: Row) =>
     issues.push({ severity, kind, title, detail: bLabel(b), bookingId: b.id, userId: b.user_id, who: who(b.user_id), link: custLink(b) });
   for (const b of bookings) {
+    if (isTest(b.user_id, b.cleaner_id)) continue;
     if (b.status === "awaiting" && Date.now() - Date.parse(b.created_at) > 24 * 3600e3) pushB("high", "stale_awaiting", "Awaiting cleaner reply > 24h", b);
     const j = b.job_id ? jobById[b.job_id] : null;
     if (j && mismatch(b.status, j.status)) pushB("high", "status_mismatch", `Status mismatch: booking ${b.status}, job ${j.status}`, b);
@@ -176,6 +178,7 @@ async function overview() {
     if (live(b) && b.status !== "completed" && b.date < today && b.status !== "awaiting") pushB("low", "past_not_completed", `Past date but still ${b.status}`, b);
   }
   for (const j of jobs) {
+    if (isTest(j.cleaner_uid, j.customer_uid)) continue;
     const jobLink = j.cleaner_uid ? `/users/${j.cleaner_uid}?tab=jobs&order=${j.booking_id ?? ""}` : j.customer_uid ? `/users/${j.customer_uid}?tab=orders&order=${j.booking_id ?? ""}` : j.booking_id ? `/bookings/${j.booking_id}` : null;
     const uid = j.cleaner_uid ?? j.customer_uid ?? null;
     if (j.status === "pending" && (j.date === today || j.date === tomorrow)) {
@@ -189,12 +192,13 @@ async function overview() {
   const withPush = new Set(subs.map((s) => s.user_id));
   const cleanersLive = new Set(jobs.filter((j) => LIVE_JOB.includes(j.status) && j.date >= today && j.cleaner_uid).map((j) => j.cleaner_uid));
   for (const uid of cleanersLive) {
-    if (!withPush.has(uid)) {
+    if (!withPush.has(uid) && !isTest(uid)) {
       const u = userById[uid];
       issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs won't get alerts (no push)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
     }
   }
   for (const r of openReports) {
+    if (isTest(r.reported_id)) continue;
     issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, reportId: r.id, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
   }
   if (fnErrors.length) {
