@@ -19,6 +19,7 @@ export default function BusinessJobs() {
   const [who, setWho] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [st, setSt] = useState<Job["status"] | null>(null);
 
   useEffect(() => {
     const on = (e: Event) => setWho((e as CustomEvent<string>).detail ?? null);
@@ -33,8 +34,16 @@ export default function BusinessJobs() {
     j.status !== "completed" && j.status !== "declined" &&
     (j.date >= today || j.status === "pending" || j.status === "modified") &&
     !(j.status === "cancelled" && j.dismissedByAgent));
-  const shown = who ? relevant.filter((j) => j.cleanerUid === who) : relevant;
-  const count = (s: Job["status"]) => shown.filter((j) => j.status === s).length;
+  const forWho = who ? relevant.filter((j) => j.cleanerUid === who) : relevant;
+  const count = (s: Job["status"]) => forWho.filter((j) => j.status === s).length;
+  const stats = ([
+    { s: "pending", label: t("Waiting"), tone: "amber" },
+    { s: "approved", label: t("Accepted"), tone: "green" },
+    { s: "modified", label: t("Changed"), tone: "indigo" },
+    { s: "cancelled", label: t("Cancelled"), tone: "red" },
+  ] as const).filter((x) => x.s === "pending" || x.s === "approved" || count(x.s) > 0);
+  const stOn = st && count(st) > 0 ? st : null;
+  const shown = stOn ? forWho.filter((j) => j.status === stOn) : forWho;
   const pickStaff = staff.filter((s) => s.state !== "removed");
   const jobsOf = (uid: string) => relevant.filter((j) => j.cleanerUid === uid && j.status !== "cancelled").length;
   const whoName = staff.find((s) => s.userId === who)?.name;
@@ -59,14 +68,6 @@ export default function BusinessJobs() {
         />
       )}
 
-      <div className="jobs__summary">
-        <span><b style={{ color: "var(--amber)" }}>{count("pending")}</b> {t("waiting")}</span>
-        <span className="dot-sep">·</span>
-        <span><b style={{ color: "var(--green)" }}>{count("approved")}</b> {t("accepted")}</span>
-        {count("modified") > 0 && <><span className="dot-sep">·</span><span><b style={{ color: "var(--indigo)" }}>{count("modified")}</b> {t("changed")}</span></>}
-        {count("cancelled") > 0 && <><span className="dot-sep">·</span><span><b style={{ color: "var(--red)" }}>{count("cancelled")}</b> {t("cancelled")}</span></>}
-      </div>
-
       {pickStaff.length > 1 && (
         <button className={"whopick" + (who ? " whopick--one" : "")} onClick={() => setPicking(true)}>
           {who ? <Avatar name={whoName ?? "?"} photo={staff.find((s) => s.userId === who)?.photoUrl} />
@@ -83,10 +84,25 @@ export default function BusinessJobs() {
         </button>
       )}
 
+      <div className="jstats" style={{ gridTemplateColumns: `repeat(${stats.length}, 1fr)` }}>
+        {stats.map((x) => (
+          <button key={x.s} type="button" className={`jstat jstat--${x.tone}` + (stOn === x.s ? " on" : "") + (stOn && stOn !== x.s ? " dim" : "")}
+            onClick={() => setSt(stOn === x.s ? null : x.s)} aria-pressed={stOn === x.s}>
+            <b key={(who ?? "_") + count(x.s)} className="jstat__n">{count(x.s)}</b>
+            <span className="jstat__l">{x.label}</span>
+          </button>
+        ))}
+      </div>
+      {stOn && (
+        <button type="button" className="jstats__clear" onClick={() => setSt(null)}>
+          {t("Showing {what} only", { what: stats.find((x) => x.s === stOn)!.label.toLowerCase() })} · <u>{t("Show all")}</u>
+        </button>
+      )}
+
       {days.length === 0 && (
         <div className="emptyjobs">
           <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
-          <b style={{ fontSize: 16 }}>{who ? t("No upcoming jobs for them") : t("No team jobs yet")}</b>
+          <b style={{ fontSize: 16 }}>{stOn ? t("Nothing here right now") : who ? t("No upcoming jobs for them") : t("No team jobs yet")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>{who ? t("Pick someone else or see everyone.") : t("Once your staff join, every booking for your team shows up here.")}</p>
         </div>
       )}

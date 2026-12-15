@@ -72,6 +72,16 @@ export function demoCompanyJobs(): Job[] {
     job("dj11", -2, "09:00", 4, 1, "completed", { customerName: "Marina Bay Rentals" }),
     job("dj12", -3, "13:00", 2, 0, "completed", { customerName: "Nikos Georgiou", type: "Office" }),
     job("dj13", -5, "11:00", 3, 2, "completed", { customerName: "Sophie Laurent" }),
+    job("dj14", -7, "09:00", 4, 3, "completed", { customerName: "Marina Bay Rentals", address: "Marina Loft 3, Limassol" }),
+    job("dj15", -9, "14:00", 2, 0, "completed", { customerName: "Petros Antoniou", type: "Residential" }),
+    job("dj16", -12, "10:00", 3, 1, "completed", { customerName: "George Michael", address: "22 Finikoudes, Larnaca" }),
+    job("dj17", -18, "09:30", 5, 2, "completed", { customerName: "Katerina Neophytou", type: "Residential", address: "5 Ledras St, Limassol" }),
+    job("dj18", -22, "11:00", 3, 0, "completed", { customerName: "Christina Hadji", type: "Residential" }),
+    job("dj19", -25, "13:00", 2, 3, "completed", { customerName: "Nikos Georgiou", type: "Office", address: "Office 4, Nikis Court, Limassol" }),
+    job("dj20", -29, "10:00", 4, 1, "completed", { customerName: "Marina Bay Rentals", address: "Marina Loft 3, Limassol" }),
+    job("dj21", -34, "09:00", 3, 0, "completed", { customerName: "Sophie Laurent" }),
+    job("dj22", -38, "15:00", 2, 2, "completed", { customerName: "Helen Ward" }),
+    job("dj23", -43, "10:00", 4, 1, "completed", { customerName: "Andreas Pavlou" }),
   ];
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X, MapPin, Clock, Phone, User, Check, ArrowLeftRight, Home, Users, Search } from "lucide-react";
+import { X, MapPin, Clock, Phone, Check, ArrowLeftRight, Home, Users, Search, CalendarX2, Ban, Trash2, AlertTriangle } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { teamList, reassignJob, myCompany, type TeamList, type TeamStaff, type MyCompany } from "../../lib/team";
@@ -211,28 +211,31 @@ export function JobSheet({ job, staff, onClose }: { job: Job; staff: TeamStaff[]
   return (
     <Sheet title={mode === "reassign" ? t("Move to someone else") : mode === "cancel" ? t("Cancel this job?") : job.customerName} onClose={onClose} tall={mode === "reassign"}>
       {mode === "view" && <>
-        <div className="row" style={{ gap: 8, marginBottom: 12 }}>{statusBadge(job)}<span className="tiny muted">{t(job.type)}</span></div>
+        <div className="jsh">
+          <div className="jsh__top">{statusBadge(job)}<span className="jsh__type">{t(job.type)}</span></div>
+          <div className="jsh__time">{job.time}<span>–</span>{addHours(job.time, job.durationHours)}</div>
+          <div className="jsh__date"><Clock size={13} /> {dayLabel(job.date)} · {t("{n}h", { n: job.durationHours })}</div>
+        </div>
         {done && <div className="note" style={{ marginBottom: 10 }}><Check size={14} /> {done}</div>}
         <div className="card setgroup" style={{ marginTop: 0 }}>
-          <div className="setrow"><div className="setrow__main"><span className="setrow__ic"><Clock size={16} /></span><div><div className="setrow__label">{dayLabel(job.date)}</div><div className="setrow__sub">{job.time} – {addHours(job.time, job.durationHours)} · {t("{n}h", { n: job.durationHours })}</div></div></div></div>
+          <div className="setrow"><div className="setrow__main"><Avatar name={job.cleanerName || "?"} photo={staff.find((s) => s.userId === job.cleanerUid)?.photoUrl} /><div><div className="setrow__label">{job.cleanerName || t("Unassigned")}</div><div className="setrow__sub">{t("Cleaner pay €{p}", { p: pay })}</div></div></div></div>
           <div className="setrow"><div className="setrow__main"><span className="setrow__ic"><MapPin size={16} /></span><div><div className="setrow__label">{job.address}</div>{rooms && <div className="setrow__sub">{rooms}</div>}</div></div></div>
-          <div className="setrow"><div className="setrow__main"><span className="setrow__ic"><User size={16} /></span><div><div className="setrow__label">{job.cleanerName || t("Unassigned")}</div><div className="setrow__sub">{t("Cleaner pay €{p}", { p: pay })}</div></div></div></div>
           {job.modifiedNote && <div className="setrow"><div className="setrow__main"><span className="setrow__ic"><Home size={16} /></span><div><div className="setrow__label">{t("Change from customer")}</div><div className="setrow__sub">{job.modifiedNote}</div></div></div></div>}
         </div>
         {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
-        <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+        <div className="jsact">
           {job.status === "pending" && <>
-            <button className="btn" onClick={() => { setJobStatus(job.id, "approved"); onClose(); }}>{t("Accept for {name}", { name: (job.cleanerName || "").split(" ")[0] || t("team") })}</button>
-            <button className="btn secondary" onClick={() => setMode("reassign")}><ArrowLeftRight size={15} style={{ verticalAlign: -2 }} /> {t("Give to someone else")}</button>
-            <button className="btn secondary" onClick={() => { setJobStatus(job.id, "declined"); onClose(); }}>{t("Decline")}</button>
+            <button className="btn" onClick={() => { setJobStatus(job.id, "approved"); onClose(); }}><Check size={17} /> {t("Accept for {name}", { name: (job.cleanerName || "").split(" ")[0] || t("team") })}</button>
+            <button className="actionbtn actionbtn--msg" onClick={() => setMode("reassign")}><span className="actionbtn__ic"><ArrowLeftRight size={17} /></span><span>{t("Give to someone else")}</span></button>
+            <button className="actionbtn actionbtn--cancel" onClick={() => { setJobStatus(job.id, "declined"); onClose(); }}><span className="actionbtn__ic"><Ban size={17} /></span><span>{t("Decline")}</span></button>
           </>}
-          {job.status === "modified" && <button className="btn" onClick={() => { acknowledgeJob(job.id); onClose(); }}>{t("Got it")}</button>}
+          {job.status === "modified" && <button className="btn" onClick={() => { acknowledgeJob(job.id); onClose(); }}><Check size={17} /> {t("Got it")}</button>}
           {(job.status === "approved" || job.status === "modified") && <>
-            <button className="btn secondary" onClick={() => setMode("reassign")}><ArrowLeftRight size={15} style={{ verticalAlign: -2 }} /> {t("Give to someone else")}</button>
-            {job.customerPhone && <a className="btn secondary" style={{ textAlign: "center", textDecoration: "none" }} href={"tel:" + job.customerPhone.replace(/\s+/g, "")}><Phone size={15} style={{ verticalAlign: -2 }} /> {t("Call customer")}</a>}
-            <button className="linklike" style={{ color: "var(--red)", marginTop: 4 }} onClick={() => setMode("cancel")}>{t("Cancel job")}</button>
+            <button className="actionbtn actionbtn--msg" onClick={() => setMode("reassign")}><span className="actionbtn__ic"><ArrowLeftRight size={17} /></span><span>{t("Give to someone else")}</span></button>
+            {job.customerPhone && <a className="actionbtn actionbtn--call" href={"tel:" + job.customerPhone.replace(/\s+/g, "")}><span className="actionbtn__ic"><Phone size={17} /></span><span>{t("Call customer")}</span></a>}
+            <button className="actionbtn actionbtn--cancel" onClick={() => setMode("cancel")}><span className="actionbtn__ic"><CalendarX2 size={17} /></span><span>{t("Cancel job")}</span></button>
           </>}
-          {job.status === "cancelled" && <button className="btn secondary" onClick={() => { dismissJob(job.id); onClose(); }}>{t("Remove from list")}</button>}
+          {job.status === "cancelled" && <button className="actionbtn actionbtn--mute" onClick={() => { dismissJob(job.id); onClose(); }}><span className="actionbtn__ic"><Trash2 size={17} /></span><span>{t("Remove from list")}</span></button>}
         </div>
       </>}
 
@@ -260,9 +263,17 @@ export function JobSheet({ job, staff, onClose }: { job: Job; staff: TeamStaff[]
       </>}
 
       {mode === "cancel" && <>
-        <p className="sub" style={{ marginTop: 0 }}>{t("{customer} will be told the job is cancelled. This can't be undone.", { customer: job.customerName })}</p>
-        <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-          <button className="btn" style={{ background: "var(--red)" }} onClick={() => { setJobStatus(job.id, "declined"); onClose(); }}>{t("Yes, cancel job")}</button>
+        <div className="jscancel">
+          <span className="jscancel__ic"><AlertTriangle size={22} /></span>
+          <div className="jscancel__what">
+            <b>{job.customerName}</b>
+            <span>{dayLabel(job.date)} · {job.time}–{addHours(job.time, job.durationHours)}</span>
+            <span>{job.cleanerName || t("Unassigned")}</span>
+          </div>
+        </div>
+        <p className="sub" style={{ margin: "12px 2px 0" }}>{t("{customer} will be told the job is cancelled. This can't be undone.", { customer: job.customerName })}</p>
+        <div className="jsact">
+          <button className="btn jsact__danger" onClick={() => { setJobStatus(job.id, "declined"); onClose(); }}>{t("Yes, cancel job")}</button>
           <button className="btn secondary" onClick={() => setMode("view")}>{t("Keep job")}</button>
         </div>
       </>}

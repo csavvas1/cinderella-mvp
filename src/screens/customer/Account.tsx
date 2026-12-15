@@ -7,6 +7,7 @@ import AddCardSheet from "../../components/AddCardSheet";
 import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
+import TeamStatement from "../business/TeamStatement";
 import StaffSection from "../staff/StaffSection";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
@@ -260,6 +261,7 @@ export default function Account() {
   const [revokeErr, setRevokeErr] = useState<string | null>(null);
   const [showExp, setShowExp] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showTeamStmt, setShowTeamStmt] = useState(false);
   const [historySel, setHistorySel] = useState<Booking | null>(null);
   const [histFilter, setHistFilter] = useState<"all" | "approved" | "awaiting" | "completed" | "declined" | "cancelled" | "refunded">("all");
   const [histDay, setHistDay] = useState("");
@@ -1167,6 +1169,7 @@ export default function Account() {
 
 
       {companyOpen && <RegisterCompany onClose={() => setCompanyOpen(false)} />}
+      {showTeamStmt && <TeamStatement onClose={() => setShowTeamStmt(false)} />}
 
       {isStaff ? <StaffSection /> : role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
 
@@ -1215,7 +1218,19 @@ export default function Account() {
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         )}
-        {!isStaff && (
+        {companyUnlocked && company && !isStaff && (
+        <div className="setrow setrow--tap" onClick={() => setShowTeamStmt(true)}>
+          <div className="setrow__main">
+            <span className="setrow__ic"><Wallet size={17} /></span>
+            <div style={{ minWidth: 0 }}>
+              <div className="setrow__label">{t("Team statement")}</div>
+              <div className="setrow__sub">{t("Jobs your team completed and what you earned")}</div>
+            </div>
+          </div>
+          <span className="dayrow__chev"><ChevronRight size={16} /></span>
+        </div>
+        )}
+        {!isStaff && role !== "business" && (
         <div className="setrow setrow--tap" onClick={() => setShowHistory(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><ClipboardList size={17} /></span>
