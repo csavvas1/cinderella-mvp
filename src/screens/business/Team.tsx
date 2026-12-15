@@ -154,7 +154,7 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
           {s.joinedAt && <div className="tiny muted">{t("Joined {d}", { d: shortDate(s.joinedAt) })}</div>}
         </div>
       </div>
-      {s.state === "paused" && <div className="note amber" style={{ marginBottom: 10 }}>{t("{name} turned notifications off, so they can't get new jobs. Their current jobs stay with them.", { name: s.name.split(" ")[0] })}</div>}
+      {s.state === "paused" && <div className="note amber" style={{ marginBottom: 10 }}>{t("{name}'s phone has notifications off, so they can't get new jobs. Their app stays locked during working hours until they turn them on. Current jobs stay with them.", { name: s.name.split(" ")[0] })}</div>}
       {s.state === "setting_up" && <div className="note" style={{ marginBottom: 10 }}>{t("{name} accepted your invite but hasn't finished setting up their app yet.", { name: s.name.split(" ")[0] })}</div>}
       {flash && <div className="note" style={{ marginBottom: 10 }}><Check size={14} /> {flash}</div>}
       {err && <div className="loginerr" style={{ marginBottom: 10 }}>{err}</div>}

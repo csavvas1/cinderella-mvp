@@ -67,7 +67,7 @@ export default function BusinessJobs() {
 
       {pausedWithJobs.map((s) => (
         <div key={s.userId} className="note amber" style={{ marginBottom: 10 }}>
-          <BellOff size={14} style={{ verticalAlign: -2 }} /> {t("{name} has notifications off and won't hear about changes. Move their jobs or give them a call.", { name: s.name.split(" ")[0] })}
+          <BellOff size={14} style={{ verticalAlign: -2 }} /> {t("{name}'s phone has notifications off, so they can't get job alerts. Their app stays locked during working hours until they turn them on. Call them if a job is coming up.", { name: s.name.split(" ")[0] })}
         </div>
       ))}
 

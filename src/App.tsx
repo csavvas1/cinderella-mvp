@@ -5,7 +5,7 @@ import AppBar from "./components/AppBar";
 import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
 import { AgentPushBanner, AgentPushGateCard } from "./components/PushGate";
-import { AGENT_PUSH_GATE } from "./lib/push";
+import { AGENT_PUSH_GATE, type PushHealth } from "./lib/push";
 import { usePushHealth } from "./lib/usePushHealth";
 import TabBar from "./components/TabBar";
 import SupportChat from "./components/SupportChat";
@@ -33,7 +33,7 @@ function captureJoinCode(): string {
 }
 captureJoinCode();
 
-// Walkthrough links (?demo=signup|business|staff) and staff invite links
+// Walkthrough links (?demo=signup|business|staff|staff-paused) and staff invite links
 // (?invite=TOKEN). Stashed and stripped so a refresh doesn't replay them.
 function captureEntry() {
   try {
@@ -52,6 +52,21 @@ function captureEntry() {
   } catch { /* ignore */ }
 }
 captureEntry();
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// Inside today's working-hours slot (and not on approved time off).
+function onShiftNow(
+  ds: Record<string, { start: string; end: string }[]> | undefined,
+  timeOff: { from: string; to: string }[] | undefined,
+  now: Date,
+): boolean {
+  const day = isoDay(now);
+  if ((timeOff ?? []).some((r) => r.from <= day && day <= r.to)) return false;
+  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return (ds?.[WEEKDAYS[now.getDay()]] ?? []).some((s) => s.start <= hm && hm < s.end);
+}
 
 // A lazy chunk from an older deploy can vanish before the new service worker
 // takes over; reload onto the current build instead of a broken screen.
@@ -147,7 +162,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
-  const { isRealUser, accountKind } = useStore();
+  const { isRealUser, accountKind, agentProfile, jobs, myUid } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -367,9 +382,13 @@ function Shell() {
   }, [role, agentUnlocked, companyUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Agent push gate: paused (banner, Accept disabled server+client) while push
-  // isn't working on this device. Full-screen card once per app session.
-  const gateOn = AGENT_PUSH_GATE && isRealUser && role === "agent" && agentUnlocked;
-  const pushHealth = usePushHealth(gateOn);
+  // isn't working on this device. Off shift the full-screen card shows once per
+  // session; during working hours, or with a job awaiting their approval, it
+  // can't be dismissed until notifications are back on.
+  const [demoPushOff, setDemoPushOff] = useState(() => sessionStorage.getItem("demo-push-off") === "1");
+  const gateOn = AGENT_PUSH_GATE && (isRealUser || demoPushOff) && role === "agent" && agentUnlocked;
+  const liveHealth = usePushHealth(gateOn && !demoPushOff);
+  const pushHealth: PushHealth = demoPushOff ? "off" : liveHealth;
   const pushPaused = gateOn && pushHealth !== "ok" && pushHealth !== "checking";
   const [pushCard, setPushCard] = useState(false);
   useEffect(() => {
@@ -378,6 +397,17 @@ function Shell() {
     sessionStorage.setItem("pushGateSeen", "1");
     setPushCard(true);
   }, [pushPaused, agentLivePending]);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!pushPaused) return;
+    const id = setInterval(() => setClock(Date.now()), 60_000);
+    const onVis = () => { if (document.visibilityState === "visible") setClock(Date.now()); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, [pushPaused]);
+  const awaitingMe = jobs.some((j) => j.cleanerUid === myUid && j.status === "pending");
+  const pushLocked = pushPaused && (demoPushOff || awaitingMe || onShiftNow(agentProfile.daySchedule, agentProfile.timeOff, new Date(clock)));
+  const fixDemoPush = () => { sessionStorage.removeItem("demo-push-off"); setDemoPushOff(false); };
 
   function goLive(to: string) {
     markAgentLiveSeen();
@@ -507,7 +537,10 @@ function Shell() {
       </div>
       <TabBar />
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
-      {pushPaused && pushCard && !agentLivePending && <AgentPushGateCard health={pushHealth} onClose={() => setPushCard(false)} />}
+      {pushPaused && (pushCard || pushLocked) && !agentLivePending && !supportOpen && (
+        <AgentPushGateCard health={pushHealth} locked={pushLocked} onClose={() => setPushCard(false)}
+          onSupport={openSupport} onDemoFix={demoPushOff ? fixDemoPush : undefined} />
+      )}
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
           route, the page you were on stays mounted behind it. */}
@@ -695,7 +728,8 @@ export default function App() {
   useEffect(() => {
     const v = sessionStorage.getItem("demo-variant");
     sessionStorage.removeItem("demo-variant");
-    if (v === "business" || v === "staff") loginDemo(v);
+    if (v === "staff-paused") { sessionStorage.setItem("demo-push-off", "1"); sessionStorage.removeItem("pushGateSeen"); loginDemo("staff"); }
+    else if (v === "business" || v === "staff") { sessionStorage.removeItem("demo-push-off"); loginDemo(v); }
     else if ((v === "signup" || invite) && loggedIn) logout();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) setDemoSignup(false); }, [loggedIn, demoSignup]);

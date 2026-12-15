@@ -1263,7 +1263,7 @@ export default function Account() {
               // here: no device subscription = paused (not bookable).
               const lockedLabel = role === "agent" ? t("Job alerts — always on") : company ? t("Business alerts — always on") : t("Booking alerts — always on");
               const lockedSub = role === "agent"
-                ? t("Required to receive and accept jobs.")
+                ? t("Required to receive and accept jobs. During your working hours the app stays locked until they're on.")
                 : t("Booking updates come by push and/or email while you have an active booking.");
               return (
                 <div className="card setgroup" style={{ marginBottom: 12 }}>

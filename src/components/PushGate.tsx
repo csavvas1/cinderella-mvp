@@ -62,12 +62,13 @@ export function PushHelp({ health }: { health: PushHealth }) {
 
 // Button + help used by every push prompt. Uses the store action so the
 // account's push toggle state stays in sync.
-function EnableButton({ health, className }: { health: PushHealth; className: string }) {
+function EnableButton({ health, className, onDemoFix }: { health: PushHealth; className: string; onDemoFix?: () => void }) {
   const { requestPushPermission } = useStore();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (health !== "off") return null;
   async function enable() {
+    if (onDemoFix) { onDemoFix(); return; }
     setBusy(true);
     setErr(null);
     const r = await requestPushPermission();
@@ -94,18 +95,37 @@ export function AgentPushBanner({ health, onOpen }: { health: PushHealth; onOpen
   );
 }
 
-export function AgentPushGateCard({ health, onClose }: { health: PushHealth; onClose: () => void }) {
+// locked = within working hours (or a job awaits approval): no way to dismiss
+// until notifications work again, apart from contacting support.
+export function AgentPushGateCard({ health, locked, onClose, onSupport, onDemoFix }: {
+  health: PushHealth;
+  locked: boolean;
+  onClose: () => void;
+  onSupport: () => void;
+  onDemoFix?: () => void;
+}) {
   const ui = (
-    <div className="modal__backdrop center" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ textAlign: "center", margin: "4px 0 8px" }}><b style={{ fontSize: 18 }}>{t("You're paused")}</b></div>
-        <p className="sub" style={{ textAlign: "center" }}>{t(PUSH_PAUSE_MSG)}</p>
-        <p className="sub" style={{ textAlign: "center" }}>{t("Customers can't book you and you can't accept jobs until notifications are on.")}</p>
+    <div className="modal__backdrop center" onClick={locked ? undefined : onClose}>
+      <div className="modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div style={{ textAlign: "center", margin: "4px 0 8px" }}><b style={{ fontSize: 18 }}>{locked ? t("Turn on job alerts") : t("You're paused")}</b></div>
+        {locked ? (
+          <>
+            <p className="sub" style={{ textAlign: "center" }}>{t("You're within your working hours, so job alerts must stay on. New jobs and approval requests come through them.")}</p>
+            <p className="sub" style={{ textAlign: "center" }}>{t("Until they're on, customers can't book you and you can't accept jobs.")}</p>
+          </>
+        ) : (
+          <>
+            <p className="sub" style={{ textAlign: "center" }}>{t(PUSH_PAUSE_MSG)}</p>
+            <p className="sub" style={{ textAlign: "center" }}>{t("Customers can't book you and you can't accept jobs until notifications are on.")}</p>
+          </>
+        )}
         <PushHelp health={health} />
         <div style={{ height: 12 }} />
-        <EnableButton health={health} className="btn agent" />
+        <EnableButton health={health} className="btn agent" onDemoFix={onDemoFix} />
         <div style={{ height: 8 }} />
-        <button className="btn secondary" onClick={onClose}>{t("Not now")}</button>
+        {locked
+          ? <button className="btn secondary" onClick={onSupport}>{t("Need help? Contact support")}</button>
+          : <button className="btn secondary" onClick={onClose}>{t("Not now")}</button>}
       </div>
     </div>
   );
