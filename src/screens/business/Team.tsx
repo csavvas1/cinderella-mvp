@@ -9,6 +9,7 @@ import {
 } from "../../lib/team";
 import { DAYS, Avatar, StateBadge, stateLine, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
 import { t } from "../../lib/i18n";
+import RateCardSheet, { UPCHARGES, upchargeLabel, upchargeOf } from "./RateCardSheet";
 
 function hoursSummary(ds: DaySchedule) {
   const on = DAYS.filter((d) => (ds[d] ?? []).length > 0);
@@ -113,6 +114,7 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   const base = company?.rateCard ?? { weekday: 12, weekend: 14 };
   const [wd, setWd] = useState(String(s.rateOverride?.weekday ?? base.weekday));
   const [we, setWe] = useState(String(s.rateOverride?.weekend ?? base.weekend));
+  const ownUp = Number(wd) > 0 && Number(we) > 0 ? upchargeOf({ weekday: Number(wd), weekend: Number(we) }, base) : null;
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -232,10 +234,18 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
           {!custom ? (
             <div className="tiny muted" style={{ marginTop: 10 }}>{t("€{a}/h weekdays · €{b}/h weekends", { a: base.weekday ?? 0, b: base.weekend ?? 0 })}</div>
           ) : (
-            <div className="row" style={{ gap: 8, marginTop: 10 }}>
-              <div className="grow"><label className="flabel"><Euro size={12} /> {t("Weekday")}</label><input className="input" type="number" inputMode="decimal" value={wd} onChange={(e) => setWd(e.target.value)} /></div>
-              <div className="grow"><label className="flabel"><Euro size={12} /> {t("Weekend")}</label><input className="input" type="number" inputMode="decimal" value={we} onChange={(e) => setWe(e.target.value)} /></div>
-            </div>
+            <>
+              <div className="tiny muted" style={{ marginTop: 10, marginBottom: 6 }}>{t("Upcharge on the company rate (€{a} / €{b})", { a: base.weekday ?? 0, b: base.weekend ?? 0 })}</div>
+              <div className="chips">
+                {UPCHARGES.map((n) => <button key={n} className={"chip" + (ownUp === n ? " active" : "")}
+                  onClick={() => { setWd(String((base.weekday ?? 0) + n)); setWe(String((base.weekend ?? 0) + n)); }}>+€{n}</button>)}
+              </div>
+              <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                <div className="grow"><label className="flabel"><Euro size={12} /> {t("Weekday")}</label><input className="input" type="number" inputMode="decimal" value={wd} onChange={(e) => setWd(e.target.value)} /></div>
+                <div className="grow"><label className="flabel"><Euro size={12} /> {t("Weekend")}</label><input className="input" type="number" inputMode="decimal" value={we} onChange={(e) => setWe(e.target.value)} /></div>
+              </div>
+              {ownUp !== null && ownUp !== 0 && <div className="tiny" style={{ marginTop: 6, color: "var(--indigo-ink)" }}>{t("{u}/h on the company rate", { u: upchargeLabel(ownUp) })}</div>}
+            </>
           )}
           {(custom !== !!s.rateOverride || (custom && (Number(wd) !== s.rateOverride?.weekday || Number(we) !== s.rateOverride?.weekend))) &&
             <button className="btn" style={{ width: "100%", marginTop: 10 }} disabled={busy} onClick={saveRate}>{t("Save pay rate")}</button>}
@@ -262,8 +272,19 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   );
 }
 
+function rateLine(s: TeamStaff, base: { weekday?: number; weekend?: number }) {
+  const o = s.rateOverride;
+  if (!o) return t("Company rate · €{a} / €{b} weekend", { a: base.weekday ?? 0, b: base.weekend ?? 0 });
+  const up = upchargeOf(o, base);
+  return up !== null && up !== 0
+    ? t("Own rate {u} · €{a} / €{b} weekend", { u: upchargeLabel(up), a: o.weekday, b: o.weekend })
+    : t("Own rate · €{a} / €{b} weekend", { a: o.weekday, b: o.weekend });
+}
+
 export default function BusinessTeam() {
-  const { isDemo } = useStore();
+  const { isDemo, company } = useStore();
+  const [rates, setRates] = useState(false);
+  const base = company?.rateCard ?? {};
   const { data, err } = useTeam();
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -307,7 +328,10 @@ export default function BusinessTeam() {
       )}
 
       {current.length > 0 && <>
-        <div className="teamsec">{t("Staff")} · {current.length}</div>
+        <div className="between">
+          <div className="teamsec">{t("Staff")} · {current.length}</div>
+          <button className="linklike tiny" onClick={() => setRates(true)}><Euro size={12} style={{ verticalAlign: -1 }} /> {t("Rates")}</button>
+        </div>
         <div className="card setgroup" style={{ marginTop: 0 }}>
           {current.map((s) => (
             <button key={s.userId} className="teamrow" onClick={() => setOpen(s.userId)}>
@@ -316,6 +340,7 @@ export default function BusinessTeam() {
                 <div className="teamrow__name">{s.name}</div>
                 <div className="tiny" style={{ color: s.state === "paused" ? "var(--amber)" : "var(--muted)" }}>{stateLine(s)}</div>
                 <div className="tiny muted">{hoursSummary(s.daySchedule)}</div>
+                <div className="tiny" style={{ color: s.rateOverride ? "var(--indigo-ink)" : "var(--muted)" }}>{rateLine(s, base)}</div>
               </div>
               <StateBadge s={s} />
             </button>
@@ -344,6 +369,7 @@ export default function BusinessTeam() {
 
       {adding && <AddStaffSheet onClose={() => setAdding(false)} onSent={(email) => { setAdding(false); say(t("Invite sent to {email}", { email })); }} />}
       {openStaff && <StaffSheet key={openStaff.userId} s={openStaff} onClose={() => setOpen(null)} />}
+      {rates && <RateCardSheet onClose={() => setRates(false)} />}
     </div>
   );
 }

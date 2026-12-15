@@ -4578,3 +4578,18 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .weekedit { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .weekedit .chip { flex: 0 0 58px; justify-content: center; }
 .weekedit .input { padding: 8px 10px; min-width: 0; }
+
+/* team rate card: per-person rate rows */
+.rateperson { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; margin-top: 8px; overflow: hidden; }
+.rateperson.own { border-color: var(--indigo); }
+.rateperson__top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.rateperson__who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: none; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
+.rateperson__price { font-weight: 800; font-size: 14px; white-space: nowrap; }
+.rateperson__price i { font-style: normal; font-weight: 700; color: var(--muted); font-size: 12px; }
+.rateperson__edit { padding: 0 12px 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.ratecheck { width: 24px; height: 24px; flex: none; border-radius: 7px; border: 2px solid var(--border); background: var(--surface); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ratecheck.on { background: var(--indigo); border-color: var(--indigo); }
+.chip:disabled { opacity: .5; cursor: not-allowed; }
+
+/* bottom sheets own the bottom of the screen; the floating tab bar would cover their buttons */
+.phone:has(.modal__backdrop:not(.center)) .tabbar { opacity: 0; pointer-events: none; }

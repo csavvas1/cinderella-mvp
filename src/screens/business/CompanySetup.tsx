@@ -8,6 +8,7 @@ import { ibanValid, companyChecklist, companyReady, payoutIsCard, type CompanyPa
 import AddCardSheet from "../../components/AddCardSheet";
 import { BrandIcon, cardAsCompanyPayout, cardExpiry, cardLabel, companyPayoutCard } from "../../components/PaymentPicker";
 import { t } from "../../lib/i18n";
+import RateCardSheet from "./RateCardSheet";
 
 type Editor = null | "details" | "logo" | "cities" | "rates" | "payout" | "insurance";
 
@@ -55,8 +56,6 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const [display, setDisplay] = useState("");
   const [regNo, setRegNo] = useState("");
   const [vatNo, setVatNo] = useState("");
-  const [wkday, setWkday] = useState("");
-  const [wkend, setWkend] = useState("");
   const [holder, setHolder] = useState("");
   const [iban, setIban] = useState("");
 
@@ -81,7 +80,6 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   function open(e: Exclude<Editor, null>) {
     setErr("");
     if (e === "details") { setLegal(c.legalName); setDisplay(c.displayName); setRegNo(c.regNo ?? ""); setVatNo(c.vatNo ?? ""); }
-    if (e === "rates") { setWkday(c.rateCard.weekday ? String(c.rateCard.weekday) : ""); setWkend(c.rateCard.weekend ? String(c.rateCard.weekend) : ""); }
     if (e === "payout") { setHolder(c.payout?.holder ?? ""); setIban(c.payout?.iban ?? ""); }
     setEditor(e);
   }
@@ -123,9 +121,6 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const payCard = companyPayoutCard(cards, c.payout);
   const ibanClean = iban.replace(/\s+/g, "").toUpperCase();
   const ibanOk = ibanValid(ibanClean);
-  const wkdayN = Number(wkday.replace(",", "."));
-  const wkendN = Number(wkend.replace(",", "."));
-  const ratesOk = Number.isFinite(wkdayN) && wkdayN > 0 && Number.isFinite(wkendN) && wkendN > 0;
 
   const steps: { key: string; label: string; sub: string; icon: ReactNode; done: boolean; open: () => void }[] = [
     { key: "details", label: t("Company details"), icon: <Building2 size={18} />, done: k.details,
@@ -265,24 +260,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
         </Sheet>
       )}
 
-      {editor === "rates" && (
-        <Sheet title={t("Team rate card")} onClose={() => setEditor(null)} compact>
-          <p className="sub" style={{ marginTop: 0 }}>{t("Default hourly price for every staff member. You can override it per person later.")}</p>
-          <div className="row" style={{ gap: 8 }}>
-            <div className="grow">
-              <div className="label">{t("Weekday €/h")}</div>
-              <input className="input" inputMode="decimal" value={wkday} onChange={(e) => setWkday(e.target.value)} placeholder="15" />
-            </div>
-            <div className="grow">
-              <div className="label">{t("Weekend €/h")}</div>
-              <input className="input" inputMode="decimal" value={wkend} onChange={(e) => setWkend(e.target.value)} placeholder="18" />
-            </div>
-          </div>
-          {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
-          <div style={{ height: 14 }} />
-          <button className="btn" disabled={busy || !ratesOk} onClick={() => save({ rateCard: { weekday: wkdayN, weekend: wkendN } })}>{busy ? t("Saving…") : t("Save")}</button>
-        </Sheet>
-      )}
+      {editor === "rates" && <RateCardSheet onClose={() => setEditor(null)} />}
 
       {editor === "payout" && (
         <Sheet title={t("Payout details")} onClose={() => setEditor(null)}>
