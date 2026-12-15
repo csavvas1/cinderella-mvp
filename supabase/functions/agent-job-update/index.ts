@@ -74,9 +74,16 @@ serve("agent-job-update", async (req) => {
 
   // verify the caller is the job's assigned cleaner
   const { data: job } = await admin.from("jobs")
-    .select("id, cleaner_uid, customer_uid, booking_id, status, alerted_at, created_at").eq("id", jobId).maybeSingle();
+    .select("id, cleaner_uid, customer_uid, booking_id, status, alerted_at, created_at, company_id").eq("id", jobId).maybeSingle();
   if (!job) return json({ error: "job not found" }, 404);
-  if (job.cleaner_uid !== callerId) return json({ error: "not your job" }, 403);
+  let isOwner = false;
+  if (job.cleaner_uid !== callerId) {
+    if (job.company_id) {
+      const { data: co } = await admin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle();
+      isOwner = co?.owner_id === callerId;
+    }
+    if (!isOwner) return json({ error: "not your job" }, 403);
+  }
 
   // 1. job: only cleaner-owned columns, only legal status transitions
   const jobPatch = pick(jobCols, JOB_COLS);
@@ -97,6 +104,7 @@ serve("agent-job-update", async (req) => {
     }
   }
   for (const k of ["before_photos", "after_photos"]) {
+    if (isOwner && k in jobPatch) return json({ error: "only the cleaner can add proof photos" }, 403);
     if (k in jobPatch && !(Array.isArray(jobPatch[k]) && (jobPatch[k] as unknown[]).every((u) => typeof u === "string" && u.includes(`/proofs/${callerId}/`)))) {
       return json({ error: `${k} must be your own proof uploads` }, 400);
     }
@@ -122,6 +130,18 @@ serve("agent-job-update", async (req) => {
       if ("status" in jobPatch) await admin.from("jobs").update({ status: job.status }).eq("id", jobId);
       return json({ error: bErr.message }, 500);
     }
+  }
+
+  // owner acted for staff: tell the staff member
+  if (isOwner && job.cleaner_uid && (jobPatch.status === "approved" || jobPatch.status === "declined")) {
+    const accepted = jobPatch.status === "approved";
+    const title = accepted ? "Your company accepted a job for you" : "Your company declined a job";
+    const text = accepted ? "Open it to see the address and time." : "You don't need to do anything.";
+    await admin.from("notifications").insert({
+      id: crypto.randomUUID(), user_id: job.cleaner_uid, audience: "agent", kind: accepted ? "job_assigned" : "job_declined_by_company",
+      title, body: text, read: false, booking_id: job.booking_id ?? null, job_id: jobId, created_at: new Date().toISOString(),
+    });
+    await deliverAlert(admin, job.cleaner_uid, { audience: "agent", kind: "job_assigned", title, body: text, url: `/agent/job/${jobId}` });
   }
 
   // 3. notify the customer (insert into THEIR notifications row) + push

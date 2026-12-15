@@ -9,7 +9,7 @@ import type { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendEmail, SITE_URL, type EmailPayload } from "./email.ts";
 
 type Admin = ReturnType<typeof createClient>;
-export type Audience = "agent" | "customer";
+export type Audience = "agent" | "customer" | "business";
 
 const AGENT_LOCKED = new Set(["booking_new", "booking_modified", "booking_cancelled", "booking_reminder", "request_expired"]);
 const CUSTOMER_LOCKED = new Set([
@@ -22,6 +22,7 @@ const ALWAYS_EMAIL = new Set(["company_approved", "company_changes", "company_su
 
 export function isLockedKind(audience: Audience, kind: string): boolean {
   if (COMPANY_LOCKED.has(kind)) return true;
+  if (audience === "business") return AGENT_LOCKED.has(kind);
   return audience === "agent" ? AGENT_LOCKED.has(kind) : CUSTOMER_LOCKED.has(kind);
 }
 

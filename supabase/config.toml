@@ -83,3 +83,15 @@ verify_jwt = false
 [functions.unsubscribe]
 # Public promo-email unsubscribe link; HMAC token in URL is the credential.
 verify_jwt = false
+
+[functions.company-invite]
+# Owner invites staff. Verifies the caller's JWT itself; platform gate off for preflight.
+verify_jwt = false
+
+[functions.company-invite-accept]
+# Public invite link; guarded by the hashed invite token. Platform gate MUST be off.
+verify_jwt = false
+
+[functions.company-team]
+# Owner/staff team actions. Verifies the caller's JWT itself; platform gate off for preflight.
+verify_jwt = false

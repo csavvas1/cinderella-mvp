@@ -54,6 +54,7 @@ serve("notify-user", async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(targetUid)) return json({ error: "bad target_uid" }, 400);
   if (targetUid === callerId) return json({ error: "cannot notify yourself" }, 400);
   let audience: "agent" | "customer";
+  let ownerCopy: string | null = null;
   if (n.kind === "message") {
     // chat: caller and target must be the two parties of one thread
     const { data: thread } = await admin.from("message_threads").select("customer_id, cleaner_id")
@@ -64,11 +65,20 @@ serve("notify-user", async (req) => {
   } else {
     // job alert: caller and target must be the customer + cleaner of that job
     if (!n.job_id) return json({ error: "job_id required" }, 400);
-    const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid")
+    const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid, company_id")
       .eq("id", n.job_id).maybeSingle();
+    let ownerId: string | null = null;
+    if (job?.company_id) {
+      const { data: co } = await admin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle();
+      ownerId = co?.owner_id ?? null;
+    }
+    const callerIsOwner = !!ownerId && ownerId === callerId;
     if (job && job.customer_uid === callerId && job.cleaner_uid === targetUid) audience = "agent";
-    else if (job && job.cleaner_uid === callerId && job.customer_uid === targetUid) audience = "customer";
+    else if (job && (job.cleaner_uid === callerId || callerIsOwner) && job.customer_uid === targetUid) audience = "customer";
+    else if (job && callerIsOwner && job.cleaner_uid === targetUid) audience = "agent";
     else return json({ error: "not your job / target mismatch" }, 403);
+    // the company owner sees every customer event on staff jobs
+    if (ownerId && ownerId !== callerId && ownerId !== targetUid && job?.customer_uid === callerId) ownerCopy = ownerId;
   }
 
   const clip = (v: unknown, max: number) => String(v ?? "").slice(0, max);
@@ -97,6 +107,17 @@ serve("notify-user", async (req) => {
   await deliverAlert(admin, targetUid, {
     audience, kind: String(n.kind ?? ""), title: clip(n.title, 120) || "Σιντερέλλα", body: clip(n.body, 500), url, emailed,
   });
+
+  if (ownerCopy) {
+    await admin.from("notifications").insert({
+      id: crypto.randomUUID(), user_id: ownerCopy, audience: "business", kind: n.kind,
+      title: clip(n.title, 120), body: clip(n.body, 500), read: false,
+      booking_id: n.booking_id ?? null, job_id: n.job_id ?? null, created_at: new Date().toISOString(),
+    });
+    await deliverAlert(admin, ownerCopy, {
+      audience: "business", kind: String(n.kind ?? ""), title: clip(n.title, 120) || "Σιντερέλλα", body: clip(n.body, 500), url: "/business/jobs",
+    });
+  }
 
   return json({ ok: true });
 });
