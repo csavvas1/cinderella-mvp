@@ -4865,26 +4865,26 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .tst__foot { margin-top: 14px; text-align: center; }
 
 /* ---- sign-up form ---- */
-.su { display: flex; flex-direction: column; gap: 12px; }
+.su { display: flex; flex-direction: column; gap: 10px; }
 .su__head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
-.su__head b { font-size: 19px; font-weight: 900; letter-spacing: -0.4px; }
+.su__head b { font-size: 18px; font-weight: 900; letter-spacing: -0.4px; }
 .su__head span { font-size: 13px; color: var(--muted); }
 .su__kind { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .su__kindopt {
-  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  padding: 12px 12px 11px; border-radius: 14px; border: 1.5px solid var(--border);
+  position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+  column-gap: 9px; align-items: center; padding: 9px 10px; border-radius: 14px; border: 1.5px solid var(--border);
   background: var(--card); color: var(--text); text-align: left; cursor: pointer; font: inherit;
   transition: border-color .18s, background .18s, transform .18s var(--ease-spring), box-shadow .18s;
 }
 .su__kindopt:active { transform: scale(.97); }
-.su__kindopt b { font-size: 14.5px; font-weight: 800; margin-top: 6px; }
-.su__kindopt > span:not(.su__kindic) { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.su__kindopt b { grid-column: 2; font-size: 14px; font-weight: 800; line-height: 1.2; }
+.su__kindopt > span:not(.su__kindic) { grid-column: 2; font-size: 11.5px; color: var(--muted); line-height: 1.25; }
 .su__kindic {
-  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  grid-row: 1 / 3; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
   background: var(--surface); color: var(--muted); transition: background .18s, color .18s;
 }
 .su__kindtick {
-  position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%;
+  position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--card); border-radius: 50%;
   display: grid; place-items: center; background: var(--indigo); color: #fff;
   transform: scale(0); opacity: 0; transition: transform .28s var(--ease-spring), opacity .18s;
 }
@@ -4893,16 +4893,16 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .su__kindopt.on .su__kindtick { transform: scale(1); opacity: 1; }
 .su__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .su__f { display: flex; flex-direction: column; min-width: 0; }
-.su__f label { font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); margin: 0 0 6px 2px; }
+.su__f label { font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); margin: 0 0 5px 2px; }
 .su__in {
-  display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 12px;
+  display: flex; align-items: center; gap: 9px; min-height: 45px; padding: 0 12px;
   border: 1.5px solid var(--border); border-radius: 12px; background: var(--card);
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
 .su__in > svg { flex: none; color: var(--muted); transition: color .15s; }
 .su__in input {
   flex: 1; min-width: 0; border: none; outline: none; background: transparent;
-  font: inherit; font-size: 16px; color: var(--text); padding: 12px 0;
+  font: inherit; font-size: 16px; color: var(--text); padding: 10px 0;
 }
 .su__in input::placeholder { color: var(--muted); opacity: .6; }
 .su__in:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 4px rgba(14,124,123,.13); }

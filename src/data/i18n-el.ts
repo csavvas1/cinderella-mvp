@@ -1527,8 +1527,8 @@ const EL: Record<string, string> = {
   "All fields are needed to get started.": "Όλα τα πεδία χρειάζονται για να ξεκινήσετε.",
   "Account type": "Τύπος λογαριασμού",
   "Personal": "Προσωπικό",
-  "Book for my home": "Κράτηση για το σπίτι μου",
-  "Book for my company": "Κράτηση για την εταιρεία μου",
+  "For my home": "Για το σπίτι μου",
+  "For my company": "Για την εταιρεία μου",
   "Mobile number": "Αριθμός κινητού",
   "Passwords match": "Οι κωδικοί ταιριάζουν",
 };

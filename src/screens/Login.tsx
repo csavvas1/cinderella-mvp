@@ -247,7 +247,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
       className="screen login-hero"
       style={{
         position: "relative",
-        display: "flex", flexDirection: "column", justifyContent: "flex-end",
+        display: "flex", flexDirection: "column",
         padding: "56px 26px 36px",
         // near-black + subtle indigo glow. Kept identical to the boot + launch
         // splash so the wordmark position is continuous across the handoff.
@@ -284,7 +284,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
       </div>
 
       <div style={{
-        position: "relative", zIndex: 1,
+        position: "relative", zIndex: 1, marginTop: "auto",
         opacity: authing ? 0 : 1,
         transition: "opacity .35s ease",
         pointerEvents: authing ? "none" : "auto",
@@ -344,7 +344,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
               </div>
 
               <div className="su__kind" role="radiogroup" aria-label={t("Account type")}>
-                {([[false, Home, t("Personal"), t("Book for my home")], [true, Briefcase, t("Business"), t("Book for my company")]] as const).map(([biz, Ic, label, sub]) => (
+                {([[false, Home, t("Personal"), t("For my home")], [true, Briefcase, t("Business"), t("For my company")]] as const).map(([biz, Ic, label, sub]) => (
                   <button key={label} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
                     className={"su__kindopt" + (isBiz === biz ? " on" : "")} onClick={() => setIsBiz(biz)}>
                     <span className="su__kindic"><Ic size={18} /></span>
@@ -419,7 +419,8 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
             {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : mode === "in" ? t("Sign in") : t("Create account")}
           </button>
 
-          <button type="button" className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
+          <button type="button" className={mode === "in" ? "btn secondary" : "linklike"} disabled={busy}
+            style={mode === "in" ? { marginTop: 10 } : { marginTop: 14, display: "block", width: "100%", textAlign: "center" }}
             onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setTried(false); } else { setMode("in"); setEmail(""); } }}>
             {mode === "in" ? t("Create a new account") : t("I already have an account")}
           </button>
