@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
-import { Briefcase, Building2, Check, Home, Lock, Mail, Phone, User } from "lucide-react";
+import { Briefcase, Check, Eye, EyeOff, Home } from "lucide-react";
 import { lang, setLang, t, type Lang } from "../lib/i18n";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
@@ -79,6 +79,16 @@ function FacebookIcon() {
   );
 }
 
+// Boxed field with a floating label (input must come before its label).
+function Fl({ id, label, bad, msg, className = "", children }: { id: string; label: string; bad?: boolean; msg?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={"sx__f" + (bad ? " bad" : "") + (className ? " " + className : "")}>
+      <div className="sx__box">{children}<label htmlFor={id}>{label}</label></div>
+      {bad && msg && <small>{msg}</small>}
+    </div>
+  );
+}
+
 // Pull a referral code out of the invite link. Supports ?ref=CODE on either the
 // normal query string or inside the hash route (e.g. #/login?ref=CODE). Persisted
 // to sessionStorage so it survives the redirect into the app.
@@ -96,7 +106,10 @@ function captureReferral(): string {
 
 export default function Login({ demoSignup = false }: { demoSignup?: boolean } = {}) {
   const { loginDemo, login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
-  const [mode, setMode] = useState<"in" | "up">(() => (demoSignup || captureReferral() ? "up" : "in"));
+  const [mode, setMode] = useState<"in" | "up">(() => {
+    const keep = sessionStorage.getItem("login-mode"); sessionStorage.removeItem("login-mode");
+    return keep === "up" || demoSignup || captureReferral() ? "up" : "in";
+  });
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [isBiz, setIsBiz] = useState(demoSignup);
@@ -242,6 +255,103 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   // no glide is needed — it stays put and the curtain hands off seamlessly.
   const authing = busy;
 
+  const langPill = !authing && (
+    <div className="loginlang" role="group" aria-label={t("Language")}>
+      {(["en", "el"] as Lang[]).map((l) => (
+        <button key={l} type="button" className={lang === l ? "active" : ""}
+          onClick={() => {
+            if (l === lang) return;
+            // language switch reloads the app; keep the user on the form they were on
+            try { sessionStorage.setItem("login-mode", mode); if (demoSignup) sessionStorage.setItem("demo-variant", "signup"); } catch { /* private mode */ }
+            setLang(l);
+          }}>{l === "en" ? "EN" : "ΕΛ"}</button>
+      ))}
+    </div>
+  );
+
+  if (mode === "up" && !resetMode && !showQuick) {
+    return (
+      <div className={"screen sx" + (authing ? " sx--out" : "")}>
+        {langPill}
+        <div className="sx__hero">
+          <WordmarkGreek height={56} />
+          <p>{t("Spotless homes, booked in a tap.")}</p>
+        </div>
+        <div className="sx__wrap">
+          <span className="sx__buddy" aria-hidden="true"><Mascot mood="wave" size={78} shadow={false} /></span>
+          <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+            <h2>{t("Create your account")}</h2>
+
+            <div className={"sx__seg" + (isBiz ? " biz" : "")} role="radiogroup" aria-label={t("Account type")}>
+              <i className="sx__thumb" aria-hidden="true" />
+              {([[false, Home, t("Personal")], [true, Briefcase, t("Business")]] as const).map(([biz, Ic, label]) => (
+                <button key={label} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
+                  className={isBiz === biz ? "on" : ""} onClick={() => setIsBiz(biz)}>
+                  <Ic size={15} strokeWidth={2.4} />{label}
+                </button>
+              ))}
+            </div>
+
+            <div className="sx__row">
+              <Fl id="su-name" label={t("Name")} bad={bad("name")}>
+                <input id="su-name" placeholder=" " autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+              </Fl>
+              <Fl id="su-surname" label={t("Surname")} bad={bad("surname")}>
+                <input id="su-surname" placeholder=" " autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
+              </Fl>
+            </div>
+
+            {isBiz && (
+              <Fl id="su-biz-name" label={t("Company name")} bad={bad("biz")} msg={fieldErr.biz} className="sx__reveal">
+                <input id="su-biz-name" placeholder=" " autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} />
+              </Fl>
+            )}
+
+            <Fl id="li-email" label={t("Email")} bad={bad("email")} msg={fieldErr.email}>
+              <input id="li-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Fl>
+
+            <Fl id="su-phone" label={t("Mobile number")} bad={bad("phone")} msg={fieldErr.phone}>
+              <input id="su-phone" type="tel" inputMode="tel" placeholder=" " autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </Fl>
+
+            <div className="sx__row">
+              <Fl id="li-pw" label={t("Password")} bad={bad("pw")} className="sx__pw">
+                <input id="li-pw" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Fl>
+              <Fl id="su-pw2" label={t("Confirm")} bad={bad("confirm")} className="sx__pw">
+                <input id="su-pw2" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              </Fl>
+            </div>
+
+            <div className="sx__checks">
+              <span className={pwLong ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("At least 6 characters")}</span>
+              <span className={pwMatch ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("Passwords match")}</span>
+              <button type="button" className="sx__eye" aria-label={showPw ? t("Hide") : t("Show")} onClick={() => setShowPw((v) => !v)}>
+                {showPw ? <EyeOff size={15} /> : <Eye size={15} />}{showPw ? t("Hide") : t("Show")}
+              </button>
+            </div>
+
+            {refCode && (
+              <div className="refapplied">
+                {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
+              </div>
+            )}
+            {err && <div className="loginerr">{err}</div>}
+
+            <button type="submit" className="btn sx__go" disabled={busy || locked}>
+              {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Create account")}
+            </button>
+            <p className="sx__alt">
+              {t("Already have an account?")}{" "}
+              <button type="button" disabled={busy} onClick={() => { setErr(""); setPassword(""); setConfirm(""); setMode("in"); setEmail(""); }}>{t("Log in")}</button>
+            </p>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="screen login-hero"
@@ -261,14 +371,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
       }}>
         <Mascot mood="wave" size={96} />
       </div>
-      {!authing && (
-        <div className="loginlang" role="group" aria-label={t("Language")}>
-          {(["en", "el"] as Lang[]).map((l) => (
-            <button key={l} type="button" className={lang === l ? "active" : ""}
-              onClick={() => { if (l !== lang) setLang(l); }}>{l === "en" ? "EN" : "ΕΛ"}</button>
-          ))}
-        </div>
-      )}
+      {langPill}
       {/* wordmark pinned to the vertical centre — same spot the splash curtain
           uses, so login -> curtain has zero jump */}
       <div
@@ -337,81 +440,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
                   value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
               </div>
-            </> : <div className="su">
-              <div className="su__head">
-                <b>{t("Create your account")}</b>
-                <span>{t("All fields are needed to get started.")}</span>
-              </div>
-
-              <div className="su__kind" role="radiogroup" aria-label={t("Account type")}>
-                {([[false, Home, t("Personal"), t("For my home")], [true, Briefcase, t("Business"), t("For my company")]] as const).map(([biz, Ic, label, sub]) => (
-                  <button key={label} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
-                    className={"su__kindopt" + (isBiz === biz ? " on" : "")} onClick={() => setIsBiz(biz)}>
-                    <span className="su__kindic"><Ic size={18} /></span>
-                    <b>{label}</b>
-                    <span>{sub}</span>
-                    <i className="su__kindtick"><Check size={11} strokeWidth={3.5} /></i>
-                  </button>
-                ))}
-              </div>
-
-              <div className="su__row">
-                <div className={"su__f" + (bad("name") ? " bad" : "")}>
-                  <label htmlFor="su-name">{t("Name")}</label>
-                  <div className="su__in"><User size={16} /><input id="su-name" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
-                </div>
-                <div className={"su__f" + (bad("surname") ? " bad" : "")}>
-                  <label htmlFor="su-surname">{t("Surname")}</label>
-                  <div className="su__in"><input id="su-surname" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} /></div>
-                </div>
-              </div>
-
-              {isBiz && (
-                <div className={"su__f su__reveal" + (bad("biz") ? " bad" : "")}>
-                  <label htmlFor="su-biz-name">{t("Company name")}</label>
-                  <div className="su__in"><Building2 size={16} /><input id="su-biz-name" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} /></div>
-                  {bad("biz") && <small>{fieldErr.biz}</small>}
-                </div>
-              )}
-
-              <div className={"su__f" + (bad("email") ? " bad" : "")}>
-                <label htmlFor="li-email">{t("Email")}</label>
-                <div className="su__in"><Mail size={16} /><input id="li-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-                {bad("email") && <small>{fieldErr.email}</small>}
-              </div>
-
-              <div className={"su__f" + (bad("phone") ? " bad" : "")}>
-                <label htmlFor="su-phone">{t("Mobile number")}</label>
-                <div className="su__in"><Phone size={16} /><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+357 99 123456" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-                {bad("phone") && <small>{fieldErr.phone}</small>}
-              </div>
-
-              <div className={"su__f" + (bad("pw") ? " bad" : "")}>
-                <label htmlFor="li-pw">{t("Password")}</label>
-                <div className="su__in"><Lock size={16} />
-                  <input id="li-pw" type={showPw ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                  <button type="button" className="su__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
-                </div>
-              </div>
-
-              <div className={"su__f" + (bad("confirm") ? " bad" : "")}>
-                <label htmlFor="su-pw2">{t("Confirm password")}</label>
-                <div className="su__in"><Lock size={16} />
-                  <input id="su-pw2" type={showPw ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="su__checks">
-                <span className={pwLong ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("At least 6 characters")}</span>
-                <span className={pwMatch ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("Passwords match")}</span>
-              </div>
-
-              {refCode && (
-                <div className="refapplied">
-                  {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
-                </div>
-              )}
-            </div>}
+            </> : null}
             {err && <div className="loginerr">{err}</div>}
           </div>
 

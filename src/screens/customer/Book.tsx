@@ -7,6 +7,7 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
+import SetupGuide from "../../components/SetupGuide";
 import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE } from "../../lib/i18n";
@@ -307,6 +308,9 @@ export default function Book() {
       <header className="bk-head">
         <h1 className="h1">{t("Book a cleaner")}</h1>
       </header>
+
+      <SetupGuide onAddHome={() => setPropOpen(true)}
+        onStartBooking={() => whenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
 
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
         <button type="button" className={"bk-where" + (addr ? "" : " bk-where--empty")}
