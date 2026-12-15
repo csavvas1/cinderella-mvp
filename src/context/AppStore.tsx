@@ -1246,7 +1246,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     let company: Company | null | undefined;
     try {
       const { data, error } = await supabase.from("companies").select("*").eq("owner_id", uid).maybeSingle();
-      if (!error) company = data ? rowToCompany(data as CompanyRow) : null;
+      if (!error && data) company = { ...rowToCompany(data as CompanyRow), isOwner: true };
+      else if (!error) {
+        // not an owner: maybe an admin of someone else's company
+        const { data: mem, error: mErr } = await supabase.from("company_members").select("company_id")
+          .eq("user_id", uid).eq("status", "active").eq("role", "admin").maybeSingle();
+        if (!mErr && mem) {
+          const { data: co, error: cErr } = await supabase.from("companies").select("*").eq("id", (mem as { company_id: string }).company_id).maybeSingle();
+          if (!cErr) company = co ? { ...rowToCompany(co as CompanyRow), isOwner: false } : null;
+        } else if (!mErr) company = null;
+      }
     } catch { /* keep cached */ }
 
     // load saved properties (addresses). RLS returns the user's own properties
@@ -1947,8 +1956,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "connected_listings" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "external_bookings" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "consents" }, bump)
-      .on("postgres_changes", { event: "*", schema: "public", table: "companies", filter: `owner_id=eq.${uid}` },
-        (p) => { if (p.new && (p.new as CompanyRow).id) patchAcct({ company: rowToCompany(p.new as CompanyRow) }); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "companies" }, (p) => {
+        const row = p.new as CompanyRow | undefined;
+        const key = currentKeyRef.current;
+        if (!row?.id || !key) return;
+        // RLS also shows members their company: only refresh the one this account manages
+        setAccounts((prev) => {
+          const a = prev[key];
+          if (!a?.company || a.company.id !== row.id) return prev;
+          return { ...prev, [key]: { ...a, company: { ...rowToCompany(row), isOwner: a.company.isOwner } } };
+        });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "reviews" }, bumpReviews)
       .subscribe();
     return () => { if (timer) clearTimeout(timer); if (revTimer) clearTimeout(revTimer); supabase.removeChannel(ch); };
@@ -3067,14 +3085,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     registerCompany: async () => {
       if (company) return {};
       if (!isRealUser) {
-        patchAcct({ company: { id: "demo-company", legalName: "", displayName: acct.name, cities: [], rateCard: {}, status: "setup" } });
+        patchAcct({ company: { id: "demo-company", legalName: "", displayName: acct.name, cities: [], rateCard: {}, status: "setup", isOwner: true } });
         return {};
       }
       if (!currentKey) return { error: t("Please sign in again.") };
       const { data, error } = await supabase.from("companies")
         .insert({ owner_id: currentKey, display_name: acct.name }).select("*").single();
       if (error) return { error: error.message };
-      patchAcct({ company: rowToCompany(data as CompanyRow) });
+      patchAcct({ company: { ...rowToCompany(data as CompanyRow), isOwner: true } });
       return {};
     },
     saveCompany: async (patch) => {

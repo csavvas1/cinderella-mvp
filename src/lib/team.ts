@@ -16,15 +16,17 @@ export interface TeamStaff {
   rateOverride: { weekday: number; weekend: number } | null; upcoming: number;
   joinedAt: string | null; removedAt: string | null;
 }
-export interface TeamInvite { id: string; email: string; first_name: string; last_name: string; phone: string | null; expires_at: string; created_at: string }
+export type TeamRole = "cleaner" | "admin";
+export interface TeamInvite { id: string; email: string; first_name: string; last_name: string; phone: string | null; role?: TeamRole; expires_at: string; created_at: string }
+export interface TeamAdmin { userId: string; name: string; email: string; phone: string | null; role: "owner" | "admin"; joinedAt: string | null; isMe: boolean }
 export interface TeamRequest {
   id: string; user_id?: string; kind: "weekly" | "time_off";
   payload: { daySchedule?: DaySchedule; from?: string; to?: string; note?: string };
   status: string; created_at: string; decided_at?: string | null;
 }
-export interface TeamList { staff: TeamStaff[]; invites: TeamInvite[]; requests: TeamRequest[] }
+export interface TeamList { staff: TeamStaff[]; invites: TeamInvite[]; requests: TeamRequest[]; admins?: TeamAdmin[]; isOwner?: boolean }
 export interface MyCompany { company: { id: string; name: string; logoUrl: string | null }; requests: TeamRequest[] }
-export interface InvitePreview { invite: { firstName: string; lastName: string; email: string }; company: { name: string; logoUrl: string | null } }
+export interface InvitePreview { invite: { firstName: string; lastName: string; email: string; role?: TeamRole }; company: { name: string; logoUrl: string | null } }
 
 export const DEMO_INVITE_TOKEN = "demo";
 
@@ -45,12 +47,18 @@ async function callFn<T>(name: string, body: Record<string, unknown>): Promise<T
 }
 
 // ---- demo mock --------------------------------------------------------------
-let demo: (TeamList & { staffReqs: TeamRequest[] }) | null = null;
+let demo: (TeamList & { admins: TeamAdmin[]; staffReqs: TeamRequest[] }) | null = null;
 let demoEmpty = false;
+function demoAdmins(empty: boolean): TeamAdmin[] {
+  const owner: TeamAdmin = { userId: "demo-owner", name: "Nikos Sparkle", email: "nikos@sparkle.cy", phone: "+357 99 222333", role: "owner", joinedAt: null, isMe: true };
+  if (empty) return [owner];
+  return [owner, { userId: "demo-admin-1", name: "Christina Petrou", email: "christina@sparkle.cy", phone: "+357 99 314159", role: "admin",
+    joinedAt: new Date(Date.now() - 40 * 86400_000).toISOString(), isMe: false }];
+}
 function D() {
   if (!demo) {
     const s = demoEmpty ? { staff: [], invites: [], requests: [] } : demoTeamSeed();
-    demo = { staff: s.staff.map((x) => ({ ...x })), invites: [...s.invites], requests: [...s.requests], staffReqs: demoStaffRequests() };
+    demo = { staff: s.staff.map((x) => ({ ...x })), invites: [...s.invites], requests: [...s.requests], admins: demoAdmins(demoEmpty), staffReqs: demoStaffRequests() };
   }
   return demo;
 }
@@ -63,11 +71,11 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
 // ---- owner ------------------------------------------------------------------
 export function teamList(isDemo: boolean): Promise<TeamList> {
-  if (isDemo) { const d = D(); return wait(clone({ staff: d.staff, invites: d.invites, requests: d.requests })); }
+  if (isDemo) { const d = D(); return wait(clone({ staff: d.staff, invites: d.invites, requests: d.requests, admins: d.admins, isOwner: true })); }
   return callFn("company-team", { action: "list" });
 }
 
-export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: string; email: string; phone: string }): Promise<{ invite: TeamInvite }> {
+export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: string; email: string; phone: string; role?: TeamRole }): Promise<{ invite: TeamInvite }> {
   if (isDemo) {
     const d = D();
     const email = v.email.trim().toLowerCase();
@@ -75,7 +83,8 @@ export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: s
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email.");
     if (v.phone.replace(/\D/g, "").length < 8) return fail("Enter a valid phone number.");
     if (d.invites.some((i) => i.email === email)) return fail("You already invited this email.");
-    const inv: TeamInvite = { id: rid(), email, first_name: v.firstName.trim(), last_name: v.lastName.trim(), phone: v.phone.trim(),
+    if (d.admins.some((a) => a.email === email)) return fail("This person is already an admin.");
+    const inv: TeamInvite = { id: rid(), email, first_name: v.firstName.trim(), last_name: v.lastName.trim(), phone: v.phone.trim(), role: v.role ?? "cleaner",
       expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), created_at: new Date().toISOString() };
     d.invites.unshift(inv);
     return wait({ invite: inv });
@@ -158,6 +167,16 @@ export function removeStaff(isDemo: boolean, userId: string): Promise<unknown> {
     return wait({ ok: true });
   }
   return callFn("company-team", { action: "remove", userId });
+}
+
+export function removeAdmin(isDemo: boolean, userId: string): Promise<unknown> {
+  if (isDemo) {
+    const d = D();
+    if (!d.admins.some((a) => a.userId === userId && a.role === "admin")) return fail("Not an admin of your company.");
+    d.admins = d.admins.filter((a) => a.userId !== userId);
+    return wait({ ok: true });
+  }
+  return callFn("company-team", { action: "remove_admin", userId });
 }
 
 // ---- staff ------------------------------------------------------------------

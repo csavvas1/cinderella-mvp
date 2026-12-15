@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check, ChevronDown, ChevronRight } from "lucide-react";
+import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check, ChevronDown, ChevronRight, ShieldCheck, Sparkles } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import {
-  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, decideRequest, removeStaff,
-  type DaySchedule, type Range, type TeamRequest, type TeamStaff,
+  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, decideRequest, removeStaff, removeAdmin,
+  type DaySchedule, type Range, type TeamRequest, type TeamStaff, type TeamAdmin, type TeamRole,
 } from "../../lib/team";
 import { DAYS, Avatar, StateBadge, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
 import { t } from "../../lib/i18n";
@@ -70,8 +70,9 @@ function RequestRow({ r, who, onDone }: { r: TeamRequest; who: TeamStaff | undef
   );
 }
 
-function AddStaffSheet({ onClose, onSent }: { onClose: () => void; onSent: (email: string) => void }) {
+function AddStaffSheet({ isOwner, onClose, onSent }: { isOwner: boolean; onClose: () => void; onSent: (email: string) => void }) {
   const { isDemo } = useStore();
+  const [role, setRole] = useState<TeamRole>("cleaner");
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
@@ -81,13 +82,29 @@ function AddStaffSheet({ onClose, onSent }: { onClose: () => void; onSent: (emai
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: phone.trim() });
+      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: phone.trim(), role });
       teamChanged(); onSent(r.invite.email);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
-    <Sheet title={t("Add staff")} onClose={onClose} tall>
-      <p className="sub" style={{ marginTop: 0 }}>{t("We'll email them a link to set up their work app. It's valid for 7 days.")}</p>
+    <Sheet title={isOwner ? t("Add to team") : t("Add staff")} onClose={onClose} tall>
+      {isOwner && (
+        <div className="rolepick" role="radiogroup" aria-label={t("Role")}>
+          <button type="button" role="radio" aria-checked={role === "cleaner"} data-testid="role-cleaner" className={role === "cleaner" ? "on" : ""} onClick={() => setRole("cleaner")}>
+            <span className="rolepick__ic"><Sparkles size={17} /></span>
+            <b>{t("Cleaner")}</b>
+            <span>{t("Takes jobs in the work app")}</span>
+          </button>
+          <button type="button" role="radio" aria-checked={role === "admin"} data-testid="role-admin" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>
+            <span className="rolepick__ic"><ShieldCheck size={17} /></span>
+            <b>{t("Admin")}</b>
+            <span>{t("Helps you manage the business")}</span>
+          </button>
+        </div>
+      )}
+      <p className="sub" style={{ marginTop: 0 }}>{role === "admin"
+        ? t("We'll email them a link to set up their account. Admins can manage staff, jobs and the calendar, but don't take jobs. It's valid for 7 days.")
+        : t("We'll email them a link to set up their work app. It's valid for 7 days.")}</p>
       <div className="row" style={{ gap: 8 }}>
         <div className="grow"><label className="flabel">{t("First name")}</label><input className="input" value={first} onChange={(e) => setFirst(e.target.value)} autoComplete="off" /></div>
         <div className="grow"><label className="flabel">{t("Last name")}</label><input className="input" value={last} onChange={(e) => setLast(e.target.value)} autoComplete="off" /></div>
@@ -272,6 +289,38 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   );
 }
 
+function AdminRow({ a, canRemove, onDone }: { a: TeamAdmin; canRemove: boolean; onDone: (msg: string) => void }) {
+  const { isDemo } = useStore();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const doRemove = async () => {
+    setBusy(true); setErr("");
+    try { await removeAdmin(isDemo, a.userId); onDone(t("{name} is no longer an admin", { name: a.name.split(" ")[0] })); teamChanged(); }
+    catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  return (
+    <div className="teamrow" style={{ cursor: "default", flexWrap: "wrap" }}>
+      <Avatar name={a.name} />
+      <div className="teamrow__main">
+        <div className="teamrow__name">{a.name}{a.isMe && <span className="tiny muted"> · {t("you")}</span>}</div>
+        <div className="tiny muted">{a.email}</div>
+      </div>
+      <span className={"badge " + (a.role === "owner" ? "indigo" : "")}><ShieldCheck size={11} /> {a.role === "owner" ? t("Owner") : t("Admin")}</span>
+      {canRemove && a.role === "admin" && !confirm &&
+        <button className="iconbtn" aria-label={t("Remove admin")} onClick={() => setConfirm(true)}><X size={15} /></button>}
+      {confirm && (
+        <div className="adminconfirm">
+          <span className="grow tiny">{t("Remove {name} as admin? They lose access straight away.", { name: a.name.split(" ")[0] })}</span>
+          <button className="btn secondary sm" onClick={() => setConfirm(false)}>{t("Keep")}</button>
+          <button className="btn sm" style={{ background: "var(--red)" }} disabled={busy} onClick={doRemove}>{t("Remove")}</button>
+        </div>
+      )}
+      {err && <div className="loginerr" style={{ width: "100%", marginTop: 6 }}>{err}</div>}
+    </div>
+  );
+}
+
 export default function BusinessTeam() {
   const { isDemo } = useStore();
   const [rates, setRates] = useState(false);
@@ -299,7 +348,7 @@ export default function BusinessTeam() {
   return (
     <div className="pad">
       <PageHeader title={t("Team")} scene="hello" />
-      <button className="btn" style={{ width: "100%", marginBottom: 12 }} onClick={() => setAdding(true)}><UserPlus size={16} style={{ verticalAlign: -3 }} /> {t("Add staff")}</button>
+      <button className="btn" style={{ width: "100%", marginBottom: 12 }} onClick={() => setAdding(true)}><UserPlus size={16} style={{ verticalAlign: -3 }} /> {data?.isOwner ? t("Add staff or admin") : t("Add staff")}</button>
       {flash && <div className="note" style={{ marginBottom: 10 }}><Check size={14} /> {flash}</div>}
       {err && <div className="loginerr">{err}</div>}
       {!data && !err && <div className="tiny muted" style={{ textAlign: "center", padding: 24 }}>{t("Loading…")}</div>}
@@ -343,19 +392,29 @@ export default function BusinessTeam() {
             <div key={i.id} className="teamrow" style={{ cursor: "default" }}>
               <Avatar name={`${i.first_name} ${i.last_name}`} />
               <div className="teamrow__main">
-                <div className="teamrow__name">{i.first_name} {i.last_name}</div>
+                <div className="teamrow__name">{i.first_name} {i.last_name}{i.role === "admin" && <span className="badge" style={{ marginLeft: 6 }}><ShieldCheck size={11} /> {t("Admin")}</span>}</div>
                 <div className="tiny muted">{i.email}</div>
                 <div className="tiny muted">{t("Link valid until {d}", { d: shortDate(i.expires_at) })}</div>
               </div>
-              <button className="iconbtn" aria-label={t("Send again")} disabled={busyInv === i.id} onClick={() => invAct(i.id, "resend")}><RotateCw size={15} /></button>
-              <button className="iconbtn" aria-label={t("Cancel invite")} disabled={busyInv === i.id} onClick={() => invAct(i.id, "revoke")}><X size={15} /></button>
+              {(i.role !== "admin" || data.isOwner) && <>
+                <button className="iconbtn" aria-label={t("Send again")} disabled={busyInv === i.id} onClick={() => invAct(i.id, "resend")}><RotateCw size={15} /></button>
+                <button className="iconbtn" aria-label={t("Cancel invite")} disabled={busyInv === i.id} onClick={() => invAct(i.id, "revoke")}><X size={15} /></button>
+              </>}
             </div>
           ))}
         </div>
       </>}
 
+      {data?.admins && data.admins.length > 0 && <>
+        <div className="teamsec">{t("Admins")} · {data.admins.length}</div>
+        <div className="card setgroup" style={{ marginTop: 0 }}>
+          {data.admins.map((a) => <AdminRow key={a.userId} a={a} canRemove={!!data.isOwner} onDone={say} />)}
+        </div>
+        {data.isOwner && data.admins.length === 1 &&
+          <p className="tiny muted" style={{ margin: "6px 4px 0" }}>{t("Add an admin so someone else can help run the team.")}</p>}
+      </>}
 
-      {adding && <AddStaffSheet onClose={() => setAdding(false)} onSent={(email) => { setAdding(false); say(t("Invite sent to {email}", { email })); }} />}
+      {adding && <AddStaffSheet isOwner={!!data?.isOwner} onClose={() => setAdding(false)} onSent={(email) => { setAdding(false); say(t("Invite sent to {email}", { email })); }} />}
       {openStaff && <StaffSheet key={openStaff.userId} s={openStaff} onClose={() => setOpen(null)} />}
       {rates && <RateCardSheet onClose={() => setRates(false)} />}
     </div>

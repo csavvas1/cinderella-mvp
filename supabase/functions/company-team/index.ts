@@ -1,9 +1,11 @@
 // company-team: everything the owner does with staff, and what staff ask of the owner.
-// Owner: list | set_schedule | set_rate | set_alerts_lock | decide_request | reassign | remove
+// Owner/admin: list | set_schedule | set_rate | decide_request | reassign | remove
+// Owner only: remove_admin
 // Staff: my | request | cancel_request  (staff can't leave; only the owner removes them)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { deliverAlert, type Audience } from "../_shared/push.ts";
+import { companyAdminIds, companyForAdmin } from "../_shared/company.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -98,11 +100,11 @@ serve("company-team", async (req) => {
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   const action = String(body.action ?? "");
 
-  const { data: owned } = await admin.from("companies").select("id, display_name, owner_id, status").eq("owner_id", uid).maybeSingle();
+  const owned = await companyForAdmin(admin, uid);
 
   // ---------------------------------------------------------------- staff side
   if (!owned) {
-    const { data: mem } = await admin.from("company_members").select("company_id").eq("user_id", uid).eq("status", "active").maybeSingle();
+    const { data: mem } = await admin.from("company_members").select("company_id").eq("user_id", uid).eq("status", "active").eq("role", "cleaner").maybeSingle();
     if (!mem) return json({ error: "You're not part of a company." }, 403);
     const { data: co } = await admin.from("companies").select("id, display_name, logo_url, owner_id").eq("id", mem.company_id).maybeSingle();
     if (!co) return json({ error: "Company not found." }, 404);
@@ -126,7 +128,9 @@ serve("company-team", async (req) => {
         .insert({ company_id: co.id, user_id: uid, kind, payload }).select("id, kind, payload, status, created_at").single();
       if (error) return json({ error: error.message }, 500);
       const what = kind === "weekly" ? "a change to their weekly hours" : `time off ${(payload as Range).from} to ${(payload as Range).to}`;
-      await notify(co.owner_id, "business", "schedule_request", `${myName} sent a request`, `${myName} asked for ${what}.`, "/business/team");
+      for (const a of await companyAdminIds(admin, co.id)) {
+        await notify(a, "business", "schedule_request", `${myName} sent a request`, `${myName} asked for ${what}.`, "/business/team");
+      }
       return json({ ok: true, request: row });
     }
     if (action === "cancel_request") {
@@ -138,29 +142,31 @@ serve("company-team", async (req) => {
     return json({ error: "unknown action" }, 400);
   }
 
-  // ---------------------------------------------------------------- owner side
+  // ---------------------------------------------------------------- owner / admin side
   const company = owned;
   async function member(userId: string) {
-    const { data } = await admin.from("company_members").select("user_id, status")
+    const { data } = await admin.from("company_members").select("user_id, status, role")
       .eq("company_id", company.id).eq("user_id", userId).maybeSingle();
-    return data?.status === "active" ? data : null;
+    return data?.status === "active" && data.role === "cleaner" ? data : null;
   }
 
   if (action === "list") {
     const [{ data: mems }, { data: invites }, { data: reqs }] = await Promise.all([
-      admin.from("company_members").select("user_id, status, rate_override, joined_at, removed_at").eq("company_id", company.id),
-      admin.from("company_invites").select("id, email, first_name, last_name, phone, expires_at, created_at")
+      admin.from("company_members").select("user_id, status, role, rate_override, joined_at, removed_at").eq("company_id", company.id),
+      admin.from("company_invites").select("id, email, first_name, last_name, phone, role, expires_at, created_at")
         .eq("company_id", company.id).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: false }),
       admin.from("schedule_requests").select("id, user_id, kind, payload, status, created_at")
         .eq("company_id", company.id).eq("status", "pending").order("created_at"),
     ]);
-    const ids = (mems ?? []).map((m) => m.user_id);
+    const adminMems = (mems ?? []).filter((m) => m.role === "admin" && m.status === "active");
+    const cleanerMems = (mems ?? []).filter((m) => m.role !== "admin");
+    const ids = cleanerMems.map((m) => m.user_id);
     const [{ data: users }, { data: subs }, { data: jobs }] = ids.length ? await Promise.all([
       admin.from("users").select("id, name, email, phone, agent_profile, push_paused_at").in("id", ids),
       admin.from("push_subscriptions").select("user_id").in("user_id", ids),
       admin.from("jobs").select("cleaner_uid").in("cleaner_uid", ids).in("status", OPEN_JOB).gte("date", today()),
     ]) : [{ data: [] }, { data: [] }, { data: [] }];
-    const staff = (mems ?? []).map((m) => {
+    const staff = cleanerMems.map((m) => {
       const u = (users ?? []).find((x) => x.id === m.user_id) as Record<string, unknown> | undefined;
       const p = (u?.agent_profile ?? {}) as Record<string, unknown>;
       const pushOn = (subs ?? []).some((s) => s.user_id === m.user_id);
@@ -173,7 +179,15 @@ serve("company-team", async (req) => {
         joinedAt: m.joined_at, removedAt: m.removed_at,
       };
     });
-    return json({ ok: true, staff, invites: invites ?? [], requests: reqs ?? [] });
+    const adminIds = [company.owner_id, ...adminMems.map((m) => m.user_id)];
+    const { data: adminUsers } = await admin.from("users").select("id, name, email, phone").in("id", adminIds);
+    const admins = adminIds.map((id) => {
+      const u = (adminUsers ?? []).find((x) => x.id === id) as Record<string, unknown> | undefined;
+      const m = adminMems.find((x) => x.user_id === id);
+      return { userId: id, name: u?.name ?? "", email: u?.email ?? "", phone: u?.phone ?? null,
+        role: id === company.owner_id ? "owner" : "admin", joinedAt: m?.joined_at ?? null, isMe: id === uid };
+    });
+    return json({ ok: true, staff, admins, invites: invites ?? [], requests: reqs ?? [], isOwner: company.isOwner });
   }
 
   if (action === "set_schedule") {
@@ -269,6 +283,16 @@ serve("company-team", async (req) => {
     if (!await member(userId)) return json({ error: "Not on your team." }, 404);
     const n = await futureJobs(userId);
     if (n) return json({ error: `Move their ${n} upcoming job${n === 1 ? "" : "s"} to someone else first.` }, 409);
+    await endMembership(userId, company.id);
+    return json({ ok: true });
+  }
+
+  if (action === "remove_admin") {
+    if (!company.isOwner) return json({ error: "Only the owner can remove admins." }, 403);
+    const userId = String(body.userId ?? "");
+    const { data: m } = await admin.from("company_members").select("user_id")
+      .eq("company_id", company.id).eq("user_id", userId).eq("status", "active").eq("role", "admin").maybeSingle();
+    if (!m) return json({ error: "Not an admin of your company." }, 404);
     await endMembership(userId, company.id);
     return json({ ok: true });
   }

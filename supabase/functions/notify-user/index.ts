@@ -15,6 +15,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { overLimit, serve } from "../_shared/http.ts";
 import { deliverAlert } from "../_shared/push.ts";
+import { companyAdminIds } from "../_shared/company.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -54,7 +55,7 @@ serve("notify-user", async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(targetUid)) return json({ error: "bad target_uid" }, 400);
   if (targetUid === callerId) return json({ error: "cannot notify yourself" }, 400);
   let audience: "agent" | "customer";
-  let ownerCopy: string | null = null;
+  let ownerCopies: string[] = [];
   if (n.kind === "message") {
     // chat: caller and target must be the two parties of one thread
     const { data: thread } = await admin.from("message_threads").select("customer_id, cleaner_id")
@@ -67,18 +68,14 @@ serve("notify-user", async (req) => {
     if (!n.job_id) return json({ error: "job_id required" }, 400);
     const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid, company_id")
       .eq("id", n.job_id).maybeSingle();
-    let ownerId: string | null = null;
-    if (job?.company_id) {
-      const { data: co } = await admin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle();
-      ownerId = co?.owner_id ?? null;
-    }
-    const callerIsOwner = !!ownerId && ownerId === callerId;
+    const managers = job?.company_id ? await companyAdminIds(admin, job.company_id) : [];
+    const callerIsOwner = managers.includes(callerId);
     if (job && job.customer_uid === callerId && job.cleaner_uid === targetUid) audience = "agent";
     else if (job && (job.cleaner_uid === callerId || callerIsOwner) && job.customer_uid === targetUid) audience = "customer";
     else if (job && callerIsOwner && job.cleaner_uid === targetUid) audience = "agent";
     else return json({ error: "not your job / target mismatch" }, 403);
-    // the company owner sees every customer event on staff jobs
-    if (ownerId && ownerId !== callerId && ownerId !== targetUid && job?.customer_uid === callerId) ownerCopy = ownerId;
+    // the company owner and admins see every customer event on staff jobs
+    if (job?.customer_uid === callerId) ownerCopies = managers.filter((m) => m !== callerId && m !== targetUid);
   }
 
   const clip = (v: unknown, max: number) => String(v ?? "").slice(0, max);
@@ -108,7 +105,7 @@ serve("notify-user", async (req) => {
     audience, kind: String(n.kind ?? ""), title: clip(n.title, 120) || "Σιντερέλλα", body: clip(n.body, 500), url, emailed,
   });
 
-  if (ownerCopy) {
+  for (const ownerCopy of ownerCopies) {
     await admin.from("notifications").insert({
       id: crypto.randomUUID(), user_id: ownerCopy, audience: "business", kind: n.kind,
       title: clip(n.title, 120), body: clip(n.body, 500), read: false,

@@ -63,7 +63,9 @@ export default function InviteAccept({ token, onDone }: { token: string; onDone:
                 {company?.logoUrl ? <img src={company.logoUrl} alt="" /> : (company?.name || "?").slice(0, 1).toUpperCase()}
               </span>
               <h1>{t("{company} invited you", { company: company?.name ?? "" })}</h1>
-              <p>{t("Set a password to start getting jobs on Cinderella.")}</p>
+              <p>{info.invite.role === "admin"
+                ? t("You're joining as an admin. Set a password to start managing the team on Cinderella.")
+                : t("Set a password to start getting jobs on Cinderella.")}</p>
             </div>
             <div className="card" style={{ marginBottom: 16 }}>
               <label className="flabel" htmlFor="inv-name">{t("Name")}</label>

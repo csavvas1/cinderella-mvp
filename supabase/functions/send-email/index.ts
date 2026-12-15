@@ -12,6 +12,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, overLimit, preflight, serve } from "../_shared/http.ts";
 import { sendEmail, emailAllowed, type EmailPayload } from "../_shared/email.ts";
+import { isCompanyAdmin } from "../_shared/company.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -44,11 +45,7 @@ serve("send-email", async (req) => {
     if (!body.job_id) return json({ error: "job_id required with target_uid" }, 400);
     const { data: job } = await admin.from("jobs").select("customer_uid, cleaner_uid, company_id")
       .eq("id", body.job_id).maybeSingle();
-    let callerIsOwner = false;
-    if (job?.company_id) {
-      const { data: co } = await admin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle();
-      callerIsOwner = co?.owner_id === callerId;
-    }
+    const callerIsOwner = job?.company_id ? await isCompanyAdmin(admin, job.company_id, callerId) : false;
     const pair = job && (
       (job.customer_uid === callerId && job.cleaner_uid === body.target_uid) ||
       ((job.cleaner_uid === callerId || callerIsOwner) && job.customer_uid === body.target_uid)

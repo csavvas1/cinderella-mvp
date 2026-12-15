@@ -29,6 +29,7 @@ export interface Company {
   reviewNote?: string;
   commissionOverride?: number | null;
   approvedAt?: string;
+  isOwner?: boolean;   // false = signed in as one of the company's admins
 }
 
 export interface CompanyRow {
@@ -70,7 +71,7 @@ export function rowToCompany(r: CompanyRow): Company {
 
 // Only owner-editable columns. status/review_note/commission_override/approved_at are
 // set by the server (companies_guard ignores client writes to them).
-export type CompanyPatch = Partial<Omit<Company, "id" | "status" | "reviewNote" | "commissionOverride" | "approvedAt">>;
+export type CompanyPatch = Partial<Omit<Company, "id" | "status" | "reviewNote" | "commissionOverride" | "approvedAt" | "isOwner">>;
 
 export function companyToRow(p: CompanyPatch): Partial<CompanyRow> {
   const o: Partial<CompanyRow> = {};

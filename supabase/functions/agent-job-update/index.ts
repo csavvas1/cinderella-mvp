@@ -16,6 +16,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { serve } from "../_shared/http.ts";
 import { deliverAlert } from "../_shared/push.ts";
+import { isCompanyAdmin } from "../_shared/company.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -78,10 +79,7 @@ serve("agent-job-update", async (req) => {
   if (!job) return json({ error: "job not found" }, 404);
   let isOwner = false;
   if (job.cleaner_uid !== callerId) {
-    if (job.company_id) {
-      const { data: co } = await admin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle();
-      isOwner = co?.owner_id === callerId;
-    }
+    if (job.company_id) isOwner = await isCompanyAdmin(admin, job.company_id, callerId);
     if (!isOwner) return json({ error: "not your job" }, 403);
   }
 
