@@ -4,10 +4,9 @@ import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
 import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
-import { AgentPushGateCard } from "./components/PushGate";
 import StaffOnboarding, { staffProfileComplete } from "./components/StaffOnboarding";
-import { AGENT_PUSH_GATE, type PushHealth } from "./lib/push";
-import { usePushHealth } from "./lib/usePushHealth";
+import ConsentGate from "./components/ConsentGate";
+import { CLEANER_DOC_IDS } from "./data/legal";
 import TabBar from "./components/TabBar";
 import SupportChat from "./components/SupportChat";
 import PullToRefresh from "./components/PullToRefresh";
@@ -34,7 +33,7 @@ function captureJoinCode(): string {
 }
 captureJoinCode();
 
-// Walkthrough links (?demo=signup|business|staff|staff-paused) and staff invite links
+// Walkthrough links (?demo=signup|business|staff) and staff invite links
 // (?invite=TOKEN). Stashed and stripped so a refresh doesn't replay them.
 function captureEntry() {
   try {
@@ -45,7 +44,7 @@ function captureEntry() {
     const demo = (sp.get("demo") || hp.get("demo") || "").trim();
     const invite = (sp.get("invite") || hp.get("invite") || "").trim();
     if (demo === "invite") sessionStorage.setItem("invite-token", "demo");
-    else if (demo) sessionStorage.setItem("demo-variant", demo);
+    else if (demo) sessionStorage.setItem("demo-variant", demo === "staff-paused" ? "staff" : demo);
     if (invite) sessionStorage.setItem("invite-token", invite);
     if (!demo && !invite) return;
     sp.delete("demo"); sp.delete("invite");
@@ -148,7 +147,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
-  const { isRealUser, accountKind, agentProfile, userPhone } = useStore();
+  const { accountKind, agentProfile, userPhone, needsCleanerConsent, recordConsent } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -367,21 +366,10 @@ function Shell() {
     if (role === "business" && !companyUnlocked) setRole("customer");
   }, [role, agentUnlocked, companyUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Agent push gate: job alerts are mandatory for every cleaner, so while push
-  // isn't working on this device the app is locked behind a card that can't be
-  // dismissed (only support is reachable) until notifications are back on.
-  const [demoPushOff, setDemoPushOff] = useState(() => sessionStorage.getItem("demo-push-off") === "1");
-  useEffect(() => {
-    const sync = () => setDemoPushOff(sessionStorage.getItem("demo-push-off") === "1");
-    window.addEventListener("demo-push-change", sync);
-    return () => window.removeEventListener("demo-push-change", sync);
-  }, []);
-  const gateOn = AGENT_PUSH_GATE && (isRealUser || demoPushOff) && role === "agent" && agentUnlocked;
-  const liveHealth = usePushHealth(gateOn && !demoPushOff);
-  const pushHealth: PushHealth = demoPushOff ? "off" : liveHealth;
-  const pushPaused = gateOn && pushHealth !== "ok" && pushHealth !== "checking";
-  const staffOnboarding = role === "agent" && accountKind === "staff" && agentUnlocked && !staffProfileComplete(agentProfile, userPhone);
-  const fixDemoPush = () => { sessionStorage.removeItem("demo-push-off"); setDemoPushOff(false); };
+  const staffOnboarding = role === "agent" && accountKind === "staff" && agentUnlocked && (needsCleanerConsent || !staffProfileComplete(agentProfile, userPhone));
+  // Independent cleaners and company owners re-accept the agreement when its version changes.
+  const reconsent = needsCleanerConsent && accountKind !== "staff" &&
+    ((role === "agent" && agentUnlocked) || (role === "business" && companyUnlocked));
 
   function goLive(to: string) {
     markAgentLiveSeen();
@@ -506,8 +494,16 @@ function Shell() {
       <TabBar />
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
       {staffOnboarding && !supportOpen && <StaffOnboarding onSupport={openSupport} />}
-      {pushPaused && !staffOnboarding && !agentLivePending && !supportOpen && (
-        <AgentPushGateCard health={pushHealth} onSupport={openSupport} onDemoFix={demoPushOff ? fixDemoPush : undefined} />
+      {reconsent && !agentLivePending && !supportOpen && (
+        <ConsentGate
+          title={t("Updated Service Provider Agreement")}
+          intro={t("We've updated the agreement, including how job alerts work. Please read and accept to keep working.")}
+          docIds={CLEANER_DOC_IDS}
+          confirmLabel={t("I agree")}
+          alertsTick={role === "agent"}
+          onCancel={() => setRole("customer")}
+          onConfirm={() => recordConsent(CLEANER_DOC_IDS)}
+        />
       )}
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
@@ -696,11 +692,9 @@ export default function App() {
   useEffect(() => {
     const v = sessionStorage.getItem("demo-variant");
     sessionStorage.removeItem("demo-variant");
-    if (v === "staff-paused" || v === "staff") sessionStorage.removeItem("demo-staff-new");
-    if (v === "staff-paused") { sessionStorage.setItem("demo-push-off", "1"); sessionStorage.removeItem("pushGateSeen"); loginDemo("staff"); }
-    else if (v === "business" || v === "staff") { sessionStorage.removeItem("demo-push-off"); loginDemo(v); }
+    if (v === "staff") sessionStorage.removeItem("demo-staff-new");
+    if (v === "business" || v === "staff") loginDemo(v);
     else if ((v === "signup" || invite) && loggedIn) logout();
-    if (v) window.dispatchEvent(new Event("demo-push-change"));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) setDemoSignup(false); }, [loggedIn, demoSignup]);
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { useStore } from "../context/AppStore";
 import { t } from "../lib/i18n";
 import { isIos, refreshPushHealth, type PushHealth } from "../lib/push";
@@ -62,13 +61,12 @@ export function PushHelp({ health }: { health: PushHealth }) {
 
 // Button + help used by every push prompt. Uses the store action so the
 // account's push toggle state stays in sync.
-function EnableButton({ health, className, onDemoFix }: { health: PushHealth; className: string; onDemoFix?: () => void }) {
+function EnableButton({ health, className }: { health: PushHealth; className: string }) {
   const { requestPushPermission } = useStore();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (health !== "off") return null;
   async function enable() {
-    if (onDemoFix) { onDemoFix(); return; }
     setBusy(true);
     setErr(null);
     const r = await requestPushPermission();
@@ -86,32 +84,7 @@ function EnableButton({ health, className, onDemoFix }: { health: PushHealth; cl
   );
 }
 
-// Job alerts are mandatory for cleaners: no way to dismiss this until
-// notifications work again, apart from contacting support.
-export function AgentPushGateCard({ health, onSupport, onDemoFix }: {
-  health: PushHealth;
-  onSupport: () => void;
-  onDemoFix?: () => void;
-}) {
-  const ui = (
-    <div className="modal__backdrop center">
-      <div className="modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div style={{ textAlign: "center", margin: "4px 0 8px" }}><b style={{ fontSize: 18 }}>{t("Turn on job alerts")}</b></div>
-        <p className="sub" style={{ textAlign: "center" }}>{t("To work through Cinderella, job alerts must be on at all times, day and night, so you never miss a new booking or an approval request.")}</p>
-        <p className="sub" style={{ textAlign: "center" }}>{t("Until they're on, customers can't book you and you can't accept jobs.")}</p>
-        <PushHelp health={health} />
-        <div style={{ height: 12 }} />
-        <EnableButton health={health} className="btn agent" onDemoFix={onDemoFix} />
-        <div style={{ height: 8 }} />
-        <button className="btn secondary" onClick={onSupport}>{t("Need help? Contact support")}</button>
-      </div>
-    </div>
-  );
-  const host = document.querySelector(".phone");
-  return host ? createPortal(ui, host) : ui;
-}
-
-// Soft prompt (customers at checkout, company owners). Never blocks.
+// Soft prompt (customers, company owners, cleaners). Never blocks.
 export function PushSoftPrompt({ health, text, onDismiss, dismissLabel }: {
   health: PushHealth;
   text: string;

@@ -128,9 +128,9 @@ export async function syncExistingSubscription() {
   } catch { /* ignore */ }
 }
 
-// Switch for the agent hard gate (paused until push works). Apple guideline
-// 4.5.4 forbids requiring push in an App Store build — flip to false there and
-// rely on the email fallback + soft prompt instead.
+// Blocks accepting a pending job while push is off (the server enforces the
+// same). Apple guideline 4.5.4 forbids requiring push in an App Store build —
+// flip to false there and rely on the email fallback + soft prompt.
 export const AGENT_PUSH_GATE = true;
 
 export type PushHealth = "checking" | "ok" | "off" | "denied" | "unsupported" | "needs_install";

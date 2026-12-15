@@ -6,6 +6,9 @@ import { uploadUserFile } from "../lib/supabase";
 import { LANGUAGES } from "../data/cleaners";
 import { useMyCompany } from "../screens/business/shared";
 import { t } from "../lib/i18n";
+import { CLEANER_DOC_IDS } from "../data/legal";
+import LegalDocModal from "./LegalDocModal";
+import { JOB_ALERTS_CONSENT } from "./ConsentGate";
 
 const BIO_MIN = 20;
 
@@ -36,7 +39,7 @@ export function staffProfileComplete(p: AgentProfile, phone: string) {
 }
 
 export default function StaffOnboarding({ onSupport }: { onSupport: () => void }) {
-  const { userName, userPhone, setUserPhone, agentProfile, setAgentProfile, isDemo } = useStore();
+  const { userName, userPhone, setUserPhone, agentProfile, setAgentProfile, isDemo, needsCleanerConsent, recordConsent } = useStore();
   const { data } = useMyCompany();
   const company = data?.company;
   const [photo, setPhoto] = useState(agentProfile.photoUrl || "");
@@ -44,6 +47,9 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
   const [langs, setLangs] = useState<string[]>(agentProfile.languages ?? []);
   const [bio, setBio] = useState(agentProfile.bio || "");
   const [picker, setPicker] = useState(false);
+  const [askConsent] = useState(needsCleanerConsent);
+  const [agreed, setAgreed] = useState(false);
+  const [viewDoc, setViewDoc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -68,10 +74,12 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
     !phoneOk(phone) && t("your phone number"),
     !langs.length && t("a language"),
     bioLeft > 0 && t("a short intro"),
+    askConsent && !agreed && t("your agreement to job alerts"),
   ].filter(Boolean) as string[];
 
   function finish() {
     if (missing.length) return;
+    if (askConsent) recordConsent(CLEANER_DOC_IDS);
     setUserPhone(phone.trim());
     setAgentProfile({ ...agentProfile, photoUrl: photo, languages: langs, bio: bio.trim() });
   }
@@ -115,6 +123,18 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
           </div>
         </div>
 
+        {askConsent && (
+          <div className="card" style={{ marginTop: 14 }}>
+            <label className="consentrow" style={{ margin: 0 }}>
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>{t(JOB_ALERTS_CONSENT)}</span>
+            </label>
+            <p className="tiny muted" style={{ margin: "8px 0 0 26px" }}>
+              <button type="button" className="linkbtn" style={{ fontSize: "inherit" }} onClick={() => setViewDoc(true)}>{t("Read the Service Provider Agreement")}</button>
+            </p>
+          </div>
+        )}
+
         <div className="setupfoot">
           {err && <div className="loginerr" style={{ marginBottom: 10 }}>{err}</div>}
           {missing.length > 0 && <p className="tiny muted" style={{ textAlign: "center", marginBottom: 8 }}>{t("Still needed: {list}", { list: missing.join(", ") })}</p>}
@@ -124,6 +144,7 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
         </div>
       </div>
 
+      {viewDoc && <LegalDocModal docId="cleaner_agreement" onClose={() => setViewDoc(false)} />}
       {picker && (
         <div className="modal__backdrop" onClick={() => setPicker(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>

@@ -1286,7 +1286,6 @@ const EL: Record<string, string> = {
   "Booking updates come by push and/or email while you have an active booking.": "Οι ενημερώσεις κρατήσεων έρχονται με push ή/και email όσο έχεις ενεργή κράτηση.",
   "Required to receive and accept jobs.": "Απαιτούνται για να λαμβάνεις και να αποδέχεσαι εργασίες.",
   "Required to receive and accept jobs. During your working hours the app stays locked until they're on.": "Απαιτούνται για να λαμβάνεις και να αποδέχεσαι εργασίες. Στις ώρες εργασίας σου η εφαρμογή μένει κλειδωμένη μέχρι να ενεργοποιηθούν.",
-  "Turn on job alerts": "Ενεργοποίησε τις ειδοποιήσεις εργασιών",
   "Payout details": "Στοιχεία πληρωμής",
   "Use a card you already saved": "Χρησιμοποίησε μια κάρτα που έχεις ήδη αποθηκεύσει",
   "Selected": "Επιλεγμένη",
@@ -1299,7 +1298,6 @@ const EL: Record<string, string> = {
   "{name}'s earnings go to the bank account ending {last4}. Turn this on to use a saved card instead.": "Οι εισπράξεις της {name} πηγαίνουν στον τραπεζικό λογαριασμό που λήγει σε {last4}. Ενεργοποίησέ το για να χρησιμοποιήσεις μια αποθηκευμένη κάρτα.",
   "Turn this on to receive {name}'s earnings on a saved card.": "Ενεργοποίησέ το για να λαμβάνεις τις εισπράξεις της {name} σε αποθηκευμένη κάρτα.",
   "You're within your working hours, so job alerts must stay on. New jobs and approval requests come through them.": "Βρίσκεσαι στις ώρες εργασίας σου, οπότε οι ειδοποιήσεις εργασιών πρέπει να μένουν ενεργές. Μέσα από αυτές έρχονται νέες εργασίες και αιτήματα έγκρισης.",
-  "Until they're on, customers can't book you and you can't accept jobs.": "Μέχρι να ενεργοποιηθούν, οι πελάτες δεν μπορούν να σε κλείσουν και δεν μπορείς να αποδεχτείς εργασίες.",
   "Need help? Contact support": "Χρειάζεσαι βοήθεια; Επικοινώνησε με την υποστήριξη",
   "{name}'s phone has notifications off, so they can't get job alerts. Their app stays locked during working hours until they turn them on. Call them if a job is coming up.": "Οι ειδοποιήσεις στο κινητό του/της {name} είναι απενεργοποιημένες, οπότε δεν λαμβάνει ειδοποιήσεις εργασιών. Η εφαρμογή του/της μένει κλειδωμένη στις ώρες εργασίας μέχρι να τις ενεργοποιήσει. Τηλεφώνησέ του/της αν πλησιάζει εργασία.",
   "{name}'s phone has notifications off, so they can't get new jobs. Their app stays locked during working hours until they turn them on. Current jobs stay with them.": "Οι ειδοποιήσεις στο κινητό του/της {name} είναι απενεργοποιημένες, οπότε δεν λαμβάνει νέες εργασίες. Η εφαρμογή του/της μένει κλειδωμένη στις ώρες εργασίας μέχρι να τις ενεργοποιήσει. Οι τρέχουσες εργασίες μένουν σε αυτόν/αυτή.",
@@ -1378,7 +1376,6 @@ const EL: Record<string, string> = {
   "Job alerts unlocked": "Οι ειδοποιήσεις εργασιών ξεκλειδώθηκαν",
   "{company} keeps your job alerts on. Only they can change this.": "Η {company} κρατά τις ειδοποιήσεις εργασιών σου ενεργές. Μόνο αυτή μπορεί να το αλλάξει.",
   "{company} keeps your job alerts on at all times. New jobs and approval requests come through them.": "Η {company} κρατά τις ειδοποιήσεις εργασιών σου πάντα ενεργές. Οι νέες εργασίες και τα αιτήματα έγκρισης έρχονται μέσα από αυτές.",
-  "To work through Cinderella, job alerts must be on at all times, day and night, so you never miss a new booking or an approval request.": "Για να δουλεύεις μέσω της Cinderella, οι ειδοποιήσεις εργασιών πρέπει να είναι πάντα ενεργές, μέρα και νύχτα, ώστε να μη χάνεις καμία νέα κράτηση ή αίτημα έγκρισης.",
   "Please sign in again.": "Συνδέσου ξανά.",
   "Use at least 8 characters.": "Χρησιμοποίησε τουλάχιστον 8 χαρακτήρες.",
   "Invite not valid": "Η πρόσκληση δεν ισχύει",
@@ -1493,6 +1490,13 @@ const EL: Record<string, string> = {
   "{customer} · {when}": "{customer} · {when}",
   "{n} chat": "{n} συνομιλία",
   "{n} chats": "{n} συνομιλίες",
+  "Job alerts are off, so you may miss new jobs. Turn them on to stay bookable. Meanwhile, we'll email you job updates.": "Οι ειδοποιήσεις εργασιών είναι απενεργοποιημένες, οπότε μπορεί να χάσεις νέες δουλειές. Ενεργοποίησέ τις για να μπορούν να σε κλείνουν. Στο μεταξύ θα σου στέλνουμε τις ενημερώσεις εργασιών με email.",
+  "I agree job alerts stay on while I work with Cinderella. They can't be turned off in the app.": "Συμφωνώ ότι οι ειδοποιήσεις εργασιών μένουν ενεργές όσο δουλεύω με τη Cinderella. Δεν απενεργοποιούνται μέσα από την εφαρμογή.",
+  "your agreement to job alerts": "τη συμφωνία σου για τις ειδοποιήσεις εργασιών",
+  "Read the Service Provider Agreement": "Διάβασε τη Σύμβαση Παρόχου Υπηρεσιών",
+  "Updated Service Provider Agreement": "Ενημερωμένη Σύμβαση Παρόχου Υπηρεσιών",
+  "We've updated the agreement, including how job alerts work. Please read and accept to keep working.": "Ενημερώσαμε τη σύμβαση, μαζί και το πώς λειτουργούν οι ειδοποιήσεις εργασιών. Διάβασέ την και αποδέξου την για να συνεχίσεις να δουλεύεις.",
+  "I agree": "Συμφωνώ",
 };
 
 export default EL;

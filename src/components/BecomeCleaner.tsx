@@ -41,6 +41,7 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
         docIds={CLEANER_DOC_IDS}
         confirmLabel={t("I agree, activate cleaner mode")}
         onCancel={onClose}
+        alertsTick
         onConfirm={() => { recordConsent(CLEANER_DOC_IDS); activate(); }}
       />
     );

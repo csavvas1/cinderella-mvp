@@ -4,6 +4,8 @@ import { Check, Zap } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import { PushSoftPrompt } from "../../components/PushGate";
+import { usePushHealth } from "../../lib/usePushHealth";
 import { t, tn, LOCALE } from "../../lib/i18n";
 
 function addHours(time: string, h: number) {
@@ -40,6 +42,9 @@ export default function Jobs() {
   const nav = useNavigate();
   const instantOn = agentProfile.instantBook !== false;
   const [now, setNow] = useState(() => Date.now());
+  const pushHealth = usePushHealth();
+  const [promptOff, setPromptOff] = useState(() => sessionStorage.getItem("push-prompt-agent") === "later");
+  const showPrompt = !promptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install");
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -86,6 +91,14 @@ export default function Jobs() {
   return (
     <div className="pad">
       <PageHeader title={t("Jobs")} scene="jobs" />
+      {showPrompt && (
+        <PushSoftPrompt
+          health={pushHealth}
+          text="Job alerts are off, so you may miss new jobs. Turn them on to stay bookable. Meanwhile, we'll email you job updates."
+          dismissLabel="Not now"
+          onDismiss={() => { sessionStorage.setItem("push-prompt-agent", "later"); setPromptOff(true); }}
+        />
+      )}
       <div className="jobs__summary">
         <span><b style={{ color: "var(--amber)" }}>{nPending}</b> {t("pending")}</span>
         <span className="dot-sep">·</span>

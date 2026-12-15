@@ -599,7 +599,9 @@ function demoAccountFor(v: DemoVariant, name?: string): AccountData {
     return {
       ...emptyAccount("Elena Charalambous", undefined, true, fresh ? "" : "+357 99 111222"), accountKind: "staff",
       agentActivated: true, agentStatus: "approved", agentApprovedAt: Date.now() - 30 * 86400000, agentLiveSeen: true,
-      agentProfile: profile, launchSide: "agent", consents: allConsents(),
+      agentProfile: profile, launchSide: "agent",
+      // fresh staff accept the cleaner agreement (job alerts) during onboarding
+      consents: fresh ? allConsents().filter((c) => !(CLEANER_DOC_IDS as readonly string[]).includes(c.docId)) : allConsents(),
     };
   }
   return emptyAccount(name || "Demo Signup", undefined, true);

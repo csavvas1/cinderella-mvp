@@ -4,12 +4,14 @@ import { getLegalDoc } from "../data/legal";
 import LegalDocModal from "./LegalDocModal";
 import { t } from "../lib/i18n";
 
+export const JOB_ALERTS_CONSENT = "I agree job alerts stay on while I work with Cinderella. They can't be turned off in the app.";
+
 // Blocking consent screen. Lists the required documents (tap any to read), and
 // requires an explicit confirmation before the user can proceed. Used at signup
 // (customer docs) and when activating the cleaner side (Service Provider
 // Agreement). There is no way past it except Confirm (after ticking) or Cancel.
 export default function ConsentGate({
-  title, intro, docIds, confirmLabel, onConfirm, onCancel,
+  title, intro, docIds, confirmLabel, onConfirm, onCancel, alertsTick,
 }: {
   title: string;
   intro: string;
@@ -17,8 +19,11 @@ export default function ConsentGate({
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  alertsTick?: boolean;
 }) {
   const [agreed, setAgreed] = useState(false);
+  const [alertsOk, setAlertsOk] = useState(!alertsTick);
+  const ok = agreed && alertsOk;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [viewDoc, setViewDoc] = useState<string | null>(null);
 
@@ -54,8 +59,14 @@ export default function ConsentGate({
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>{t("I confirm I have read and agree to the document(s) above.")}</span>
         </label>
+        {alertsTick && (
+          <label className="consentrow" style={{ marginTop: 10 }}>
+            <input type="checkbox" checked={alertsOk} onChange={(e) => setAlertsOk(e.target.checked)} />
+            <span>{t(JOB_ALERTS_CONSENT)}</span>
+          </label>
+        )}
 
-        <button className="btn" disabled={!agreed} style={{ opacity: agreed ? 1 : 0.5 }}
+        <button className="btn" disabled={!ok} style={{ opacity: ok ? 1 : 0.5 }}
           onClick={onConfirm}>
           {confirmLabel}
         </button>
