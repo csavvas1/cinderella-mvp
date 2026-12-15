@@ -383,7 +383,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
               <div className={"su__f" + (bad("phone") ? " bad" : "")}>
                 <label htmlFor="su-phone">{t("Mobile number")}</label>
                 <div className="su__in"><Phone size={16} /><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+357 99 123456" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-                {bad("phone") ? <small>{fieldErr.phone}</small> : <em>{t("So your cleaner can reach you on the day.")}</em>}
+                {bad("phone") && <small>{fieldErr.phone}</small>}
               </div>
 
               <div className={"su__f" + (bad("pw") ? " bad" : "")}>

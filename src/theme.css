@@ -4910,7 +4910,6 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .su__f.bad .su__in { border-color: var(--red); background: rgba(220,38,38,.05); }
 .su__f.bad .su__in > svg, .su__f.bad label { color: var(--red); }
 .su__f small { margin: 5px 0 0 2px; font-size: 12px; font-weight: 700; color: var(--red); }
-.su__f em { margin: 5px 0 0 2px; font-size: 12px; font-style: normal; color: var(--muted); }
 .su__eye {
   flex: none; border: none; background: none; cursor: pointer;
   font-size: 12px; font-weight: 800; color: var(--indigo-ink); padding: 4px 2px;

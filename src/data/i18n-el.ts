@@ -1530,7 +1530,6 @@ const EL: Record<string, string> = {
   "Book for my home": "Κράτηση για το σπίτι μου",
   "Book for my company": "Κράτηση για την εταιρεία μου",
   "Mobile number": "Αριθμός κινητού",
-  "So your cleaner can reach you on the day.": "Για να μπορεί ο καθαριστής να επικοινωνήσει μαζί σας την ημέρα.",
   "Passwords match": "Οι κωδικοί ταιριάζουν",
 };
 
