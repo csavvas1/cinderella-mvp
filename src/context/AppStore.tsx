@@ -3218,7 +3218,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (isRealUser && currentKey) await supabase.from("users").update({ lang: l }).eq("id", currentKey);
       setLang(l);
     },
-    marketingOptIn: acct.marketingOptIn ?? false,
+    marketingOptIn: acct.marketingOptIn ?? true,
     setMarketingOptIn: (on: boolean) => {
       patchAcct({ marketingOptIn: on });
       writeProfile({ marketingOptIn: on });

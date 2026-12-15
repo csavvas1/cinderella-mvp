@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Building2, CalendarClock, CalendarOff, ChevronRight, LogOut, Pencil, X } from "lucide-react";
+import { Building2, CalendarClock, CalendarOff, ChevronRight, Inbox, Pencil, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
-import { requestChange, cancelRequest, leaveCompany, type DaySchedule, type TeamRequest } from "../../lib/team";
+import { requestChange, cancelRequest, type DaySchedule, type TeamRequest } from "../../lib/team";
 import { DAYS, Sheet, shortDate, teamChanged, useMyCompany, type Day } from "../business/shared";
 import { t } from "../../lib/i18n";
 
@@ -29,13 +29,14 @@ function statusBadge(s: string) {
 // Account section for staff of a company: their hours are set by the company,
 // so everything here is view-only or a request the owner approves.
 export default function StaffSection() {
-  const { isDemo, agentProfile, logout } = useStore();
+  const { isDemo, agentProfile } = useStore();
   const { data, err } = useMyCompany();
-  const [sheet, setSheet] = useState<"schedule" | "weekly" | "timeoff" | "leave" | null>(null);
+  const [sheet, setSheet] = useState<"schedule" | "weekly" | "timeoff" | "requests" | null>(null);
   const sched = (agentProfile.daySchedule ?? {}) as DaySchedule;
   const timeOff = (agentProfile.timeOff ?? []).filter((r) => r.to >= todayISO());
   const company = data?.company;
   const requests = data?.requests ?? [];
+  const pending = requests.filter((r) => r.status === "pending").length;
   const close = () => setSheet(null);
 
   return (
@@ -73,24 +74,20 @@ export default function StaffSection() {
           </div>
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-      </div>
-
-      {requests.length > 0 && (
-        <>
-          <div className="acct-sec">{t("My requests")}</div>
-          <div className="card setgroup acct-grp">
-            {requests.map((r) => <RequestRow key={r.id} r={r} isDemo={isDemo} />)}
-          </div>
-        </>
-      )}
-
-      <div className="card setgroup acct-grp">
-        <div className="setrow setrow--tap" onClick={() => setSheet("leave")}>
+        <div className="setrow setrow--tap" onClick={() => setSheet("requests")}>
           <div className="setrow__main">
-            <span className="setrow__ic" style={{ color: "var(--red)" }}><LogOut size={17} /></span>
-            <span className="setrow__label" style={{ color: "var(--red)" }}>{t("Leave {company}", { company: company?.name ?? t("company") })}</span>
+            <span className="setrow__ic setrow__ic--agent"><Inbox size={17} /></span>
+            <span className="setrow__label">{t("My requests")}</span>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            {pending > 0 && <span className="setrow__badge">{pending}</span>}
+            <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         </div>
+      </div>
+
+      <div className="tiny muted" style={{ textAlign: "center", margin: "10px 16px 4px" }}>
+        {t("Only {company} can remove you from the team.", { company: company?.name ?? t("your company") })}
       </div>
 
       {sheet === "schedule" && (
@@ -121,7 +118,7 @@ export default function StaffSection() {
       )}
       {sheet === "weekly" && <WeeklySheet initial={sched} isDemo={isDemo} onClose={close} />}
       {sheet === "timeoff" && <TimeOffSheet isDemo={isDemo} onClose={close} />}
-      {sheet === "leave" && <LeaveSheet name={company?.name ?? ""} isDemo={isDemo} onClose={close} onLeft={() => logout()} />}
+      {sheet === "requests" && <RequestsSheet requests={requests} isDemo={isDemo} onClose={close} />}
     </>
   );
 }
@@ -251,22 +248,20 @@ function TimeOffSheet({ isDemo, onClose }: { isDemo: boolean; onClose: () => voi
   );
 }
 
-function LeaveSheet({ name, isDemo, onClose, onLeft }: { name: string; isDemo: boolean; onClose: () => void; onLeft: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  async function leave() {
-    setBusy(true); setErr("");
-    try { await leaveCompany(isDemo); onClose(); onLeft(); }
-    catch (e) { setErr((e as Error).message); setBusy(false); }
-  }
+function RequestsSheet({ requests, isDemo, onClose }: { requests: TeamRequest[]; isDemo: boolean; onClose: () => void }) {
+  const waiting = requests.filter((r) => r.status === "pending");
+  const past = requests.filter((r) => r.status !== "pending");
+  const [tab, setTab] = useState<"waiting" | "past">(waiting.length || !past.length ? "waiting" : "past");
+  const list = tab === "waiting" ? waiting : past;
   return (
-    <Sheet title={t("Leave {company}?", { company: name })} onClose={onClose}>
-      <p className="sub">{t("You'll stop getting jobs from {company} and lose access to this work app. Your upcoming jobs must be moved first.", { company: name })}</p>
-      {err && <div className="note amber" role="alert" style={{ marginTop: 10 }}>{err}</div>}
-      <div style={{ height: 14 }} />
-      <button className="btn" style={{ background: "var(--red)" }} disabled={busy} onClick={leave}>{busy ? t("Leaving…") : t("Leave company")}</button>
-      <div style={{ height: 8 }} />
-      <button className="btn secondary" onClick={onClose}>{t("Stay")}</button>
+    <Sheet title={t("My requests")} onClose={onClose} tall>
+      <div className="segmini segmini--full" style={{ marginBottom: 12 }}>
+        <button className={tab === "waiting" ? "active" : ""} onClick={() => setTab("waiting")}>{t("Waiting ({n})", { n: waiting.length })}</button>
+        <button className={tab === "past" ? "active" : ""} onClick={() => setTab("past")}>{t("Past")}</button>
+      </div>
+      {list.length === 0
+        ? <div className="tiny muted" style={{ textAlign: "center", padding: "24px 0" }}>{tab === "waiting" ? t("No requests waiting.") : t("No past requests yet.")}</div>
+        : <div className="card setgroup">{list.map((r) => <RequestRow key={r.id} r={r} isDemo={isDemo} />)}</div>}
     </Sheet>
   );
 }

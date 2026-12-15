@@ -1363,6 +1363,21 @@ const EL: Record<string, string> = {
   "Save pay rate": "Αποθήκευση χρέωσης",
   "Pay rate saved": "Η χρέωση αποθηκεύτηκε",
   "€{a}/h weekdays · €{b}/h weekends": "€{a}/ώρα καθημερινές · €{b}/ώρα Σαββατοκύριακα",
+  "Only {company} can remove you from the team.": "Μόνο η {company} μπορεί να σε αφαιρέσει από την ομάδα.",
+  "your company": "η εταιρεία σου",
+  "My requests": "Τα αιτήματά μου",
+  "Waiting ({n})": "Σε αναμονή ({n})",
+  "Past": "Παλαιότερα",
+  "No requests waiting.": "Δεν υπάρχουν αιτήματα σε αναμονή.",
+  "No past requests yet.": "Δεν υπάρχουν ακόμα παλαιότερα αιτήματα.",
+  "Job alerts": "Ειδοποιήσεις εργασιών",
+  "Always on": "Πάντα ενεργές",
+  "{name} can't turn job alerts off. Only you can change this.": "Ο/Η {name} δεν μπορεί να απενεργοποιήσει τις ειδοποιήσεις εργασιών. Μόνο εσύ μπορείς να το αλλάξεις.",
+  "{name} manages their own job alerts.": "Ο/Η {name} διαχειρίζεται μόνος/η τις ειδοποιήσεις εργασιών.",
+  "Job alerts locked on": "Οι ειδοποιήσεις εργασιών κλειδώθηκαν ενεργές",
+  "Job alerts unlocked": "Οι ειδοποιήσεις εργασιών ξεκλειδώθηκαν",
+  "{company} keeps your job alerts on. Only they can change this.": "Η {company} κρατά τις ειδοποιήσεις εργασιών σου ενεργές. Μόνο αυτή μπορεί να το αλλάξει.",
+  "{company} keeps your job alerts on at all times. New jobs and approval requests come through them.": "Η {company} κρατά τις ειδοποιήσεις εργασιών σου πάντα ενεργές. Οι νέες εργασίες και τα αιτήματα έγκρισης έρχονται μέσα από αυτές.",
 };
 
 export default EL;

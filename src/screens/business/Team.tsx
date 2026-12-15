@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check } from "lucide-react";
+import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check, BellRing } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import {
-  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, decideRequest, removeStaff,
+  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, setAlertsLock, decideRequest, removeStaff,
   type DaySchedule, type Range, type TeamRequest, type TeamStaff,
 } from "../../lib/team";
 import { DAYS, Avatar, StateBadge, stateLine, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
@@ -115,6 +115,7 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   const [wd, setWd] = useState(String(s.rateOverride?.weekday ?? base.weekday));
   const [we, setWe] = useState(String(s.rateOverride?.weekend ?? base.weekend));
   const ownUp = Number(wd) > 0 && Number(we) > 0 ? upchargeOf({ weekday: Number(wd), weekend: Number(we) }, base) : null;
+  const [locked, setLocked] = useState(!!s.alertsLocked);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -137,6 +138,10 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
 
   const saveHours = async () => { if (await run(() => setStaffSchedule(isDemo, s.userId, { daySchedule: ds }), t("Hours saved"))) setEditHours(false); };
   const saveOff = async (next: Range[]) => { if (await run(() => setStaffSchedule(isDemo, s.userId, { timeOff: next }), t("Time off saved"))) { setTimeOff(next); setAddOff(false); setFrom(""); setTo(""); } };
+  const toggleLock = async () => {
+    const next = !locked;
+    if (await run(() => setAlertsLock(isDemo, s.userId, next), next ? t("Job alerts locked on") : t("Job alerts unlocked"))) setLocked(next);
+  };
   const saveRate = () => run(() => setStaffRate(isDemo, s.userId, custom ? { weekday: Number(wd), weekend: Number(we) } : null), t("Pay rate saved"));
   const doRemove = async () => { if (await run(() => removeStaff(isDemo, s.userId), t("Removed"))) onClose(); };
 
@@ -224,6 +229,24 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
             </div>
           </> : <button className="linklike" style={{ marginTop: 8 }} onClick={() => setAddOff(true)}>+ {t("Add time off")}</button>}
         </div>
+
+        {!removed && <>
+          <div className="teamsec">{t("Job alerts")}</div>
+          <div className="card setgroup" style={{ margin: 0 }}>
+            <div className="setrow">
+              <div className="setrow__main" style={{ alignItems: "flex-start" }}>
+                <span className="setrow__ic setrow__ic--agent"><BellRing size={17} /></span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="setrow__label">{t("Always on")}</div>
+                  <div className="setrow__sub">{locked
+                    ? t("{name} can't turn job alerts off. Only you can change this.", { name: s.name.split(" ")[0] })
+                    : t("{name} manages their own job alerts.", { name: s.name.split(" ")[0] })}</div>
+                </div>
+              </div>
+              <button className={"switch" + (locked ? " on" : "")} disabled={busy} onClick={toggleLock} aria-label={t("Always on")}><span className="switch__dot" /></button>
+            </div>
+          </div>
+        </>}
 
         <div className="teamsec">{t("Pay rate")}</div>
         <div className="card" style={{ padding: 12 }}>

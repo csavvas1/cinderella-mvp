@@ -8,6 +8,7 @@ import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
 import StaffSection from "../staff/StaffSection";
+import { useMyCompany } from "../business/shared";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
@@ -197,6 +198,8 @@ export default function Account() {
     supportUnread, openSupport, company, companyUnlocked, accountKind, saveCompany,
   } = useStore();
   const isStaff = accountKind === "staff";
+  const { data: myCo } = useMyCompany(isStaff);
+  const ownerLocked = isStaff && !!myCo?.alertsLocked;
 
   const [pushBusy, setPushBusy] = useState(false);
   const [pushErr, setPushErr] = useState("");
@@ -1263,7 +1266,9 @@ export default function Account() {
               // Service alerts can't be switched off. Agents also can't turn push off
               // here: no device subscription = paused (not bookable).
               const lockedLabel = role === "agent" ? t("Job alerts — always on") : company ? t("Business alerts — always on") : t("Booking alerts — always on");
-              const lockedSub = role === "agent"
+              const lockedSub = role === "agent" && ownerLocked
+                ? t("{company} keeps your job alerts on. Only they can change this.", { company: myCo!.company.name })
+                : role === "agent"
                 ? t("Required to receive and accept jobs. During your working hours the app stays locked until they're on.")
                 : t("Booking updates come by push and/or email while you have an active booking.");
               return (

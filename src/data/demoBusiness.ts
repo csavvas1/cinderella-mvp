@@ -82,11 +82,11 @@ export function demoTeamSeed() {
   const at = (d: number) => new Date(now + d * 86400_000).toISOString();
   return {
     staff: [
-      { userId: STAFF_DEMO_EMAIL, name: "Elena Charalambous", email: "elena@sparkle.cy", phone: "+357 99 111222", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: sched, timeOff: [{ from: iso(10), to: iso(12) }], rateOverride: null, upcoming: 4, joinedAt: at(-60), removedAt: null },
-      { userId: "demo-staff-maria", name: "Maria Ioannou", email: "maria@sparkle.cy", phone: "+357 99 333444", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: { ...sched, Sat: [{ start: "09:00", end: "13:00" }] }, timeOff: [], rateOverride: { weekday: 13, weekend: 15 }, upcoming: 3, joinedAt: at(-45), removedAt: null },
-      { userId: "demo-staff-andreas", name: "Andreas Kyprianou", email: "andreas@sparkle.cy", phone: "+357 99 555666", photoUrl: null, state: "paused" as const, pausedAt: at(-2), daySchedule: sched, timeOff: [], rateOverride: null, upcoming: 1, joinedAt: at(-30), removedAt: null },
-      { userId: "demo-staff-kostas", name: "Kostas Demetriou", email: "kostas@sparkle.cy", phone: null, photoUrl: null, state: "setting_up" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, upcoming: 0, joinedAt: at(-1), removedAt: null },
-      { userId: "demo-staff-sofia", name: "Sofia Pericleous", email: "sofia@sparkle.cy", phone: null, photoUrl: null, state: "removed" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, upcoming: 0, joinedAt: at(-90), removedAt: at(-20) },
+      { userId: STAFF_DEMO_EMAIL, name: "Elena Charalambous", email: "elena@sparkle.cy", phone: "+357 99 111222", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: sched, timeOff: [{ from: iso(10), to: iso(12) }], rateOverride: null, alertsLocked: true, upcoming: 4, joinedAt: at(-60), removedAt: null },
+      { userId: "demo-staff-maria", name: "Maria Ioannou", email: "maria@sparkle.cy", phone: "+357 99 333444", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: { ...sched, Sat: [{ start: "09:00", end: "13:00" }] }, timeOff: [], rateOverride: { weekday: 13, weekend: 15 }, alertsLocked: true, upcoming: 3, joinedAt: at(-45), removedAt: null },
+      { userId: "demo-staff-andreas", name: "Andreas Kyprianou", email: "andreas@sparkle.cy", phone: "+357 99 555666", photoUrl: null, state: "paused" as const, pausedAt: at(-2), daySchedule: sched, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 1, joinedAt: at(-30), removedAt: null },
+      { userId: "demo-staff-kostas", name: "Kostas Demetriou", email: "kostas@sparkle.cy", phone: null, photoUrl: null, state: "setting_up" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 0, joinedAt: at(-1), removedAt: null },
+      { userId: "demo-staff-sofia", name: "Sofia Pericleous", email: "sofia@sparkle.cy", phone: null, photoUrl: null, state: "removed" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 0, joinedAt: at(-90), removedAt: at(-20) },
     ],
     invites: [
       { id: "demo-inv-1", email: "nicole@sparkle.cy", first_name: "Nicole", last_name: "Savva", phone: "+357 99 777888", expires_at: at(5), created_at: at(-2) },

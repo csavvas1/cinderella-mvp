@@ -1,6 +1,6 @@
 // company-team: everything the owner does with staff, and what staff ask of the owner.
-// Owner: list | set_schedule | set_rate | decide_request | reassign | remove
-// Staff: my | request | cancel_request | leave
+// Owner: list | set_schedule | set_rate | set_alerts_lock | decide_request | reassign | remove
+// Staff: my | request | cancel_request  (staff can't leave; only the owner removes them)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { deliverAlert, type Audience } from "../_shared/push.ts";
@@ -102,7 +102,7 @@ serve("company-team", async (req) => {
 
   // ---------------------------------------------------------------- staff side
   if (!owned) {
-    const { data: mem } = await admin.from("company_members").select("company_id").eq("user_id", uid).eq("status", "active").maybeSingle();
+    const { data: mem } = await admin.from("company_members").select("company_id, alerts_locked").eq("user_id", uid).eq("status", "active").maybeSingle();
     if (!mem) return json({ error: "You're not part of a company." }, 403);
     const { data: co } = await admin.from("companies").select("id, display_name, logo_url, owner_id").eq("id", mem.company_id).maybeSingle();
     if (!co) return json({ error: "Company not found." }, 404);
@@ -112,7 +112,7 @@ serve("company-team", async (req) => {
     if (action === "my") {
       const { data: reqs } = await admin.from("schedule_requests").select("id, kind, payload, status, decided_at, created_at")
         .eq("user_id", uid).order("created_at", { ascending: false }).limit(30);
-      return json({ ok: true, company: { id: co.id, name: co.display_name, logoUrl: co.logo_url }, requests: reqs ?? [] });
+      return json({ ok: true, company: { id: co.id, name: co.display_name, logoUrl: co.logo_url }, alertsLocked: !!mem.alerts_locked, requests: reqs ?? [] });
     }
     if (action === "request") {
       const kind = String(body.kind ?? "");
@@ -134,12 +134,7 @@ serve("company-team", async (req) => {
         .eq("id", String(body.requestId ?? "")).eq("user_id", uid).eq("status", "pending").select("id").maybeSingle();
       return r ? json({ ok: true }) : json({ error: "This request is no longer open." }, 404);
     }
-    if (action === "leave") {
-      if (await futureJobs(uid)) return json({ error: "You still have upcoming jobs. Ask your company to move them first." }, 409);
-      await notify(co.owner_id, "business", "staff_left", `${myName} left your team`, `${myName} left ${co.display_name}.`, "/business/team");
-      await endMembership(uid, co.id);
-      return json({ ok: true });
-    }
+    if (action === "leave") return json({ error: "Only your company can remove you from the team." }, 403);
     return json({ error: "unknown action" }, 400);
   }
 
@@ -153,7 +148,7 @@ serve("company-team", async (req) => {
 
   if (action === "list") {
     const [{ data: mems }, { data: invites }, { data: reqs }] = await Promise.all([
-      admin.from("company_members").select("user_id, status, rate_override, joined_at, removed_at").eq("company_id", company.id),
+      admin.from("company_members").select("user_id, status, rate_override, alerts_locked, joined_at, removed_at").eq("company_id", company.id),
       admin.from("company_invites").select("id, email, first_name, last_name, phone, expires_at, created_at")
         .eq("company_id", company.id).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: false }),
       admin.from("schedule_requests").select("id, user_id, kind, payload, status, created_at")
@@ -173,7 +168,7 @@ serve("company-team", async (req) => {
       return {
         userId: m.user_id, name: u?.name ?? "", email: u?.email ?? "", phone: u?.phone ?? null,
         photoUrl: p.photoUrl ?? null, state, pausedAt: u?.push_paused_at ?? null,
-        daySchedule: p.daySchedule ?? {}, timeOff: p.timeOff ?? [], rateOverride: m.rate_override,
+        daySchedule: p.daySchedule ?? {}, timeOff: p.timeOff ?? [], rateOverride: m.rate_override, alertsLocked: !!m.alerts_locked,
         upcoming: (jobs ?? []).filter((j) => j.cleaner_uid === m.user_id).length,
         joinedAt: m.joined_at, removedAt: m.removed_at,
       };
@@ -213,6 +208,18 @@ serve("company-team", async (req) => {
     }
     const { error } = await admin.from("company_members").update({ rate_override: rate }).eq("company_id", company.id).eq("user_id", userId);
     if (error) return json({ error: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (action === "set_alerts_lock") {
+    const userId = String(body.userId ?? "");
+    const locked = !!body.locked;
+    if (!await member(userId)) return json({ error: "Not on your team." }, 404);
+    const { error } = await admin.from("company_members").update({ alerts_locked: locked }).eq("company_id", company.id).eq("user_id", userId);
+    if (error) return json({ error: error.message }, 500);
+    await notify(userId, "agent", "alerts_locked",
+      locked ? `${company.display_name} turned on always-on job alerts` : `${company.display_name} turned off always-on job alerts`,
+      locked ? "Only they can change this." : "You can manage job alerts yourself again.", "/account");
     return json({ ok: true });
   }
 

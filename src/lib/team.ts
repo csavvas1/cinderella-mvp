@@ -13,7 +13,7 @@ export type StaffState = "setting_up" | "live" | "paused" | "removed";
 export interface TeamStaff {
   userId: string; name: string; email: string; phone: string | null; photoUrl: string | null;
   state: StaffState; pausedAt: string | null; daySchedule: DaySchedule; timeOff: Range[];
-  rateOverride: { weekday: number; weekend: number } | null; upcoming: number;
+  rateOverride: { weekday: number; weekend: number } | null; upcoming: number; alertsLocked?: boolean;
   joinedAt: string | null; removedAt: string | null;
 }
 export interface TeamInvite { id: string; email: string; first_name: string; last_name: string; phone: string | null; expires_at: string; created_at: string }
@@ -23,7 +23,7 @@ export interface TeamRequest {
   status: string; created_at: string; decided_at?: string | null;
 }
 export interface TeamList { staff: TeamStaff[]; invites: TeamInvite[]; requests: TeamRequest[] }
-export interface MyCompany { company: { id: string; name: string; logoUrl: string | null }; requests: TeamRequest[] }
+export interface MyCompany { company: { id: string; name: string; logoUrl: string | null }; requests: TeamRequest[]; alertsLocked?: boolean }
 export interface InvitePreview { invite: { firstName: string; lastName: string; email: string }; company: { name: string; logoUrl: string | null } }
 
 export const DEMO_INVITE_TOKEN = "demo";
@@ -120,6 +120,16 @@ export function setStaffRate(isDemo: boolean, userId: string, rateOverride: { we
   return callFn("company-team", { action: "set_rate", userId, rateOverride });
 }
 
+export function setAlertsLock(isDemo: boolean, userId: string, locked: boolean): Promise<unknown> {
+  if (isDemo) {
+    const s = D().staff.find((x) => x.userId === userId);
+    if (!s) return fail("Not on your team.");
+    s.alertsLocked = locked;
+    return wait({ ok: true });
+  }
+  return callFn("company-team", { action: "set_alerts_lock", userId, locked });
+}
+
 export function decideRequest(isDemo: boolean, requestId: string, approve: boolean): Promise<unknown> {
   if (isDemo) {
     const d = D();
@@ -164,7 +174,7 @@ export function removeStaff(isDemo: boolean, userId: string): Promise<unknown> {
 export function myCompany(isDemo: boolean): Promise<MyCompany> {
   if (isDemo) {
     const c = demoCompany();
-    return wait(clone({ company: { id: c.id, name: c.displayName, logoUrl: c.logoUrl ?? null }, requests: D().staffReqs }));
+    return wait(clone({ company: { id: c.id, name: c.displayName, logoUrl: c.logoUrl ?? null }, requests: D().staffReqs, alertsLocked: D().staff.find((x) => x.userId === STAFF_DEMO_EMAIL)?.alertsLocked ?? false }));
   }
   return callFn("company-team", { action: "my" });
 }
@@ -188,11 +198,6 @@ export function cancelRequest(isDemo: boolean, requestId: string): Promise<unkno
     return wait({ ok: true });
   }
   return callFn("company-team", { action: "cancel_request", requestId });
-}
-
-export function leaveCompany(isDemo: boolean): Promise<unknown> {
-  if (isDemo) return fail("You still have upcoming jobs. Ask your company to move them first.");
-  return callFn("company-team", { action: "leave" });
 }
 
 // ---- invite acceptance (signed-out) -----------------------------------------

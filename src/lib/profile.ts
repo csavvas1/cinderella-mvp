@@ -643,7 +643,7 @@ export function rowToProfile(row: UsersRow): ProfileFields {
     autoMessageTemplate: row.auto_message_template ?? undefined,
     emailNotifications: row.email_notifications ?? true,
     pushNotifications: row.push_notifications ?? true,
-    marketingOptIn: row.marketing_opt_in ?? false,
+    marketingOptIn: row.marketing_opt_in ?? true,
     promoPush: row.promo_push ?? true,
     prefsConfirmed: !!row.prefs_confirmed_at,
     lang: row.lang === "en" || row.lang === "el" ? row.lang : undefined,

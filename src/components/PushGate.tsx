@@ -97,9 +97,10 @@ export function AgentPushBanner({ health, onOpen }: { health: PushHealth; onOpen
 
 // locked = within working hours (or a job awaits approval): no way to dismiss
 // until notifications work again, apart from contacting support.
-export function AgentPushGateCard({ health, locked, onClose, onSupport, onDemoFix }: {
+export function AgentPushGateCard({ health, locked, lockedBy, onClose, onSupport, onDemoFix }: {
   health: PushHealth;
   locked: boolean;
+  lockedBy?: string;
   onClose: () => void;
   onSupport: () => void;
   onDemoFix?: () => void;
@@ -110,7 +111,9 @@ export function AgentPushGateCard({ health, locked, onClose, onSupport, onDemoFi
         <div style={{ textAlign: "center", margin: "4px 0 8px" }}><b style={{ fontSize: 18 }}>{locked ? t("Turn on job alerts") : t("You're paused")}</b></div>
         {locked ? (
           <>
-            <p className="sub" style={{ textAlign: "center" }}>{t("You're within your working hours, so job alerts must stay on. New jobs and approval requests come through them.")}</p>
+            <p className="sub" style={{ textAlign: "center" }}>{lockedBy
+              ? t("{company} keeps your job alerts on at all times. New jobs and approval requests come through them.", { company: lockedBy })
+              : t("You're within your working hours, so job alerts must stay on. New jobs and approval requests come through them.")}</p>
             <p className="sub" style={{ textAlign: "center" }}>{t("Until they're on, customers can't book you and you can't accept jobs.")}</p>
           </>
         ) : (

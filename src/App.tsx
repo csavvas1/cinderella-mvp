@@ -111,6 +111,7 @@ import Referrals from "./screens/agent/Referrals";
 import BusinessJobs from "./screens/business/Jobs";
 import BusinessCalendar from "./screens/business/Calendar";
 import BusinessTeam from "./screens/business/Team";
+import { useMyCompany } from "./screens/business/shared";
 
 // Detail screens load on demand; Shell warms them once the app is idle so a
 // tap rarely waits on the network.
@@ -406,7 +407,9 @@ function Shell() {
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [pushPaused]);
   const awaitingMe = jobs.some((j) => j.cleanerUid === myUid && j.status === "pending");
-  const pushLocked = pushPaused && (demoPushOff || awaitingMe || onShiftNow(agentProfile.daySchedule, agentProfile.timeOff, new Date(clock)));
+  const { data: myCo } = useMyCompany(gateOn && accountKind === "staff");
+  const ownerLock = accountKind === "staff" && myCo?.alertsLocked ? myCo.company.name : undefined;
+  const pushLocked = pushPaused && (demoPushOff || awaitingMe || !!ownerLock || onShiftNow(agentProfile.daySchedule, agentProfile.timeOff, new Date(clock)));
   const fixDemoPush = () => { sessionStorage.removeItem("demo-push-off"); setDemoPushOff(false); };
 
   function goLive(to: string) {
@@ -538,7 +541,7 @@ function Shell() {
       <TabBar />
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
       {pushPaused && (pushCard || pushLocked) && !agentLivePending && !supportOpen && (
-        <AgentPushGateCard health={pushHealth} locked={pushLocked} onClose={() => setPushCard(false)}
+        <AgentPushGateCard health={pushHealth} locked={pushLocked} lockedBy={ownerLock} onClose={() => setPushCard(false)}
           onSupport={openSupport} onDemoFix={demoPushOff ? fixDemoPush : undefined} />
       )}
 
