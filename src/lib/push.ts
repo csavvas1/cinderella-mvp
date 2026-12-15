@@ -65,8 +65,10 @@ export async function enablePush(): Promise<{ granted: boolean; error?: string }
       });
     }
     await saveSubscription(sub);
+    void refreshPushHealth();
     return { granted: true };
   } catch (e) {
+    void refreshPushHealth();
     return { granted: false, error: (e as Error).message };
   }
 }
@@ -84,24 +86,26 @@ export async function disablePush(): Promise<{ error?: string }> {
       await sub.unsubscribe();
       await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
     }
+    setPushHealth("off");
     return {};
   } catch (e) {
     return { error: (e as Error).message };
   }
 }
 
-async function saveSubscription(sub: PushSubscription) {
+async function saveSubscription(sub: PushSubscription): Promise<boolean> {
   const { data: sess } = await supabase.auth.getSession();
   const uid = sess.session?.user.id;
-  if (!uid) return; // only real signed-in users persist
+  if (!uid) return false; // only real signed-in users persist
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
-  await supabase.from("push_subscriptions").upsert({
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return false;
+  const { error } = await supabase.from("push_subscriptions").upsert({
     endpoint: json.endpoint,
     user_id: uid,
     p256dh: json.keys.p256dh,
     auth: json.keys.auth,
   });
+  return !error;
 }
 
 // Best-effort: if the browser already has a subscription + a session, make sure
@@ -122,4 +126,97 @@ export async function syncExistingSubscription() {
     }
     if (sub) await saveSubscription(sub);
   } catch { /* ignore */ }
+}
+
+// Switch for the agent hard gate (paused until push works). Apple guideline
+// 4.5.4 forbids requiring push in an App Store build — flip to false there and
+// rely on the email fallback + soft prompt instead.
+export const AGENT_PUSH_GATE = true;
+
+export type PushHealth = "checking" | "ok" | "off" | "denied" | "unsupported" | "needs_install";
+
+export function isIos(): boolean {
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
+
+export function isStandalone(): boolean {
+  return window.matchMedia?.("(display-mode: standalone)").matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+// ok = permission granted AND this device has a subscription AND that endpoint
+// is saved for the signed-in user (re-saved if it went missing).
+// Test accounts skip the device check: E2E runs block service workers. The
+// server still requires a (seeded) push_subscriptions row for them.
+const testUserCache = new Map<string, boolean>();
+async function isTestUser(uid: string): Promise<boolean> {
+  if (!testUserCache.has(uid)) {
+    const { data } = await supabase.from("users").select("is_test").eq("id", uid).maybeSingle();
+    testUserCache.set(uid, !!(data as { is_test?: boolean } | null)?.is_test);
+  }
+  return testUserCache.get(uid)!;
+}
+
+export async function checkPushHealth(): Promise<PushHealth> {
+  try {
+    const { data: s0 } = await supabase.auth.getSession();
+    if (s0.session && await isTestUser(s0.session.user.id)) return "ok";
+    if (isIos() && !isStandalone()) return "needs_install";
+    if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
+    if (Notification.permission === "denied") return "denied";
+    if (Notification.permission !== "granted") return "off";
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((res) => setTimeout(() => res(null), 5000)),
+    ]);
+    if (!reg) return "off";
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && VAPID_PUBLIC && !subscriptionMatchesKey(sub, VAPID_PUBLIC)) {
+      try { await sub.unsubscribe(); } catch { /* ignore */ }
+      sub = null;
+    }
+    if (!sub && VAPID_PUBLIC) {
+      try {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC) as BufferSource,
+        });
+      } catch { return "off"; }
+    }
+    if (!sub) return "off";
+    const { data: sess } = await supabase.auth.getSession();
+    if (!sess.session) return "ok"; // demo/offline: nothing to persist
+    const { data, error } = await supabase.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+    if (!error && data) return "ok";
+    return (await saveSubscription(sub)) ? "ok" : "off";
+  } catch {
+    return "off";
+  }
+}
+
+let healthState: PushHealth = "checking";
+let healthRun: Promise<PushHealth> | null = null;
+const healthListeners = new Set<(h: PushHealth) => void>();
+
+export function getPushHealth(): PushHealth { return healthState; }
+
+function setPushHealth(h: PushHealth) {
+  healthState = h;
+  healthListeners.forEach((fn) => fn(h));
+}
+
+export function subscribePushHealth(fn: (h: PushHealth) => void): () => void {
+  healthListeners.add(fn);
+  return () => { healthListeners.delete(fn); };
+}
+
+export function refreshPushHealth(): Promise<PushHealth> {
+  if (healthRun) return healthRun;
+  healthRun = checkPushHealth().then((h) => {
+    healthRun = null;
+    setPushHealth(h);
+    return h;
+  });
+  return healthRun;
 }

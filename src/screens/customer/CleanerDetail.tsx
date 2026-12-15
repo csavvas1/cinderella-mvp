@@ -14,6 +14,8 @@ import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
+import { usePushHealth } from "../../lib/usePushHealth";
+import { PushSoftPrompt } from "../../components/PushGate";
 
 // "HH:MM" + minutes -> "HH:MM" (24h, clamped to same day). Used to show a job's
 // end time in the agent email.
@@ -51,6 +53,8 @@ export default function CleanerDetail() {
   const [phoneDraft, setPhoneDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const pushHealth = usePushHealth(isRealAgent);
+  const [pushPromptOff, setPushPromptOff] = useState(() => localStorage.getItem("push-prompt-checkout") === "email");
   if (!cleaner) return (
     <div className="pad">
       <BackButton />
@@ -457,6 +461,17 @@ export default function CleanerDetail() {
           )}
         </div>
       </div>
+
+      {isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
+        <div style={{ marginTop: 12 }}>
+          <PushSoftPrompt
+            health={pushHealth}
+            text="Turn on notifications so you don't miss your cleaner's reply"
+            dismissLabel="Use email only"
+            onDismiss={() => { localStorage.setItem("push-prompt-checkout", "email"); setPushPromptOff(true); }}
+          />
+        </div>
+      )}
 
       {monetisationEnabled() ? (
         <>

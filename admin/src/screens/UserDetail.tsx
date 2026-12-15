@@ -126,6 +126,7 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
             ["Referred by", data.referrer ? <UserLink u={data.referrer} /> : u.referred_by_code],
             ["Notifications", `email ${u.email_notifications === false ? "off" : "on"} · push ${u.push_notifications === false ? "off" : "on"}`],
             ["Push devices", data.pushSubs.length ? data.pushSubs.map((p: Row) => p.host).join(", ") : <span className="err">none — gets no push alerts</span>],
+            ["Availability", u.is_agent ? (data.pushSubs.length ? <span className="pill green">active</span> : <><span className="pill amber">paused — notifications off</span>{u.push_paused_at && <span className="muted small"> since {fmtTime(u.push_paused_at)}</span>}</>) : null],
             ["Face ID / passkeys", data.passkeys.length ? data.passkeys.map((p: Row) => p.device_label || "device").join(", ") : "none"],
           ]} />
         </Card>

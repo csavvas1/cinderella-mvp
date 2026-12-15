@@ -4444,3 +4444,14 @@ input[type="range"]::-webkit-slider-thumb {
   .camfull__top { padding-top: 52px; }
   .camfull__close { top: 50px; }
 }
+
+/* push gate / prompts */
+.pushbar { background: #fee2e2; border-bottom-color: #fecaca; color: #991b1b; }
+:root[data-theme="dark"] .pushbar { background: #2a1212; border-bottom-color: #4a1d1d; color: #fca5a5; }
+.pushbar .verifybar__btn { background: #991b1b; }
+:root[data-theme="dark"] .pushbar .verifybar__btn { background: #fca5a5; color: #2a1212; }
+.pushhelp { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; }
+.pushhelp ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
+.pushhelp .sub { margin: 6px 0 0; }
+.pushprompt { margin: 12px 0; }
+.pushprompt__actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }

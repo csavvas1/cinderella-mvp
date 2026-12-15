@@ -164,11 +164,12 @@ function Check({ ok, label }: { ok: boolean; label: string }) {
 const ISSUE_TYPES: [string, string, string, string][] = [
   ["high", "Awaiting cleaner reply > 24h", "Booking still awaiting more than 24h after it was created.", "Customer's order"],
   ["high", "Status mismatch", "Booking status and its cleaner job disagree (e.g. booking confirmed, job cancelled).", "Customer's order"],
+  ["high", "Not accepted, starting soon / paused cleaner", "Job still pending and the cleaning starts within 2 hours, or the cleaner is paused (no notification device).", "Cleaner's job"],
   ["high", "Cleaner hasn't accepted", "Job still pending and the cleaning is today or tomorrow.", "Cleaner's job"],
   ["high", "Chat report", "A user reported someone in chat and the report is still open.", "Reports"],
   ["medium", "Refund requested", "Customer asked for a refund that is still pending.", "Customer's refunds"],
   ["medium", "Live job with no cleaner account", "Active job with no cleaner account linked.", "Customer's order"],
-  ["medium", "Cleaner won't get alerts", "Cleaner has upcoming jobs but push notifications are off on every device.", "Cleaner's profile"],
+  ["medium", "Paused — notifications off", "Cleaner has upcoming jobs but no device with notifications on. They're hidden from search and can't accept until they turn them back on.", "Cleaner's profile"],
   ["medium", "Edge function errors", "A server function failed since you last resolved this (or in the last 7 days). Top 5 shown.", "System"],
   ["low", "Past date but not completed", "Cleaning date has passed but the booking is still confirmed/upcoming.", "Customer's order"],
 ];

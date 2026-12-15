@@ -72,6 +72,7 @@ _Last updated: [DATE]. Operated by ${c.companyName} (Reg. No. ${c.regNo}), ${c.r
 3.1 A booking request is an offer by the Customer to contract with the selected Cleaner. The contract forms when the Cleaner (or the auto-accept feature acting on the Cleaner's pre-set rules) accepts it.
 3.2 Prices are shown before you confirm. The price you pay includes the Cleaner's fee plus our **service fee** (see the pricing shown at checkout).
 3.3 You authorise us (or our payment processor) to charge your chosen payment method for confirmed bookings, tips, and applicable fees.
+3.4 Booking-related notices (for example acceptance, changes, cancellations and reminders) are sent by push notification and/or email and can't be switched off while you have an active booking. Marketing messages stay optional.
 
 ## 4. Cleaning products, tools & equipment
 4.1 Unless expressly agreed otherwise in writing for a specific booking, the **Customer must provide all cleaning products, materials, tools, and equipment** reasonably required for the cleaning (for example: detergents, cloths, mop, bucket, vacuum, gloves).
@@ -297,6 +298,7 @@ _Between ${c.companyName} ("the Platform") and you, the service provider ("you",
 3.2 Comply with applicable law, health & safety, and Platform quality standards.
 3.3 Hold your own insurance appropriate to your work (e.g. public liability), where applicable.
 3.4 Treat Customers and their property with care. You are responsible for loss or damage you cause.
+3.5 You must keep notifications enabled on at least one device to receive and respond to job requests. While notifications are off, your availability is paused: Customers can't book you and you can't accept jobs until you turn them back on.
 
 ## 4. Payments to you
 4.1 The Customer pays your rate plus a separate Platform service fee shown to them at booking. The Platform collects the payment on your behalf and remits your full rate and any tips to you. The service fee is the Platform's charge to the Customer and is not deducted from your rate.

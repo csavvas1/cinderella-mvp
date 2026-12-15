@@ -14,7 +14,7 @@ import { quietBoot } from "../lib/boot";
 import { PLATFORM_CONFIG_EVENT } from "../lib/platformConfig";
 import { connectProperty as beds24Connect, disconnectProperty as beds24Disconnect } from "../data/beds24";
 import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib/webauthn";
-import { enablePush, disablePush, syncExistingSubscription } from "../lib/push";
+import { enablePush, disablePush, syncExistingSubscription, refreshPushHealth } from "../lib/push";
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
@@ -395,6 +395,7 @@ interface AppState {
   disconnectPropertyFromBeds24: (listingId: string) => Promise<void>;
   userId: string | null;  // Supabase uid of the signed-in user (null for demo/guest)
   isAdmin: boolean;       // admin accounts (and the local demo) see unfinished/mock features
+  isRealUser: boolean;    // signed-in Supabase account (not the local demo)
   // MOCK: pretend a set of listings were pulled + linked from an OTA sign-in.
   // Local state only (no Beds24/Stripe/DB) — used by the mock connect view so
   // linked properties appear + the Reservations calendar unlocks for preview.
@@ -886,7 +887,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const err = await res.json().catch(() => ({}));
         // eslint-disable-next-line no-console
         console.error("agent-job-update failed:", res.status, (err as { error?: string }).error ?? "");
-        agentUpdateFailed(res.status === 409 ? t("This request has expired") : undefined);
+        const code = (err as { error?: string }).error;
+        if (code === "push_required") void refreshPushHealth();
+        agentUpdateFailed(code === "push_required" ? t("Turn on notifications to accept jobs.")
+          : res.status === 409 ? t("This request has expired") : undefined);
       }
     } catch (e) {
       // eslint-disable-next-line no-console
@@ -2278,6 +2282,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     userId: isRealUser ? currentKey : null,
     isAdmin,
+    isRealUser,
     connectPropertyToBeds24: async (addressId) => {
       if (!isRealUser || !currentKey) throw new Error(t("Sign in to connect a property."));
       await beds24Connect(addressId);

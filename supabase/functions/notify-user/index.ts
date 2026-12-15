@@ -13,37 +13,14 @@
 //        bookingId?, jobId?, createdAt } }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3.6.7";
 import { overLimit, serve } from "../_shared/http.ts";
+import { deliverAlert } from "../_shared/push.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   { auth: { persistSession: false } },
 );
-
-const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
-const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
-if (VAPID_PUBLIC && VAPID_PRIVATE) {
-  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
-}
-
-// Fire a Web Push to every saved subscription of a user (best-effort).
-async function pushToUser(userId: string, title: string, body: string, url = "/") {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  // respect the user's push preference
-  const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
-  if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return;
-  const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
-  if (!subs?.length) return;
-  const payload = JSON.stringify({ title, body, url, tag: `${userId}-${Date.now()}` });
-  const stale: string[] = [];
-  await Promise.all(subs.map(async (s) => {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); }
-    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) stale.push(s.endpoint); }
-  }));
-  if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
-}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -110,7 +87,16 @@ serve("notify-user", async (req) => {
   if (error) return json({ error: error.message }, 500);
 
   const url = n.kind === "message" ? "/messages" : audience === "agent" ? "/agent/jobs" : "/bookings";
-  await pushToUser(targetUid, clip(n.title, 120) || "Σιντερέλλα", clip(n.body, 500), url);
+  // The booking flow emails a new request to the cleaner itself when their
+  // email toggle is on; only fall back to email when it isn't.
+  let emailed = false;
+  if (n.kind === "booking_new" && audience === "agent") {
+    const { data: pref } = await admin.from("users").select("email_notifications").eq("id", targetUid).maybeSingle();
+    emailed = (pref as { email_notifications?: boolean } | null)?.email_notifications !== false;
+  }
+  await deliverAlert(admin, targetUid, {
+    audience, kind: String(n.kind ?? ""), title: clip(n.title, 120) || "Σιντερέλλα", body: clip(n.body, 500), url, emailed,
+  });
 
   return json({ ok: true });
 });

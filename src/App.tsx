@@ -4,6 +4,9 @@ import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
 import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
+import { AgentPushBanner, AgentPushGateCard } from "./components/PushGate";
+import { AGENT_PUSH_GATE } from "./lib/push";
+import { usePushHealth } from "./lib/usePushHealth";
 import TabBar from "./components/TabBar";
 import SupportChat from "./components/SupportChat";
 import PullToRefresh from "./components/PullToRefresh";
@@ -122,6 +125,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
+  const { isRealUser } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -340,6 +344,19 @@ function Shell() {
     if (role === "business" && !companyUnlocked) setRole("customer");
   }, [role, agentUnlocked, companyUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Agent push gate: paused (banner, Accept disabled server+client) while push
+  // isn't working on this device. Full-screen card once per app session.
+  const gateOn = AGENT_PUSH_GATE && isRealUser && role === "agent" && agentUnlocked;
+  const pushHealth = usePushHealth(gateOn);
+  const pushPaused = gateOn && pushHealth !== "ok" && pushHealth !== "checking";
+  const [pushCard, setPushCard] = useState(false);
+  useEffect(() => {
+    if (!pushPaused || agentLivePending) { if (!pushPaused) setPushCard(false); return; }
+    if (sessionStorage.getItem("pushGateSeen")) return;
+    sessionStorage.setItem("pushGateSeen", "1");
+    setPushCard(true);
+  }, [pushPaused, agentLivePending]);
+
   function goLive(to: string) {
     markAgentLiveSeen();
     setRole("agent");
@@ -405,6 +422,7 @@ function Shell() {
       {onTab && role !== "business" && <PromoBanner key={role} audience={role === "agent" ? "cleaners" : "customers"} />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
+      {pushPaused && <AgentPushBanner health={pushHealth} onOpen={() => setPushCard(true)} />}
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}
           role={verifyToast === "ok" ? "status" : "alert"}>
@@ -462,6 +480,7 @@ function Shell() {
       </div>
       <TabBar />
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
+      {pushPaused && pushCard && !agentLivePending && <AgentPushGateCard health={pushHealth} onClose={() => setPushCard(false)} />}
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
           route, the page you were on stays mounted behind it. */}

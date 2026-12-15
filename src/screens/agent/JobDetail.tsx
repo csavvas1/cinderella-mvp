@@ -6,6 +6,9 @@ import BackButton from "../../components/BackButton";
 import { ArrowRight, MapPin, MessageCircle, Phone, X } from "lucide-react";
 import { t, tn, fmtDate } from "../../lib/i18n";
 import Mascot from "../../components/Mascot";
+import { AGENT_PUSH_GATE } from "../../lib/push";
+import { usePushHealth } from "../../lib/usePushHealth";
+import { PushHelp, PUSH_PAUSE_MSG } from "../../components/PushGate";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: t("Pending"),
@@ -26,11 +29,14 @@ function splitAt(text: string, token: string): [string, string] {
 export default function JobDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { jobs, setJobStatus, acknowledgeJob, markJobSeen, myUid, createThread } = useStore();
+  const { jobs, setJobStatus, acknowledgeJob, markJobSeen, myUid, createThread, isRealUser, requestPushPermission } = useStore();
   // agent side: only surface a job assigned to THIS user as the cleaner. A
   // deep-link to a job the user merely booked as a customer must not open here.
   const j = jobs.find((x) => x.id === id && x.cleanerUid === myUid);
   const [confirm, setConfirm] = useState<"decline" | "cancel" | null>(null);
+  const gateOn = AGENT_PUSH_GATE && isRealUser && j?.status === "pending";
+  const pushHealth = usePushHealth(gateOn);
+  const acceptBlocked = gateOn && pushHealth !== "ok";
   // Opening ANY job clears its alert on the Jobs/agent tabs — once the agent has
   // seen the job, the "new" badge shouldn't linger regardless of what they tap
   // next (accepting/declining is still available, just no longer flagged as new).
@@ -176,12 +182,25 @@ export default function JobDetail() {
       )}
 
       <div style={{ height: 18 }} />
+      {acceptBlocked && pushHealth !== "checking" && (
+        <div className="pushhelp" style={{ marginBottom: 12 }} role="alert">
+          <b>{t("You can't accept jobs right now")}</b>
+          <p className="sub" style={{ margin: "4px 0 0" }}>{t(PUSH_PAUSE_MSG)}</p>
+          <PushHelp health={pushHealth} />
+          {pushHealth === "off" && (
+            <button className="btn sm agent" style={{ marginTop: 10 }} onClick={() => { void requestPushPermission(); }}>
+              {t("Turn on notifications")}
+            </button>
+          )}
+        </div>
+      )}
       {j.status === "pending" ? (
         <div className="row" style={{ gap: 10 }}>
           <button className="btn danger grow" onClick={() => setConfirm("decline")}>
             {t("Decline")}
           </button>
-          <button className="btn agent grow" onClick={() => { setJobStatus(j.id, "approved"); nav("/agent/jobs"); }}>
+          <button className="btn agent grow" disabled={acceptBlocked}
+            onClick={() => { if (acceptBlocked) return; setJobStatus(j.id, "approved"); nav("/agent/jobs"); }}>
             {t("Accept job")}
           </button>
         </div>

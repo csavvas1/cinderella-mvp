@@ -14,34 +14,14 @@
 // }
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3.6.7";
 import { serve } from "../_shared/http.ts";
+import { deliverAlert } from "../_shared/push.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   { auth: { persistSession: false } },
 );
-
-const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
-const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
-if (VAPID_PUBLIC && VAPID_PRIVATE) {
-  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
-}
-async function pushToUser(userId: string, title: string, body: string, url = "/") {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
-  if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return;
-  const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
-  if (!subs?.length) return;
-  const payload = JSON.stringify({ title, body, url, tag: `${userId}-${Date.now()}` });
-  const stale: string[] = [];
-  await Promise.all(subs.map(async (s) => {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); }
-    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) stale.push(s.endpoint); }
-  }));
-  if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
-}
 
 const JOB_COLS = [
   "status", "cleaner_cancelled_at", "responded_at", "response", "outcome", "outcome_at",
@@ -108,6 +88,13 @@ serve("agent-job-update", async (req) => {
     if (job.status === "pending" && jobPatch.status === "approved" && !isNaN(alerted) && Date.now() - alerted > 3600_000) {
       return json({ error: "request expired" }, 409);
     }
+    // a paused cleaner (no push subscription) can't take new jobs; checked on the
+    // job's cleaner, not the caller, so owner-accepts-for-staff stays correct
+    if (job.status === "pending" && jobPatch.status === "approved") {
+      const { count } = await admin.from("push_subscriptions")
+        .select("endpoint", { count: "exact", head: true }).eq("user_id", job.cleaner_uid);
+      if (!count) return json({ error: "push_required" }, 409);
+    }
   }
   for (const k of ["before_photos", "after_photos"]) {
     if (k in jobPatch && !(Array.isArray(jobPatch[k]) && (jobPatch[k] as unknown[]).every((u) => typeof u === "string" && u.includes(`/proofs/${callerId}/`)))) {
@@ -154,7 +141,10 @@ serve("agent-job-update", async (req) => {
       job_id: jobId,
       created_at: new Date().toISOString(),
     });
-    await pushToUser(job.customer_uid, title, text, "/bookings");
+    // the client emails the customer itself, so no server email here
+    await deliverAlert(admin, job.customer_uid, {
+      audience: "customer", kind: String(n.kind ?? ""), title, body: text, url: "/bookings", emailed: true,
+    });
   }
 
   return json({ ok: true });

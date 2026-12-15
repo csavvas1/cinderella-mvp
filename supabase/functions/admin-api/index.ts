@@ -10,12 +10,12 @@
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind"
 //        | "companies" | "companyDetail" | "decideCompany" | "setCompanyCommission" | "setCompanySuspended", ...params }
-// Service-role bearer (pg_cron) may only call { action: "digest", dryRun? }.
+// Service-role bearer (pg_cron) may only call { action: "digest" | "nearStart", dryRun? }.
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3.6.7";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { BRAND, type EmailPayload, emailAllowed, renderHtml, sendEmail, SITE_URL, unsubscribeUrl } from "../_shared/email.ts";
+import { deliverAlert, pushToUser as sharedPush } from "../_shared/push.ts";
 
 const hi = (name?: string | null) => {
   const first = (name ?? "").trim().split(/\s+/)[0];
@@ -177,11 +177,18 @@ async function overview() {
     }
     if (live(b) && b.status !== "completed" && b.date < today && b.status !== "awaiting") pushB("low", "past_not_completed", `Past date but still ${b.status}`, b);
   }
+  const withPush = new Set(subs.map((s) => s.user_id));
+  const nicosia = (ms: number) => new Date(ms).toLocaleString("sv-SE", { timeZone: "Asia/Nicosia" }).slice(0, 16);
+  const nowLocal = nicosia(Date.now()), soonLocal = nicosia(Date.now() + 2 * 3600e3);
   for (const j of jobs) {
     if (isTest(j.cleaner_uid, j.customer_uid)) continue;
     const jobLink = j.cleaner_uid ? `/users/${j.cleaner_uid}?tab=jobs&order=${j.booking_id ?? ""}` : j.customer_uid ? `/users/${j.customer_uid}?tab=orders&order=${j.booking_id ?? ""}` : j.booking_id ? `/bookings/${j.booking_id}` : null;
     const uid = j.cleaner_uid ?? j.customer_uid ?? null;
-    if (j.status === "pending" && (j.date === today || j.date === tomorrow)) {
+    const start = `${j.date ?? ""} ${String(j.time ?? "").slice(0, 5)}`;
+    const paused = !!j.cleaner_uid && !withPush.has(j.cleaner_uid);
+    if (j.status === "pending" && start >= nowLocal && (start < soonLocal || paused)) {
+      issues.push({ severity: "high", kind: "pending_near_start", title: paused ? "Request waiting on a paused cleaner (notifications off)" : "Not accepted, starts within 2 hours", detail: `${j.customer_name ?? ""} · ${j.address ?? ""} · ${j.date} ${String(j.time ?? "").slice(0, 5)}`, bookingId: j.booking_id, jobId: j.id, userId: uid, who: who(uid), link: jobLink });
+    } else if (j.status === "pending" && (j.date === today || j.date === tomorrow)) {
       issues.push({ severity: "high", kind: "pending_soon", title: `Cleaner hasn't accepted, cleaning ${j.date === today ? "today" : "tomorrow"}`, detail: `${j.customer_name ?? ""} · ${j.address ?? ""} · ${String(j.time ?? "").slice(0, 5)}`, bookingId: j.booking_id, jobId: j.id, userId: uid, who: who(uid), link: jobLink });
     }
     if (!j.cleaner_uid && LIVE_JOB.includes(j.status)) {
@@ -189,12 +196,11 @@ async function overview() {
       issues.push({ severity: "medium", kind: "no_cleaner_uid", title: "Live job with no cleaner account", detail: `${j.customer_name ?? ""} · ${j.date}`, bookingId: j.booking_id, jobId: j.id, userId: cu, who: who(cu), link: jobLink });
     }
   }
-  const withPush = new Set(subs.map((s) => s.user_id));
   const cleanersLive = new Set(jobs.filter((j) => LIVE_JOB.includes(j.status) && j.date >= today && j.cleaner_uid).map((j) => j.cleaner_uid));
   for (const uid of cleanersLive) {
     if (!withPush.has(uid) && !isTest(uid)) {
       const u = userById[uid];
-      issues.push({ severity: "medium", kind: "no_push", title: "Cleaner with upcoming jobs won't get alerts (no push)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
+      issues.push({ severity: "medium", kind: "no_push", title: "Paused — notifications off (cleaner has upcoming jobs)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
     }
   }
   for (const r of openReports) {
@@ -696,39 +702,18 @@ async function setSuspended(p: Row, uid: string) {
 
 // ---------------------------------------------------------------------------
 // Support fixes: in-app notification rows (the app picks them up via realtime) + web push.
-const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
-const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
-if (VAPID_PUBLIC && VAPID_PRIVATE) {
-  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@cinderella.cy", VAPID_PUBLIC, VAPID_PRIVATE);
-}
-
 // checkPref=false when the caller already applied the right category toggle (broadcasts).
-async function pushToUser(userId: string, title: string, body: string, url = "/", checkPref = true): Promise<number> {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return 0;
-  if (checkPref) {
-    const { data: pref } = await admin.from("users").select("push_notifications").eq("id", userId).maybeSingle();
-    if (pref && (pref as { push_notifications?: boolean }).push_notifications === false) return 0;
-  }
-  const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
-  if (!subs?.length) return 0;
-  const payload = JSON.stringify({ title, body, url, tag: `${userId}-${Date.now()}` });
-  const stale: string[] = [];
-  let sent = 0;
-  await Promise.all(subs.map(async (s: Row) => {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); sent++; }
-    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) stale.push(s.endpoint); }
-  }));
-  if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
-  return sent;
-}
+const pushToUser = (userId: string, title: string, body: string, url = "/", checkPref = true) =>
+  sharedPush(admin, userId, title, body, url, checkPref);
 
+// Locked service kinds (bookings, refunds, company decisions) ignore the push
+// toggle and fall back to email; see _shared/push.ts.
 async function notify(userId: string | null | undefined, audience: "customer" | "agent", kind: string, title: string, body: string,
   ids: { booking_id?: string; job_id?: string } = {}, push = true) {
   if (!isUuid(userId)) return;
   await admin.from("notifications").insert({ user_id: userId, audience, kind, title, body, read: false, ...ids });
-  if (push) {
-    try { await pushToUser(userId!, title, body, audience === "agent" ? "/agent/jobs" : "/bookings"); } catch { /* push is best-effort */ }
-  }
+  const url = kind.startsWith("company_") ? "/" : audience === "agent" ? "/agent/jobs" : "/bookings";
+  try { await deliverAlert(admin, userId!, { audience, kind, title, body, url, push }); } catch { /* best-effort */ }
 }
 
 const orderRef = (id: string) => "#" + id.slice(0, 8).toUpperCase();
@@ -1807,13 +1792,14 @@ async function logAction(uid: string, action: string, targetType: string | null,
 // ---------------------------------------------------------------------------
 const DASHBOARD_URL = "https://cinderella-admin-amber.vercel.app";
 const DIGEST_LABEL: Record<string, string> = {
+  pending_near_start: "Not accepted, starting soon / cleaner paused",
   pending_soon: "Not accepted, due soon",
   stale_awaiting: "Awaiting reply > 24h",
   status_mismatch: "Status mismatch",
   open_report: "Open chat reports",
   refund_pending: "Refunds pending",
   no_cleaner_uid: "Job without cleaner",
-  no_push: "Cleaner without push",
+  no_push: "Paused — notifications off",
   function_errors: "Function errors (24h)",
   past_not_completed: "Past date, not completed",
 };
@@ -1851,6 +1837,32 @@ async function digest(p: Row) {
   return { sent, failed, subject, rows };
 }
 
+// Every 15 min (pg_cron): email admins once per job that is still pending close
+// to start or waiting on a paused cleaner. Sent keys live in admin_alerts.
+async function nearStart(p: Row) {
+  const { issues } = await overview();
+  const hits = issues.filter((i: Row) => i.kind === "pending_near_start" && i.jobId);
+  if (!hits.length) return { sent: 0, alerts: 0 };
+  const keys = hits.map((i: Row) => `near_start:${i.jobId}`);
+  const done = new Set(((await q(admin.from("admin_alerts").select("key").in("key", keys))) as Row[]).map((r) => r.key));
+  const fresh = hits.filter((i: Row) => !done.has(`near_start:${i.jobId}`));
+  if (!fresh.length) return { sent: 0, alerts: 0 };
+  const subject = `Action needed: ${fresh.length} request${fresh.length === 1 ? "" : "s"} not accepted`;
+  const payload: EmailPayload = {
+    heading: "Requests need attention",
+    intro: "These cleaning requests are still waiting for the cleaner. Call the cleaner or reassign the booking.",
+    rows: fresh.map((i: Row) => ({ label: i.title, value: `${i.detail}${i.who ? ` · ${i.who}` : ""}` })),
+    cta: { label: "Open dashboard", url: DASHBOARD_URL },
+  };
+  const ids = ((await q(admin.from("admins").select("user_id"))) as Row[]).map((a) => a.user_id);
+  const to = ((await q(admin.from("users").select("email").in("id", ids))) as Row[]).map((u) => u.email).filter(Boolean) as string[];
+  if (p.dryRun) return { dryRun: true, recipients: to.length, subject, rows: payload.rows };
+  let sent = 0;
+  for (const addr of to) if ((await sendEmail(addr, subject, payload)).ok) sent++;
+  if (sent) await admin.from("admin_alerts").upsert(fresh.map((i: Row) => ({ key: `near_start:${i.jobId}` })));
+  return { sent, alerts: fresh.length };
+}
+
 function isServiceRole(req: Request): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const tok = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -1869,8 +1881,8 @@ serve("admin-api", async (req) => {
   if (isServiceRole(req)) {
     let b: Row = {};
     try { b = await req.json(); } catch { /* cron sends a JSON body */ }
-    if (b.action !== "digest") return json({ error: "unknown action" }, 400);
-    try { return json(await digest(b)); } catch (e) { return json({ error: (e as Error).message }, 500); }
+    if (b.action !== "digest" && b.action !== "nearStart") return json({ error: "unknown action" }, 400);
+    try { return json(b.action === "digest" ? await digest(b) : await nearStart(b)); } catch (e) { return json({ error: (e as Error).message }, 500); }
   }
 
   const uid = await requireUser(req, admin);

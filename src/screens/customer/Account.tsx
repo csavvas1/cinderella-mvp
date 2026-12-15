@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -1249,15 +1249,38 @@ export default function Account() {
               <b style={{ fontSize: 16 }}>{t("Notifications")}</b>
               <button className="iconbtn" onClick={() => setShowNotifs(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
+            {(() => {
+              // Service alerts can't be switched off. Agents also can't turn push off
+              // here: no device subscription = paused (not bookable).
+              const lockedLabel = role === "agent" ? t("Job alerts — always on") : company ? t("Business alerts — always on") : t("Booking alerts — always on");
+              const lockedSub = role === "agent"
+                ? t("Required to receive and accept jobs.")
+                : t("Booking updates come by push and/or email while you have an active booking.");
+              return (
+                <div className="card setgroup" style={{ marginBottom: 12 }}>
+                  <div className="setrow">
+                    <div className="setrow__main">
+                      <span className="setrow__ic"><Lock size={17} /></span>
+                      <span className="setrow__label">{lockedLabel}<span className="sub" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>{lockedSub}</span></span>
+                    </div>
+                    {pushEnabled
+                      ? <span className="badge green" style={{ whiteSpace: "nowrap" }}>{t("On")}</span>
+                      : <button className="btn sm" style={{ whiteSpace: "nowrap" }} disabled={pushBusy} onClick={() => togglePush()}>{pushBusy ? t("Turning on…") : t("Turn on")}</button>}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="card setgroup">
+              {role !== "agent" && (
               <div className="setrow setrow--tap" style={{ cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
                 onClick={() => { if (!pushBusy) togglePush(); }}>
                 <div className="setrow__main">
                   <span className="setrow__ic"><Bell size={17} /></span>
-                  <span className="setrow__label">{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications")}</span>
+                  <span className="setrow__label">{pushBusy ? (pushEnabled ? t("Disabling…") : t("Enabling…")) : t("Push notifications on this device")}</span>
                 </div>
                 <div className={"switch" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
               </div>
+              )}
               <div className="setrow setrow--head">
                 <span />
                 <div className="setrow__cols"><span>{t("Push")}</span><span>{t("Email")}</span></div>
@@ -1265,7 +1288,7 @@ export default function Account() {
               <div className="setrow">
                 <div className="setrow__main">
                   <span className="setrow__ic"><CalendarCheck size={17} /></span>
-                  <span className="setrow__label">{t("Bookings and activity")}</span>
+                  <span className="setrow__label">{t("Messages and other updates")}</span>
                 </div>
                 <div className="setrow__cols">
                   <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>
