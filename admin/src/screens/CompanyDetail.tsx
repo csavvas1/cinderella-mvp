@@ -55,7 +55,9 @@ export default function CompanyDetail() {
           ["VAT no.", c.vat_no || "—"],
           ["Cities", (c.cities ?? []).join(", ") || "—"],
           ["Rate card", c.rate_card?.weekday ? `€${c.rate_card.weekday}/h weekday · €${c.rate_card.weekend}/h weekend` : "—"],
-          ["Payout", iban ? `${c.payout?.holder ?? ""} · ••••${iban.slice(-4)}` : "—"],
+          ["Payout", c.payout?.type === "card" && c.payout?.card?.last4
+            ? `${c.payout?.holder ?? ""} · ${c.payout.card.brand ?? "Card"} ••••${c.payout.card.last4} (card)${iban ? ` · bank ••••${iban.slice(-4)} on file` : ""}`
+            : iban ? `${c.payout?.holder ?? ""} · ••••${iban.slice(-4)}` : "—"],
           ["Insurance", c.insurance_url ? <a href={c.insurance_url} target="_blank" rel="noreferrer">Open document</a> : "—"],
           ["Created", fmtTime(c.created_at)],
           ["Approved", c.approved_at ? fmtTime(c.approved_at) : "—"],

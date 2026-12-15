@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Building2, Camera, ChevronRight, Euro, EyeOff, FileText, Image as ImageIcon, MapPin, ShieldCheck, Wallet, X } from "lucide-react";
+import { AlertCircle, Building2, Camera, Check, ChevronRight, Euro, EyeOff, FileText, Image as ImageIcon, MapPin, Plus, ShieldCheck, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { uploadUserFile } from "../../lib/supabase";
 import { CY_CITIES } from "../../data/addressPresets";
-import { ibanValid, companyChecklist, companyReady, type CompanyPatch } from "../../lib/company";
+import { ibanValid, companyChecklist, companyReady, payoutIsCard, type CompanyPatch } from "../../lib/company";
+import AddCardSheet from "../../components/AddCardSheet";
+import { BrandIcon, cardAsCompanyPayout, cardExpiry, cardLabel, companyPayoutCard } from "../../components/PaymentPicker";
 import { t } from "../../lib/i18n";
 
 type Editor = null | "details" | "logo" | "cities" | "rates" | "payout" | "insurance";
@@ -37,7 +39,8 @@ function Sheet({ title, onClose, children, compact }: { title: string; onClose: 
 const RING = 2 * Math.PI * 30;
 
 export default function CompanySetup({ onClose }: { onClose: () => void }) {
-  const { company, saveCompany, submitCompany, setRole } = useStore();
+  const { company, saveCompany, submitCompany, setRole, cards } = useStore();
+  const [addCardOpen, setAddCardOpen] = useState(false);
   const [editor, setEditor] = useState<Editor>(null);
   const [busy, setBusy] = useState(false);
   const [cityBusy, setCityBusy] = useState(false);
@@ -117,6 +120,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
     if (res.error) setErr(res.error);
   }
 
+  const payCard = companyPayoutCard(cards, c.payout);
   const ibanClean = iban.replace(/\s+/g, "").toUpperCase();
   const ibanOk = ibanValid(ibanClean);
   const wkdayN = Number(wkday.replace(",", "."));
@@ -132,8 +136,10 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
       sub: k.cities ? c.cities.join(", ") : t("Where your team works"), open: () => open("cities") },
     { key: "rates", label: t("Team rate card"), icon: <Euro size={18} />, done: k.rates,
       sub: k.rates ? t("€{a}/h weekday · €{b}/h weekend", { a: String(c.rateCard.weekday), b: String(c.rateCard.weekend) }) : t("Default hourly price for your staff"), open: () => open("rates") },
-    { key: "payout", label: t("Payout bank details"), icon: <Wallet size={18} />, done: k.payout,
-      sub: k.payout && c.payout ? `${c.payout.holder} · ••••${c.payout.iban.slice(-4)}` : t("Where we send your company's earnings"), open: () => open("payout") },
+    { key: "payout", label: t("Payout details"), icon: <Wallet size={18} />, done: k.payout,
+      sub: !k.payout || !c.payout ? t("Where we send your company's earnings")
+        : payoutIsCard(c.payout) ? `${c.payout.card!.brand} •••• ${c.payout.card!.last4}`
+        : `${c.payout.holder} · ••••${c.payout.iban.slice(-4)}`, open: () => open("payout") },
     { key: "insurance", label: t("Insurance (optional)"), icon: <FileText size={18} />, done: k.insurance,
       sub: k.insurance ? t("Uploaded") : t("Public liability certificate"), open: () => open("insurance") },
   ];
@@ -279,18 +285,50 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
       )}
 
       {editor === "payout" && (
-        <Sheet title={t("Payout bank details")} onClose={() => setEditor(null)} compact>
+        <Sheet title={t("Payout details")} onClose={() => setEditor(null)}>
+          <div className="label" style={{ marginTop: 0 }}>{t("Use a card you already saved")}</div>
+          <div className="card setgroup">
+            {cards.map((card) => (
+              <div key={card.id} className="setrow setrow--tap"
+                onClick={() => { if (!busy) void save({ payout: cardAsCompanyPayout(card, c.payout, c.legalName) }); }}>
+                <div className="setrow__main">
+                  <BrandIcon brand={card.brand} />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="setrow__label paycard__name">{cardLabel(card)}</div>
+                    {cardExpiry(card) && <div className="setrow__sub">{cardExpiry(card)}</div>}
+                  </div>
+                </div>
+                {payCard?.id === card.id
+                  ? <Check size={17} style={{ color: "var(--indigo-ink)" }} aria-label={t("Selected")} />
+                  : <span className="tiny" style={{ color: "var(--indigo-ink)", fontWeight: 600 }}>{t("Use")}</span>}
+              </div>
+            ))}
+            <div className="setrow setrow--tap" onClick={() => setAddCardOpen(true)}>
+              <div className="setrow__main">
+                <span className="setrow__ic"><Plus size={17} /></span>
+                <span className="setrow__label" style={{ color: "var(--indigo-ink)" }}>{t("Add a card")}</span>
+              </div>
+            </div>
+          </div>
+          <div className="tiny muted" style={{ marginTop: 6 }}>{t("Cards saved in your account show up here, so you don't have to add them twice.")}</div>
+          <div className="label" style={{ marginTop: 18 }}>{t("Or a bank account")}</div>
           <div className="label">{t("Account holder name")}</div>
           <input className="input" value={holder} onChange={(e) => setHolder(e.target.value)} placeholder="Sparkle Cleaning Ltd" />
           <div className="label">{t("IBAN")}</div>
           <input className="input" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="CY00 0000 0000 0000 0000 0000 0000" autoCapitalize="characters" />
           {iban.trim() && !ibanOk && <div className="loginerr" style={{ marginTop: 8 }}>{t("That IBAN doesn't look right.")}</div>}
-          <div className="note" style={{ marginTop: 12 }}>{t("Company earnings are paid to this account weekly.")}</div>
+          <div className="note" style={{ marginTop: 12 }}>
+            {payCard ? t("Company earnings are paid to {card} weekly.", { card: cardLabel(payCard) }) : t("Company earnings are paid to this account weekly.")}
+          </div>
           {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
           <div style={{ height: 14 }} />
-          <button className="btn" disabled={busy || !ibanOk || !holder.trim()}
-            onClick={() => save({ payout: { iban: ibanClean, holder: holder.trim() } })}>{busy ? t("Saving…") : t("Save")}</button>
+          <button className={payCard ? "btn secondary" : "btn"} disabled={busy || !ibanOk || !holder.trim()}
+            onClick={() => save({ payout: { iban: ibanClean, holder: holder.trim(), type: "bank" } })}>{busy ? t("Saving…") : payCard ? t("Use this bank account instead") : t("Save")}</button>
         </Sheet>
+      )}
+      {addCardOpen && (
+        <AddCardSheet onClose={() => setAddCardOpen(false)}
+          onAdded={(card) => void save({ payout: cardAsCompanyPayout(card, c.payout, c.legalName) })} />
       )}
 
       {editor === "insurance" && (

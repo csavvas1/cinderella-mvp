@@ -18,7 +18,7 @@ import { enablePush, disablePush, syncExistingSubscription, refreshPushHealth } 
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
-import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
+import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
 import { resetDemoTeam } from "../lib/team";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
@@ -581,7 +581,10 @@ function demoAccountFor(v: DemoVariant, name?: string): AccountData {
   if (v === "customer") return seededAccount("Savvas");
   if (v === "business") {
     const chats = demoBizChats();
-    return { ...emptyAccount("Nikos Sparkle", undefined, true, "+357 99 222333"), company: demoCompany(), launchSide: "business", consents: allConsents(), messageThreads: chats.threads, messages: chats.messages };
+    return {
+      ...emptyAccount("Nikos Sparkle", undefined, true, "+357 99 222333"), company: demoCompany(), launchSide: "business", consents: allConsents(),
+      messageThreads: chats.threads, messages: chats.messages, cards: demoBizCards(), bookings: demoBizBookings(),
+    };
   }
   if (v === "staff") return {
     ...emptyAccount("Elena Charalambous", undefined, true, "+357 99 111222"), accountKind: "staff",

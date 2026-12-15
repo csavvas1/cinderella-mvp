@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { payoutIsCard, type CompanyPayout } from "../lib/company";
 import { Check, Plus } from "lucide-react";
 import type { Card } from "../types";
 import { useClickOutside } from "../hooks/useClickOutside";
@@ -45,6 +46,15 @@ export function cardAsPayout(c: Card, holder: string) {
 export function payoutCardOf(cards: Card[], p: { payoutType: string; payoutNumber: string; payoutExpiry?: string }): Card | undefined {
   if (p.payoutType !== "card") return undefined;
   return cards.find((c) => "•••• " + c.last4 === p.payoutNumber && cardMMYY(c) === (p.payoutExpiry ?? ""));
+}
+
+export function cardAsCompanyPayout(c: Card, prev: CompanyPayout | null | undefined, holder: string): CompanyPayout {
+  return { iban: prev?.iban ?? "", holder: prev?.holder?.trim() || holder, type: "card", card: { last4: c.last4, brand: c.brand, expiry: cardMMYY(c) } };
+}
+
+export function companyPayoutCard(cards: Card[], p?: CompanyPayout | null): Card | undefined {
+  if (!p || !payoutIsCard(p)) return undefined;
+  return cards.find((c) => c.last4 === p.card!.last4 && cardMMYY(c) === p.card!.expiry);
 }
 
 export function BrandIcon({ brand }: { brand: string }) {

@@ -1109,7 +1109,8 @@ function companyMissing(c: Row): string | null {
   if (!c.logo_url) return "Logo missing";
   if (!Array.isArray(c.cities) || !c.cities.length) return "Cities missing";
   if (!pos(c.rate_card?.weekday) || !pos(c.rate_card?.weekend)) return "Rate card missing";
-  if (!ibanValid(c.payout?.iban) || !String(c.payout?.holder ?? "").trim()) return "Payout details missing";
+  const cardPayout = c.payout?.type === "card" && !!c.payout?.card?.last4;
+  if ((!cardPayout && !ibanValid(c.payout?.iban)) || !String(c.payout?.holder ?? "").trim()) return "Payout details missing";
   return null;
 }
 

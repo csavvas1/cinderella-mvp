@@ -1,7 +1,18 @@
 export type CompanyStatus = "setup" | "review" | "approved" | "changes_requested" | "suspended";
 
 export interface CompanyRateCard { weekday?: number; weekend?: number }
-export interface CompanyPayout { iban: string; holder: string }
+// type "card" = earnings go to one of the owner's saved cards; iban/holder are
+// kept so switching back to the bank account doesn't lose it.
+export interface CompanyPayout {
+  iban: string;
+  holder: string;
+  type?: "bank" | "card";
+  card?: { last4: string; brand: string; expiry: string };
+}
+
+export function payoutIsCard(p?: CompanyPayout | null): boolean {
+  return p?.type === "card" && !!p.card?.last4;
+}
 
 export interface Company {
   id: string;
@@ -97,7 +108,7 @@ export function companyChecklist(c: Company) {
     logo: !!c.logoUrl,
     cities: c.cities.length > 0,
     rates: posRate(c.rateCard.weekday) && posRate(c.rateCard.weekend),
-    payout: !!c.payout && ibanValid(c.payout.iban) && !!c.payout.holder.trim(),
+    payout: !!c.payout && (payoutIsCard(c.payout) || ibanValid(c.payout.iban)) && !!c.payout.holder.trim(),
     insurance: !!c.insuranceUrl,                       // optional
   };
 }

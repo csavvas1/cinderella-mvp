@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatThread, Job } from "../types";
+import type { Booking, Card, ChatMessage, ChatThread, Job } from "../types";
 import type { Company } from "../lib/company";
 import { priceJob } from "./platform";
 
@@ -102,6 +102,43 @@ export function demoStaffRequests() {
   const at = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
   return [
     { id: "demo-sreq-1", kind: "time_off" as const, payload: { from: iso(10), to: iso(12) }, status: "approved", decided_at: at(-3), created_at: at(-5) },
+  ];
+}
+
+export function demoBizCards(): Card[] {
+  return [
+    { id: "demo-biz-card1", last4: "4242", brand: "Visa", expMonth: 8, expYear: 2028 },
+    { id: "demo-biz-card2", last4: "8210", brand: "Mastercard", expMonth: 3, expYear: 2027 },
+  ];
+}
+
+// The owner's own bookings as a customer (Account -> Booking history).
+export function demoBizBookings(): Booking[] {
+  const b = (id: string, day: number, time: string, hours: number, rate: number, status: Booking["status"], cleanerId: string, cleanerName: string,
+    addressNickname: string, address: string, cardId: string, extra: Partial<Booking> = {}): Booking => {
+    const cleanerPay = rate * hours;
+    const commission = Math.round(cleanerPay * 0.15 * 100) / 100;
+    return {
+      id, cleanerId, cleanerName, cleanerPhoto: "", addressNickname, address, date: iso(day), time, durationHours: hours,
+      ratePerHour: rate, total: Math.round((cleanerPay + commission) * 100) / 100, commission, cleanerPay,
+      scope: "whole", status, recurring: false, recurrence: "none", cardId, createdAt: Date.now() + (day - 3) * 86400_000, ...extra,
+    };
+  };
+  const home = ["My Home", "14 Agiou Andreou, Limassol"] as const;
+  const flat = ["Seafront Flat (Airbnb)", "3 Enaerios Promenade, Limassol"] as const;
+  const office = ["Sparkle office", "21 Gladstonos St, Limassol"] as const;
+  return [
+    b("e81c4d2a-up1", 3, "10:00", 3, 13, "confirmed", "c1", "Maria Iakovou", ...flat, "demo-biz-card1"),
+    b("5b7f19c3-aw1", 6, "09:00", 2, 12, "awaiting", "c5", "Elena Demetriou", ...office, "demo-biz-card2"),
+    b("a4d2e7f1-cp1", -4, "11:00", 3, 13, "completed", "c1", "Maria Iakovou", ...flat, "demo-biz-card1", { rating: 5, reviewText: "Spotless, guests loved it.", tip: 5 }),
+    b("3c9a0b6e-cp2", -11, "09:30", 4, 12, "completed", "c5", "Elena Demetriou", ...home, "demo-biz-card1", {
+      refund: { status: "approved", reason: "Poor quality", note: "Kitchen and oven were skipped.", hasPhoto: true, date: iso(-10) },
+    }),
+    b("f02d8e45-cn1", -15, "14:00", 2, 12, "cancelled", "c2", "Christos Panayi", ...office, "demo-biz-card2", { cancelledBy: "cleaner", cancelledAt: Date.now() - 16 * 86400_000 }),
+    b("7e6b3a91-dc1", -20, "08:00", 3, 14, "declined", "c3", "Anna Constantinou", ...flat, "demo-biz-card1"),
+    b("c1f5d7b2-cp3", -27, "10:00", 3, 12, "completed", "c5", "Elena Demetriou", ...home, "demo-biz-card1", { rating: 4, recurring: true, recurrence: "weekly" }),
+    b("9a3e6c08-cn2", -33, "16:00", 2, 13, "cancelled", "c1", "Maria Iakovou", ...flat, "demo-biz-card2", { cancelledBy: "customer", cancelledAt: Date.now() - 34 * 86400_000 }),
+    b("2d8b4f7a-cp4", -41, "09:00", 5, 12, "completed", "c2", "Christos Panayi", ...office, "demo-biz-card2", { rating: 5 }),
   ];
 }
 

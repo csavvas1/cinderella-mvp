@@ -2,8 +2,9 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
-import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf } from "../../components/PaymentPicker";
+import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf, cardAsCompanyPayout, companyPayoutCard } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
+import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
 import StaffSection from "../staff/StaffSection";
@@ -193,7 +194,7 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
-    supportUnread, openSupport, company, companyUnlocked, accountKind,
+    supportUnread, openSupport, company, companyUnlocked, accountKind, saveCompany,
   } = useStore();
   const isStaff = accountKind === "staff";
 
@@ -1598,6 +1599,48 @@ export default function Account() {
                   </div>
                 </>
               )}
+
+              {showCards && company && !agentActivated && cards.length > 0 && (() => {
+                const bizCard = companyPayoutCard(cards, company.payout);
+                const name = company.displayName || t("Your company");
+                return (
+                  <>
+                    <div className="acct-sec">{t("{name} payouts", { name })}</div>
+                    <div className="card setgroup">
+                      <div className="setrow setrow--tap"
+                        onClick={() => {
+                          if (bizCard) {
+                            if (ibanValid(company.payout?.iban ?? "")) void saveCompany({ payout: { ...company.payout!, type: "bank" } });
+                            else setCompanyOpen(true);
+                          } else void saveCompany({ payout: cardAsCompanyPayout(cards[0], company.payout, company.legalName) });
+                        }}>
+                        <div className="setrow__main">
+                          <span className="setrow__ic setrow__ic--agent"><Copy size={17} /></span>
+                          <span className="setrow__label">{t("Same card I pay with")}</span>
+                        </div>
+                        <div className={"switch" + (bizCard ? " on" : "")}><div className="switch__dot" /></div>
+                      </div>
+                      {bizCard && cards.length > 1 && cards.map((c) => (
+                        <div key={c.id} className="setrow setrow--tap"
+                          onClick={() => void saveCompany({ payout: cardAsCompanyPayout(c, company.payout, company.legalName) })}>
+                          <div className="setrow__main">
+                            <BrandIcon brand={c.brand} />
+                            <span className="setrow__label paycard__name">{cardLabel(c)}</span>
+                          </div>
+                          {c.id === bizCard.id && <Check size={17} style={{ color: "var(--indigo-ink)" }} />}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="note" style={{ marginTop: 10 }}>
+                      {bizCard
+                        ? t("{name}'s earnings are sent to {card} every week.", { name, card: cardLabel(bizCard) })
+                        : company.payout?.iban
+                          ? t("{name}'s earnings go to the bank account ending {last4}. Turn this on to use a saved card instead.", { name, last4: company.payout.iban.slice(-4) })
+                          : t("Turn this on to receive {name}'s earnings on a saved card.", { name })}
+                    </div>
+                  </>
+                );
+              })()}
 
               {agentActivated && (
                 <>
