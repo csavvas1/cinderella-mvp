@@ -46,8 +46,9 @@ export default function RegisterCompany({ onClose }: { onClose: () => void }) {
     ui = (
       <div className="modal__backdrop" onClick={onClose}>
         <div className="modal" onClick={(e) => e.stopPropagation()}>
-          <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>{t("Register your cleaning company")}</b></div>
+          <div style={{ textAlign: "center", marginBottom: 8 }}><b style={{ fontSize: 18 }}>{t("Turn on your Business tab")}</b></div>
           <p className="sub" style={{ textAlign: "center" }}>{t("Bring your team to {app}. Customers book your cleaners, you run the schedule.", { app: APP_NAME })}</p>
+          <p className="sub" style={{ textAlign: "center" }}>{t("You can still book cleaners for your own office from the Customer tab.")}</p>
           <div className="actfeat"><div><b>{t("Your team, one account")}</b><div className="tiny muted">{t("Invite staff by email. They get a work-only app.")}</div></div></div>
           <div className="actfeat"><div><b>{t("You stay in control")}</b><div className="tiny muted">{t("Set schedules, approve changes, reassign jobs.")}</div></div></div>
           <div className="actfeat"><div><b>{t("Your brand on every booking")}</b><div className="tiny muted">{t("Customers see each cleaner with your company badge.")}</div></div></div>

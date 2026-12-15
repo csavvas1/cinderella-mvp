@@ -1,4 +1,4 @@
-import type { Booking, Card, ChatMessage, ChatThread, Job } from "../types";
+import type { Booking, Card, ChatMessage, ChatThread, Job, PropertyAddress } from "../types";
 import type { Company } from "../lib/company";
 import { priceJob } from "./platform";
 
@@ -82,11 +82,11 @@ export function demoTeamSeed() {
   const at = (d: number) => new Date(now + d * 86400_000).toISOString();
   return {
     staff: [
-      { userId: STAFF_DEMO_EMAIL, name: "Elena Charalambous", email: "elena@sparkle.cy", phone: "+357 99 111222", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: sched, timeOff: [{ from: iso(10), to: iso(12) }], rateOverride: null, alertsLocked: true, upcoming: 4, joinedAt: at(-60), removedAt: null },
-      { userId: "demo-staff-maria", name: "Maria Ioannou", email: "maria@sparkle.cy", phone: "+357 99 333444", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: { ...sched, Sat: [{ start: "09:00", end: "13:00" }] }, timeOff: [], rateOverride: { weekday: 13, weekend: 15 }, alertsLocked: true, upcoming: 3, joinedAt: at(-45), removedAt: null },
-      { userId: "demo-staff-andreas", name: "Andreas Kyprianou", email: "andreas@sparkle.cy", phone: "+357 99 555666", photoUrl: null, state: "paused" as const, pausedAt: at(-2), daySchedule: sched, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 1, joinedAt: at(-30), removedAt: null },
-      { userId: "demo-staff-kostas", name: "Kostas Demetriou", email: "kostas@sparkle.cy", phone: null, photoUrl: null, state: "setting_up" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 0, joinedAt: at(-1), removedAt: null },
-      { userId: "demo-staff-sofia", name: "Sofia Pericleous", email: "sofia@sparkle.cy", phone: null, photoUrl: null, state: "removed" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, alertsLocked: false, upcoming: 0, joinedAt: at(-90), removedAt: at(-20) },
+      { userId: STAFF_DEMO_EMAIL, name: "Elena Charalambous", email: "elena@sparkle.cy", phone: "+357 99 111222", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: sched, timeOff: [{ from: iso(10), to: iso(12) }], rateOverride: null, upcoming: 4, joinedAt: at(-60), removedAt: null },
+      { userId: "demo-staff-maria", name: "Maria Ioannou", email: "maria@sparkle.cy", phone: "+357 99 333444", photoUrl: null, state: "live" as const, pausedAt: null, daySchedule: { ...sched, Sat: [{ start: "09:00", end: "13:00" }] }, timeOff: [], rateOverride: { weekday: 13, weekend: 15 }, upcoming: 3, joinedAt: at(-45), removedAt: null },
+      { userId: "demo-staff-andreas", name: "Andreas Kyprianou", email: "andreas@sparkle.cy", phone: "+357 99 555666", photoUrl: null, state: "paused" as const, pausedAt: at(-2), daySchedule: sched, timeOff: [], rateOverride: null, upcoming: 1, joinedAt: at(-30), removedAt: null },
+      { userId: "demo-staff-kostas", name: "Kostas Demetriou", email: "kostas@sparkle.cy", phone: null, photoUrl: null, state: "setting_up" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, upcoming: 0, joinedAt: at(-1), removedAt: null },
+      { userId: "demo-staff-sofia", name: "Sofia Pericleous", email: "sofia@sparkle.cy", phone: null, photoUrl: null, state: "removed" as const, pausedAt: null, daySchedule: {}, timeOff: [], rateOverride: null, upcoming: 0, joinedAt: at(-90), removedAt: at(-20) },
     ],
     invites: [
       { id: "demo-inv-1", email: "nicole@sparkle.cy", first_name: "Nicole", last_name: "Savva", phone: "+357 99 777888", expires_at: at(5), created_at: at(-2) },
@@ -112,7 +112,17 @@ export function demoBizCards(): Card[] {
   ];
 }
 
-// The owner's own bookings as a customer (Account -> Booking history).
+// The company's own premises, cleaned by cleaners it books as a customer.
+export function demoBizAddresses(): PropertyAddress[] {
+  return [
+    { id: "demo-biz-a1", nickname: "Head office", address: "21 Gladstonos St, Limassol", propertyType: "apartment", apartmentNumber: "Suite 4, 2nd floor",
+      bedrooms: 0, bathrooms: 2, kitchens: 1, commonRooms: 4, linkedCardId: "demo-biz-card1" },
+    { id: "demo-biz-a2", nickname: "Larnaca branch", address: "9 Ermou St, Larnaca", propertyType: "house",
+      bedrooms: 0, bathrooms: 1, kitchens: 1, commonRooms: 2, linkedCardId: "demo-biz-card2" },
+  ];
+}
+
+// The company's own office bookings as a customer (Account -> Booking history).
 export function demoBizBookings(): Booking[] {
   const b = (id: string, day: number, time: string, hours: number, rate: number, status: Booking["status"], cleanerId: string, cleanerName: string,
     addressNickname: string, address: string, cardId: string, extra: Partial<Booking> = {}): Booking => {
@@ -124,15 +134,15 @@ export function demoBizBookings(): Booking[] {
       scope: "whole", status, recurring: false, recurrence: "none", cardId, createdAt: Date.now() + (day - 3) * 86400_000, ...extra,
     };
   };
-  const home = ["My Home", "14 Agiou Andreou, Limassol"] as const;
-  const flat = ["Seafront Flat (Airbnb)", "3 Enaerios Promenade, Limassol"] as const;
-  const office = ["Sparkle office", "21 Gladstonos St, Limassol"] as const;
+  const flat = ["Head office", "21 Gladstonos St, Limassol"] as const;
+  const home = ["Larnaca branch", "9 Ermou St, Larnaca"] as const;
+  const office = flat;
   return [
     b("e81c4d2a-up1", 3, "10:00", 3, 13, "confirmed", "c1", "Maria Iakovou", ...flat, "demo-biz-card1"),
     b("5b7f19c3-aw1", 6, "09:00", 2, 12, "awaiting", "c5", "Elena Demetriou", ...office, "demo-biz-card2"),
-    b("a4d2e7f1-cp1", -4, "11:00", 3, 13, "completed", "c1", "Maria Iakovou", ...flat, "demo-biz-card1", { rating: 5, reviewText: "Spotless, guests loved it.", tip: 5 }),
+    b("a4d2e7f1-cp1", -4, "11:00", 3, 13, "completed", "c1", "Maria Iakovou", ...flat, "demo-biz-card1", { rating: 5, reviewText: "Spotless, the team noticed straight away.", tip: 5 }),
     b("3c9a0b6e-cp2", -11, "09:30", 4, 12, "completed", "c5", "Elena Demetriou", ...home, "demo-biz-card1", {
-      refund: { status: "approved", reason: "Poor quality", note: "Kitchen and oven were skipped.", hasPhoto: true, date: iso(-10) },
+      refund: { status: "approved", reason: "Poor quality", note: "The kitchenette and meeting room were skipped.", hasPhoto: true, date: iso(-10) },
     }),
     b("f02d8e45-cn1", -15, "14:00", 2, 12, "cancelled", "c2", "Christos Panayi", ...office, "demo-biz-card2", { cancelledBy: "cleaner", cancelledAt: Date.now() - 16 * 86400_000 }),
     b("7e6b3a91-dc1", -20, "08:00", 3, 14, "declined", "c3", "Anna Constantinou", ...flat, "demo-biz-card1"),
@@ -173,6 +183,27 @@ export function demoBizChats(): { threads: ChatThread[]; messages: ChatMessage[]
   ];
   const threads: ChatThread[] = [];
   const messages: ChatMessage[] = [];
+  // The owner as a customer, chatting with cleaners booked for the office.
+  const own: { id: string; cleaner: string; name: string; unread: boolean; msgs: [mine: boolean, ago: number, body: string][] }[] = [
+    { id: "demo-bo-1", cleaner: "c1", name: "Maria Iakovou", unread: false, msgs: [
+      [true, 5 * hr, "Hi Maria, reception will let you in. Please start with the meeting room."],
+      [false, 4 * hr, "Thank you! See you on the day at 10:00."],
+    ] },
+    { id: "demo-bo-2", cleaner: "c5", name: "Elena Demetriou", unread: false, msgs: [
+      [false, 3 * day, "Hello, I'll bring my own supplies for the office. Anything else I should know?"],
+      [true, 3 * day - hr, "All good, thanks Elena. The bins go out the back door."],
+    ] },
+  ];
+  for (const c of own) {
+    c.msgs.forEach(([mine, ago, body], i) => messages.push({
+      id: `${c.id}-m${i}`, threadId: c.id, from: mine ? "host" : "guest", senderUid: mine ? BIZ_DEMO_EMAIL : c.cleaner,
+      body, at: now - ago, channel: "airbnb",
+    }));
+    threads.push({
+      id: c.id, kind: "cleaner", guest: c.name, property: "Head office", customerId: BIZ_DEMO_EMAIL, cleanerUid: c.cleaner,
+      platform: "other", subject: "", dateRange: "", lastAt: now - Math.min(...c.msgs.map((m) => m[1])), unread: c.unread,
+    });
+  }
   for (const c of convos) {
     c.msgs.forEach(([mine, ago, body], i) => messages.push({
       id: `${c.id}-m${i}`, threadId: c.id, from: mine ? "host" : "guest", senderUid: mine ? BIZ_DEMO_EMAIL : c.cust,

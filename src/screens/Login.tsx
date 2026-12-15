@@ -98,7 +98,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   const [mode, setMode] = useState<"in" | "up">(() => (demoSignup || captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
-  const [isBiz, setIsBiz] = useState(false);
+  const [isBiz, setIsBiz] = useState(demoSignup);
   const [bizName, setBizName] = useState("");
   const [bizVat, setBizVat] = useState("");
   const fullName = `${name.trim()} ${surname.trim()}`.trim();
@@ -183,7 +183,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
       if (password.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
       if (password !== confirm) { setErr(t("Passwords don't match.")); return; }
     }
-    if (demoSignup && mode === "up") { sessionStorage.setItem("demo-open-company", "1"); loginDemo("signup", fullName); return; }
+    if (demoSignup && mode === "up") { loginDemo("signup", fullName, isBiz ? { companyName: bizName.trim(), vatNo: bizVat.trim() || undefined } : null); return; }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
     const res = mode === "up"

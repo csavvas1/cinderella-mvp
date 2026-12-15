@@ -4,20 +4,24 @@ import NotificationBell from "./NotificationBell";
 import BecomeCleaner from "./BecomeCleaner";
 import CleanerSetup from "./CleanerSetup";
 import CompanySetup from "../screens/business/CompanySetup";
+import RegisterCompany from "../screens/business/RegisterCompany";
 import { useMyCompany } from "../screens/business/shared";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, supportUnread,
-    company, companyUnlocked, accountKind } = useStore();
+    company, companyUnlocked, accountKind, businessCustomer } = useStore();
   const staff = accountKind === "staff";
   const { data: mine } = useMyCompany(staff);
   const [becoming, setBecoming] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [companySetupOpen, setCompanySetupOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
   const agent = role === "agent";
   const biz = role === "business";
-  const bizMode = !!company && !agentActivated;
+  // Business accounts start as customers; the Business tab enrols the company.
+  const bizMode = (!!company || !!businessCustomer) && !agentActivated;
+  const avatar = (bizMode && company?.logoUrl) || agentProfile.photoUrl;
   return (
     <div className="appbar">
       <div className="appbar__row">
@@ -27,8 +31,8 @@ export default function AppBar() {
           title={t("Account")}
           aria-label={t("Account")}
         >
-          {agentProfile.photoUrl ? (
-            <img className="profilebtn__img" src={agentProfile.photoUrl} alt={t("Account")} />
+          {avatar ? (
+            <img className="profilebtn__img" src={avatar} alt={t("Account")} />
           ) : (
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="8" r="4" />
@@ -53,7 +57,7 @@ export default function AppBar() {
           </button>
           {bizMode ? (
             <button className={"roletoggle__agent" + (biz ? " active agent" : "")}
-              onClick={() => (companyUnlocked ? setRole("business") : setCompanySetupOpen(true))}>
+              onClick={() => (!company ? setRegisterOpen(true) : companyUnlocked ? setRole("business") : setCompanySetupOpen(true))}>
               <span>{t("Business")}</span>
             </button>
           ) : (
@@ -73,6 +77,7 @@ export default function AppBar() {
       {becoming && <BecomeCleaner onClose={() => setBecoming(false)} />}
       {setupOpen && <CleanerSetup onClose={() => setSetupOpen(false)} />}
       {companySetupOpen && <CompanySetup onClose={() => setCompanySetupOpen(false)} />}
+      {registerOpen && <RegisterCompany onClose={() => setRegisterOpen(false)} />}
     </div>
   );
 }

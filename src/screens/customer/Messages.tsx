@@ -95,8 +95,16 @@ export default function Messages() {
 }
 
 function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role, addresses, bookings } = useStore();
+  const { messageThreads: allThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role, addresses, bookings } = useStore();
   const nav = useNavigate();
+  // A company owner wears two hats: Business = chats with their clients,
+  // Customer = chats with cleaners they booked for their own office.
+  const messageThreads = useMemo(
+    () => role === "business" ? allThreads.filter((th) => th.cleanerUid === myUid)
+      : role === "customer" ? allThreads.filter((th) => th.kind === "guest" || th.cleanerUid !== myUid)
+      : allThreads,
+    [allThreads, role, myUid]
+  );
   const lastMsg = useMemo(() => {
     const m = new Map<string, ChatMessage>();
     for (const x of messages) { const p = m.get(x.threadId); if (!p || x.at > p.at) m.set(x.threadId, x); }

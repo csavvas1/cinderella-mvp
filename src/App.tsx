@@ -4,7 +4,8 @@ import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
 import PromoBanner from "./components/PromoBanner";
 import { AgentLiveModal } from "./components/CleanerSetup";
-import { AgentPushBanner, AgentPushGateCard } from "./components/PushGate";
+import { AgentPushGateCard } from "./components/PushGate";
+import StaffOnboarding, { staffProfileComplete } from "./components/StaffOnboarding";
 import { AGENT_PUSH_GATE, type PushHealth } from "./lib/push";
 import { usePushHealth } from "./lib/usePushHealth";
 import TabBar from "./components/TabBar";
@@ -53,21 +54,6 @@ function captureEntry() {
 }
 captureEntry();
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-// Inside today's working-hours slot (and not on approved time off).
-function onShiftNow(
-  ds: Record<string, { start: string; end: string }[]> | undefined,
-  timeOff: { from: string; to: string }[] | undefined,
-  now: Date,
-): boolean {
-  const day = isoDay(now);
-  if ((timeOff ?? []).some((r) => r.from <= day && day <= r.to)) return false;
-  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  return (ds?.[WEEKDAYS[now.getDay()]] ?? []).some((s) => s.start <= hm && hm < s.end);
-}
-
 // A lazy chunk from an older deploy can vanish before the new service worker
 // takes over; reload onto the current build instead of a broken screen.
 window.addEventListener("vite:preloadError", (e) => {
@@ -111,7 +97,6 @@ import Referrals from "./screens/agent/Referrals";
 import BusinessJobs from "./screens/business/Jobs";
 import BusinessCalendar from "./screens/business/Calendar";
 import BusinessTeam from "./screens/business/Team";
-import { useMyCompany } from "./screens/business/shared";
 
 // Detail screens load on demand; Shell warms them once the app is idle so a
 // tap rarely waits on the network.
@@ -163,7 +148,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
-  const { isRealUser, accountKind, agentProfile, jobs, myUid } = useStore();
+  const { isRealUser, accountKind, agentProfile, userPhone } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -382,34 +367,15 @@ function Shell() {
     if (role === "business" && !companyUnlocked) setRole("customer");
   }, [role, agentUnlocked, companyUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Agent push gate: paused (banner, Accept disabled server+client) while push
-  // isn't working on this device. Off shift the full-screen card shows once per
-  // session; during working hours, or with a job awaiting their approval, it
-  // can't be dismissed until notifications are back on.
+  // Agent push gate: job alerts are mandatory for every cleaner, so while push
+  // isn't working on this device the app is locked behind a card that can't be
+  // dismissed (only support is reachable) until notifications are back on.
   const [demoPushOff, setDemoPushOff] = useState(() => sessionStorage.getItem("demo-push-off") === "1");
   const gateOn = AGENT_PUSH_GATE && (isRealUser || demoPushOff) && role === "agent" && agentUnlocked;
   const liveHealth = usePushHealth(gateOn && !demoPushOff);
   const pushHealth: PushHealth = demoPushOff ? "off" : liveHealth;
   const pushPaused = gateOn && pushHealth !== "ok" && pushHealth !== "checking";
-  const [pushCard, setPushCard] = useState(false);
-  useEffect(() => {
-    if (!pushPaused || agentLivePending) { if (!pushPaused) setPushCard(false); return; }
-    if (sessionStorage.getItem("pushGateSeen")) return;
-    sessionStorage.setItem("pushGateSeen", "1");
-    setPushCard(true);
-  }, [pushPaused, agentLivePending]);
-  const [clock, setClock] = useState(() => Date.now());
-  useEffect(() => {
-    if (!pushPaused) return;
-    const id = setInterval(() => setClock(Date.now()), 60_000);
-    const onVis = () => { if (document.visibilityState === "visible") setClock(Date.now()); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
-  }, [pushPaused]);
-  const awaitingMe = jobs.some((j) => j.cleanerUid === myUid && j.status === "pending");
-  const { data: myCo } = useMyCompany(gateOn && accountKind === "staff");
-  const ownerLock = accountKind === "staff" && myCo?.alertsLocked ? myCo.company.name : undefined;
-  const pushLocked = pushPaused && (demoPushOff || awaitingMe || !!ownerLock || onShiftNow(agentProfile.daySchedule, agentProfile.timeOff, new Date(clock)));
+  const staffOnboarding = role === "agent" && accountKind === "staff" && agentUnlocked && !staffProfileComplete(agentProfile, userPhone);
   const fixDemoPush = () => { sessionStorage.removeItem("demo-push-off"); setDemoPushOff(false); };
 
   function goLive(to: string) {
@@ -457,11 +423,6 @@ function Shell() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Signup walkthrough: straight into company registration (Account picks up the flag).
-  useEffect(() => {
-    if (sessionStorage.getItem("demo-open-company")) openAccount();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Support-reply push lands on ?support=1: open the account sheet + the chat.
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -482,7 +443,6 @@ function Shell() {
       {onTab && role !== "business" && accountKind !== "staff" && <PromoBanner key={role} audience={role === "agent" ? "cleaners" : "customers"} />}
       {onTab ? <AppBar /> : <div className="statusgap" />}
       {!emailVerified && <VerifyBanner onResend={resendVerifyEmail} />}
-      {pushPaused && <AgentPushBanner health={pushHealth} onOpen={() => setPushCard(true)} />}
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}
           role={verifyToast === "ok" ? "status" : "alert"}>
@@ -540,9 +500,9 @@ function Shell() {
       </div>
       <TabBar />
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
-      {pushPaused && (pushCard || pushLocked) && !agentLivePending && !supportOpen && (
-        <AgentPushGateCard health={pushHealth} locked={pushLocked} lockedBy={ownerLock} onClose={() => setPushCard(false)}
-          onSupport={openSupport} onDemoFix={demoPushOff ? fixDemoPush : undefined} />
+      {staffOnboarding && !supportOpen && <StaffOnboarding onSupport={openSupport} />}
+      {pushPaused && !staffOnboarding && !agentLivePending && !supportOpen && (
+        <AgentPushGateCard health={pushHealth} onSupport={openSupport} onDemoFix={demoPushOff ? fixDemoPush : undefined} />
       )}
 
       {/* Account is a Wolt-style slide-up sheet over the current page, not a
@@ -731,6 +691,7 @@ export default function App() {
   useEffect(() => {
     const v = sessionStorage.getItem("demo-variant");
     sessionStorage.removeItem("demo-variant");
+    if (v === "staff-paused" || v === "staff") sessionStorage.removeItem("demo-staff-new");
     if (v === "staff-paused") { sessionStorage.setItem("demo-push-off", "1"); sessionStorage.removeItem("pushGateSeen"); loginDemo("staff"); }
     else if (v === "business" || v === "staff") { sessionStorage.removeItem("demo-push-off"); loginDemo(v); }
     else if ((v === "signup" || invite) && loggedIn) logout();

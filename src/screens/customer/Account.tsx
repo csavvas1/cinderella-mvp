@@ -8,7 +8,6 @@ import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
 import StaffSection from "../staff/StaffSection";
-import { useMyCompany } from "../business/shared";
 import ConnectChannelSheet from "../../components/ConnectChannelSheet";
 import Listings from "./Listings";
 import Dropdown from "../../components/Dropdown";
@@ -198,8 +197,6 @@ export default function Account() {
     supportUnread, openSupport, company, companyUnlocked, accountKind, saveCompany,
   } = useStore();
   const isStaff = accountKind === "staff";
-  const { data: myCo } = useMyCompany(isStaff);
-  const ownerLocked = isStaff && !!myCo?.alertsLocked;
 
   const [pushBusy, setPushBusy] = useState(false);
   const [pushErr, setPushErr] = useState("");
@@ -245,9 +242,6 @@ export default function Account() {
   const [showSettings, setShowSettings] = useState(false);
   const [showProps, setShowProps] = useState(false);
   const [companyOpen, setCompanyOpen] = useState(false);
-  useEffect(() => {
-    if (sessionStorage.getItem("demo-open-company")) { sessionStorage.removeItem("demo-open-company"); setCompanyOpen(true); }
-  }, []);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   // Beds24 channel-manager connect/disconnect: which property is busy + last error
@@ -267,6 +261,8 @@ export default function Account() {
   const [showExp, setShowExp] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [historySel, setHistorySel] = useState<Booking | null>(null);
+  const [histFilter, setHistFilter] = useState<"all" | "approved" | "awaiting" | "completed" | "declined" | "cancelled" | "refunded">("all");
+  const [histDay, setHistDay] = useState("");
   const [copiedRef, setCopiedRef] = useState(false);
   const _pm = prevMonthDefaults();
   const [expMonth, setExpMonth] = useState(_pm.month);
@@ -495,7 +491,17 @@ export default function Account() {
   async function copyOrderRef(b: Booking) {
     try { await navigator.clipboard.writeText(orderRef(b)); setCopiedRef(true); setTimeout(() => setCopiedRef(false), 1500); } catch { /* clipboard blocked */ }
   }
-  const closeHistory = () => { setShowHistory(false); setHistorySel(null); setCopiedRef(false); };
+  const closeHistory = () => { setShowHistory(false); setHistorySel(null); setCopiedRef(false); setHistFilter("all"); setHistDay(""); };
+  const histMatch = (b: Booking) =>
+    histFilter === "all" ? true
+    : histFilter === "approved" ? (b.status === "confirmed" || b.status === "upcoming")
+    : histFilter === "refunded" ? b.refund?.status === "approved"
+    : b.status === histFilter;
+  const historyShown = history.filter((b) => histMatch(b) && (!histDay || b.date === histDay));
+  const HIST_FILTERS = [
+    ["all", "All"], ["approved", "Approved"], ["awaiting", "Awaiting"], ["completed", "Completed"],
+    ["declined", "Declined"], ["cancelled", "Cancelled"], ["refunded", "Refunded"],
+  ] as const;
 
   const disputes = bookings.filter((b) => b.refund);
   const disputesActionNeeded = disputes.filter((b) => b.refund!.status === "pending" && !b.refund!.agentResponse).length;
@@ -898,16 +904,31 @@ export default function Account() {
                 <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
                 <b style={{ fontSize: 15 }}>{t("No bookings yet")}</b>
               </div>
-            ) : history.map((b) => (
-              <div key={b.id} className="card row between" style={{ marginBottom: 10, cursor: "pointer" }} onClick={() => setHistorySel(b)}>
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <b style={{ fontSize: 14 }}>{b.addressNickname}</b>
-                  <div className="tiny muted">{fmtDate(b.date)} · <span style={{ fontFamily: "monospace" }}>{orderRef(b)}</span></div>
-                  <div style={{ marginTop: 6 }}>{historyBadge(b)}</div>
+            ) : (
+              <>
+                <div className="bhfilters">
+                  {HIST_FILTERS.map(([k, label]) => (
+                    <button key={k} className={`chip${histFilter === k ? " active" : ""}`} onClick={() => setHistFilter(k)}>{t(label)}</button>
+                  ))}
                 </div>
-                <b>€{(b.total ?? 0).toFixed(2)}</b>
-              </div>
-            ))}
+                <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+                  <input className="input" type="date" value={histDay} onChange={(e) => setHistDay(e.target.value)} aria-label={t("Filter by day")} style={{ flex: 1, padding: "8px 10px", fontSize: 13 }} />
+                  {histDay && <button className="btn secondary sm" style={{ width: "auto" }} onClick={() => setHistDay("")}>{t("Any day")}</button>}
+                </div>
+                {historyShown.length === 0 ? (
+                  <p className="sub" style={{ textAlign: "center", padding: "18px 0" }}>{t("No bookings match these filters")}</p>
+                ) : historyShown.map((b) => (
+                  <button key={b.id} className="bhrow" onClick={() => setHistorySel(b)}>
+                    <div className="bhrow__main">
+                      <b>{b.addressNickname}</b>
+                      <div className="tiny muted">{fmtDate(b.date)} · {b.time} · <span style={{ fontFamily: "monospace" }}>{orderRef(b)}</span></div>
+                    </div>
+                    {historyBadge(b)}
+                    <span className="bhrow__amt">€{(b.total ?? 0).toFixed(2)}</span>
+                  </button>
+                ))}
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1102,6 +1123,8 @@ export default function Account() {
     </>
   );
 
+  // A company's logo is its face across the app.
+  const bizLogo = !agentActivated && !isStaff ? company?.logoUrl : undefined;
   return (
     <div className="pad">
       {/* ===================== PROFILE ===================== */}
@@ -1109,14 +1132,14 @@ export default function Account() {
         <input ref={photoInput} type="file" accept="image/*" hidden
           onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
         <button type="button" className="acct-hero__av"
-          onClick={() => photoInput.current?.click()}
-          title={t("Change photo")} aria-label={t("Change photo")}>
-          {agentProfile.photoUrl
-            ? <img src={agentProfile.photoUrl} alt={t("Profile")} />
+          onClick={() => (bizLogo ? setCompanyOpen(true) : photoInput.current?.click())}
+          title={bizLogo ? t("Change logo") : t("Change photo")} aria-label={bizLogo ? t("Change logo") : t("Change photo")}>
+          {bizLogo || agentProfile.photoUrl
+            ? <img src={bizLogo || agentProfile.photoUrl} alt={t("Profile")} />
             : (agentProfile.displayName || userName || userEmail || "U").trim().charAt(0).toUpperCase()}
           <span className="acct-hero__cam"><Camera size={13} strokeWidth={2.4} /></span>
         </button>
-        <div className="acct-hero__name">{agentProfile.displayName || userName || t("Your account")}</div>
+        <div className="acct-hero__name">{(bizLogo && company?.displayName) || agentProfile.displayName || userName || t("Your account")}</div>
         {userEmail && <div className="acct-hero__email">{userEmail}</div>}
         <div className="acct-hero__chips">
           {accountNo && <span className="acct-hero__chip">{t("Member #{n}", { n: accountNo })}</span>}
@@ -1167,7 +1190,7 @@ export default function Account() {
                   </div>
                 </div>
               ) : (
-                <span className="setrow__label">{t("Register your cleaning company")}</span>
+                <span className="setrow__label">{businessCustomer ? t("Turn on your Business tab") : t("Register your cleaning company")}</span>
               )}
             </div>
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
@@ -1266,10 +1289,8 @@ export default function Account() {
               // Service alerts can't be switched off. Agents also can't turn push off
               // here: no device subscription = paused (not bookable).
               const lockedLabel = role === "agent" ? t("Job alerts — always on") : company ? t("Business alerts — always on") : t("Booking alerts — always on");
-              const lockedSub = role === "agent" && ownerLocked
-                ? t("{company} keeps your job alerts on. Only they can change this.", { company: myCo!.company.name })
-                : role === "agent"
-                ? t("Required to receive and accept jobs. During your working hours the app stays locked until they're on.")
+              const lockedSub = role === "agent"
+                ? t("New bookings, changes, cancellations and customer messages. Required to work through Cinderella, so they can't be turned off.")
                 : t("Booking updates come by push and/or email while you have an active booking.");
               return (
                 <div className="card setgroup" style={{ marginBottom: 12 }}>
@@ -1306,7 +1327,9 @@ export default function Account() {
                   <span className="setrow__label">{t("Messages and other updates")}</span>
                 </div>
                 <div className="setrow__cols">
-                  <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>
+                  {role === "agent"
+                    ? <div role="switch" aria-checked aria-disabled aria-label={t("Push")} className={"switch is-disabled" + (pushEnabled ? " on" : "")}><div className="switch__dot" /></div>
+                    : <div role="switch" aria-checked={activityPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (activityPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setActivityPush(!activityPush)}><div className="switch__dot" /></div>}
                   <div role="switch" aria-checked={emailNotifications} aria-label={t("Email")} className={"switch" + (emailNotifications ? " on" : "")} onClick={() => setEmailNotifications(!emailNotifications)}><div className="switch__dot" /></div>
                 </div>
               </div>

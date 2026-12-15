@@ -18,7 +18,7 @@ import { enablePush, disablePush, syncExistingSubscription, refreshPushHealth } 
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
 import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
-import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
+import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizAddresses, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
 import { resetDemoTeam } from "../lib/team";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
@@ -340,7 +340,7 @@ interface AppState {
   login: (email: string, password: string) => Promise<{ error?: string }>;   // Supabase sign-in
   signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string,
     business?: { companyName: string; vatNo?: string } | null) => Promise<{ error?: string }>;   // Supabase sign-up
-  loginDemo: (variant?: DemoVariant, name?: string) => void;        // local-only seeded demo account
+  loginDemo: (variant?: DemoVariant, name?: string, biz?: { companyName: string; vatNo?: string } | null) => void;        // local-only seeded demo account
   isDemo: boolean;                                   // signed in to a local demo account
   accountKind: "customer" | "staff";
   logout: (opts?: { forget?: boolean }) => void;
@@ -577,20 +577,31 @@ const DEMO_KEY_OF: Record<DemoVariant, string> = { customer: DEMO_EMAIL, busines
 function allConsents() {
   return [...CUSTOMER_DOC_IDS, ...CLEANER_DOC_IDS].map((id) => ({ docId: id, version: getLegalDoc(id)?.version ?? 1, acceptedAt: Date.now() - 86400000 }));
 }
+const DEMO_STAFF_PHOTO = "data:image/svg+xml;utf8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6a5c0"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="60" cy="48" r="22" fill="#fff" opacity=".9"/><ellipse cx="60" cy="110" rx="38" ry="30" fill="#fff" opacity=".9"/></svg>');
 function demoAccountFor(v: DemoVariant, name?: string): AccountData {
   if (v === "customer") return seededAccount("Savvas");
   if (v === "business") {
     const chats = demoBizChats();
     return {
       ...emptyAccount("Nikos Sparkle", undefined, true, "+357 99 222333"), company: demoCompany(), launchSide: "business", consents: allConsents(),
-      messageThreads: chats.threads, messages: chats.messages, cards: demoBizCards(), bookings: demoBizBookings(),
+      messageThreads: chats.threads, messages: chats.messages, cards: demoBizCards(), bookings: demoBizBookings(), addresses: demoBizAddresses(),
+      businessCustomer: { companyName: "Sparkle Cleaning Ltd", vatNo: "CY10412233X" },
     };
   }
-  if (v === "staff") return {
-    ...emptyAccount("Elena Charalambous", undefined, true, "+357 99 111222"), accountKind: "staff",
-    agentActivated: true, agentStatus: "approved", agentApprovedAt: Date.now() - 30 * 86400000, agentLiveSeen: true,
-    agentProfile: { ...seededAgentProfile(), timeOff: demoStaffTimeOff() }, launchSide: "agent", consents: allConsents(),
-  };
+  if (v === "staff") {
+    // A freshly invited staff member (demo invite link) has no profile yet, so
+    // the walkthrough lands on the required staff onboarding.
+    const fresh = sessionStorage.getItem("demo-staff-new") === "1";
+    const profile = fresh
+      ? { ...seededAgentProfile(), bio: "", timeOff: demoStaffTimeOff() }
+      : { ...seededAgentProfile(), photoUrl: DEMO_STAFF_PHOTO, languages: ["Greek", "English"], timeOff: demoStaffTimeOff() };
+    return {
+      ...emptyAccount("Elena Charalambous", undefined, true, fresh ? "" : "+357 99 111222"), accountKind: "staff",
+      agentActivated: true, agentStatus: "approved", agentApprovedAt: Date.now() - 30 * 86400000, agentLiveSeen: true,
+      agentProfile: profile, launchSide: "agent", consents: allConsents(),
+    };
+  }
   return emptyAccount(name || "Demo Signup", undefined, true);
 }
 function seededAccount(name: string): AccountData {
@@ -1492,11 +1503,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
 
   // local-only demo account — never touches Supabase, full seed data.
-  function loginDemo(variant: DemoVariant = "customer", name?: string) {
+  function loginDemo(variant: DemoVariant = "customer", name?: string, biz?: { companyName: string; vatNo?: string } | null) {
     resetDemoTeam(variant === "signup");
     const key = DEMO_KEY_OF[variant];
     // business/staff/signup demos always start fresh so the walkthrough is repeatable
-    setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: demoAccountFor(variant, name) }));
+    setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: { ...demoAccountFor(variant, name), ...(biz ? { businessCustomer: biz } : {}) } }));
     if (variant === "business" || variant === "staff") {
       const demo = demoCompanyJobs().filter((j) => variant === "business" || j.cleanerUid === STAFF_DEMO_EMAIL);
       setJobs((prev) => [...prev.filter((j) => !j.id.startsWith("dj")), ...demo]);
@@ -2190,7 +2201,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     messageThreads: acct.messageThreads ?? [],
     messages: acct.messages ?? [],
     autoMessageTemplate: acct.autoMessageTemplate ?? "",
-    unreadMessages: (acct.messageThreads ?? []).filter((t) => t.unread).length,
+    unreadMessages: (acct.messageThreads ?? []).filter((t) => t.unread
+      && (role === "business" ? t.cleanerUid === currentKey : role === "customer" ? t.kind === "guest" || t.cleanerUid !== currentKey : true)).length,
     addMessage: (threadId, m) => {
       // DEMO: keep the old local-only behaviour (no DB, no push).
       if (!isRealUser || !currentKey) {

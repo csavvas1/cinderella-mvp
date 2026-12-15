@@ -27,7 +27,7 @@ export default function InviteAccept({ token, onDone }: { token: string; onDone:
     setBusy(true);
     try {
       const { email } = await acceptInvite(token, secret);
-      if (token === DEMO_INVITE_TOKEN) { onDone(); loginDemo("staff"); return; }
+      if (token === DEMO_INVITE_TOKEN) { sessionStorage.setItem("demo-staff-new", "1"); onDone(); loginDemo("staff"); return; }
       beginAuthTransition();
       const res = await login(email, secret);
       if (res.error) { endAuthTransition(); setErr(res.error); setBusy(false); return; }

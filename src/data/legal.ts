@@ -46,7 +46,7 @@ const c = OPERATOR;
 const TERMS: LegalDoc = {
   id: "terms",
   title: "Terms & Conditions",
-  version: 2,
+  version: 3,
   effectiveDate: "2026-01-01",
   audience: "customer",
   summary: "The rules for using the platform, and the limits of our responsibility.",
@@ -67,6 +67,7 @@ _Last updated: [DATE]. Operated by ${c.companyName} (Reg. No. ${c.regNo}), ${c.r
 2.1 You must be at least 18 and legally able to enter contracts.
 2.2 You are responsible for the accuracy of your account information and for keeping your login secure.
 2.3 You are responsible for all activity under your account.
+2.4 **Job alerts are mandatory for Cleaners.** If you offer services through the Platform, whether independently or as staff of a company registered on the Platform, you must keep job-related notifications switched on at all times, on at least one device, including outside your working hours. Bookings can be made at any time of day for future dates, and you must be able to see them. Job alerts cannot be disabled in the app settings. While notifications are off, the app is locked: Customers can't book you and you can't accept jobs until you turn them back on.
 
 ## 3. Bookings
 3.1 A booking request is an offer by the Customer to contract with the selected Cleaner. The contract forms when the Cleaner (or the auto-accept feature acting on the Cleaner's pre-set rules) accepts it.
@@ -263,7 +264,7 @@ Contact: ${c.email}
 const CLEANER_AGREEMENT: LegalDoc = {
   id: "cleaner_agreement",
   title: "Cleaner (Service Provider) Agreement",
-  version: 2,
+  version: 3,
   effectiveDate: "2026-12-03",
   audience: "cleaner",
   summary: "Your terms as an independent, self-employed service provider using the Platform.",
@@ -298,7 +299,7 @@ _Between ${c.companyName} ("the Platform") and you, the service provider ("you",
 3.2 Comply with applicable law, health & safety, and Platform quality standards.
 3.3 Hold your own insurance appropriate to your work (e.g. public liability), where applicable.
 3.4 Treat Customers and their property with care. You are responsible for loss or damage you cause.
-3.5 You must keep notifications enabled on at least one device to receive and respond to job requests. While notifications are off, your availability is paused: Customers can't book you and you can't accept jobs until you turn them back on.
+3.5 Job alerts are a condition of working through the Platform. You must keep job-related notifications enabled at all times, day and night, on at least one device, so you see every new booking, change and cancellation, including bookings made outside your working hours for later dates. They can't be turned off in the app. While notifications are off, the app is locked: Customers can't book you and you can't accept jobs until you turn them back on.
 
 ## 4. Payments to you
 4.1 The Customer pays your rate plus a separate Platform service fee shown to them at booking. The Platform collects the payment on your behalf and remits your full rate and any tips to you. The service fee is the Platform's charge to the Customer and is not deducted from your rate.

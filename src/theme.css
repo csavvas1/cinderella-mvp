@@ -4593,3 +4593,51 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 
 /* bottom sheets own the bottom of the screen; the floating tab bar would cover their buttons */
 .phone:has(.modal__backdrop:not(.center)) .tabbar { opacity: 0; pointer-events: none; }
+
+/* business jobs: person picker */
+.whopick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px 8px 8px; margin-bottom: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 16px; cursor: pointer; text-align: left;
+  transition: transform .15s ease, box-shadow .15s ease; }
+.whopick:active { transform: scale(.98); }
+.whopick__all { background: var(--indigo); color: #fff; }
+.whopick__lbl { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.whopick__lbl b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whopick__search { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; color: var(--muted); }
+.whopick__search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--text); }
+.whopick__list { display: flex; flex-direction: column; gap: 6px; max-height: 58vh; overflow-y: auto; }
+.whopick__row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid transparent;
+  background: transparent; color: var(--text); cursor: pointer; text-align: left; opacity: 0; animation: whoIn .28s ease forwards; }
+.whopick__row.on { background: var(--indigo-soft); border-color: var(--indigo); }
+.whopick__row:active { transform: scale(.98); }
+@keyframes whoIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* booking history */
+.bhrow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 6px; cursor: pointer; width: 100%; text-align: left; color: var(--text); }
+.bhrow__main { flex: 1; min-width: 0; }
+.bhrow__main b { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bhrow__amt { font-weight: 800; font-size: 13px; }
+.bhfilters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; }
+.bhfilters .chip { padding: 6px 11px; font-size: 11.5px; }
+
+/* ---------- staff onboarding (required profile after invite) ---------- */
+.staffob__head { text-align: center; margin-bottom: 16px; }
+.staffob__co {
+  width: 52px; height: 52px; border-radius: 15px; margin: 0 auto 10px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--agent-soft); color: var(--agent); font-weight: 800; font-size: 22px;
+}
+.staffob__co img { width: 100%; height: 100%; object-fit: cover; }
+.staffob__photo {
+  position: relative; width: 108px; height: 108px; border-radius: 50%; margin: 0 auto;
+  display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  background: var(--agent-soft); color: var(--agent); font-size: 32px; font-weight: 800;
+  border: 2px dashed var(--agent);
+}
+.staffob__photo.has { border: 3px solid var(--surface); box-shadow: 0 6px 22px rgba(0,0,0,.16); }
+.staffob__photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.staffob__cam {
+  position: absolute; right: 2px; bottom: 2px; width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--agent); color: #fff; border: 3px solid var(--bg);
+}
+.staffob__photolbl { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }

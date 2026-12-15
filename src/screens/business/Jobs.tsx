@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check, User, BellOff } from "lucide-react";
+import { Check, User, ChevronDown, Search, Users } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { PushSoftPrompt } from "../../components/PushGate";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
-import { addHours, dayLabel, isoDay, useTeam, JobSheet } from "./shared";
+import { addHours, dayLabel, isoDay, useTeam, JobSheet, Sheet, Avatar } from "./shared";
 import { t, tn } from "../../lib/i18n";
 
 const rank = (s: Job["status"]) => (s === "pending" ? 0 : s === "modified" ? 1 : s === "cancelled" ? 3 : 2);
@@ -18,6 +18,8 @@ export default function BusinessJobs() {
   const showPrompt = !promptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install");
   const [who, setWho] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     const on = (e: Event) => setWho((e as CustomEvent<string>).detail ?? null);
@@ -34,9 +36,11 @@ export default function BusinessJobs() {
     !(j.status === "cancelled" && j.dismissedByAgent));
   const shown = who ? relevant.filter((j) => j.cleanerUid === who) : relevant;
   const count = (s: Job["status"]) => shown.filter((j) => j.status === s).length;
-  const paused = staff.filter((s) => s.state === "paused");
-  const pausedWithJobs = paused.filter((s) => relevant.some((j) => j.cleanerUid === s.userId && j.status !== "cancelled"));
-  const chipStaff = staff.filter((s) => s.state !== "removed" && relevant.some((j) => j.cleanerUid === s.userId));
+  const pickStaff = staff.filter((s) => s.state !== "removed");
+  const jobsOf = (uid: string) => relevant.filter((j) => j.cleanerUid === uid && j.status !== "cancelled").length;
+  const whoName = staff.find((s) => s.userId === who)?.name;
+  const found = pickStaff.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const choose = (uid: string | null) => { setWho(uid); setPicking(false); setQ(""); };
 
   const map: Record<string, Job[]> = {};
   shown.forEach((j) => { (map[j.date] ??= []).push(j); });
@@ -65,21 +69,15 @@ export default function BusinessJobs() {
         {count("cancelled") > 0 && <><span className="dot-sep">·</span><span><b style={{ color: "var(--red)" }}>{count("cancelled")}</b> {t("cancelled")}</span></>}
       </div>
 
-      {pausedWithJobs.map((s) => (
-        <div key={s.userId} className="note amber" style={{ marginBottom: 10 }}>
-          <BellOff size={14} style={{ verticalAlign: -2 }} /> {t("{name}'s phone has notifications off, so they can't get job alerts. Their app stays locked during working hours until they turn them on. Call them if a job is coming up.", { name: s.name.split(" ")[0] })}
-        </div>
-      ))}
-
-      {chipStaff.length > 1 && (
-        <div className="chips" style={{ marginBottom: 10, flexWrap: "nowrap", overflowX: "auto" }}>
-          <button className={"chip" + (!who ? " active" : "")} onClick={() => setWho(null)}>{t("Everyone")}</button>
-          {chipStaff.map((s) => (
-            <button key={s.userId} className={"chip" + (who === s.userId ? " active" : "")} onClick={() => setWho(who === s.userId ? null : s.userId)} style={{ whiteSpace: "nowrap" }}>
-              {s.name.split(" ")[0]}{s.state === "paused" ? " ·" : ""}
-            </button>
-          ))}
-        </div>
+      {pickStaff.length > 1 && (
+        <button className="whopick" onClick={() => setPicking(true)}>
+          {who ? <Avatar name={whoName ?? "?"} photo={staff.find((s) => s.userId === who)?.photoUrl} /> : <span className="teamav whopick__all"><Users size={16} /></span>}
+          <span className="whopick__lbl">
+            <span className="tiny muted">{t("Showing jobs for")}</span>
+            <b>{who ? whoName : t("Everyone")}</b>
+          </span>
+          <ChevronDown size={18} />
+        </button>
       )}
 
       {days.length === 0 && (
@@ -103,7 +101,6 @@ export default function BusinessJobs() {
             </div>
             {list.map((j) => {
               const pending = j.status === "pending", modified = j.status === "modified", cancelled = j.status === "cancelled";
-              const s = staff.find((x) => x.userId === j.cleanerUid);
               return (
                 <div key={j.id}
                   className={"jobrow" + (pending ? " jobrow--pending" : "") + (modified ? " jobrow--modified" : "") + (cancelled ? " jobrow--cancelled" : "")}
@@ -112,9 +109,7 @@ export default function BusinessJobs() {
                   <div className="jobrow__main">
                     <div className="jobrow__name">{j.customerName}</div>
                     <div className="tiny muted">{t(j.type)} · {t("{n}h", { n: j.durationHours })} · {j.address.split(",")[0]}</div>
-                    <div className="jobrow__staff" style={s?.state === "paused" ? { color: "var(--amber)" } : undefined}>
-                      {s?.state === "paused" ? <BellOff size={11} /> : <User size={11} />} {j.cleanerName || t("Unassigned")}
-                    </div>
+                    <div className="jobrow__staff"><User size={11} /> {j.cleanerName || t("Unassigned")}</div>
                   </div>
                   {cancelled ? <span className="badge red">{t("Cancelled")}</span>
                     : modified ? <span className="badge indigo">{t("Modified")}</span>
@@ -126,6 +121,34 @@ export default function BusinessJobs() {
           </div>
         );
       })}
+
+      {picking && (
+        <Sheet title={t("Whose jobs?")} onClose={() => { setPicking(false); setQ(""); }}>
+          {pickStaff.length > 6 && (
+            <label className="whopick__search">
+              <Search size={15} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search your team")} autoFocus />
+            </label>
+          )}
+          <div className="whopick__list">
+            {!q && (
+              <button className={"whopick__row" + (!who ? " on" : "")} onClick={() => choose(null)} style={{ animationDelay: "0ms" }}>
+                <span className="teamav whopick__all"><Users size={16} /></span>
+                <span className="whopick__lbl"><b>{t("Everyone")}</b><span className="tiny muted">{tn(relevant.filter((j) => j.status !== "cancelled").length, "{n} upcoming job", "{n} upcoming jobs")}</span></span>
+                {!who && <Check size={18} color="var(--indigo)" />}
+              </button>
+            )}
+            {found.map((s, i) => (
+              <button key={s.userId} className={"whopick__row" + (who === s.userId ? " on" : "")} onClick={() => choose(s.userId)} style={{ animationDelay: `${Math.min(i + 1, 12) * 30}ms` }}>
+                <Avatar name={s.name} photo={s.photoUrl} />
+                <span className="whopick__lbl"><b>{s.name}</b><span className="tiny muted">{tn(jobsOf(s.userId), "{n} upcoming job", "{n} upcoming jobs")}</span></span>
+                {who === s.userId && <Check size={18} color="var(--indigo)" />}
+              </button>
+            ))}
+            {found.length === 0 && <p className="sub" style={{ textAlign: "center", padding: 16 }}>{t("No one matches that name")}</p>}
+          </div>
+        </Sheet>
+      )}
 
       {openJob && <JobSheet job={openJob} staff={staff} onClose={() => setOpenId(null)} />}
     </div>
