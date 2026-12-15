@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban, Search } from "lucide-react";
+import { X, ShieldCheck, AlertCircle, MoreVertical, Flag, Ban, Search, ChevronDown, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useLocation, useNavigate } from "react-router-dom";
 import BackButton from "../../components/BackButton";
@@ -9,7 +9,8 @@ import Mascot, { mascotReact, TitlePeek } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
-import { t, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE } from "../../lib/i18n";
+import { PeoplePicker } from "../business/shared";
 
 function timeLabel(at: number) { return new Date(at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }); }
 function dayLabel(at: number) { return new Date(at).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short", year: "numeric" }); }
@@ -142,16 +143,43 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
     const job = t.jobId ? jobs.find((j) => j.id === t.jobId) : undefined;
     return job?.address || t.property || "";
   };
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  // The inbox remembers the last filter, so "Unread" sticks between visits.
+  const [unreadOnly, setUnreadOnlyRaw] = useState(() => localStorage.getItem("msg-unread-only") === "1");
+  const setUnreadOnly = (v: boolean) => { setUnreadOnlyRaw(v); localStorage.setItem("msg-unread-only", v ? "1" : "0"); };
+  const isBiz = role === "business";
+  // Business inbox is organised by the worker who did (or will do) the job.
+  const workerOf = (th: ChatThread) => {
+    const job = th.jobId ? jobs.find((j) => j.id === th.jobId) : undefined;
+    return job?.cleanerUid ? { id: job.cleanerUid, name: job.cleanerName || nameForUid(job.cleanerUid) || t("Cleaner") } : null;
+  };
+  const workers = useMemo(() => {
+    if (!isBiz) return [];
+    const m = new Map<string, { id: string; name: string; chats: number; unread: number; lastAt: number }>();
+    for (const th of messageThreads) {
+      const w = workerOf(th);
+      if (!w) continue;
+      const cur = m.get(w.id) ?? { ...w, chats: 0, unread: 0, lastAt: 0 };
+      cur.chats++; if (th.unread) cur.unread++; cur.lastAt = Math.max(cur.lastAt, th.lastAt);
+      m.set(w.id, cur);
+    }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [isBiz, messageThreads, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [workerRaw, setWorkerRaw] = useState<string | null>(() => localStorage.getItem("biz-msg-worker") || null);
+  const worker = workers.some((w) => w.id === workerRaw) ? workerRaw : null;
+  const setWorker = (id: string | null) => { setWorkerRaw(id); if (id) localStorage.setItem("biz-msg-worker", id); else localStorage.removeItem("biz-msg-worker"); };
+  const [pickingWorker, setPickingWorker] = useState(false);
+  const workerSel = workers.find((w) => w.id === worker);
   const list = useMemo(
     () => [...messageThreads]
       .filter((t) => !unreadOnly || t.unread)
+      .filter((t) => !worker || workerOf(t)?.id === worker)
       .filter((t) => (nameOf(t) + t.subject + propOf(t)).toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => b.lastAt - a.lastAt),
-    [messageThreads, q, jobs, unreadOnly] // eslint-disable-line react-hooks/exhaustive-deps
+    [messageThreads, q, jobs, unreadOnly, worker] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const grouped = role !== "agent" && (pro || addresses.length >= 2);
+  const grouped = isBiz ? !worker : role !== "agent" && (pro || addresses.length >= 2);
   const groupOf = (th: ChatThread) => {
+    if (isBiz) return workerOf(th)?.id ?? "";
     if (th.kind === "guest") return th.property || "";
     const job = th.jobId ? jobs.find((j) => j.id === th.jobId) : undefined;
     const booking = th.jobId ? bookings.find((b) => b.jobId === th.jobId || (!!job?.bookingId && b.id === job.bookingId)) : undefined;
@@ -195,6 +223,17 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="msgfilters">
           <button type="button" className={"msgchip" + (!unreadOnly ? " msgchip--on" : "")} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>{t("All")}</button>
           <button type="button" className={"msgchip" + (unreadOnly ? " msgchip--on" : "")} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>{t("Unread")}</button>
+          {isBiz && workers.length > 1 && (
+            <button type="button" className={"msgwho" + (worker ? " msgwho--on" : "")} onClick={() => setPickingWorker(true)}>
+              {workerSel ? (
+                <span className="msgwho__av">
+                  {photoForUid(workerSel.id) ? <img src={photoForUid(workerSel.id)} alt="" /> : initialsOf(workerSel.name)}
+                </span>
+              ) : <Users size={14} />}
+              <span className="msgwho__name">{workerSel ? workerSel.name.split(" ")[0] : t("All staff")}</span>
+              <ChevronDown size={14} />
+            </button>
+          )}
           {showAuto && (
             <button type="button" className="msgpill" onClick={() => setAutoOpen(true)}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
@@ -231,7 +270,20 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
         {grouped
           ? groups.map(([k, ths]) => (
             <div key={k || "_"} style={{ display: "contents" }}>
-              {k && (
+              {k && isBiz && (() => {
+                const w = workers.find((x) => x.id === k);
+                const unread = ths.filter((x) => x.unread).length;
+                return (
+                  <button type="button" className="threadgrp threadgrp--who" onClick={() => setWorker(k)}>
+                    <span className="threadgrp__av">{photoForUid(k) ? <img src={photoForUid(k)} alt="" /> : initialsOf(w?.name ?? "?")}</span>
+                    <span>{w?.name ?? t("Cleaner")}</span>
+                    <span className="threadgrp__count">{tn(ths.length, "{n} chat", "{n} chats")}</span>
+                    {unread > 0 && <span className="threadgrp__unread">{unread}</span>}
+                  </button>
+                );
+              })()}
+              {!k && isBiz && <div className="threadgrp threadgrp--who"><span className="threadgrp__av">?</span><span>{t("Not assigned yet")}</span></div>}
+              {k && !isBiz && (
                 <div className="threadgrp">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
                   <span>{k}</span>
@@ -243,6 +295,17 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
           : list.map(row)}
       </div>
       {autoOpen && <AutomationModal onClose={() => setAutoOpen(false)} />}
+      {pickingWorker && (
+        <PeoplePicker
+          title={t("Whose chats?")}
+          value={worker}
+          allLabel={t("All staff")}
+          allSub={tn(messageThreads.length, "{n} chat", "{n} chats")}
+          people={workers.map((w) => ({ id: w.id, name: w.name, photo: photoForUid(w.id), sub: tn(w.chats, "{n} chat", "{n} chats"), dot: w.unread > 0 }))}
+          onPick={setWorker}
+          onClose={() => setPickingWorker(false)}
+        />
+      )}
     </>
   );
 }

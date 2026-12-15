@@ -1285,13 +1285,10 @@ export default function Account() {
               <b style={{ fontSize: 16 }}>{t("Notifications")}</b>
               <button className="iconbtn" onClick={() => setShowNotifs(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
-            {(() => {
-              // Service alerts can't be switched off. Agents also can't turn push off
-              // here: no device subscription = paused (not bookable).
-              const lockedLabel = role === "agent" ? t("Job alerts — always on") : company ? t("Business alerts — always on") : t("Booking alerts — always on");
-              const lockedSub = role === "agent"
-                ? t("New bookings, changes, cancellations and customer messages. Required to work through Cinderella, so they can't be turned off.")
-                : t("Booking updates come by push and/or email while you have an active booking.");
+            {role !== "agent" && (() => {
+              // Service alerts can't be switched off. Agents' job alerts are enforced by the push gate.
+              const lockedLabel = company ? t("Business alerts — always on") : t("Booking alerts — always on");
+              const lockedSub = t("Booking updates come by push and/or email while you have an active booking.");
               return (
                 <div className="card setgroup" style={{ marginBottom: 12 }}>
                   <div className="setrow">

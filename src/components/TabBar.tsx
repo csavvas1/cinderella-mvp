@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../context/AppStore";
 import { t } from "../lib/i18n";
+import { useTeam } from "../screens/business/shared";
+
+// Mounted only for business accounts: other roles have no team to fetch.
+function TeamBadge() {
+  const n = useTeam().data?.requests.length ?? 0;
+  return n > 0 ? <span className="notifbadge notifbadge--ondark">{n > 9 ? "9+" : n}</span> : null;
+}
 
 // Clean line icons (Instagram/Facebook style). `filled` renders the active state.
 function Icon({ name, filled }: { name: string; filled: boolean }) {
@@ -175,8 +182,9 @@ export default function TabBar() {
           <span className="ic"><Icon name="messages" filled={false} /></span>
           {unreadMessages > 0 && <span className="notifbadge notifbadge--ondark">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}
         </button>
-        <button data-rel={rel(3)} aria-current={teamActive ? "page" : undefined} className={"wolt__round" + (teamActive ? " active" : "") + popCls("b-team")} onClick={() => tap("b-team", () => nav("/business/team"))} aria-label={t("Team")} title={t("Team")}>
+        <button data-rel={rel(3)} aria-current={teamActive ? "page" : undefined} className={"wolt__round wolt__round--badged" + (teamActive ? " active" : "") + popCls("b-team")} onClick={() => tap("b-team", () => nav("/business/team"))} aria-label={t("Team")} title={t("Team")}>
           <span className="ic"><Icon name="team" filled={false} /></span>
+          <TeamBadge />
         </button>
       </>
     );

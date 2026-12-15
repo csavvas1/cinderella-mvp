@@ -180,6 +180,14 @@ export function demoBizChats(): { threads: ChatThread[]; messages: ChatMessage[]
       [true, 4 * day - hr, "Yes, there's a public car park two minutes away. Maria knows the area well."],
       [false, 4 * day - 55 * min, "Perfect, see you then."],
     ] },
+    { id: "demo-bt-6", cust: "demo-cust-katerina", name: "Katerina Neophytou", jobId: "dj5", unread: true, msgs: [
+      [true, 5 * hr, "Hi Katerina, Andreas will clean for you on the day. He'll call when he's close."],
+      [false, 40 * min, "Lovely. We have a cat, please keep the balcony door closed."],
+    ] },
+    { id: "demo-bt-7", cust: "demo-cust-sophie2", name: "Sophie Laurent", jobId: "dj13", unread: false, msgs: [
+      [false, 5 * day, "Andreas did a fantastic job, thank you! Same time next month?"],
+      [true, 5 * day - hr, "So glad to hear it. We'll pencil you in with Andreas again."],
+    ] },
   ];
   const threads: ChatThread[] = [];
   const messages: ChatMessage[] = [];

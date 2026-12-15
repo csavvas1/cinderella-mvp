@@ -1,21 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check } from "lucide-react";
+import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check, ChevronDown, ChevronRight } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import {
   inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, decideRequest, removeStaff,
   type DaySchedule, type Range, type TeamRequest, type TeamStaff,
 } from "../../lib/team";
-import { DAYS, Avatar, StateBadge, stateLine, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
+import { DAYS, Avatar, StateBadge, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
 import { t } from "../../lib/i18n";
 import RateCardSheet, { UPCHARGES, upchargeLabel, upchargeOf } from "./RateCardSheet";
-
-function hoursSummary(ds: DaySchedule) {
-  const on = DAYS.filter((d) => (ds[d] ?? []).length > 0);
-  if (!on.length) return t("No hours set");
-  return on.map((d) => `${t(d)} ${ds[d]![0].start}–${ds[d]![0].end}`).join(" · ");
-}
 
 function WeekGrid({ ds }: { ds: DaySchedule }) {
   return (
@@ -28,41 +22,50 @@ function WeekGrid({ ds }: { ds: DaySchedule }) {
   );
 }
 
-function RequestCard({ r, who, onDone }: { r: TeamRequest; who: TeamStaff | undefined; onDone: (msg: string) => void }) {
+function reqSummary(r: TeamRequest) {
+  if (r.kind === "time_off") return r.payload.from && r.payload.to ? `${shortDate(r.payload.from)} – ${shortDate(r.payload.to)}` : t("Time off");
+  const ds = r.payload.daySchedule;
+  const on = ds ? DAYS.filter((d) => (ds[d] ?? []).length > 0).map((d) => t(d)) : [];
+  return on.length ? on.join(" · ") : t("No hours set");
+}
+
+function RequestRow({ r, who, onDone }: { r: TeamRequest; who: TeamStaff | undefined; onDone: (msg: string) => void }) {
   const { isDemo } = useStore();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState<"ok" | "no" | null>(null);
   const decide = async (approve: boolean) => {
     setBusy(true); setErr("");
     try {
       await decideRequest(isDemo, r.id, approve);
-      onDone(approve ? t("Approved") : t("Declined"));
-      teamChanged();
+      setLeaving(approve ? "ok" : "no");
+      setTimeout(() => { onDone(approve ? t("Approved") : t("Declined")); teamChanged(); }, 380);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   const name = who?.name ?? t("Someone");
+  const off = r.kind === "time_off";
+  const more = off ? !!r.payload.note : !!r.payload.daySchedule;
   return (
-    <div className="card reqcard">
-      <div className="row" style={{ gap: 10 }}>
-        <Avatar name={name} photo={who?.photoUrl} />
-        <div className="grow">
-          <b style={{ fontSize: 14 }}>{name}</b>
-          <div className="tiny muted">{r.kind === "time_off" ? t("Asked for time off") : t("Asked to change their hours")} · {shortDate(r.created_at)}</div>
-        </div>
-        <span className={"badge " + (r.kind === "time_off" ? "amber" : "indigo")}>{r.kind === "time_off" ? t("Time off") : t("New hours")}</span>
+    <div className={"reqrow" + (leaving ? " reqrow--" + leaving : "")}>
+      <div className="reqrow__top">
+        <button type="button" className="reqrow__main" onClick={() => more && setOpen((o) => !o)} aria-expanded={more ? open : undefined}>
+          <Avatar name={name} photo={who?.photoUrl} />
+          <span className="reqrow__txt">
+            <b>{name.split(" ")[0]} <span className={"reqrow__kind " + (off ? "amber" : "indigo")}>{off ? t("Time off") : t("New hours")}</span></b>
+            <span className="reqrow__sum">{off ? <CalendarOff size={12} /> : <CalendarClock size={12} />} {reqSummary(r)}</span>
+          </span>
+          {more && <ChevronDown size={15} className={"reqrow__chev" + (open ? " on" : "")} />}
+        </button>
+        <button type="button" className="reqbtn reqbtn--no" aria-label={t("Decline")} disabled={busy} onClick={() => decide(false)}><X size={17} /></button>
+        <button type="button" className="reqbtn reqbtn--ok" aria-label={t("Approve")} disabled={busy} onClick={() => decide(true)}><Check size={17} /></button>
       </div>
-      {r.kind === "time_off" && r.payload.from && r.payload.to && (
-        <div style={{ marginTop: 10, fontSize: 14 }}>
-          <CalendarOff size={14} style={{ verticalAlign: -2 }} /> {shortDate(r.payload.from)} – {shortDate(r.payload.to)}
-          {r.payload.note && <div className="tiny muted" style={{ marginTop: 4 }}>“{r.payload.note}”</div>}
+      {open && (
+        <div className="reqrow__more">
+          {off ? <div className="tiny muted">“{r.payload.note}”</div> : r.payload.daySchedule && <WeekGrid ds={r.payload.daySchedule} />}
         </div>
       )}
-      {r.kind === "weekly" && r.payload.daySchedule && <div style={{ marginTop: 10 }}><WeekGrid ds={r.payload.daySchedule} /></div>}
-      {err && <div className="loginerr" style={{ marginTop: 8 }}>{err}</div>}
-      <div className="reqcard__acts">
-        <button className="btn secondary" disabled={busy} onClick={() => decide(false)}>{t("Decline")}</button>
-        <button className="btn" disabled={busy} onClick={() => decide(true)}>{t("Approve")}</button>
-      </div>
+      {err && <div className="loginerr" style={{ marginTop: 6 }}>{err}</div>}
     </div>
   );
 }
@@ -147,31 +150,28 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   };
 
   return (
-    <Sheet title={s.name} onClose={onClose} tall>
-      <div className="row" style={{ gap: 12, marginBottom: 12 }}>
-        <Avatar name={s.name} photo={s.photoUrl} lg />
-        <div className="grow">
+    <Sheet title="" onClose={onClose} tall>
+      <div className="staffhero">
+        <span className={"teamface teamface--lg teamface--" + s.state}><Avatar name={s.name} photo={s.photoUrl} lg /></span>
+        <div className="staffhero__name">{s.name}</div>
+        <div className="staffhero__meta">
           <StateBadge s={s} />
-          <div className="tiny muted" style={{ marginTop: 4 }}>{stateLine(s)}</div>
-          {s.joinedAt && <div className="tiny muted">{t("Joined {d}", { d: shortDate(s.joinedAt) })}</div>}
+          {s.joinedAt && <span className="tiny muted">{t("Joined {d}", { d: shortDate(s.joinedAt) })}</span>}
         </div>
+        {!removed && (
+          <div className="qacts">
+            {s.phone && <a className="qact" href={"tel:" + s.phone.replace(/\s+/g, "")}><span className="qact__ic"><Phone size={18} /></span>{t("Call")}</a>}
+            <a className="qact" href={"mailto:" + s.email}><span className="qact__ic"><Mail size={18} /></span>{t("Email")}</a>
+            <button type="button" className="qact" onClick={showJobs}>
+              <span className="qact__ic"><Briefcase size={18} />{s.upcoming > 0 && <i>{s.upcoming}</i>}</span>{t("Jobs")}
+            </button>
+          </div>
+        )}
       </div>
       {s.state === "paused" && <div className="note amber" style={{ marginBottom: 10 }}>{t("{name}'s phone has notifications off, so they can't get new jobs. Their app stays locked until they turn them back on. Current jobs stay with them.", { name: s.name.split(" ")[0] })}</div>}
       {s.state === "setting_up" && <div className="note" style={{ marginBottom: 10 }}>{t("{name} accepted your invite but hasn't finished setting up their app yet.", { name: s.name.split(" ")[0] })}</div>}
       {flash && <div className="note" style={{ marginBottom: 10 }}><Check size={14} /> {flash}</div>}
       {err && <div className="loginerr" style={{ marginBottom: 10 }}>{err}</div>}
-
-      <div className="card setgroup" style={{ marginTop: 0 }}>
-        <a className="setrow setrow--tap" href={"mailto:" + s.email} style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="setrow__main"><span className="setrow__ic"><Mail size={16} /></span><div><div className="setrow__label">{s.email}</div><div className="setrow__sub">{t("Email")}</div></div></div>
-        </a>
-        {s.phone && <a className="setrow setrow--tap" href={"tel:" + s.phone.replace(/\s+/g, "")} style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="setrow__main"><span className="setrow__ic"><Phone size={16} /></span><div><div className="setrow__label">{s.phone}</div><div className="setrow__sub">{t("Call")}</div></div></div>
-        </a>}
-        {!removed && <button className="setrow setrow--tap" onClick={showJobs}>
-          <div className="setrow__main"><span className="setrow__ic"><Briefcase size={16} /></span><div><div className="setrow__label">{s.upcoming === 1 ? t("1 upcoming job") : t("{n} upcoming jobs", { n: s.upcoming })}</div><div className="setrow__sub">{t("See their jobs")}</div></div></div>
-        </button>}
-      </div>
 
       {!removed && <>
         <div className="teamsec">{t("Weekly hours")}</div>
@@ -272,19 +272,9 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   );
 }
 
-function rateLine(s: TeamStaff, base: { weekday?: number; weekend?: number }) {
-  const o = s.rateOverride;
-  if (!o) return t("Company rate · €{a} / €{b} weekend", { a: base.weekday ?? 0, b: base.weekend ?? 0 });
-  const up = upchargeOf(o, base);
-  return up !== null && up !== 0
-    ? t("Own rate {u} · €{a} / €{b} weekend", { u: upchargeLabel(up), a: o.weekday, b: o.weekend })
-    : t("Own rate · €{a} / €{b} weekend", { a: o.weekday, b: o.weekend });
-}
-
 export default function BusinessTeam() {
-  const { isDemo, company } = useStore();
+  const { isDemo } = useStore();
   const [rates, setRates] = useState(false);
-  const base = company?.rateCard ?? {};
   const { data, err } = useTeam();
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -315,8 +305,10 @@ export default function BusinessTeam() {
       {!data && !err && <div className="tiny muted" style={{ textAlign: "center", padding: 24 }}>{t("Loading…")}</div>}
 
       {data && data.requests.length > 0 && <>
-        <div className="teamsec">{t("Needs your OK")} · {data.requests.length}</div>
-        {data.requests.map((r) => <RequestCard key={r.id} r={r} who={staff.find((s) => s.userId === r.user_id)} onDone={say} />)}
+        <div className="teamsec">{t("Needs your OK")} <span className="teamsec__n">{data.requests.length}</span></div>
+        <div className="card reqlist">
+          {data.requests.map((r) => <RequestRow key={r.id} r={r} who={staff.find((s) => s.userId === r.user_id)} onDone={say} />)}
+        </div>
       </>}
 
       {data && current.length === 0 && data.invites.length === 0 && (
@@ -332,17 +324,13 @@ export default function BusinessTeam() {
           <div className="teamsec">{t("Staff")} · {current.length}</div>
           <button className="linklike tiny" onClick={() => setRates(true)}><Euro size={12} style={{ verticalAlign: -1 }} /> {t("Rates")}</button>
         </div>
-        <div className="card setgroup" style={{ marginTop: 0 }}>
-          {current.map((s) => (
-            <button key={s.userId} className="teamrow" onClick={() => setOpen(s.userId)}>
-              <Avatar name={s.name} photo={s.photoUrl} />
-              <div className="teamrow__main">
-                <div className="teamrow__name">{s.name}</div>
-                <div className="tiny" style={{ color: s.state === "paused" ? "var(--amber)" : "var(--muted)" }}>{stateLine(s)}</div>
-                <div className="tiny muted">{hoursSummary(s.daySchedule)}</div>
-                <div className="tiny" style={{ color: s.rateOverride ? "var(--indigo-ink)" : "var(--muted)" }}>{rateLine(s, base)}</div>
-              </div>
-              <StateBadge s={s} />
+        <div className="card teamlist">
+          {current.map((s, i) => (
+            <button key={s.userId} className="teamline" style={{ animationDelay: `${i * 40}ms` }} onClick={() => setOpen(s.userId)}>
+              <span className={"teamface teamface--" + s.state}><Avatar name={s.name} photo={s.photoUrl} /></span>
+              <span className="teamline__name">{s.name}</span>
+              {s.state !== "live" && <StateBadge s={s} />}
+              <ChevronRight size={16} className="teamline__chev" />
             </button>
           ))}
         </div>

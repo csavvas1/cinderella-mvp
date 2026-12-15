@@ -371,6 +371,11 @@ function Shell() {
   // isn't working on this device the app is locked behind a card that can't be
   // dismissed (only support is reachable) until notifications are back on.
   const [demoPushOff, setDemoPushOff] = useState(() => sessionStorage.getItem("demo-push-off") === "1");
+  useEffect(() => {
+    const sync = () => setDemoPushOff(sessionStorage.getItem("demo-push-off") === "1");
+    window.addEventListener("demo-push-change", sync);
+    return () => window.removeEventListener("demo-push-change", sync);
+  }, []);
   const gateOn = AGENT_PUSH_GATE && (isRealUser || demoPushOff) && role === "agent" && agentUnlocked;
   const liveHealth = usePushHealth(gateOn && !demoPushOff);
   const pushHealth: PushHealth = demoPushOff ? "off" : liveHealth;
@@ -695,6 +700,7 @@ export default function App() {
     if (v === "staff-paused") { sessionStorage.setItem("demo-push-off", "1"); sessionStorage.removeItem("pushGateSeen"); loginDemo("staff"); }
     else if (v === "business" || v === "staff") { sessionStorage.removeItem("demo-push-off"); loginDemo(v); }
     else if ((v === "signup" || invite) && loggedIn) logout();
+    if (v) window.dispatchEvent(new Event("demo-push-change"));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) setDemoSignup(false); }, [loggedIn, demoSignup]);
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };

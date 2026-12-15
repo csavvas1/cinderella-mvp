@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { X, MapPin, Clock, Phone, User, Check, ArrowLeftRight, Home } from "lucide-react";
+import { createPortal } from "react-dom";
+import { X, MapPin, Clock, Phone, User, Check, ArrowLeftRight, Home, Users, Search } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { teamList, reassignJob, myCompany, type TeamList, type TeamStaff, type MyCompany } from "../../lib/team";
@@ -95,9 +96,67 @@ export function useMyCompany(enabled = true) {
   return { data, err, reload: load };
 }
 
+export type PickPerson = { id: string; name: string; photo?: string | null; sub?: string; dot?: boolean };
+
+// Centered "who" picker: avatar tiles that spring in, selection pulses before closing.
+export function PeoplePicker({ title, people, value, allLabel, allSub, onPick, onClose }: {
+  title: string; people: PickPerson[]; value: string | null; allLabel: string; allSub?: string;
+  onPick: (id: string | null) => void; onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [out, setOut] = useState(false);
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const close = () => { setOut(true); setTimeout(onClose, 190); };
+  const pick = (id: string | null) => {
+    if (chosen !== undefined) return;
+    setChosen(id);
+    setTimeout(() => { onPick(id); close(); }, 230);
+  };
+  const needle = q.trim().toLowerCase();
+  const found = people.filter((p) => p.name.toLowerCase().includes(needle));
+  const on = (id: string | null) => (chosen !== undefined ? chosen === id : value === id);
+  const tile = (id: string | null, i: number, face: ReactNode, name: string, sub?: string, dot?: boolean) => (
+    <button key={id ?? "_all"} type="button" className={"pptile" + (on(id) ? " on" : "") + (chosen === id ? " picked" : "")}
+      style={{ animationDelay: `${60 + Math.min(i, 14) * 35}ms` }} onClick={() => pick(id)}>
+      <span className="pptile__face">
+        {face}
+        {on(id) && <span className="pptile__check"><Check size={12} strokeWidth={3} /></span>}
+        {dot && <span className="pptile__dot" />}
+      </span>
+      <span className="pptile__name">{name}</span>
+      {sub && <span className="pptile__sub">{sub}</span>}
+    </button>
+  );
+  const ui = (
+    <div className={"modal__backdrop center pp" + (out ? " pp--out" : "")} onClick={close}>
+      <div className="modal ppcard" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+        <div className="ppcard__head">
+          <b>{title}</b>
+          <button className="iconbtn" onClick={close} aria-label={t("Close")}><X size={16} /></button>
+        </div>
+        {people.length > 8 && (
+          <label className="whopick__search">
+            <Search size={15} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search your team")} />
+          </label>
+        )}
+        <div className="ppgrid">
+          {!needle && tile(null, 0, <span className="teamav pptile__all"><Users size={22} /></span>, allLabel, allSub)}
+          {found.map((p, i) => tile(p.id, i + 1, <Avatar name={p.name} photo={p.photo} />, p.name.split(" ")[0], p.sub, p.dot))}
+        </div>
+        {found.length === 0 && <p className="sub" style={{ textAlign: "center", padding: 12 }}>{t("No one matches that name")}</p>}
+      </div>
+    </div>
+  );
+  const host = document.querySelector(".phone");
+  return host ? createPortal(ui, host) : ui;
+}
+
 export function Sheet({ title, onClose, tall, children }: { title: ReactNode; onClose: () => void; tall?: boolean; children: ReactNode }) {
   const sw = useSwipeDownClose(onClose);
-  return (
+  // Portal to the phone frame: inside a scrolled tab page an absolute backdrop
+  // would cover the whole page height and land the sheet below the fold.
+  const ui = (
     <div className="modal__backdrop" onClick={onClose}>
       <div className={"modal" + (tall ? " tall" : "")} onClick={(e) => e.stopPropagation()} ref={sw.ref}
         onTouchStart={sw.onTouchStart} onTouchMove={sw.onTouchMove} onTouchEnd={sw.onTouchEnd}>
@@ -109,6 +168,8 @@ export function Sheet({ title, onClose, tall, children }: { title: ReactNode; on
       </div>
     </div>
   );
+  const host = document.querySelector(".phone");
+  return host ? createPortal(ui, host) : ui;
 }
 
 export function statusBadge(j: Job) {

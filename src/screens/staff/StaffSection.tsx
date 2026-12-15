@@ -48,7 +48,6 @@ export default function StaffSection() {
         </span>
         <div style={{ minWidth: 0 }}>
           <b className="staffco__name">{company?.name ?? (err ? t("Couldn't load your company") : t("Loading…"))}</b>
-          <div className="tiny muted">{t("Your company sets your hours and sends you jobs.")}</div>
         </div>
       </div>
 
@@ -84,10 +83,6 @@ export default function StaffSection() {
             <span className="dayrow__chev"><ChevronRight size={16} /></span>
           </div>
         </div>
-      </div>
-
-      <div className="tiny muted" style={{ textAlign: "center", margin: "10px 16px 4px" }}>
-        {t("Only {company} can remove you from the team.", { company: company?.name ?? t("your company") })}
       </div>
 
       {sheet === "schedule" && (
