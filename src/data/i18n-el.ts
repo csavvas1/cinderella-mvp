@@ -1519,6 +1519,19 @@ const EL: Record<string, string> = {
   "Download statement (CSV)": "Λήψη κατάστασης (CSV)",
   "Jobs your team completed and what you earned": "Εργασίες που ολοκλήρωσε η ομάδα σας και τα κέρδη σας",
   "Earned": "Κέρδη",
+  "Fill in the highlighted fields.": "Συμπληρώστε τα επισημασμένα πεδία.",
+  "Required": "Υποχρεωτικό",
+  "Enter a valid email.": "Εισαγάγετε ένα έγκυρο email.",
+  "Enter a valid mobile number.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού.",
+  "Create your account": "Δημιουργήστε τον λογαριασμό σας",
+  "All fields are needed to get started.": "Όλα τα πεδία χρειάζονται για να ξεκινήσετε.",
+  "Account type": "Τύπος λογαριασμού",
+  "Personal": "Προσωπικό",
+  "Book for my home": "Κράτηση για το σπίτι μου",
+  "Book for my company": "Κράτηση για την εταιρεία μου",
+  "Mobile number": "Αριθμός κινητού",
+  "So your cleaner can reach you on the day.": "Για να μπορεί ο καθαριστής να επικοινωνήσει μαζί σας την ημέρα.",
+  "Passwords match": "Οι κωδικοί ταιριάζουν",
 };
 
 export default EL;

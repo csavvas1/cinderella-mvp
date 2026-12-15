@@ -3,6 +3,7 @@ import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
+import { Briefcase, Building2, Check, Home, Lock, Mail, Phone, User } from "lucide-react";
 import { lang, setLang, t, type Lang } from "../lib/i18n";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
@@ -100,7 +101,8 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   const [surname, setSurname] = useState("");
   const [isBiz, setIsBiz] = useState(demoSignup);
   const [bizName, setBizName] = useState("");
-  const [bizVat, setBizVat] = useState("");
+  const [phone, setPhone] = useState("");
+  const [tried, setTried] = useState(false);
   const fullName = `${name.trim()} ${surname.trim()}`.trim();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -173,21 +175,33 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
     if (showQuick && biometricEmail && biometricEmail !== DEMO_BIO_EMAIL) prefetchBiometricOptions(biometricEmail);
   }, [showQuick, biometricEmail]);
 
+  const pwLong = password.length >= 6;
+  const pwMatch = !!confirm && password === confirm;
+  const fieldErr: Record<string, string> = {};
+  if (mode === "up") {
+    if (!name.trim()) fieldErr.name = t("Required");
+    if (!surname.trim()) fieldErr.surname = t("Required");
+    if (isBiz && !bizName.trim()) fieldErr.biz = t("Enter your company name.");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) fieldErr.email = t("Enter a valid email.");
+    if (phone.replace(/\D/g, "").length < 8) fieldErr.phone = t("Enter a valid mobile number.");
+    if (!pwLong) fieldErr.pw = t("Password must be at least 6 characters.");
+    if (!pwMatch) fieldErr.confirm = t("Passwords don't match.");
+  }
+  const bad = (k: string) => tried && !!fieldErr[k];
+
   async function submit() {
     setErr("");
     if (locked) { setErr(t("Too many attempts. Try again in {n}s.", { n: cooldown })); return; }
-    if (!email.trim() || !password) { setErr(t("Enter your email and password.")); return; }
+    if (mode === "in" && (!email.trim() || !password)) { setErr(t("Enter your email and password.")); return; }
     if (mode === "up") {
-      if (!fullName) { setErr(t("Enter your name.")); return; }
-      if (isBiz && !bizName.trim()) { setErr(t("Enter your company name.")); return; }
-      if (password.length < 6) { setErr(t("Password must be at least 6 characters.")); return; }
-      if (password !== confirm) { setErr(t("Passwords don't match.")); return; }
+      setTried(true);
+      if (Object.keys(fieldErr).length) { setErr(t("Fill in the highlighted fields.")); return; }
     }
-    if (demoSignup && mode === "up") { loginDemo("signup", fullName, isBiz ? { companyName: bizName.trim(), vatNo: bizVat.trim() || undefined } : null); return; }
+    if (demoSignup && mode === "up") { loginDemo("signup", fullName, isBiz ? { companyName: bizName.trim() } : null, phone.trim()); return; }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
     const res = mode === "up"
-      ? await signup(email, password, fullName, "", refCode || undefined, isBiz ? { companyName: bizName, vatNo: bizVat } : null)
+      ? await signup(email, password, fullName, phone.trim(), refCode || undefined, isBiz ? { companyName: bizName } : null)
       : await login(email, password);
     setBusy(false);
     if (res.error) {
@@ -312,63 +326,92 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
         /* ---- full sign-in / sign-up ---- */
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
           <div className="card" style={{ marginBottom: 16 }}>
-            {mode === "up" && (
-              <>
-                <div className="row" style={{ gap: 10 }}>
-                  <div className="grow">
-                    <label className="flabel" htmlFor="su-name">{t("Name")}</label>
-                    <input id="su-name" className="input" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
-                  </div>
-                  <div className="grow">
-                    <label className="flabel" htmlFor="su-surname">{t("Surname")}</label>
-                    <input id="su-surname" className="input" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
-                  </div>
+            {mode === "in" ? <>
+              <label className="flabel" htmlFor="li-email">{t("Email")}</label>
+              <input id="li-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
+                value={email} onChange={(e) => setEmail(e.target.value)} />
+              <div style={{ height: 10 }} />
+              <label className="flabel" htmlFor="li-pw">{t("Password")}</label>
+              <div className="pwfield">
+                <input id="li-pw" className="input" type={showPw ? "text" : "password"} autoComplete="current-password"
+                  value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
+              </div>
+            </> : <div className="su">
+              <div className="su__head">
+                <b>{t("Create your account")}</b>
+                <span>{t("All fields are needed to get started.")}</span>
+              </div>
+
+              <div className="su__kind" role="radiogroup" aria-label={t("Account type")}>
+                {([[false, Home, t("Personal"), t("Book for my home")], [true, Briefcase, t("Business"), t("Book for my company")]] as const).map(([biz, Ic, label, sub]) => (
+                  <button key={label} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
+                    className={"su__kindopt" + (isBiz === biz ? " on" : "")} onClick={() => setIsBiz(biz)}>
+                    <span className="su__kindic"><Ic size={18} /></span>
+                    <b>{label}</b>
+                    <span>{sub}</span>
+                    <i className="su__kindtick"><Check size={11} strokeWidth={3.5} /></i>
+                  </button>
+                ))}
+              </div>
+
+              <div className="su__row">
+                <div className={"su__f" + (bad("name") ? " bad" : "")}>
+                  <label htmlFor="su-name">{t("Name")}</label>
+                  <div className="su__in"><User size={16} /><input id="su-name" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
                 </div>
-                <div style={{ height: 10 }} />
-                <div className="row between" role="switch" aria-checked={isBiz} tabIndex={0} data-testid="su-biz-switch"
-                  onClick={() => setIsBiz((v) => !v)}
-                  onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setIsBiz((v) => !v); } }}
-                  style={{ cursor: "pointer" }}>
-                  <b style={{ fontSize: 14 }}>{t("Signing up for a business?")}</b>
-                  <div className={"switch" + (isBiz ? " on" : "")}><div className="switch__dot" /></div>
+                <div className={"su__f" + (bad("surname") ? " bad" : "")}>
+                  <label htmlFor="su-surname">{t("Surname")}</label>
+                  <div className="su__in"><input id="su-surname" autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} /></div>
                 </div>
-                {isBiz && (
-                  <>
-                    <div style={{ height: 10 }} />
-                    <label className="flabel" htmlFor="su-biz-name">{t("Company name")}</label>
-                    <input id="su-biz-name" className="input" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} />
-                    <div style={{ height: 10 }} />
-                    <label className="flabel" htmlFor="su-biz-vat">{t("VAT number (optional)")}</label>
-                    <input id="su-biz-vat" className="input" value={bizVat} onChange={(e) => setBizVat(e.target.value)} />
-                  </>
-                )}
-                <div style={{ height: 10 }} />
-              </>
-            )}
-            <label className="flabel" htmlFor="li-email">{t("Email")}</label>
-            <input id="li-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
-              value={email} onChange={(e) => setEmail(e.target.value)} />
-            <div style={{ height: 10 }} />
-            <label className="flabel" htmlFor="li-pw">{t("Password")}</label>
-            <div className="pwfield">
-              <input id="li-pw" className="input" type={showPw ? "text" : "password"}
-                autoComplete={mode === "in" ? "current-password" : "new-password"}
-                value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
-            </div>
-            {mode === "up" && (
-              <>
-                <div style={{ height: 10 }} />
-                <label className="flabel" htmlFor="su-pw2">{t("Confirm password")}</label>
-                <input id="su-pw2" className="input" type={showPw ? "text" : "password"} autoComplete="new-password"
-                  value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                {refCode && (
-                  <div className="refapplied">
-                    {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
-                  </div>
-                )}
-              </>
-            )}
+              </div>
+
+              {isBiz && (
+                <div className={"su__f su__reveal" + (bad("biz") ? " bad" : "")}>
+                  <label htmlFor="su-biz-name">{t("Company name")}</label>
+                  <div className="su__in"><Building2 size={16} /><input id="su-biz-name" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} /></div>
+                  {bad("biz") && <small>{fieldErr.biz}</small>}
+                </div>
+              )}
+
+              <div className={"su__f" + (bad("email") ? " bad" : "")}>
+                <label htmlFor="li-email">{t("Email")}</label>
+                <div className="su__in"><Mail size={16} /><input id="li-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                {bad("email") && <small>{fieldErr.email}</small>}
+              </div>
+
+              <div className={"su__f" + (bad("phone") ? " bad" : "")}>
+                <label htmlFor="su-phone">{t("Mobile number")}</label>
+                <div className="su__in"><Phone size={16} /><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+357 99 123456" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+                {bad("phone") ? <small>{fieldErr.phone}</small> : <em>{t("So your cleaner can reach you on the day.")}</em>}
+              </div>
+
+              <div className={"su__f" + (bad("pw") ? " bad" : "")}>
+                <label htmlFor="li-pw">{t("Password")}</label>
+                <div className="su__in"><Lock size={16} />
+                  <input id="li-pw" type={showPw ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" className="su__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
+                </div>
+              </div>
+
+              <div className={"su__f" + (bad("confirm") ? " bad" : "")}>
+                <label htmlFor="su-pw2">{t("Confirm password")}</label>
+                <div className="su__in"><Lock size={16} />
+                  <input id="su-pw2" type={showPw ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="su__checks">
+                <span className={pwLong ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("At least 6 characters")}</span>
+                <span className={pwMatch ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("Passwords match")}</span>
+              </div>
+
+              {refCode && (
+                <div className="refapplied">
+                  {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
+                </div>
+              )}
+            </div>}
             {err && <div className="loginerr">{err}</div>}
           </div>
 
@@ -377,7 +420,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
           </button>
 
           <button type="button" className="btn secondary" style={{ marginTop: 10 }} disabled={busy}
-            onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setBizVat(""); } else { setMode("in"); setEmail(""); } }}>
+            onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setTried(false); } else { setMode("in"); setEmail(""); } }}>
             {mode === "in" ? t("Create a new account") : t("I already have an account")}
           </button>
 

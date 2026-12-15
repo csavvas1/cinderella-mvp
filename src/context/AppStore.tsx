@@ -340,7 +340,7 @@ interface AppState {
   login: (email: string, password: string) => Promise<{ error?: string }>;   // Supabase sign-in
   signup: (email: string, password: string, name: string, phone?: string, referredByCode?: string,
     business?: { companyName: string; vatNo?: string } | null) => Promise<{ error?: string }>;   // Supabase sign-up
-  loginDemo: (variant?: DemoVariant, name?: string, biz?: { companyName: string; vatNo?: string } | null) => void;        // local-only seeded demo account
+  loginDemo: (variant?: DemoVariant, name?: string, biz?: { companyName: string; vatNo?: string } | null, phone?: string) => void;        // local-only seeded demo account
   isDemo: boolean;                                   // signed in to a local demo account
   accountKind: "customer" | "staff";
   logout: (opts?: { forget?: boolean }) => void;
@@ -1505,11 +1505,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
 
   // local-only demo account — never touches Supabase, full seed data.
-  function loginDemo(variant: DemoVariant = "customer", name?: string, biz?: { companyName: string; vatNo?: string } | null) {
+  function loginDemo(variant: DemoVariant = "customer", name?: string, biz?: { companyName: string; vatNo?: string } | null, phone?: string) {
     resetDemoTeam(variant === "signup");
     const key = DEMO_KEY_OF[variant];
     // business/staff/signup demos always start fresh so the walkthrough is repeatable
-    setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: { ...demoAccountFor(variant, name), ...(biz ? { businessCustomer: biz } : {}) } }));
+    setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: { ...demoAccountFor(variant, name), ...(biz ? { businessCustomer: biz } : {}), ...(phone ? { phone } : {}) } }));
     if (variant === "business" || variant === "staff") {
       const demo = demoCompanyJobs().filter((j) => variant === "business" || j.cleanerUid === STAFF_DEMO_EMAIL);
       setJobs((prev) => [...prev.filter((j) => !j.id.startsWith("dj")), ...demo]);
