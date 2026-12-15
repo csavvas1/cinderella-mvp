@@ -9,7 +9,7 @@ import Mascot, { mascotReact, TitlePeek } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import { QUICK_REPLIES, maskContact } from "../../data/messages";
 import type { ChatMessage, ChatThread } from "../../types";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, localized } from "../../lib/i18n";
 import { PeoplePicker } from "../business/shared";
 
 function timeLabel(at: number) { return new Date(at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }); }
@@ -535,14 +535,14 @@ function Thread({ thread, onBack }: { thread: ChatThread; onBack: () => void }) 
   return createPortal(view, host);
 }
 
-const REPORT_REASONS: { id: string; label: string }[] = [
+const REPORT_REASONS: { id: string; label: string }[] = localized(() => [
   { id: "harassment", label: t("Harassment or abuse") },
   { id: "inappropriate", label: t("Inappropriate content") },
   { id: "scam", label: t("Scam or fraud") },
   { id: "off_platform", label: t("Asking to pay or talk outside the app") },
   { id: "spam", label: t("Spam") },
   { id: "other", label: t("Something else") },
-];
+]);
 
 function ReportSheet({ reportedId, threadId, name, onClose, onBlock }: {
   reportedId: string; threadId: string; name: string; onClose: () => void; onBlock?: () => void;

@@ -9,16 +9,16 @@ import BackButton from "../../components/BackButton";
 import Avatar from "../../components/Avatar";
 import Mascot from "../../components/Mascot";
 import { APP_NAME } from "../../data/brand";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, localized } from "../../lib/i18n";
 
 type Sort = "recommended" | "rating" | "price" | "reviews";
 
-const SORTS: { key: Sort; label: string; hint?: string }[] = [
+const SORTS: { key: Sort; label: string; hint?: string }[] = localized(() => [
   { key: "recommended", label: t("Recommended"), hint: t("Rating, reviews & price") },
   { key: "rating", label: t("Top rated") },
   { key: "price", label: t("Cheapest") },
   { key: "reviews", label: t("Most reviewed") },
-];
+]);
 
 const WD_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

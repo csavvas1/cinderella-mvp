@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import type { Job } from "../../types";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, localized } from "../../lib/i18n";
 
 export default function Calendar() {
   const { jobs, agentProfile, myUid } = useStore();
@@ -63,8 +63,8 @@ function dowShort(dateISO: string) {
   return DOW_SHORT[new Date(dateISO + "T00:00:00").getDay()];
 }
 // Monday-first single-letter weekday headers in the UI language (2024-01-01 is a Monday)
-const DOW_INITIALS = Array.from({ length: 7 }, (_, i) =>
-  new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" }));
+const DOW_INITIALS = localized(() => Array.from({ length: 7 }, (_, i) =>
+  new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" })));
 
 function jobEarn(j: Job) {
   return j.cleanerPay ?? +(j.ratePerHour * j.durationHours).toFixed(2);

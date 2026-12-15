@@ -3,12 +3,12 @@ import { Building2, CalendarClock, CalendarOff, ChevronRight, Inbox, Pencil, X }
 import { useStore } from "../../context/AppStore";
 import { requestChange, cancelRequest, type DaySchedule, type TeamRequest } from "../../lib/team";
 import { DAYS, Sheet, shortDate, teamChanged, useMyCompany, type Day } from "../business/shared";
-import { t } from "../../lib/i18n";
+import { t, localized } from "../../lib/i18n";
 
-const DAY_NAME: Record<Day, string> = {
+const DAY_NAME: Record<Day, string> = localized(() => ({
   Mon: t("Monday"), Tue: t("Tuesday"), Wed: t("Wednesday"), Thu: t("Thursday"),
   Fri: t("Friday"), Sat: t("Saturday"), Sun: t("Sunday"),
-};
+}));
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 function requestLine(r: TeamRequest) {

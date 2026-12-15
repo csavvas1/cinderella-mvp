@@ -9,14 +9,14 @@ import { CY_CITIES } from "../data/addressPresets";
 import { LANGUAGES, marketStats } from "../data/cleaners";
 import { cardExpiryStatus, monetisationEnabled } from "../data/platform";
 import { BrandIcon, cardLabel, cardAsPayout } from "./PaymentPicker";
-import { t, LOCALE } from "../lib/i18n";
+import { t, LOCALE, localized } from "../lib/i18n";
 
 const EU_COUNTRIES = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DAY_FULL: Record<string, string> = {
+const DAY_FULL: Record<string, string> = localized(() => ({
   Mon: t("Monday"), Tue: t("Tuesday"), Wed: t("Wednesday"), Thu: t("Thursday"),
   Fri: t("Friday"), Sat: t("Saturday"), Sun: t("Sunday"),
-};
+}));
 
 type Editor = "photo" | "cities" | "rates" | "schedule" | "payout" | "identity" | "tax";
 

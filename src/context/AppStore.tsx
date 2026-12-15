@@ -1218,7 +1218,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           agentApprovedAt: rv.agent_approved_at ? new Date(rv.agent_approved_at).getTime() : undefined,
         };
         // language follows the user: adopt the saved one, or save this device's
-        if (profile.lang && profile.lang !== lang) { setLang(profile.lang); return; }
+        if (profile.lang && profile.lang !== lang) setLang(profile.lang);
         if (!profile.lang) supabase.from("users").update({ lang }).eq("id", uid).then(() => {});
         setEmailVerified(!!(data as { email_verified?: boolean }).email_verified);
         // accounts created before referral codes existed: mint + persist one so invite links resolve
@@ -3246,9 +3246,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       patchAcct({ pushNotifications: on });
       writeProfile({ pushNotifications: on });
     },
-    setLanguage: async (l: Lang) => {
-      if (isRealUser && currentKey) await supabase.from("users").update({ lang: l }).eq("id", currentKey);
+    setLanguage: (l: Lang) => {
       setLang(l);
+      if (isRealUser && currentKey) supabase.from("users").update({ lang: l }).eq("id", currentKey).then(() => {});
     },
     marketingOptIn: acct.marketingOptIn ?? true,
     setMarketingOptIn: (on: boolean) => {

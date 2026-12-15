@@ -1589,6 +1589,10 @@ const EL: Record<string, string> = {
   "Already have an account?": "Έχετε ήδη λογαριασμό;",
   "Log in": "Σύνδεση",
   "Confirm": "Επιβεβαίωση",
+  "Welcome back": "Καλώς ήρθατε ξανά",
+  "Welcome back, {name}": "Καλώς ήρθατε ξανά, {name}",
+  "Sign in to book and manage your cleans.": "Συνδεθείτε για να κλείνετε και να διαχειρίζεστε τους καθαρισμούς σας.",
+  "New to Cinderella?": "Νέος στη Cinderella;",
 };
 
 export default EL;

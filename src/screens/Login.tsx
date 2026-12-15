@@ -3,8 +3,8 @@ import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
-import { Briefcase, Check, Eye, EyeOff, Home } from "lucide-react";
-import { lang, setLang, t, type Lang } from "../lib/i18n";
+import { ArrowLeft, Briefcase, Check, Eye, EyeOff, Globe, Home } from "lucide-react";
+import { lang, setLang, t, useLang, type Lang } from "../lib/i18n";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
 
@@ -51,39 +51,11 @@ function BiometricIcon({ size = 28 }: { size?: number }) {
   return <FaceIDIcon size={size} />; // iOS + desktop default
 }
 
-const bioLabel = detectPlatform() === "android" ? t("Log in with fingerprint") : t("Log in with Face ID");
-
-/* Official brand marks (accurate paths) */
-function GoogleIcon() {
-  return (
-    <svg className="socbtn__ic" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-    </svg>
-  );
-}
-function AppleIcon() {
-  return (
-    <svg className="socbtn__ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path fill="currentColor" d="M17.05 12.54c-.02-2.07 1.69-3.06 1.77-3.11-.96-1.41-2.46-1.6-3-1.62-1.27-.13-2.49.75-3.14.75-.65 0-1.65-.73-2.71-.71-1.39.02-2.68.81-3.4 2.06-1.45 2.51-.37 6.23 1.04 8.27.69 1 1.51 2.12 2.58 2.08 1.04-.04 1.43-.67 2.69-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.02 2.51-2.02.79-1.16 1.12-2.28 1.14-2.34-.03-.01-2.18-.84-2.2-3.32zM15.01 5.79c.57-.69.96-1.65.85-2.61-.83.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16z"/>
-    </svg>
-  );
-}
-function FacebookIcon() {
-  return (
-    <svg className="socbtn__ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path fill="#1877F2" d="M24 12c0-6.63-5.37-12-12-12S0 5.37 0 12c0 5.99 4.39 10.95 10.13 11.85v-8.38H7.08V12h3.05V9.36c0-3.01 1.79-4.67 4.53-4.67 1.31 0 2.69.23 2.69.23v2.95h-1.51c-1.49 0-1.96.93-1.96 1.87V12h3.33l-.53 3.47h-2.8v8.38C19.61 22.95 24 17.99 24 12z"/>
-    </svg>
-  );
-}
-
 // Boxed field with a floating label (input must come before its label).
-function Fl({ id, label, bad, msg, className = "", children }: { id: string; label: string; bad?: boolean; msg?: string; className?: string; children: ReactNode }) {
+function Fl({ id, label, bad, msg, className = "", trail, children }: { id: string; label: string; bad?: boolean; msg?: string; className?: string; trail?: ReactNode; children: ReactNode }) {
   return (
     <div className={"sx__f" + (bad ? " bad" : "") + (className ? " " + className : "")}>
-      <div className="sx__box">{children}<label htmlFor={id}>{label}</label></div>
+      <div className="sx__box">{children}<label htmlFor={id}>{label}</label>{trail}</div>
       {bad && msg && <small>{msg}</small>}
     </div>
   );
@@ -106,10 +78,8 @@ function captureReferral(): string {
 
 export default function Login({ demoSignup = false }: { demoSignup?: boolean } = {}) {
   const { loginDemo, login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
-  const [mode, setMode] = useState<"in" | "up">(() => {
-    const keep = sessionStorage.getItem("login-mode"); sessionStorage.removeItem("login-mode");
-    return keep === "up" || demoSignup || captureReferral() ? "up" : "in";
-  });
+  useLang();
+  const [mode, setMode] = useState<"in" | "up">(() => (demoSignup || captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [isBiz, setIsBiz] = useState(demoSignup);
@@ -255,213 +225,171 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   // no glide is needed — it stays put and the curtain hands off seamlessly.
   const authing = busy;
 
-  const langPill = !authing && (
-    <div className="loginlang" role="group" aria-label={t("Language")}>
-      {(["en", "el"] as Lang[]).map((l) => (
-        <button key={l} type="button" className={lang === l ? "active" : ""}
-          onClick={() => {
-            if (l === lang) return;
-            // language switch reloads the app; keep the user on the form they were on
-            try { sessionStorage.setItem("login-mode", mode); } catch { /* private mode */ }
-            setLang(l);
-          }}>{l === "en" ? "EN" : "ΕΛ"}</button>
-      ))}
+  const bioLabel = detectPlatform() === "android" ? t("Log in with fingerprint") : t("Log in with Face ID");
+  const view: "quick" | "reset" | "up" | "in" = showQuick ? "quick" : resetMode ? "reset" : mode === "up" ? "up" : "in";
+  const firstName = (lastAccount?.name || "").trim().split(/\s+/)[0];
+
+  const toSignUp = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setTried(false); setMode("up"); };
+  const toSignIn = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setMode("in"); };
+
+  const langSwitch = (
+    <div className={"sx__lang" + (lang === "el" ? " el" : "")} role="radiogroup" aria-label={t("Language")}>
+      <Globe size={14} strokeWidth={2.4} aria-hidden="true" />
+      <span className="sx__lang-track">
+        <i aria-hidden="true" />
+        {(["en", "el"] as Lang[]).map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={lang === l} data-testid={`lang-${l}`}
+            className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l === "en" ? "English" : "Ελληνικά"}</button>
+        ))}
+      </span>
     </div>
   );
 
-  if (mode === "up" && !resetMode && !showQuick) {
-    return (
-      <div className={"screen sx" + (authing ? " sx--out" : "")}>
-        {langPill}
-        <div className="sx__hero">
-          <WordmarkGreek height={56} />
-          <p>{t("Spotless homes, booked in a tap.")}</p>
-        </div>
-        <div className="sx__wrap">
-          <span className="sx__buddy" aria-hidden="true"><Mascot mood="wave" size={78} shadow={false} /></span>
-          <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
-            <h2>{t("Create your account")}</h2>
+  const pwEye = (
+    <button type="button" className="sx__peek" aria-label={showPw ? t("Hide") : t("Show")} onClick={() => setShowPw((v) => !v)}>
+      {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
+    </button>
+  );
 
-            <div className={"sx__seg" + (isBiz ? " biz" : "")} role="radiogroup" aria-label={t("Account type")}>
-              <i className="sx__thumb" aria-hidden="true" />
-              {([[false, Home, t("Personal")], [true, Briefcase, t("Business")]] as const).map(([biz, Ic, label]) => (
-                <button key={label} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
-                  className={isBiz === biz ? "on" : ""} onClick={() => setIsBiz(biz)}>
-                  <Ic size={15} strokeWidth={2.4} />{label}
-                </button>
-              ))}
-            </div>
-
-            <div className="sx__row">
-              <Fl id="su-name" label={t("Name")} bad={bad("name")}>
-                <input id="su-name" placeholder=" " autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
-              </Fl>
-              <Fl id="su-surname" label={t("Surname")} bad={bad("surname")}>
-                <input id="su-surname" placeholder=" " autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
-              </Fl>
-            </div>
-
-            {isBiz && (
-              <Fl id="su-biz-name" label={t("Company name")} bad={bad("biz")} msg={fieldErr.biz} className="sx__reveal">
-                <input id="su-biz-name" placeholder=" " autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} />
-              </Fl>
-            )}
-
-            <Fl id="li-email" label={t("Email")} bad={bad("email")} msg={fieldErr.email}>
-              <input id="li-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </Fl>
-
-            <Fl id="su-phone" label={t("Mobile number")} bad={bad("phone")} msg={fieldErr.phone}>
-              <input id="su-phone" type="tel" inputMode="tel" placeholder=" " autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </Fl>
-
-            <div className="sx__row">
-              <Fl id="li-pw" label={t("Password")} bad={bad("pw")} className="sx__pw">
-                <input id="li-pw" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </Fl>
-              <Fl id="su-pw2" label={t("Confirm")} bad={bad("confirm")} className="sx__pw">
-                <input id="su-pw2" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-              </Fl>
-            </div>
-
-            <div className="sx__checks">
-              <span className={pwLong ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("At least 6 characters")}</span>
-              <span className={pwMatch ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("Passwords match")}</span>
-              <button type="button" className="sx__eye" aria-label={showPw ? t("Hide") : t("Show")} onClick={() => setShowPw((v) => !v)}>
-                {showPw ? <EyeOff size={15} /> : <Eye size={15} />}{showPw ? t("Hide") : t("Show")}
-              </button>
-            </div>
-
-            {refCode && (
-              <div className="refapplied">
-                {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
-              </div>
-            )}
-            {err && <div className="loginerr">{err}</div>}
-
-            <button type="submit" className="btn sx__go" disabled={busy || locked}>
-              {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Create account")}
-            </button>
-            <p className="sx__alt">
-              {t("Already have an account?")}{" "}
-              <button type="button" disabled={busy} onClick={() => { setErr(""); setPassword(""); setConfirm(""); setMode("in"); setEmail(""); }}>{t("Log in")}</button>
-            </p>
-          </form>
-        </div>
+  let sheet: ReactNode;
+  if (view === "quick") {
+    sheet = (
+      <div className="sx__sheet sx__quick">
+        <h2>{firstName ? t("Welcome back, {name}", { name: firstName }) : t("Welcome back")}</h2>
+        <p className="sx__sub">{lastAccount?.email}</p>
+        <button type="button" className={"biotap" + (scanning ? " biotap--busy" : "")} onClick={bioLogin} aria-label={bioLabel} aria-busy={scanning}>
+          <BiometricIcon size={52} />
+        </button>
+        <div className="biotap__lbl">{scanning ? t("Checking…") : bioLabel}</div>
+        {err && <div className="loginerr" role="alert">{err}</div>}
+        <p className="sx__alt">
+          <button type="button" onClick={() => { setErr(""); setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? ""); }}>{t("Sign in with password")}</button>
+        </p>
       </div>
+    );
+  } else if (view === "reset") {
+    sheet = (
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent) sendReset(); }}>
+        <button type="button" className="sx__back" onClick={() => { setResetMode(false); setResetSent(false); setErr(""); }}>
+          <ArrowLeft size={16} strokeWidth={2.4} />{t("Back to sign in")}
+        </button>
+        <h2>{t("Reset your password")}</h2>
+        <p className="sx__sub">{t("Enter your account email and we'll send you a reset link.")}</p>
+        <Fl id="reset-email" label={t("Email")}>
+          <input id="reset-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Fl>
+        {err && <div className="loginerr">{err}</div>}
+        {resetSent && <div className="refapplied">{t("If that email has an account, a reset link is on its way. Check your inbox.")}</div>}
+        <button type="submit" className="btn sx__go" disabled={busy || resetSent}>
+          {busy ? t("Sending…") : resetSent ? t("Link sent") : t("Send reset link")}
+        </button>
+      </form>
+    );
+  } else if (view === "in") {
+    sheet = (
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+        <h2>{t("Welcome back")}</h2>
+        <p className="sx__sub">{t("Sign in to book and manage your cleans.")}</p>
+        <Fl id="li-email" label={t("Email")}>
+          <input id="li-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Fl>
+        <Fl id="li-pw" label={t("Password")} className="sx__pw" trail={pwEye}>
+          <input id="li-pw" type={showPw ? "text" : "password"} placeholder=" " autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Fl>
+        <button type="button" className="sx__forgot" onClick={() => { setErr(""); setResetMode(true); setResetSent(false); }}>{t("Forgot password?")}</button>
+        {err && <div className="loginerr">{err}</div>}
+        <button type="submit" className="btn sx__go" disabled={busy || locked}>
+          {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Sign in")}
+        </button>
+        <p className="sx__alt">
+          {t("New to Cinderella?")}{" "}
+          <button type="button" disabled={busy} onClick={toSignUp}>{t("Create account")}</button>
+        </p>
+      </form>
+    );
+  } else {
+    sheet = (
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+        <h2>{t("Create your account")}</h2>
+
+        <div className={"sx__seg" + (isBiz ? " biz" : "")} role="radiogroup" aria-label={t("Account type")}>
+          <i className="sx__thumb" aria-hidden="true" />
+          {([[false, Home, t("Personal")], [true, Briefcase, t("Business")]] as const).map(([biz, Ic, label]) => (
+            <button key={String(biz)} type="button" role="radio" aria-checked={isBiz === biz} data-testid={biz ? "su-kind-biz" : "su-kind-personal"}
+              className={isBiz === biz ? "on" : ""} onClick={() => setIsBiz(biz)}>
+              <Ic size={15} strokeWidth={2.4} />{label}
+            </button>
+          ))}
+        </div>
+
+        <div className="sx__row">
+          <Fl id="su-name" label={t("Name")} bad={bad("name")}>
+            <input id="su-name" placeholder=" " autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </Fl>
+          <Fl id="su-surname" label={t("Surname")} bad={bad("surname")}>
+            <input id="su-surname" placeholder=" " autoComplete="family-name" value={surname} onChange={(e) => setSurname(e.target.value)} />
+          </Fl>
+        </div>
+
+        {isBiz && (
+          <Fl id="su-biz-name" label={t("Company name")} bad={bad("biz")} msg={fieldErr.biz} className="sx__reveal">
+            <input id="su-biz-name" placeholder=" " autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} />
+          </Fl>
+        )}
+
+        <Fl id="li-email" label={t("Email")} bad={bad("email")} msg={fieldErr.email}>
+          <input id="li-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Fl>
+
+        <Fl id="su-phone" label={t("Mobile number")} bad={bad("phone")} msg={fieldErr.phone}>
+          <input id="su-phone" type="tel" inputMode="tel" placeholder=" " autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </Fl>
+
+        <div className="sx__row">
+          <Fl id="li-pw" label={t("Password")} bad={bad("pw")} className="sx__pw">
+            <input id="li-pw" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Fl>
+          <Fl id="su-pw2" label={t("Confirm")} bad={bad("confirm")} className="sx__pw">
+            <input id="su-pw2" type={showPw ? "text" : "password"} placeholder=" " autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          </Fl>
+        </div>
+
+        <div className="sx__checks">
+          <span className={pwLong ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("At least 6 characters")}</span>
+          <span className={pwMatch ? "ok" : ""}><i><Check size={10} strokeWidth={4} /></i>{t("Passwords match")}</span>
+          <button type="button" className="sx__eye" aria-label={showPw ? t("Hide") : t("Show")} onClick={() => setShowPw((v) => !v)}>
+            {showPw ? <EyeOff size={15} /> : <Eye size={15} />}{showPw ? t("Hide") : t("Show")}
+          </button>
+        </div>
+
+        {refCode && (
+          <div className="refapplied">
+            {t("Referral applied. You and your inviter both earn a bonus once you're active.")}
+          </div>
+        )}
+        {err && <div className="loginerr">{err}</div>}
+
+        <button type="submit" className="btn sx__go" disabled={busy || locked}>
+          {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Create account")}
+        </button>
+        <p className="sx__alt">
+          {t("Already have an account?")}{" "}
+          <button type="button" disabled={busy} onClick={toSignIn}>{t("Log in")}</button>
+        </p>
+      </form>
     );
   }
 
   return (
-    <div
-      className="screen login-hero"
-      style={{
-        position: "relative",
-        display: "flex", flexDirection: "column",
-        padding: "56px 26px 36px",
-        // near-black + subtle indigo glow. Kept identical to the boot + launch
-        // splash so the wordmark position is continuous across the handoff.
-        background: "var(--splash-bg)",
-      }}
-    >
-      <div aria-hidden="true" style={{
-        position: "absolute", left: 0, right: 0, top: "42%",
-        transform: "translateY(calc(-50% - 118px))",
-        display: "flex", justifyContent: "center", pointerEvents: "none",
-      }}>
-        <Mascot mood="wave" size={96} />
+    <div className={"screen sx sx--" + view + (authing ? " sx--out" : "")}>
+      <div className="sx__hero">
+        <WordmarkGreek height={view === "up" ? 56 : 64} />
+        <p>{t("Spotless homes, booked in a tap.")}</p>
+        {langSwitch}
       </div>
-      {langPill}
-      {/* wordmark pinned to the vertical centre — same spot the splash curtain
-          uses, so login -> curtain has zero jump */}
-      <div
-        style={{
-          position: "absolute", left: 0, right: 0, top: "42%",
-          transform: "translateY(-50%)",
-          textAlign: "center", display: "flex", justifyContent: "center",
-          opacity: (mode === "up" || resetMode) && !showQuick && !authing ? 0 : 1,
-          transition: "opacity .35s ease",
-        }}
-      >
-        <WordmarkGreek height={84} />
-      </div>
-
-      <div style={{
-        position: "relative", zIndex: 1, marginTop: "auto",
-        opacity: authing ? 0 : 1,
-        transition: "opacity .35s ease",
-        pointerEvents: authing ? "none" : "auto",
-      }}>
-      {showQuick ? (
-        /* ---- returning account: one tap to unlock ---- */
-        <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <button className={"biotap" + (scanning ? " biotap--busy" : "")} onClick={bioLogin} aria-label={bioLabel} aria-busy={scanning}>
-            <BiometricIcon size={52} />
-          </button>
-          <div className="biotap__lbl">{scanning ? t("Checking…") : bioLabel}</div>
-          {err && <div className="loginerr" role="alert" style={{ marginTop: 12, textAlign: "center" }}>{err}</div>}
-          <button className="acctile__other" onClick={() => { setErr(""); setUseDifferent(true); setMode("in"); setEmail(lastAccount?.email ?? ""); }}>
-            {t("Sign in with password")}
-          </button>
-        </div>
-      ) : resetMode ? (
-        /* ---- forgot password: email a reset link ---- */
-        <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent) sendReset(); }}>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <b style={{ fontSize: 16 }}>{t("Reset your password")}</b>
-            <p className="sub" style={{ marginTop: 4 }}>{t("Enter your account email and we'll send you a reset link.")}</p>
-            <div style={{ height: 8 }} />
-            <label className="flabel" htmlFor="reset-email">{t("Email")}</label>
-            <input id="reset-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
-              value={email} onChange={(e) => setEmail(e.target.value)} />
-            {err && <div className="loginerr">{err}</div>}
-            {resetSent && <div className="refapplied" style={{ marginTop: 10 }}>{t("If that email has an account, a reset link is on its way. Check your inbox.")}</div>}
-          </div>
-          <button type="submit" className="btn" disabled={busy || resetSent}>
-            {busy ? t("Sending…") : resetSent ? t("Link sent") : t("Send reset link")}
-          </button>
-          <button type="button" className="btn secondary" style={{ marginTop: 10 }}
-            onClick={() => { setResetMode(false); setResetSent(false); setErr(""); }}>
-            {t("Back to sign in")}
-          </button>
-        </form>
-      ) : (
-        /* ---- full sign-in / sign-up ---- */
-        <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
-          <div className="card" style={{ marginBottom: 16 }}>
-            {mode === "in" ? <>
-              <label className="flabel" htmlFor="li-email">{t("Email")}</label>
-              <input id="li-email" className="input" placeholder="you@example.com" type="email" autoComplete="email"
-                value={email} onChange={(e) => setEmail(e.target.value)} />
-              <div style={{ height: 10 }} />
-              <label className="flabel" htmlFor="li-pw">{t("Password")}</label>
-              <div className="pwfield">
-                <input id="li-pw" className="input" type={showPw ? "text" : "password"} autoComplete="current-password"
-                  value={password} onChange={(e) => setPassword(e.target.value)} />
-                <button type="button" className="pwfield__eye" onClick={() => setShowPw((s) => !s)}>{showPw ? t("Hide") : t("Show")}</button>
-              </div>
-            </> : null}
-            {err && <div className="loginerr">{err}</div>}
-          </div>
-
-          <button type="submit" className="btn" disabled={busy || locked}>
-            {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : mode === "in" ? t("Sign in") : t("Create account")}
-          </button>
-
-          <button type="button" className={mode === "in" ? "btn secondary" : "linklike"} disabled={busy}
-            style={mode === "in" ? { marginTop: 10 } : { marginTop: 14, display: "block", width: "100%", textAlign: "center" }}
-            onClick={() => { setErr(""); setPassword(""); setConfirm(""); if (mode === "in") { setMode("up"); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setTried(false); } else { setMode("in"); setEmail(""); } }}>
-            {mode === "in" ? t("Create a new account") : t("I already have an account")}
-          </button>
-
-          {mode === "in" && (
-            <button type="button" className="linklike" style={{ marginTop: 12, display: "block", width: "100%", textAlign: "center" }}
-              onClick={() => { setErr(""); setResetMode(true); setResetSent(false); }}>
-              {t("Forgot password?")}
-            </button>
-          )}
-        </form>
-      )}
+      <div className="sx__wrap">
+        <span className="sx__buddy" aria-hidden="true"><Mascot mood={view === "reset" ? "worried" : "wave"} size={78} shadow={false} /></span>
+        <div className="sx__swap" key={view}>{sheet}</div>
       </div>
     </div>
   );

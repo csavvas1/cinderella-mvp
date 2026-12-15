@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useClickOutside } from "../hooks/useClickOutside";
-import { t, LOCALE } from "../lib/i18n";
+import { t, LOCALE, localized } from "../lib/i18n";
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
 function iso(y: number, m: number, d: number) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // header letters, Monday first (2024-01-01 is a Monday)
-const DOW_LETTERS = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)));
+const DOW_LETTERS = localized(() => Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i))));
 
 export default function DatePicker({
   value,

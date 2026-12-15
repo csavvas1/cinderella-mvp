@@ -9,10 +9,10 @@ import Mascot, { PageHeader } from "../../components/Mascot";
 import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import type { Referee } from "../../context/AppStore";
-import { t, tn, LOCALE } from "../../lib/i18n";
+import { t, tn, LOCALE, localized } from "../../lib/i18n";
 
 // Month names in the UI language; monthNumber() maps a LOCALE name back to 1-12.
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" }));
+const MONTHS = localized(() => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" })));
 const YEARS = ["2026", "2025", "2024"];
 
 function monthShort(key: string) {

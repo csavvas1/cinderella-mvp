@@ -15,7 +15,7 @@ import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
 import { quietBoot, quietReload } from "./lib/boot";
-import { t } from "./lib/i18n";
+import { t, useLang } from "./lib/i18n";
 
 // A property-share invite link is ?join=CODE. Capture it as soon as the app
 // loads (before any auth redirect strips the query) and stash it so it survives
@@ -686,6 +686,7 @@ function useModalBehaviour() {
 }
 
 export default function App() {
+  useLang();
   const { loggedIn, recovering, needsCustomerConsent, needsPrefs, splashUp, dark, loginDemo, logout, myUid } = useStore();
   const [invite, setInvite] = useState(() => sessionStorage.getItem("invite-token") || "");
   const [demoSignup, setDemoSignup] = useState(() => sessionStorage.getItem("demo-variant") === "signup");

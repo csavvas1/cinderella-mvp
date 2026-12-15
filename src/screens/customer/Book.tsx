@@ -10,7 +10,7 @@ import { PropertySheet } from "./Account";
 import SetupGuide from "../../components/SetupGuide";
 import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
-import { t, LOCALE } from "../../lib/i18n";
+import { t, LOCALE, localized } from "../../lib/i18n";
 
 function finishTime(time: string, hours: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -23,9 +23,9 @@ function finishTime(time: string, hours: number) {
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // display-only labels; the English codes above stay as the stored values
-const WD_SHORT: Record<string, string> = {
+const WD_SHORT: Record<string, string> = localized(() => ({
   Mon: t("Mo"), Tue: t("Tu"), Wed: t("We"), Thu: t("Th"), Fri: t("Fr"), Sat: t("Sa"), Sun: t("Su"),
-};
+}));
 const MAX_PAGE = 25;
 const DAY_GAP = 5; // px, must match .bk-cal__strip gap
 const DURATIONS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
@@ -35,11 +35,11 @@ const toISO = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(
 
 const SLOTS: string[] = [];
 for (let m = 6 * 60; m <= 22 * 60; m += 30) SLOTS.push(`${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
-const TIME_GROUPS = [
+const TIME_GROUPS = localized(() => [
   { label: t("Morning"), Icon: Sunrise, from: "06:00", to: "11:59" },
   { label: t("Afternoon"), Icon: Sun, from: "12:00", to: "16:59" },
   { label: t("Evening"), Icon: Moon, from: "17:00", to: "23:59" },
-];
+]);
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {

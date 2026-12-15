@@ -22,7 +22,7 @@ import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { supabase, uploadUserFile } from "../../lib/supabase";
-import { lang, t, tn, LOCALE, fmtDate, type Lang } from "../../lib/i18n";
+import { lang, t, tn, LOCALE, fmtDate, type Lang, localized } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -50,14 +50,14 @@ function DoneTick({ label }: { label?: string }) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // MONTHS stays English (it feeds monthNumber); this is the localised display list.
-const MONTH_LABELS = MONTHS.map((_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" }));
+const MONTH_LABELS = localized(() => MONTHS.map((_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" })));
 const YEARS = [0, 1, 2].map((i) => String(new Date().getFullYear() - i));
 const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DAY_FULL: Record<string, string> = {
+const DAY_FULL: Record<string, string> = localized(() => ({
   Mon: t("Monday"), Tue: t("Tuesday"), Wed: t("Wednesday"), Thu: t("Thursday"),
   Fri: t("Friday"), Sat: t("Saturday"), Sun: t("Sunday"),
-};
+}));
 
 
 // Statement pickers default to the PREVIOUS month (last complete period).
@@ -81,11 +81,11 @@ const LANG_OPTS: { v: Lang; t: string }[] = [
   { v: "en", t: "English" },
 ];
 
-const THEME_OPTS = [
+const THEME_OPTS = localized(() => [
   { v: "system", t: t("System") },
   { v: "light", t: t("Light") },
   { v: "dark", t: t("Dark") },
-] as const;
+] as const);
 
 // Temporary admin layout diagnostics; remove together with public.screen_info.
 const SCREEN_LOG_KEY = "cind-screen-log";
@@ -2168,12 +2168,12 @@ function RateCard({ title, rate, stats, pos, onChange }: {
 
 type PropForm = { nickname: string; address: string; photoUrl: string; propertyType: "apartment" | "house"; apartmentNumber: string; floor: string; bedrooms: number; bathrooms: number; kitchens: number; commonRooms: number };
 const EMPTY_PROP: PropForm = { nickname: "", address: "", photoUrl: "", propertyType: "apartment", apartmentNumber: "", floor: "", bedrooms: 1, bathrooms: 1, kitchens: 1, commonRooms: 1 };
-const ROOMS = [
+const ROOMS = localized(() => [
   { k: "bedrooms", t: t("Bedrooms") },
   { k: "bathrooms", t: t("Bathrooms") },
   { k: "kitchens", t: t("Kitchens") },
   { k: "commonRooms", t: t("Living rooms") },
-] as const;
+] as const);
 
 export function PropertySheet({ editing, onClose, onSaved, portal }: {
   editing: PropertyAddress | null;

@@ -4,14 +4,14 @@ import { useNavigate } from "react-router-dom";
 import PlatformIcon from "./PlatformIcon";
 import { platformName } from "../data/ical";
 import type { ConnectedListing, ExternalBooking, PropertyAddress, Reservation } from "../types";
-import { t, LOCALE } from "../lib/i18n";
+import { t, LOCALE, localized } from "../lib/i18n";
 
 // header letters, Monday first (2024-01-01 is a Monday)
-const DOW_LETTERS = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)));
-const STATUS_LABEL: Record<Reservation["status"], string> = {
+const DOW_LETTERS = localized(() => Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i))));
+const STATUS_LABEL: Record<Reservation["status"], string> = localized(() => ({
   booked: t("Booked"), cancelled: t("Cancelled"), completed: t("Completed"),
-};
+}));
 
 // shift a base "HH:MM" by a SIGNED hour offset (negative = earlier).
 function shiftTime(base: string, offsetHours: number): string {

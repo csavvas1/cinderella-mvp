@@ -5,7 +5,7 @@ import { cleanerBadges, marketStats } from "../data/cleaners";
 import Avatar from "./Avatar";
 import Mascot from "./Mascot";
 import type { Cleaner } from "../types";
-import { t, tn } from "../lib/i18n";
+import { t, tn, localized } from "../lib/i18n";
 
 // Cleaner picker for auto-dispatch. Mirrors the manual-booking cleaner browser
 // (CleanerList): avatars, rating, badges, price, favourites + sort — but tapping
@@ -15,12 +15,12 @@ import { t, tn } from "../lib/i18n";
 // Pool = real agents + mock directory (deduped), optionally city-filtered.
 
 type Sort = "rating" | "price" | "reviews" | "favourites";
-const SORTS: { key: Sort; label: string }[] = [
+const SORTS: { key: Sort; label: string }[] = localized(() => [
   { key: "rating", label: t("Top rated") },
   { key: "price", label: t("Cheapest") },
   { key: "reviews", label: t("Most reviewed") },
   { key: "favourites", label: t("Favourites") },
-];
+]);
 
 export default function DispatchCleanerPicker({
   city, mode, selected = [], onToggle, onPick, onClose,

@@ -4,20 +4,20 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import BackButton from "../../components/BackButton";
 import { ArrowRight, MapPin, MessageCircle, Phone, X } from "lucide-react";
-import { t, tn, fmtDate } from "../../lib/i18n";
+import { t, tn, fmtDate, localized } from "../../lib/i18n";
 import Mascot from "../../components/Mascot";
 import { AGENT_PUSH_GATE } from "../../lib/push";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { PushHelp, PUSH_PAUSE_MSG } from "../../components/PushGate";
 
-const STATUS_LABEL: Record<string, string> = {
+const STATUS_LABEL: Record<string, string> = localized(() => ({
   pending: t("Pending"),
   approved: t("Accepted"),
   modified: t("Modified"),
   completed: t("Completed"),
   cancelled: t("Cancelled"),
   declined: t("Declined"),
-};
+}));
 
 // Translate a sentence that wraps a bold value: {address} is left in place by
 // t() (no var given) so it can be split around the <b>.
