@@ -95,7 +95,7 @@ export default function Messages() {
 }
 
 function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role, setRole, addresses, bookings } = useStore();
+  const { messageThreads, messages, pro, myUid, nameForUid, photoForUid, jobs, role, addresses, bookings } = useStore();
   const nav = useNavigate();
   const lastMsg = useMemo(() => {
     const m = new Map<string, ChatMessage>();
@@ -208,10 +208,12 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>
             {role === "agent"
               ? t("When you accept a job, you can chat with the client here.")
-              : t("Once you book a cleaner, you can chat with them here, before and on the day.")}
+              : role === "business"
+                ? t("When customers book your company, their messages show up here.")
+                : t("Once you book a cleaner, you can chat with them here, before and on the day.")}
           </p>
-          {role !== "agent" && (
-            <button className="btn" style={{ width: "auto", padding: "12px 22px", marginTop: 6 }} onClick={() => { if (role === "business") setRole("customer"); nav("/book"); }}>{t("Book a cleaner")}</button>
+          {role === "customer" && (
+            <button className="btn" style={{ width: "auto", padding: "12px 22px", marginTop: 6 }} onClick={() => nav("/book")}>{t("Book a cleaner")}</button>
           )}
         </div>
       ) : list.length === 0 && (

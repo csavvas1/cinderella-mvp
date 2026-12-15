@@ -1318,6 +1318,8 @@ const EL: Record<string, string> = {
   "Turn on notifications so you don't miss your cleaner's reply": "Ενεργοποίησε τις ειδοποιήσεις για να μη χάσεις την απάντηση του καθαριστή σου",
   "Use email only": "Μόνο με email",
   "Turn on notifications so you don't miss staff and job updates": "Ενεργοποίησε τις ειδοποιήσεις για να μη χάνεις ενημερώσεις για το προσωπικό και τις εργασίες",
+  "When customers book your company, their messages show up here.": "Όταν οι πελάτες κλείνουν την εταιρεία σου, τα μηνύματά τους εμφανίζονται εδώ.",
+  "Enter a valid phone number.": "Βάλε έναν έγκυρο αριθμό τηλεφώνου.",
 };
 
 export default EL;

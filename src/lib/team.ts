@@ -67,14 +67,15 @@ export function teamList(isDemo: boolean): Promise<TeamList> {
   return callFn("company-team", { action: "list" });
 }
 
-export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: string; email: string; phone?: string }): Promise<{ invite: TeamInvite }> {
+export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: string; email: string; phone: string }): Promise<{ invite: TeamInvite }> {
   if (isDemo) {
     const d = D();
     const email = v.email.trim().toLowerCase();
     if (!v.firstName.trim() || !v.lastName.trim()) return fail("Enter a first and last name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email.");
+    if (v.phone.replace(/\D/g, "").length < 8) return fail("Enter a valid phone number.");
     if (d.invites.some((i) => i.email === email)) return fail("You already invited this email.");
-    const inv: TeamInvite = { id: rid(), email, first_name: v.firstName.trim(), last_name: v.lastName.trim(), phone: v.phone?.trim() || null,
+    const inv: TeamInvite = { id: rid(), email, first_name: v.firstName.trim(), last_name: v.lastName.trim(), phone: v.phone.trim(),
       expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), created_at: new Date().toISOString() };
     d.invites.unshift(inv);
     return wait({ invite: inv });

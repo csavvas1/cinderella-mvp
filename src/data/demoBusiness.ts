@@ -1,4 +1,4 @@
-import type { Job } from "../types";
+import type { ChatMessage, ChatThread, Job } from "../types";
 import type { Company } from "../lib/company";
 import { priceJob } from "./platform";
 
@@ -103,4 +103,48 @@ export function demoStaffRequests() {
   return [
     { id: "demo-sreq-1", kind: "time_off" as const, payload: { from: iso(10), to: iso(12) }, status: "approved", decided_at: at(-3), created_at: at(-5) },
   ];
+}
+
+// Customer -> business chats for the owner's Messages tab.
+export function demoBizChats(): { threads: ChatThread[]; messages: ChatMessage[] } {
+  const now = Date.now();
+  const min = 60_000, hr = 3600_000, day = 86400_000;
+  const convos: { id: string; cust: string; name: string; jobId: string; unread: boolean; msgs: [mine: boolean, ago: number, body: string][] }[] = [
+    { id: "demo-bt-1", cust: "demo-cust-christina", name: "Christina Hadji", jobId: "dj1", unread: true, msgs: [
+      [true, 2 * hr, "Good morning Christina, Elena is on her way and will be with you at 9:00."],
+      [false, 110 * min, "Great, thank you! I left the side gate open for her."],
+      [false, 14 * min, "Could Elena also clean the oven today? Happy to pay for the extra time."],
+    ] },
+    { id: "demo-bt-2", cust: "demo-cust-marina", name: "Marina Bay Rentals", jobId: "dj7", unread: true, msgs: [
+      [false, 3 * hr, "Hi Sparkle team, our guests at Marina Loft 3 check out at 11:00 on that day."],
+      [false, 3 * hr - 2 * min, "Can your cleaner start at 11:30 instead of 10:00? There's also an extra sofa bed to make up."],
+    ] },
+    { id: "demo-bt-3", cust: "demo-cust-sophie", name: "Sophie Laurent", jobId: "dj3", unread: false, msgs: [
+      [false, day + 2 * hr, "Hello! I just booked you for tomorrow. The keys are in the lockbox by the door."],
+      [true, day + hr, "Thanks Sophie, Elena will take this one. Could you send the lockbox code in the morning?"],
+      [false, day + 50 * min, "Of course, I'll send it by 8:00."],
+    ] },
+    { id: "demo-bt-4", cust: "demo-cust-nikos", name: "Nikos Georgiou", jobId: "dj2", unread: false, msgs: [
+      [false, 2 * day, "Please use the side entrance, the main door is locked after 14:00."],
+      [true, 2 * day - 20 * min, "Noted, thanks Nikos. Maria will use the side entrance."],
+    ] },
+    { id: "demo-bt-5", cust: "demo-cust-george", name: "George Michael", jobId: "dj4", unread: false, msgs: [
+      [false, 4 * day, "Is there parking nearby? Just want to make sure your cleaner won't have trouble."],
+      [true, 4 * day - hr, "Yes, there's a public car park two minutes away. Maria knows the area well."],
+      [false, 4 * day - 55 * min, "Perfect, see you then."],
+    ] },
+  ];
+  const threads: ChatThread[] = [];
+  const messages: ChatMessage[] = [];
+  for (const c of convos) {
+    c.msgs.forEach(([mine, ago, body], i) => messages.push({
+      id: `${c.id}-m${i}`, threadId: c.id, from: mine ? "host" : "guest", senderUid: mine ? BIZ_DEMO_EMAIL : c.cust,
+      body, at: now - ago, channel: "airbnb",
+    }));
+    threads.push({
+      id: c.id, kind: "cleaner", guest: c.name, property: "", customerId: c.cust, cleanerUid: BIZ_DEMO_EMAIL, jobId: c.jobId,
+      platform: "other", subject: "", dateRange: "", lastAt: now - Math.min(...c.msgs.map((m) => m[1])), unread: c.unread,
+    });
+  }
+  return { threads, messages };
 }

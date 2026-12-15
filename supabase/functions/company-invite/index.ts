@@ -1,5 +1,5 @@
 // company-invite: a company owner adds staff by email.
-// POST { action: "create", firstName, lastName, email, phone? }
+// POST { action: "create", firstName, lastName, email, phone }
 //      { action: "resend" | "revoke", inviteId }
 // The invite link carries a random token; only its sha256 is stored.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -65,9 +65,10 @@ serve("company-invite", async (req) => {
     const email = String(body.email ?? "").trim().toLowerCase();
     const firstName = String(body.firstName ?? "").trim().slice(0, 60);
     const lastName = String(body.lastName ?? "").trim().slice(0, 60);
-    const phone = String(body.phone ?? "").trim().slice(0, 30) || null;
+    const phone = String(body.phone ?? "").trim().slice(0, 30);
     if (!firstName || !lastName) return json({ error: "Enter a first and last name." }, 400);
     if (!EMAIL_RE.test(email)) return json({ error: "Enter a valid email." }, 400);
+    if (phone.replace(/\D/g, "").length < 8) return json({ error: "Enter a valid phone number." }, 400);
     if (await emailExists(email)) return json({ error: "This email already has a Cinderella account. Use a different email." }, 409);
     const token = newToken();
     const { data: inv, error } = await admin.from("company_invites").insert({

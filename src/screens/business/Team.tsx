@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, ChevronDown, Trash2, Check } from "lucide-react";
+import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, Briefcase, Trash2, Check } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import {
@@ -77,12 +77,12 @@ function AddStaffSheet({ onClose, onSent }: { onClose: () => void; onSent: (emai
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: phone || undefined });
+      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: phone.trim() });
       teamChanged(); onSent(r.invite.email);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
-    <Sheet title={t("Add staff")} onClose={onClose}>
+    <Sheet title={t("Add staff")} onClose={onClose} tall>
       <p className="sub" style={{ marginTop: 0 }}>{t("We'll email them a link to set up their work app. It's valid for 7 days.")}</p>
       <div className="row" style={{ gap: 8 }}>
         <div className="grow"><label className="flabel">{t("First name")}</label><input className="input" value={first} onChange={(e) => setFirst(e.target.value)} autoComplete="off" /></div>
@@ -90,10 +90,10 @@ function AddStaffSheet({ onClose, onSent }: { onClose: () => void; onSent: (emai
       </div>
       <label className="flabel" style={{ marginTop: 10 }}>{t("Email")}</label>
       <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
-      <label className="flabel" style={{ marginTop: 10 }}>{t("Phone (optional)")}</label>
+      <label className="flabel" style={{ marginTop: 10 }}>{t("Phone")}</label>
       <input className="input" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
       {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
-      <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy || !first.trim() || !last.trim() || !email.trim()} onClick={send}>
+      <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy || !first.trim() || !last.trim() || !email.trim() || !phone.trim()} onClick={send}>
         {busy ? t("Sending…") : t("Send invite")}
       </button>
     </Sheet>
@@ -267,14 +267,12 @@ export default function BusinessTeam() {
   const { data, err } = useTeam();
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [showPast, setShowPast] = useState(false);
   const [flash, setFlash] = useState("");
   const [busyInv, setBusyInv] = useState<string | null>(null);
 
   const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(""), 2600); };
   const staff = data?.staff ?? [];
   const current = staff.filter((s) => s.state !== "removed");
-  const past = staff.filter((s) => s.state === "removed");
   const openStaff = staff.find((s) => s.userId === open);
 
   const invAct = async (id: string, kind: "resend" | "revoke") => {
@@ -343,20 +341,6 @@ export default function BusinessTeam() {
         </div>
       </>}
 
-      {past.length > 0 && <>
-        <button className="teamsec linklike" style={{ display: "flex", alignItems: "center", gap: 4 }} onClick={() => setShowPast((v) => !v)}>
-          {t("Past staff")} · {past.length} <ChevronDown size={14} style={{ transform: showPast ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
-        </button>
-        {showPast && <div className="card setgroup" style={{ marginTop: 0 }}>
-          {past.map((s) => (
-            <button key={s.userId} className="teamrow teamrow--removed" onClick={() => setOpen(s.userId)}>
-              <Avatar name={s.name} photo={s.photoUrl} />
-              <div className="teamrow__main"><div className="teamrow__name">{s.name}</div><div className="tiny muted">{stateLine(s)}</div></div>
-              <StateBadge s={s} />
-            </button>
-          ))}
-        </div>}
-      </>}
 
       {adding && <AddStaffSheet onClose={() => setAdding(false)} onSent={(email) => { setAdding(false); say(t("Invite sent to {email}", { email })); }} />}
       {openStaff && <StaffSheet key={openStaff.userId} s={openStaff} onClose={() => setOpen(null)} />}
