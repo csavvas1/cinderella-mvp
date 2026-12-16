@@ -67,7 +67,7 @@ export default function SwipePager({
   function onStart(e: React.TouchEvent) {
     // Disable swipe when a sub-view/modal is on screen (e.g. booking detail,
     // manual booking, edit). Only the bare tab view is swipeable.
-    if (document.querySelector(".modal__backdrop:not(.modal__backdrop--out), .acctsheet")) { startX.current = null; return; }
+    if (document.querySelector(".modal__backdrop:not(.modal__backdrop--out), .acctsheet, .tour")) { startX.current = null; return; }
     // horizontal scrollers inside a page (e.g. Book's duration row) own their swipes
     if ((e.target as HTMLElement).closest("[data-noswipe]")) { startX.current = null; return; }
     startX.current = e.touches[0].clientX;
