@@ -82,8 +82,8 @@ export default function CompanyDetail() {
 
       <Registry c={c} locked={locked} run={run} />
 
-      <Team c={c} />
-      <Invites rows={c.invites ?? []} />
+      <Team c={c} locked={locked} run={run} />
+      <Invites rows={c.invites ?? []} locked={locked} run={run} />
       <Requests rows={c.requests ?? []} people={c.people ?? {}} />
       <Jobs rows={c.jobs ?? []} people={c.people ?? {}} />
 
@@ -160,7 +160,7 @@ function Registry({ c, locked, run }: { c: Row; locked: boolean; run: (a: string
 
 const eur = (n: unknown) =>(Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(2));
 
-function Team({ c }: { c: Row }) {
+function Team({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p: Row) => void }) {
   const members: Row[] = c.members ?? [];
   const active = members.filter((m) => m.status === "active");
   const rc = c.rate_card ?? {};
@@ -172,7 +172,7 @@ function Team({ c }: { c: Row }) {
             <thead>
               <tr>
                 <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th>
-                <th>Rate €/h</th><th>Alerts</th><th className="num">Push</th><th>Joined</th><th>Left</th>
+                <th>Rate €/h</th><th>Alerts</th><th className="num">Push</th><th>Joined</th><th>Left</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -194,6 +194,14 @@ function Team({ c }: { c: Row }) {
                     <td className="num">{m.pushSubs || <span className={m.status === "active" ? "err" : "muted"}>0</span>}</td>
                     <td className="nowrap muted small">{fmtTime(m.joined_at)}</td>
                     <td className="nowrap muted small">{m.removed_at ? fmtTime(m.removed_at) : "—"}</td>
+                    <td>{m.status === "active" && m.user_id !== c.owner_id && (
+                      <button className="btn small" disabled={locked} onClick={() => {
+                        if (confirm(`Remove ${u.first_name || u.email || "this person"} from ${c.display_name}?
+
+Their login is blocked and their push alerts are cleared. Upcoming jobs must be moved first.`))
+                          run("removeCompanyMember", { companyId: c.id, userId: m.user_id });
+                      }}>Remove</button>
+                    )}</td>
                   </tr>
                 );
               })}
@@ -213,14 +221,14 @@ function inviteState(i: Row): string {
 }
 const INVITE_TONE: Record<string, string> = { accepted: "green", pending: "amber", revoked: "", expired: "" };
 
-function Invites({ rows }: { rows: Row[] }) {
+function Invites({ rows, locked, run }: { rows: Row[]; locked: boolean; run: (a: string, p: Row) => void }) {
   if (!rows.length) return null;
   const open = rows.filter((i) => inviteState(i) === "pending").length;
   return (
     <Card title={`Invites (${open} pending)`}>
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>State</th><th>Sent</th><th>Expires / done</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>State</th><th>Sent</th><th>Expires / done</th><th></th></tr></thead>
           <tbody>
             {rows.map((i) => {
               const s = inviteState(i);
@@ -233,6 +241,9 @@ function Invites({ rows }: { rows: Row[] }) {
                   <td><span className={`pill ${INVITE_TONE[s]}`}>{s}</span></td>
                   <td className="nowrap muted small">{fmtTime(i.created_at)}</td>
                   <td className="nowrap muted small">{fmtTime(i.accepted_at ?? i.revoked_at ?? i.expires_at)}</td>
+                  <td>{!i.accepted_at && !i.revoked_at && (
+                    <button className="btn small" disabled={locked} onClick={() => { if (confirm(`Revoke the invite to ${i.email}?`)) run("revokeCompanyInvite", { inviteId: i.id }); }}>Revoke</button>
+                  )}</td>
                 </tr>
               );
             })}

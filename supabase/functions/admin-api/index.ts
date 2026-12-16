@@ -1292,6 +1292,36 @@ async function setCompanySuspended(p: Row) {
   return { id: c.id as string, name: c.display_name as string, suspended: on, reason: reason || null };
 }
 
+async function removeCompanyMember(p: Row) {
+  if (!isUuid(p.companyId) || !isUuid(p.userId)) throw new Error("bad id");
+  const c: Row | null = await q(admin.from("companies").select("id, owner_id, display_name").eq("id", p.companyId).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  if (c.owner_id === p.userId) throw new Error("Can't remove the owner");
+  const m: Row | null = await q(admin.from("company_members").select("id, role")
+    .eq("company_id", p.companyId).eq("user_id", p.userId).eq("status", "active").maybeSingle());
+  if (!m) throw new Error("Not an active member");
+  const { count } = await admin.from("jobs").select("id", { count: "exact", head: true })
+    .eq("cleaner_uid", p.userId).in("status", ["pending", "approved", "modified"]).gte("date", nicosiaDate(0));
+  if (count) throw new Error(`Move their ${count} upcoming job${count === 1 ? "" : "s"} to someone else first`);
+  await q(admin.from("company_members").update({ status: "removed", removed_at: new Date().toISOString() })
+    .eq("company_id", p.companyId).eq("user_id", p.userId));
+  await q(admin.from("users").update({ is_agent: false }).eq("id", p.userId));
+  await admin.from("push_subscriptions").delete().eq("user_id", p.userId);
+  await admin.auth.admin.updateUserById(p.userId as string, { ban_duration: "876000h" });
+  return { id: c.id as string, name: c.display_name as string, user: p.userId as string, role: m.role as string };
+}
+
+async function revokeCompanyInvite(p: Row) {
+  if (!isUuid(p.inviteId)) throw new Error("bad id");
+  const i: Row | null = await q(admin.from("company_invites").select("id, company_id, email, accepted_at, revoked_at")
+    .eq("id", p.inviteId).maybeSingle());
+  if (!i) throw new Error("Invite not found");
+  if (i.accepted_at) throw new Error("Invite already accepted");
+  if (i.revoked_at) throw new Error("Invite already revoked");
+  await q(admin.from("company_invites").update({ revoked_at: new Date().toISOString() }).eq("id", p.inviteId));
+  return { id: i.company_id as string, invite: i.id as string, email: i.email as string };
+}
+
 async function userDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
@@ -2239,6 +2269,16 @@ serve("admin-api", async (req) => {
       case "setCompanySuspended": {
         const r = await setCompanySuspended(body);
         await logAction(uid, r.suspended ? "suspend_company" : "unsuspend_company", "company", r.id, { company: r.name, reason: r.reason });
+        return json(r);
+      }
+      case "removeCompanyMember": {
+        const r = await removeCompanyMember(body);
+        await logAction(uid, "remove_company_member", "company", r.id, { company: r.name, user: r.user, role: r.role });
+        return json(r);
+      }
+      case "revokeCompanyInvite": {
+        const r = await revokeCompanyInvite(body);
+        await logAction(uid, "revoke_company_invite", "company", r.id, { invite: r.invite, email: r.email });
         return json(r);
       }
       case "decideRefund": {
