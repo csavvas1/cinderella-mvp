@@ -1573,7 +1573,7 @@ const EL: Record<string, string> = {
   "Cyprus": "Κύπρος",
   "Greece": "Ελλάδα",
   "United Kingdom": "Ηνωμένο Βασίλειο",
-  "Enter a valid mobile number for {country}.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού για {country}.",
+  "Enter a valid mobile number for {country}.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού ({country}).",
   "This number doesn't look real. Enter your own mobile.": "Αυτός ο αριθμός δεν φαίνεται πραγματικός. Εισαγάγετε το δικό σας κινητό.",
   "Check your phone number": "Ελέγξτε τον αριθμό τηλεφώνου σας",
   "Your homes, language and settings live here. A red number means something needs your attention.": "Τα σπίτια σας, η γλώσσα και οι ρυθμίσεις βρίσκονται εδώ. Ένας κόκκινος αριθμός σημαίνει ότι κάτι χρειάζεται την προσοχή σας.",

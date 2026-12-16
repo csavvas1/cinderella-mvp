@@ -36,6 +36,11 @@ export function formatPhone(e164: string): string {
   return parsePhoneNumberFromString(e164, "CY")?.formatInternational() ?? e164;
 }
 
+export function countryOf(raw: string): CountryCode | undefined {
+  const s = raw.trim().replace(/^00/, "+");
+  return s.startsWith("+") ? parsePhoneNumberFromString(s)?.country : undefined;
+}
+
 export const callingCode = (c: CountryCode): string => getCountryCallingCode(c);
 
 const regionName = (() => {

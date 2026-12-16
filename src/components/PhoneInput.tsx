@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
-import { COUNTRIES, callingCode, validatePhone, type CountryCode } from "../lib/phone";
+import { COUNTRIES, callingCode, countryOf, validatePhone, type CountryCode } from "../lib/phone";
 import { t } from "../lib/i18n";
 
 export function countryName(code: CountryCode): string {
@@ -61,6 +61,11 @@ export default function PhoneInput({ id, value, onChange, country, onCountry, au
   bad?: boolean;
 }) {
   const [picking, setPicking] = useState(false);
+  // a number typed or prefilled with its own +code drives the country button
+  useEffect(() => {
+    const c = countryOf(value);
+    if (c && c !== country) onCountry(c);
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={"phonein" + (bad ? " bad" : "")}>
       <button type="button" className="phonein__cc" onClick={() => setPicking(true)} title={t("Country code")}>
