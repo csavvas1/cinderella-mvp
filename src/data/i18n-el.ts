@@ -1575,7 +1575,7 @@ const EL: Record<string, string> = {
   "Your homes, language and settings live here. A red number means something needs your attention.": "Τα σπίτια σου, η γλώσσα και οι ρυθμίσεις βρίσκονται εδώ. Ένας κόκκινος αριθμός σημαίνει ότι κάτι χρειάζεται την προσοχή σου.",
   "Last step: add your home": "Τελευταίο βήμα: πρόσθεσε το σπίτι σου",
   "So cleaners know where to come and how big the job is.": "Ώστε οι καθαριστές να ξέρουν πού να έρθουν και πόσο μεγάλη είναι η δουλειά.",
-  "Add my home": "Προσθήκη σπιτιού",
+  "Add my home": "Πρόσθεσε σπίτι",
 };
 
 export default EL;
