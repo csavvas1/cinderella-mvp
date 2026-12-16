@@ -4418,6 +4418,23 @@ input[type="range"]::-webkit-slider-thumb {
 .phonefield__ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .phonefield .input { padding-left: 38px; }
 
+.phonein { display: flex; gap: 8px; align-items: stretch; }
+.phonein .input { flex: 1; min-width: 0; }
+.phonein__cc {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: 12px;
+  border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.phonein.bad .input, .phonein.bad .phonein__cc { border-color: var(--red); }
+.ccsheet__list { margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.ccsheet__row {
+  display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 4px;
+  border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit;
+  font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+}
+.ccsheet__row b { color: var(--muted); font-weight: 700; }
+.ccsheet__row.on, .ccsheet__row.on b { color: var(--indigo-ink); font-weight: 800; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;

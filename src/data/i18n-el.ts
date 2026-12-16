@@ -1593,6 +1593,13 @@ const EL: Record<string, string> = {
   "Welcome back, {name}": "Καλώς ήρθατε ξανά, {name}",
   "Sign in to book and manage your cleans.": "Συνδεθείτε για να κλείνετε και να διαχειρίζεστε τους καθαρισμούς σας.",
   "New to Cinderella?": "Νέος στη Cinderella;",
+  "Country code": "Κωδικός χώρας",
+  "Search country": "Αναζήτηση χώρας",
+  "Cyprus": "Κύπρος",
+  "Greece": "Ελλάδα",
+  "United Kingdom": "Ηνωμένο Βασίλειο",
+  "Enter a valid mobile number for {country}.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού για {country}.",
+  "This number doesn't look real. Enter your own mobile.": "Αυτός ο αριθμός δεν φαίνεται πραγματικός. Εισαγάγετε το δικό σας κινητό.",
 };
 
 export default EL;
