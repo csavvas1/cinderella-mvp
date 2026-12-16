@@ -46,7 +46,7 @@ export default function Companies() {
                     <td className="small">{(c.cities ?? []).join(", ") || "—"}</td>
                     <td>{c.commission_override == null ? <span className="muted">default</span> : `${pct(c.commission_override)}%`}</td>
                     <td><Pill s={c.status} /></td>
-                    <td className="small">{fmtDay(c.created_at)}</td>
+                    <td className="small">{fmtDay(c.created_at?.slice(0, 10))}</td>
                   </tr>
                 ))}
               </tbody>
