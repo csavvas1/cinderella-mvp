@@ -1520,6 +1520,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   function loginDemo(variant: DemoVariant = "customer", name?: string, biz?: { companyName: string; vatNo?: string } | null, phone?: string) {
     resetDemoTeam(variant === "signup");
     const key = DEMO_KEY_OF[variant];
+    if (variant === "signup") try { localStorage.removeItem("cind-guide:" + key); } catch { /* ignore */ }
     // business/staff/signup demos always start fresh so the walkthrough is repeatable
     setAccounts((p) => (variant === "customer" && p[key] ? p : { ...p, [key]: { ...demoAccountFor(variant, name), ...(biz ? { businessCustomer: biz } : {}), ...(phone ? { phone } : {}) } }));
     if (variant === "business" || variant === "staff") {
@@ -1984,7 +1985,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       const s = data.session;
-      if (s?.user) {
+      // a demo link opened in a browser that still holds a real session keeps the demo
+      if (s?.user && !isDemoKey(currentKeyRef.current)) {
         hydrateProfile(s.user.id, s.user.email ?? "");
       } else if (!isDemoKey(currentKeyRef.current)) {
         // No Supabase session and not the local demo account => any persisted
@@ -2005,7 +2007,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       // currentKey would be the mount-time value forever
       const key = currentKeyRef.current;
       if (session?.user) {
-        if (key !== session.user.id) hydrateProfile(session.user.id, session.user.email ?? "");
+        if (key !== session.user.id && !isDemoKey(key)) hydrateProfile(session.user.id, session.user.email ?? "");
       } else if (key && !isDemoKey(key)) {
         // signed out of a real account
         setLoggedIn(false);

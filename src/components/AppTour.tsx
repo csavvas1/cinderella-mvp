@@ -1,26 +1,67 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, X } from "lucide-react";
 import Mascot, { type MascotMood } from "./Mascot";
+import { useStore } from "../context/AppStore";
 import { t } from "../lib/i18n";
 
-type Stop = { target?: () => Element | null; title: string; body: string; mood: MascotMood; round?: boolean };
+type Screen = "/book" | "/bookings" | "/messages";
+type Stop = { target?: () => Element | null; title: string; body: string; mood: MascotMood; round?: boolean; screen: Screen; account?: boolean };
 
 const STOPS: Stop[] = [
-  { title: "Welcome to Cinderella", body: "A quick look around so you know where everything lives. It takes 20 seconds.", mood: "wave" },
-  { target: () => document.querySelector(".wolt__pill"), title: "Book a clean", body: "Start here. Pick a date, a time and how long, then choose your cleaner.", mood: "happy" },
-  { target: () => document.querySelectorAll(".wolt .wolt__round")[0] ?? null, title: "Your bookings", body: "Upcoming and past cleans live here. Reschedule or cancel from the booking.", mood: "idle", round: true },
-  { target: () => document.querySelectorAll(".wolt .wolt__round")[1] ?? null, title: "Messages", body: "Chat with your cleaner before and on the day of the clean.", mood: "idle", round: true },
-  { target: () => document.querySelector(".notifbell__btn"), title: "Notifications", body: "We'll let you know when a cleaner accepts, is on the way or has finished.", mood: "idle", round: true },
-  { target: () => document.querySelector(".profilebtn"), title: "Your account", body: "Your homes, language and settings live here. A red number means a new message from support.", mood: "happy", round: true },
-  { title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "happy" },
+  { screen: "/book", title: "Welcome to Cinderella", body: "A quick look around so you know where everything lives. It takes 20 seconds.", mood: "wave" },
+  { screen: "/book", target: () => document.querySelector(".wolt__pill"), title: "Book a clean", body: "Start here. Pick a date, a time and how long, then choose your cleaner.", mood: "happy" },
+  { screen: "/bookings", target: () => document.querySelectorAll(".wolt .wolt__round")[0] ?? null, title: "Your bookings", body: "Upcoming and past cleans live here. Reschedule or cancel from the booking.", mood: "idle", round: true },
+  { screen: "/messages", target: () => document.querySelectorAll(".wolt .wolt__round")[1] ?? null, title: "Messages", body: "Chat with your cleaner before and on the day of the clean.", mood: "idle", round: true },
+  { screen: "/messages", target: () => document.querySelector(".notifbell__btn"), title: "Notifications", body: "We'll let you know when a cleaner accepts, is on the way or has finished.", mood: "idle", round: true },
+  { screen: "/messages", account: true, target: () => document.querySelector('.acctsheet [data-tour="account-menu"]'), title: "Your account", body: "Your homes, language and settings live here. A red number means a new message from support.", mood: "happy" },
+  { screen: "/book", title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "happy" },
 ];
-const HANDOFF: Stop = { target: () => document.querySelector('[data-tour="add-property"]'), title: "Last step: add your home", body: "So cleaners know where to come and how big the job is.", mood: "wave" };
+const HANDOFF: Stop = { screen: "/book", target: () => document.querySelector('[data-tour="add-property"]'), title: "Last step: add your home", body: "So cleaners know where to come and how big the job is.", mood: "wave" };
 
 type Hole = { x: number; y: number; w: number; h: number; r: number };
 
-export default function AppTour({ onClose, onAddHome }: { onClose: (finished: boolean) => void; onAddHome?: () => void }) {
-  const handoff = !!onAddHome;
+// Cross-fades the whole screen between tour stops where the browser supports view transitions.
+function swap(fn: () => void) {
+  const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (d.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) d.startViewTransition(() => flushSync(fn));
+  else fn();
+}
+
+// Lives in the app bar, which stays mounted across the tabs the tour walks through.
+export function TourHost() {
+  const { role, accountKind, bookings, userEmail, addresses } = useStore();
+  const { pathname } = useLocation();
+  const guideKey = "cind-guide:" + (userEmail || "guest");
+  const onBook = role === "customer" && pathname === "/book";
+  const [touring, setTouring] = useState(false);
+  // Opens once per account, after any first-run overlay (splash, consent, prefs, Face ID offer, sheets) is gone.
+  useEffect(() => {
+    const tourDone = () => { try { return !!JSON.parse(localStorage.getItem(guideKey) || "{}").tourDone; } catch { return true; } };
+    if (!onBook || touring || accountKind === "staff" || bookings.length > 0 || tourDone()) return;
+    const id = window.setInterval(() => {
+      if (document.documentElement.hasAttribute("data-splash")) return;
+      if (document.querySelector(".modal__backdrop, .acctsheet__backdrop, .setupscreen, .consentscreen, .tour")) return;
+      window.clearInterval(id);
+      if (!tourDone()) setTouring(true);
+    }, 400);
+    return () => window.clearInterval(id);
+  }, [guideKey, onBook, touring, accountKind, bookings.length]);
+  const endTour = useCallback(() => {
+    setTouring(false);
+    try {
+      const g = JSON.parse(localStorage.getItem(guideKey) || "{}");
+      localStorage.setItem(guideKey, JSON.stringify({ ...g, tourDone: true }));
+    } catch { /* ignore */ }
+  }, [guideKey]);
+  return touring ? <AppTour onClose={endTour} handoff={addresses.length === 0} /> : null;
+}
+
+export default function AppTour({ onClose, handoff }: { onClose: () => void; handoff: boolean }) {
+  const { accountOpen, openAccount, closeAccount } = useStore();
+  const nav = useNavigate();
+  const { pathname } = useLocation();
   const stops = useMemo(() => (handoff ? [...STOPS.slice(0, -1), HANDOFF] : STOPS), [handoff]);
   const [i, setI] = useState(0);
   const [hole, setHole] = useState<Hole | null>(null);
@@ -43,7 +84,8 @@ export default function AppTour({ onClose, onAddHome }: { onClose: (finished: bo
     setHole({ x, y, w, h, r: stop.round ? Math.max(w, h) / 2 : Math.min(h / 2, 30) });
   }, [host, stop]);
 
-  useLayoutEffect(() => { measure(); }, [measure]);
+  // re-measure once the account sheet has finished sliding up
+  useLayoutEffect(() => { measure(); const id = window.setTimeout(measure, 450); return () => window.clearTimeout(id); }, [measure]);
   useEffect(() => {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -51,13 +93,31 @@ export default function AppTour({ onClose, onAddHome }: { onClose: (finished: bo
   useEffect(() => {
     if (stop.target && !stop.target()) setI((n) => Math.min(n + 1, stops.length - 1));
   }, [stop, stops]);
+
+  const go = (n: number) => {
+    const to = stops[n];
+    const navTo = to.screen !== pathname;
+    const open = !!to.account && !accountOpen;
+    const shut = !to.account && accountOpen;
+    // The account sheet slides up on its own; screen changes and closing the sheet cross-fade.
+    if (navTo || shut) swap(() => { if (shut) closeAccount(); if (open) openAccount(); if (navTo) nav(to.screen); setI(n); });
+    else { if (open) openAccount(); setI(n); }
+  };
+  const finish = useCallback(() => {
+    const fn = () => { if (accountOpen) closeAccount(); if (pathname !== "/book") nav("/book"); onClose(); };
+    if (accountOpen || pathname !== "/book") swap(fn);
+    else fn();
+  }, [accountOpen, closeAccount, nav, pathname, onClose]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finish(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [finish]);
+  const addHome = () => {
+    onClose();
+    document.querySelector<HTMLElement>('[data-tour="add-property"]')?.click();
+  };
 
-  const next = () => (last ? onClose(true) : setI(i + 1));
   const below = hole ? hole.y + hole.h / 2 < size.h / 2 : false;
   const bubbleStyle: React.CSSProperties = !hole
     ? { top: "50%", transform: "translateY(-50%)" }
@@ -73,7 +133,7 @@ export default function AppTour({ onClose, onAddHome }: { onClose: (finished: bo
       <div className="tour__catch" onClick={(e) => e.stopPropagation()} />
       <div key={i} className={"tour__bubble" + (hole ? (below ? " tour__bubble--below" : " tour__bubble--above") : " tour__bubble--center")} style={bubbleStyle}>
         {hole && <span className="tour__arrow" style={{ left: arrowX }} />}
-        <button type="button" className="tour__x" aria-label={t("Skip tour")} onClick={() => onClose(false)}><X size={15} /></button>
+        <button type="button" className="tour__x" aria-label={t("Skip tour")} onClick={finish}><X size={15} /></button>
         <div className="tour__row">
           <span className="tour__buddy"><Mascot mood={stop.mood} size={hole ? 46 : 64} shadow={false} /></span>
           <div className="tour__txt">
@@ -86,14 +146,14 @@ export default function AppTour({ onClose, onAddHome }: { onClose: (finished: bo
           <span className="tour__dots" aria-hidden="true">
             {stops.map((_, n) => <i key={n} className={n === i ? "on" : n < i ? "done" : ""} />)}
           </span>
-          {i > 0 && !last && <button type="button" className="tour__back" onClick={() => setI(i - 1)}>{t("Back")}</button>}
+          {i > 0 && !last && <button type="button" className="tour__back" onClick={() => go(i - 1)}>{t("Back")}</button>}
           {last && handoff ? (
             <>
-              <button type="button" className="tour__back" data-testid="tour-later" onClick={() => onClose(true)}>{t("Later")}</button>
-              <button type="button" className="tour__next" data-testid="tour-add-home" onClick={() => { onClose(true); onAddHome?.(); }}>{t("Add my home")}</button>
+              <button type="button" className="tour__back" data-testid="tour-later" onClick={finish}>{t("Later")}</button>
+              <button type="button" className="tour__next" data-testid="tour-add-home" onClick={addHome}>{t("Add my home")}</button>
             </>
           ) : (
-            <button type="button" className="tour__next" data-testid="tour-next" onClick={next}>
+            <button type="button" className="tour__next" data-testid="tour-next" onClick={() => (last ? finish() : go(i + 1))}>
               {i === 0 ? t("Show me") : last ? t("Done") : t("Next")} {!last && <ArrowRight size={15} strokeWidth={2.6} />}
             </button>
           )}

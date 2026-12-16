@@ -4925,10 +4925,10 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 
 /* ---------- app tour (spotlight coach marks) ---------- */
 .tour { position: absolute; inset: 0; z-index: 300; }
-.tour__dim { position: absolute; inset: 0; background: rgba(8, 14, 20, .64); animation: tourFade .25s both; }
+.tour__dim { position: absolute; inset: 0; background: rgba(8, 14, 20, .5); animation: tourFade .25s both; }
 .tour__hole {
   position: absolute; pointer-events: none;
-  box-shadow: 0 0 0 9999px rgba(8, 14, 20, .64), 0 0 0 3px rgba(255, 255, 255, .95);
+  box-shadow: 0 0 0 9999px rgba(8, 14, 20, .5), 0 0 0 3px rgba(255, 255, 255, .95);
   transition: left .4s var(--ease-spring), top .4s var(--ease-spring), width .4s var(--ease-spring), height .4s var(--ease-spring), border-radius .4s;
 }
 .tour__hole::after {
@@ -4938,6 +4938,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes tourPulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.18); } }
 @keyframes tourFade { from { opacity: 0; } to { opacity: 1; } }
 .tour__catch { position: absolute; inset: 0; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; animation-timing-function: ease; }
 .tour__bubble {
   position: absolute; left: 16px; right: 16px; z-index: 2; padding: 16px; border-radius: 22px;
   background: var(--card); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, .35);

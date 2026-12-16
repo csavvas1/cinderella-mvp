@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
+import { TourHost } from "./AppTour";
 import BecomeCleaner from "./BecomeCleaner";
 import CleanerSetup from "./CleanerSetup";
 import CompanySetup from "../screens/business/CompanySetup";
@@ -78,6 +79,7 @@ export default function AppBar() {
       {setupOpen && <CleanerSetup onClose={() => setSetupOpen(false)} />}
       {companySetupOpen && <CompanySetup onClose={() => setCompanySetupOpen(false)} />}
       {registerOpen && <RegisterCompany onClose={() => setRegisterOpen(false)} />}
+      <TourHost />
     </div>
   );
 }

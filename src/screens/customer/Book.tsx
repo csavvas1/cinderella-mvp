@@ -7,7 +7,6 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
-import AppTour from "../../components/AppTour";
 import PhoneInput, { phoneError } from "../../components/PhoneInput";
 import { validatePhone, type CountryCode } from "../../lib/phone";
 import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, HousePlus, MapPin, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
@@ -45,7 +44,7 @@ const TIME_GROUPS = localized(() => [
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
-  const { addresses, userPhone, setUserPhone, userEmail, bookings, accountKind } = useStore();
+  const { addresses, userPhone, setUserPhone, userEmail } = useStore();
   const [propOpen, setPropOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -140,30 +139,6 @@ export default function Book() {
 
   const hasProperty = addresses.length > 0;
   const phoneOk = validatePhone(userPhone).ok;
-  // The tour opens once per account, after any first-run overlay (splash, consent, prefs, Face ID offer, sheets) is gone.
-  // Book is also rendered off-screen as the swipe neighbour of Bookings, so only start while it is the current page.
-  const guideKey = "cind-guide:" + (userEmail || "guest");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [touring, setTouring] = useState(false);
-  useEffect(() => {
-    const tourDone = () => { try { return !!JSON.parse(localStorage.getItem(guideKey) || "{}").tourDone; } catch { return true; } };
-    if (accountKind === "staff" || bookings.length > 0 || tourDone()) return;
-    const id = window.setInterval(() => {
-      if (document.documentElement.hasAttribute("data-splash")) return;
-      if (rootRef.current?.closest(".swipe__page--prev, .swipe__page--next")) return;
-      if (document.querySelector(".modal__backdrop, .acctsheet__backdrop, .setupscreen, .consentscreen, .tour")) return;
-      window.clearInterval(id);
-      if (!tourDone()) setTouring(true);
-    }, 400);
-    return () => window.clearInterval(id);
-  }, [guideKey, accountKind, bookings.length]);
-  function endTour() {
-    setTouring(false);
-    try {
-      const g = JSON.parse(localStorage.getItem(guideKey) || "{}");
-      localStorage.setItem(guideKey, JSON.stringify({ ...g, tourDone: true }));
-    } catch { /* ignore */ }
-  }
   const addr = addresses.find((a) => a.id === addrId);
   const timeSet = !!time;
   const durSet = duration > 0;
@@ -333,7 +308,7 @@ export default function Book() {
   const buddyMood: MascotMood = canSubmit ? "happy" : doneCount >= 2 ? "wave" : "idle";
 
   return (
-    <div className="pad" ref={rootRef}>
+    <div className="pad">
       <header className="bk-head">
         <h1 className="h1">{t("Book a cleaner")}</h1>
       </header>
@@ -467,7 +442,6 @@ export default function Book() {
         </button>
       </div>
 
-      {touring && <AppTour onClose={endTour} onAddHome={hasProperty ? undefined : () => setPropOpen(true)} />}
       {propOpen && <PropertySheet portal editing={null} onClose={() => setPropOpen(false)} onSaved={(a) => pickAddr(a.id)} />}
 
       {locOpen && createPortal(

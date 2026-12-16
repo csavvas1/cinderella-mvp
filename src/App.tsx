@@ -33,7 +33,7 @@ function captureJoinCode(): string {
 }
 captureJoinCode();
 
-// Walkthrough links (?demo=signup|business|staff) and staff invite links
+// Walkthrough links (?demo=signup|new|business|staff) and staff invite links
 // (?invite=TOKEN). Stashed and stripped so a refresh doesn't replay them.
 function captureEntry() {
   try {
@@ -696,6 +696,7 @@ export default function App() {
     if (v !== "signup") sessionStorage.removeItem("demo-variant");
     if (v === "staff") sessionStorage.removeItem("demo-staff-new");
     if (v === "business" || v === "staff") loginDemo(v);
+    else if (v === "new") loginDemo("signup");
     else if ((v === "signup" || invite) && loggedIn) logout();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) { sessionStorage.removeItem("demo-variant"); setDemoSignup(false); } }, [loggedIn, demoSignup]);
