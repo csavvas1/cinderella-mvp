@@ -2288,25 +2288,29 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-where--empty .bk-loc__ic { background: var(--indigo-soft); color: var(--indigo-ink); border: 1.5px dashed var(--indigo); }
 .bk-where--empty .bk-where__chg { padding: 6px; }
 .bk-sep { height: 0; border-top: 1.5px dashed var(--border); margin: 10px -12px 9px; }
-.bk-where--todo { padding: 8px 10px; border: 1.5px solid var(--indigo); border-radius: 16px; }
+.bk-where--todo { padding: 8px 10px; border: 1.5px solid var(--indigo); border-radius: 16px; animation: bkRowGlow 2.6s ease-in-out infinite; }
 .bk-where--todo .bk-where__chg {
-  position: relative; width: 32px; height: 32px; padding: 0; justify-content: center;
-  background: var(--indigo); color: #fff; box-shadow: 0 4px 12px -4px rgba(14,124,123,.55);
-  animation: bkPlusBreathe 2.8s ease-in-out infinite;
+  position: relative; width: 34px; height: 34px; padding: 0; justify-content: center;
+  background: linear-gradient(145deg, #14a3a1, var(--indigo)); color: #fff;
+  animation: bkPlusBreathe 2.6s ease-in-out infinite, bkPlusHalo 2.6s cubic-bezier(.2,.6,.3,1) infinite;
 }
-.bk-where--todo .bk-where__chg::before,
 .bk-where--todo .bk-where__chg::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--indigo);
-  opacity: 0; pointer-events: none; animation: bkPlusRipple 2.8s cubic-bezier(.2,.6,.3,1) infinite;
+  content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #14a3a1;
+  opacity: 0; pointer-events: none; animation: bkPlusRipple 2.6s cubic-bezier(.2,.6,.3,1) .35s infinite;
 }
-.bk-where--todo .bk-where__chg::after { animation-delay: .5s; }
-.bk-where--todo .bk-where__chg svg { animation: bkPlusTurn 2.8s cubic-bezier(.5,0,.2,1) infinite; }
-@keyframes bkPlusBreathe { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.08); } 28% { transform: scale(1); } }
-@keyframes bkPlusRipple { 0% { transform: scale(1); opacity: .55; } 60%, 100% { transform: scale(1.9); opacity: 0; } }
-@keyframes bkPlusTurn { 0%, 6% { transform: rotate(0); } 30%, 100% { transform: rotate(90deg); } }
+.bk-where--todo .bk-where__chg svg { animation: bkPlusTurn 2.6s cubic-bezier(.5,0,.2,1) infinite; }
+@keyframes bkPlusBreathe { 0%, 100% { transform: scale(1); } 10% { transform: scale(1.18); } 22% { transform: scale(.96); } 32% { transform: scale(1); } }
+@keyframes bkPlusHalo {
+  0% { box-shadow: 0 6px 16px -5px rgba(14,124,123,.7), 0 0 0 0 rgba(20,163,161,.45); }
+  55%, 100% { box-shadow: 0 6px 16px -5px rgba(14,124,123,.7), 0 0 0 18px rgba(20,163,161,0); }
+}
+@keyframes bkPlusRipple { 0% { transform: scale(1); opacity: .8; } 65%, 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes bkPlusTurn { 0%, 4% { transform: rotate(0); } 10% { transform: rotate(-14deg); } 17% { transform: rotate(10deg); } 24% { transform: rotate(-5deg); } 30%, 100% { transform: rotate(0); } }
+@keyframes bkRowGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(14,124,123,0); } 14% { box-shadow: 0 0 0 4px rgba(14,124,123,.16); } 45% { box-shadow: 0 0 0 0 rgba(14,124,123,0); } }
 @media (prefers-reduced-motion: reduce) {
-  .bk-where--todo .bk-where__chg, .bk-where--todo .bk-where__chg svg { animation: none; }
-  .bk-where--todo .bk-where__chg::before, .bk-where--todo .bk-where__chg::after { animation: none; opacity: 0; }
+  .bk-where--todo, .bk-where--todo .bk-where__chg, .bk-where--todo .bk-where__chg svg { animation: none; }
+  .bk-where--todo .bk-where__chg { box-shadow: 0 6px 16px -5px rgba(14,124,123,.7); }
+  .bk-where--todo .bk-where__chg::after { animation: none; opacity: 0; }
 }
 .bk-prop__ic {
   flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;

@@ -10,7 +10,7 @@ import { PropertySheet } from "./Account";
 import AppTour from "../../components/AppTour";
 import PhoneInput, { phoneError } from "../../components/PhoneInput";
 import { validatePhone, type CountryCode } from "../../lib/phone";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, HousePlus, MapPin, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE, localized } from "../../lib/i18n";
 
@@ -348,7 +348,7 @@ export default function Book() {
             <b><span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span></b>
           </span>
           <span className="bk-where__chg">
-            {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <Plus size={16} strokeWidth={2.6} />}
+            {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <HousePlus size={18} strokeWidth={2.2} />}
           </span>
         </button>
         <div className="bk-sep" role="presentation" />
