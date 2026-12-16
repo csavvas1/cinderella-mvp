@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Phone, Repeat, Star, Undo2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
 import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours, activeFeePromo } from "../../data/platform";
@@ -16,6 +16,8 @@ import type { Booking, Job, Recurrence } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { PushSoftPrompt } from "../../components/PushGate";
+import PhoneInput, { phoneError } from "../../components/PhoneInput";
+import { validatePhone, type CountryCode } from "../../lib/phone";
 
 // "HH:MM" + minutes -> "HH:MM" (24h, clamped to same day). Used to show a job's
 // end time in the agent email.
@@ -51,6 +53,8 @@ export default function CleanerDetail() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
+  const [phoneErr, setPhoneErr] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const pushHealth = usePushHealth(isRealAgent);
@@ -141,8 +145,7 @@ export default function CleanerDetail() {
     if (submitting.current) return;
     // safety: never book without a real saved property
     if (!addresses.length || !addresses.some((a) => a.id === draft.addrId)) { setPropOpen(true); return; }
-    // must match the 8-digit rule in supabase/bookings_require_phone.sql
-    if (userPhone.replace(/\D/g, "").length < 8) { setReviewOpen(false); setPhoneDraft(userPhone); setPhoneOpen(true); return; }
+    if (!validatePhone(userPhone).ok) { setReviewOpen(false); setPhoneDraft(userPhone); setPhoneErr(""); setPhoneOpen(true); return; }
     submitting.current = true;
     setReviewOpen(false);
     setBusy(true);
@@ -520,14 +523,16 @@ export default function CleanerDetail() {
               <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <p className="tiny muted" style={{ margin: "0 0 12px" }}>{t("Your cleaner uses it to reach you on the day.")}</p>
-            <div className="phonefield">
-              <Phone size={16} className="phonefield__ic" />
-              <input className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus placeholder="+357 99 123456"
-                value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} />
-            </div>
+            <PhoneInput value={phoneDraft} onChange={(v) => { setPhoneDraft(v); setPhoneErr(""); }}
+              country={phoneCc} onCountry={setPhoneCc} autoFocus bad={!!phoneErr} />
+            {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             <div style={{ height: 14 }} />
-            <button className="btn" disabled={phoneDraft.replace(/\D/g, "").length < 8}
-              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); setReviewOpen(true); }}>{t("Save")}</button>
+            <button className="btn" disabled={!phoneDraft.trim()}
+              onClick={() => {
+                const v = validatePhone(phoneDraft, phoneCc);
+                if (!v.ok) { setPhoneErr(phoneError(phoneDraft, phoneCc)); return; }
+                setUserPhone(v.e164); setPhoneOpen(false); setReviewOpen(true);
+              }}>{t("Save")}</button>
           </div>
         </div>,
         document.querySelector(".phone") ?? document.body,
