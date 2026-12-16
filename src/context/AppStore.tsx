@@ -2910,9 +2910,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       };
       const { error } = await supabase.from("identity_verifications").upsert(row);
       if (error) return { error: error.message };
-      setVerification({ docType, docNumber, expiry, photos, status: "submitted" });
-      // mirrors the idv_agent_back_to_review trigger
-      if (agentStatus === "approved") patchAcct({ agentStatus: "review" });
+      // mirrors the idv_force_submitted / idv_agent_back_to_review triggers (staff are vouched for by their company)
+      setVerification({ docType, docNumber, expiry, photos, status: staffAcct && verification?.status === "rejected" ? "rejected" : "submitted" });
+      if (agentStatus === "approved" && !staffAcct) patchAcct({ agentStatus: "review" });
       return {};
     },
     taxDetails,

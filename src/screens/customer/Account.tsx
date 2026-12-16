@@ -1173,7 +1173,29 @@ export default function Account() {
       {companyOpen && <RegisterCompany onClose={() => setCompanyOpen(false)} />}
       {showTeamStmt && <TeamStatement onClose={() => setShowTeamStmt(false)} />}
 
-      {isStaff ? <StaffSection /> : role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
+      {isStaff ? <>
+        <StaffSection />
+        <div className="card setgroup acct-grp">
+          <div className="setrow setrow--tap" onClick={() => setShowVerify(true)}>
+            <div className="setrow__main">
+              <span className="setrow__ic setrow__ic--agent"><ShieldCheck size={17} /></span>
+              <span className="setrow__label">{t("Identity verification")}</span>
+            </div>
+            {verification?.status === "rejected"
+              ? <span className="statuspill statuspill--warn">{t("Blocked")}</span>
+              : verified
+                ? <DoneTick label={t("Identity verified")} />
+                : verifyStatus === "submitted"
+                  ? <span className="statuspill">{t("Sent")}</span>
+                  : <span className="statuspill">{t("Add ID")}</span>}
+          </div>
+        </div>
+        {verification?.status === "rejected" && (
+          <div className="note amber" style={{ marginTop: 8 }}>
+            {t("Your ID check didn't pass, so you can't take bookings. Send a clear photo of your ID or contact support.")}
+          </div>
+        )}
+      </> : role === "agent" ? <>{cleanerSection}{customerSection}</> : <>{customerSection}{cleanerSection}</>}
 
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 

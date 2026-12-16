@@ -193,7 +193,7 @@ function Team({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p:
           <table>
             <thead>
               <tr>
-                <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th>
+                <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th title="The company vouches for its staff; the Platform may run a light ID check and block someone">ID</th>
                 <th>Rate €/h</th><th>Alerts</th><th className="num">Push</th><th>Joined</th><th>Left</th><th></th>
               </tr>
             </thead>
@@ -209,6 +209,7 @@ function Team({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p:
                     <td className="nowrap">{u.phone || <span className="muted">—</span>}</td>
                     <td><span className={`pill ${m.role === "admin" ? "purple" : ""}`}>{m.role === "admin" ? "co. admin" : "cleaner"}</span></td>
                     <td><span className={`pill ${m.status === "active" ? "green" : ""}`}>{m.status === "active" ? "active" : "left"}</span></td>
+                    <td className="nowrap">{m.user_id === c.owner_id ? <span className="muted small">owner</span> : <IdCell v={m.idv} />}</td>
                     <td className="nowrap">{ro
                       ? <span title="Own rate (fixed)">€{eur(ro.weekday)}/€{eur(ro.weekend)} <span className="muted small">own</span></span>
                       : <span className="muted">{rc.weekday ? `€${eur(rc.weekday)}/€${eur(rc.weekend)} general` : "general"}</span>}</td>
@@ -216,14 +217,32 @@ function Team({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p:
                     <td className="num">{m.pushSubs || <span className={m.status === "active" ? "err" : "muted"}>0</span>}</td>
                     <td className="nowrap muted small">{fmtTime(m.joined_at)}</td>
                     <td className="nowrap muted small">{m.removed_at ? fmtTime(m.removed_at) : "—"}</td>
-                    <td>{m.status === "active" && m.user_id !== c.owner_id && (
+                    <td className="nowrap">{m.status === "active" && m.user_id !== c.owner_id && (<>
+                      {m.idv?.status !== "verified" && m.idv?.status !== "rejected" && (
+                        <button className="btn sm" disabled={locked} title="Light ID check passed" onClick={() => {
+                          if (confirm(`Mark ${u.name || u.email || "this person"}'s ID as checked?`)) run("setStaffIdCheck", { companyId: c.id, userId: m.user_id, decision: "verified" });
+                        }}>ID ok</button>
+                      )}{" "}
+                      {m.idv?.status === "rejected"
+                        ? <button className="btn sm" disabled={locked} onClick={() => {
+                            const note = prompt(`Unblock ${u.name || u.email || "this person"}? They can take bookings again.
+
+Note (optional):`);
+                            if (note !== null) run("setStaffIdCheck", { companyId: c.id, userId: m.user_id, decision: "clear", note });
+                          }}>Unblock</button>
+                        : <button className="btn sm" disabled={locked} onClick={() => {
+                            const note = prompt(`Block ${u.name || u.email || "this person"}? They stop being bookable until unblocked. The owner is told.
+
+Reason (sent to both):`);
+                            if (note?.trim()) run("setStaffIdCheck", { companyId: c.id, userId: m.user_id, decision: "rejected", note });
+                          }}>Block</button>}{" "}
                       <button className="btn sm" disabled={locked} onClick={() => {
                         if (confirm(`Remove ${u.first_name || u.email || "this person"} from ${c.display_name}?
 
 Their login is blocked and their push alerts are cleared. Upcoming jobs must be moved first.`))
                           run("removeCompanyMember", { companyId: c.id, userId: m.user_id });
                       }}>Remove</button>
-                    )}</td>
+                    </>)}</td>
                   </tr>
                 );
               })}
@@ -232,6 +251,21 @@ Their login is blocked and their push alerts are cleared. Upcoming jobs must be 
         </div>
       )}
     </Card>
+  );
+}
+
+function IdCell({ v }: { v: Row | null }) {
+  if (!v) return <span className="pill" title="No own ID on file — the company vouches">vouched</span>;
+  const vouched = v.doc_type === "company_vouched";
+  const [cls, label] = v.status === "rejected" ? ["red", "blocked"]
+    : v.status === "verified" ? ["green", vouched ? "checked" : "ID ✓"]
+    : ["amber", "ID sent"];
+  const photos: string[] = (v.photos ?? []).filter(Boolean);
+  return (
+    <span title={[v.doc_type && !vouched ? `${v.doc_type} ${v.doc_number ?? ""}` : "", v.review_note ?? ""].filter(Boolean).join(" · ")}>
+      <span className={`pill ${cls}`}>{label}</span>
+      {photos.map((p, i) => <a key={i} href={p} target="_blank" rel="noreferrer" className="small" style={{ marginLeft: 6 }}>doc{photos.length > 1 ? i + 1 : ""}</a>)}
+    </span>
   );
 }
 

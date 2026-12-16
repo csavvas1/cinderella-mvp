@@ -1232,18 +1232,21 @@ async function companyDetail(p: Row) {
     q(admin.from("bookings").select("id, user_id, total, commission, cleaner_pay, cleaner_commission, tip, status, refund").eq("company_id", id).limit(5000)),
   ]);
   const memberIds = members.map((m) => m.user_id);
-  const [owners, staffUsers, subs, people] = await Promise.all([
+  const [owners, staffUsers, subs, people, idvs] = await Promise.all([
     ownersOf([c.owner_id]),
     memberIds.length ? q(admin.from("users").select("id, name, email, phone, account_no, is_agent, account_kind").in("id", memberIds)) : [],
     memberIds.length ? q(admin.from("push_subscriptions").select("user_id").in("user_id", memberIds)) : [],
     userMap([...jobs.map((j) => j.cleaner_uid), ...requests.map((r) => r.user_id), ...requests.map((r) => r.decided_by)]),
-  ]) as [Record<string, Row>, Row[], Row[], Record<string, Row>];
+    memberIds.length ? q(admin.from("identity_verifications").select("user_id, doc_type, doc_number, expiry, photos, status, review_note, submitted_at, updated_at").in("user_id", memberIds)) : [],
+  ]) as [Record<string, Row>, Row[], Row[], Record<string, Row>, Row[]];
   const staffById = Object.fromEntries(staffUsers.map((u) => [u.id, u]));
+  const idvById: Record<string, Row> = {};
+  for (const v of idvs) idvById[v.user_id] = { ...v, photos: await signEvidence(v.photos ?? []) };
   const done = bookings.filter((b) => b.status === "completed");
   const [insurance] = c.insurance_url ? await signEvidence([c.insurance_url]) : [null];
   return {
     ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null, agreement: await agreementOf(c.owner_id),
-    members: members.map((m) => ({ ...m, user: staffById[m.user_id] ?? null, pushSubs: subs.filter((s) => s.user_id === m.user_id).length })),
+    members: members.map((m) => ({ ...m, user: staffById[m.user_id] ?? null, idv: idvById[m.user_id] ?? null, pushSubs: subs.filter((s) => s.user_id === m.user_id).length })),
     invites, requests, people,
     jobs: jobs.slice(0, 100),
     money: {
@@ -1371,6 +1374,43 @@ async function removeCompanyMember(p: Row) {
   await admin.from("push_subscriptions").delete().eq("user_id", p.userId);
   await admin.auth.admin.updateUserById(p.userId as string, { ban_duration: "876000h" });
   return { id: c.id as string, name: c.display_name as string, user: p.userId as string, role: m.role as string };
+}
+
+async function setStaffIdCheck(p: Row) {
+  if (!isUuid(p.companyId) || !isUuid(p.userId)) throw new Error("bad id");
+  const decision = p.decision === "verified" ? "verified" : p.decision === "rejected" ? "rejected" : p.decision === "clear" ? "clear" : null;
+  if (!decision) throw new Error("bad decision");
+  const note = String(p.note ?? "").trim().slice(0, 600);
+  if (decision === "rejected" && !note) throw new Error("Add a reason");
+  const c: Row | null = await q(admin.from("companies").select("id, owner_id, display_name").eq("id", p.companyId).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  const m: Row | null = await q(admin.from("company_members").select("id")
+    .eq("company_id", p.companyId).eq("user_id", p.userId).eq("status", "active").maybeSingle());
+  if (!m) throw new Error("Not an active member");
+  const prev: Row | null = await q(admin.from("identity_verifications").select("status").eq("user_id", p.userId).maybeSingle());
+  const now = new Date().toISOString();
+  if (decision === "clear") {
+    if (prev?.status !== "rejected") throw new Error("Staff member isn't blocked");
+    await q(admin.from("identity_verifications").update({ status: "submitted", review_note: note || null, updated_at: now }).eq("user_id", p.userId));
+  } else {
+    await q(admin.from("identity_verifications").upsert({
+      user_id: p.userId, status: decision, review_note: note || null, updated_at: now,
+      ...(prev ? {} : { doc_type: "company_vouched", photos: [], submitted_at: now }),
+    }));
+  }
+  const staff: Row | null = await q(admin.from("users").select("name").eq("id", p.userId).maybeSingle());
+  if (decision === "rejected") {
+    await notify(p.userId as string, "agent", "staff_id_blocked", "ID check failed",
+      `You can't take bookings until your ID is sorted. ${note}`, {}, false);
+    await notify(c.owner_id, "customer", "staff_id_blocked", "Team member blocked",
+      `${staff?.name ?? "A team member"} failed the ID check and can't take bookings. ${note}`, {}, false);
+  } else if (decision === "clear" || prev?.status === "rejected") {
+    await notify(p.userId as string, "agent", "staff_id_cleared", "You can take bookings again",
+      "Your ID check is sorted.");
+    await notify(c.owner_id, "customer", "staff_id_cleared", "Team member unblocked",
+      `${staff?.name ?? "A team member"} can take bookings again.`, {}, false);
+  }
+  return { id: c.id as string, name: c.display_name as string, user: p.userId as string, from: prev?.status ?? null, to: decision === "clear" ? "submitted" : decision, note: note || null };
 }
 
 async function revokeCompanyInvite(p: Row) {
@@ -2348,6 +2388,11 @@ serve("admin-api", async (req) => {
       case "removeCompanyMember": {
         const r = await removeCompanyMember(body);
         await logAction(uid, "remove_company_member", "company", r.id, { company: r.name, user: r.user, role: r.role });
+        return json(r);
+      }
+      case "setStaffIdCheck": {
+        const r = await setStaffIdCheck(body);
+        await logAction(uid, "set_staff_id_check", "company", r.id, { company: r.name, user: r.user, from: r.from, to: r.to, note: r.note });
         return json(r);
       }
       case "revokeCompanyInvite": {
