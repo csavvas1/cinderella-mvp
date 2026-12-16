@@ -116,8 +116,8 @@ export default function DetailsModal({
           <DetailRow label={t("Phone")} value={phone ? formatPhone(phone) : t("Not set")} onEdit={() => { setPhoneDraft(phone); setPhoneErr(""); setEditing("phone"); }} />
         )}
 
-        {/* BUSINESS — books on the business commission tier */}
-        {editing === "business" ? (
+        {/* BUSINESS — set at sign-up; personal accounts can't turn into one here */}
+        {!business ? null : editing === "business" ? (
           <div className="card">
             <label className="label" htmlFor="dm-biz-name" style={{ display: "block" }}>{t("Company name")}</label>
             <input id="dm-biz-name" className="input" autoComplete="organization" value={bizName} onChange={(e) => setBizName(e.target.value)} autoFocus />
@@ -128,15 +128,11 @@ export default function DetailsModal({
               <button className="btn sm grow" disabled={!bizName.trim()} style={{ opacity: bizName.trim() ? 1 : 0.5 }}
                 onClick={() => { onSaveBusiness({ companyName: bizName.trim(), vatNo: bizVat.trim() || undefined }); setEditing(null); }}>{t("Save")}</button>
             </div>
-            {business && (
-              <button className="btn sm secondary" style={{ marginTop: 8 }}
-                onClick={() => { onSaveBusiness(null); setBizName(""); setBizVat(""); setEditing(null); }}>{t("I don't book for a business")}</button>
-            )}
           </div>
         ) : (
           <DetailRow label={t("Business")}
-            value={business ? business.companyName + (business.vatNo ? ` · ${business.vatNo}` : "") : t("Not set")}
-            onEdit={() => { setBizName(business?.companyName ?? ""); setBizVat(business?.vatNo ?? ""); setEditing("business"); }} />
+            value={business.companyName + (business.vatNo ? ` · ${business.vatNo}` : "")}
+            onEdit={() => { setBizName(business.companyName); setBizVat(business.vatNo ?? ""); setEditing("business"); }} />
         )}
 
         {/* PASSWORD — change only (behind a biometric gate); the current password

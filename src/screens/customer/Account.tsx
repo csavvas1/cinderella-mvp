@@ -1177,8 +1177,8 @@ export default function Account() {
       {/* Pro lives in the profile box (My details → Plan). No separate section. */}
 
       <div className="card setgroup acct-grp">
-        {/* COMPANY — register, or manage an existing one. Hidden for independent cleaners. */}
-        {!agentActivated && !isStaff && (
+        {/* COMPANY — business accounts only; personal accounts never get one */}
+        {(company || businessCustomer) && !agentActivated && !isStaff && (
           <div className="setrow setrow--tap" onClick={() => setCompanyOpen(true)}>
             <div className="setrow__main">
               <span className="setrow__ic"><Building2 size={17} /></span>
