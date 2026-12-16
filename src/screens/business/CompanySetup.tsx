@@ -9,6 +9,8 @@ import AddCardSheet from "../../components/AddCardSheet";
 import { BrandIcon, cardAsCompanyPayout, cardExpiry, cardLabel, companyPayoutCard } from "../../components/PaymentPicker";
 import { t } from "../../lib/i18n";
 import RateCardSheet from "./RateCardSheet";
+import ConsentGate from "../../components/ConsentGate";
+import { CLEANER_DOC_IDS } from "../../data/legal";
 
 type Editor = null | "details" | "logo" | "cities" | "rates" | "payout" | "insurance";
 
@@ -40,7 +42,8 @@ function Sheet({ title, onClose, children, compact }: { title: string; onClose: 
 const RING = 2 * Math.PI * 30;
 
 export default function CompanySetup({ onClose }: { onClose: () => void }) {
-  const { company, saveCompany, submitCompany, setRole, cards } = useStore();
+  const { company, saveCompany, submitCompany, setRole, cards, hasAcceptedCurrent, recordConsent } = useStore();
+  const [consentOpen, setConsentOpen] = useState(false);
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [editor, setEditor] = useState<Editor>(null);
   const [busy, setBusy] = useState(false);
@@ -141,7 +144,8 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const doneCount = steps.filter((s) => s.done).length;
   const nextKey = steps.find((s) => !s.done)?.key;
 
-  async function submit() {
+  async function submit(agreed = false) {
+    if (!agreed && !hasAcceptedCurrent(CLEANER_DOC_IDS)) { setConsentOpen(true); return; }
     setSubmitErr(""); setSubmitBusy(true);
     const res = await submitCompany();
     setSubmitBusy(false);
@@ -203,7 +207,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
         {submitErr && <div className="loginerr" style={{ marginBottom: 10 }}>{submitErr}</div>}
         {(st === "setup" || st === "changes_requested") && (
           <>
-            <button className="btn agent" disabled={!ready || submitBusy} onClick={submit}>{submitBusy ? t("Submitting…") : t("Submit for review")}</button>
+            <button className="btn agent" disabled={!ready || submitBusy} onClick={() => void submit()}>{submitBusy ? t("Submitting…") : t("Submit for review")}</button>
             <div style={{ height: 8 }} />
           </>
         )}
@@ -307,6 +311,17 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
       {addCardOpen && (
         <AddCardSheet onClose={() => setAddCardOpen(false)}
           onAdded={(card) => void save({ payout: cardAsCompanyPayout(card, c.payout, c.legalName) })} />
+      )}
+
+      {consentOpen && (
+        <ConsentGate
+          title={t("Service Provider Agreement")}
+          intro={t("Your company joins as an independent service provider and vouches for the staff it adds. Please read and accept before continuing.")}
+          docIds={CLEANER_DOC_IDS}
+          confirmLabel={t("I agree, submit my company")}
+          onCancel={() => setConsentOpen(false)}
+          onConfirm={async () => { setConsentOpen(false); await recordConsent(CLEANER_DOC_IDS); void submit(true); }}
+        />
       )}
 
       {editor === "insurance" && (

@@ -1179,7 +1179,7 @@ async function companyDetail(p: Row) {
   const done = bookings.filter((b) => b.status === "completed");
   const [insurance] = c.insurance_url ? await signEvidence([c.insurance_url]) : [null];
   return {
-    ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null,
+    ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null, agreement: await agreementOf(c.owner_id),
     members: members.map((m) => ({ ...m, user: staffById[m.user_id] ?? null, pushSubs: subs.filter((s) => s.user_id === m.user_id).length })),
     invites, requests, people,
     jobs: jobs.slice(0, 100),
@@ -1203,6 +1203,10 @@ function companyMissing(c: Row): string | null {
   return null;
 }
 
+async function agreementOf(uid: string): Promise<Row | null> {
+  return await q(admin.from("consents").select("version, accepted_at").eq("user_id", uid).eq("doc_id", "cleaner_agreement").maybeSingle());
+}
+
 async function decideCompany(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   const id = p.id as string;
@@ -1217,6 +1221,7 @@ async function decideCompany(p: Row) {
   if (decision === "approve") {
     const missing = companyMissing(c);
     if (missing) throw new Error(missing);
+    if (!await agreementOf(c.owner_id)) throw new Error("Owner hasn't accepted the Service Provider Agreement");
     await q(admin.from("companies").update({
       status: "approved", review_note: null, approved_at: c.approved_at ?? new Date().toISOString(),
     }).eq("id", id));

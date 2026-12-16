@@ -494,7 +494,7 @@ interface AppState {
   // legal consent
   consents: ConsentRecord[];
   hasAcceptedCurrent: (docIds: readonly string[]) => boolean;  // all given docs accepted at current version?
-  recordConsent: (docIds: readonly string[]) => void;         // accept given docs at their current versions
+  recordConsent: (docIds: readonly string[]) => Promise<void>;       // accept given docs at their current versions
   needsCustomerConsent: boolean;                              // customer docs pending / outdated
   needsCleanerConsent: boolean;                               // cleaner agreement pending / outdated
 
@@ -3199,12 +3199,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         console.error("recordConsent: no active account key — consent not persisted");
       }
       // write-through consent proof (upsert on the user_id+doc_id unique key)
-      if (rows.length) {
-        supabase.from("consents").upsert(rows, { onConflict: "user_id,doc_id" }).then(({ error }) => {
-          // eslint-disable-next-line no-console
-          if (error) console.error("consent write-through failed:", error.message);
-        });
-      }
+      if (!rows.length) return Promise.resolve();
+      return Promise.resolve(supabase.from("consents").upsert(rows, { onConflict: "user_id,doc_id" })).then(({ error }) => {
+        // eslint-disable-next-line no-console
+        if (error) console.error("consent write-through failed:", error.message);
+      });
     },
     needsCustomerConsent: !CUSTOMER_DOC_IDS.every((id) => {
       const doc = getLegalDoc(id);

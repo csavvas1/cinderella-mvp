@@ -69,6 +69,9 @@ export default function CompanyDetail() {
           ["Payout", c.payout?.type === "card" && c.payout?.card?.last4
             ? `${c.payout?.holder ?? ""} · ${c.payout.card.brand ?? "Card"} ••••${c.payout.card.last4} (card)${iban ? ` · bank ••••${iban.slice(-4)} on file` : ""}`
             : iban ? `${c.payout?.holder ?? ""} · ••••${iban.slice(-4)}` : "—"],
+          ["Service Provider Agreement", c.agreement
+            ? <span>Accepted v{c.agreement.version} · {fmtTime(c.agreement.accepted_at)}</span>
+            : <span className="pill amber">not accepted</span>],
           ["Insurance", c.insurance_url ? <a href={c.insurance_url} target="_blank" rel="noreferrer">Open document</a> : "—"],
           ["Created", fmtTime(c.created_at)],
           ["Approved", c.approved_at ? fmtTime(c.approved_at) : "—"],
@@ -85,8 +88,9 @@ export default function CompanyDetail() {
         <Card title="Review">
           <textarea className="mb" rows={2} maxLength={600} value={note} placeholder="Note to the company (required for changes)"
             onChange={(e) => setNote(e.target.value)} style={{ width: "100%" }} />
+          {!c.agreement && <div className="small muted mb">Can't approve yet — the owner hasn't accepted the Service Provider Agreement. They'll be asked when they submit.</div>}
           <div className="row">
-            <button className="btn primary" disabled={locked} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
+            <button className="btn primary" disabled={locked || !c.agreement} title={c.agreement ? "" : "Owner hasn't accepted the Service Provider Agreement"} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
             <button className="btn" disabled={locked || !note.trim() || c.status !== "review"} onClick={() => run("decideCompany", { decision: "changes", note })}>Request changes</button>
           </div>
         </Card>
