@@ -5071,6 +5071,13 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__f.bad .sx__box { border-color: var(--red); background: rgba(220,38,38,.05); }
 .sx__f.bad .sx__box label { color: var(--red); }
 .sx__f small { margin: 4px 0 0 4px; font-size: 12px; font-weight: 700; color: var(--red); }
+.sx__phone { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.sx__cc {
+  height: 52px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+}
+.sx__cc.bad { border-color: var(--red); background: rgba(220,38,38,.05); }
 .sx__reveal { animation: sxReveal .32s var(--ease-spring) both; }
 
 .sx__checks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 2px 2px; }

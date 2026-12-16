@@ -5,6 +5,8 @@ import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
 import { ArrowLeft, Briefcase, Check, Eye, EyeOff, Globe, Home } from "lucide-react";
 import { lang, setLang, t, useLang, type Lang } from "../lib/i18n";
+import { callingCode, validatePhone, type CountryCode } from "../lib/phone";
+import { CountrySheet, phoneError } from "../components/PhoneInput";
 
 const DEMO_BIO_EMAIL = "savvas@cinderella.cy";
 
@@ -85,6 +87,8 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   const [isBiz, setIsBiz] = useState(demoSignup);
   const [bizName, setBizName] = useState("");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState<CountryCode>("CY");
+  const [ccOpen, setCcOpen] = useState(false);
   const [tried, setTried] = useState(false);
   const fullName = `${name.trim()} ${surname.trim()}`.trim();
   const [email, setEmail] = useState("");
@@ -166,7 +170,8 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
     if (!surname.trim()) fieldErr.surname = t("Required");
     if (isBiz && !bizName.trim()) fieldErr.biz = t("Enter your company name.");
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) fieldErr.email = t("Enter a valid email.");
-    if (phone.replace(/\D/g, "").length < 8) fieldErr.phone = t("Enter a valid mobile number.");
+    const pe = phoneError(phone, country);
+    if (pe) fieldErr.phone = pe;
     if (!pwLong) fieldErr.pw = t("Password must be at least 6 characters.");
     if (!pwMatch) fieldErr.confirm = t("Passwords don't match.");
   }
@@ -180,11 +185,13 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
       setTried(true);
       if (Object.keys(fieldErr).length) { setErr(t("Fill in the highlighted fields.")); return; }
     }
-    if (demoSignup && mode === "up") { loginDemo("signup", fullName, isBiz ? { companyName: bizName.trim() } : null, phone.trim()); return; }
+    const pv = validatePhone(phone, country);
+    const e164 = pv.ok ? pv.e164 : phone.trim();
+    if (demoSignup && mode === "up") { loginDemo("signup", fullName, isBiz ? { companyName: bizName.trim() } : null, e164); return; }
     setBusy(true);
     beginAuthTransition(); // curtain covers instantly — no dead wait on the form
     const res = mode === "up"
-      ? await signup(email, password, fullName, phone.trim(), refCode || undefined, isBiz ? { companyName: bizName } : null)
+      ? await signup(email, password, fullName, e164, refCode || undefined, isBiz ? { companyName: bizName } : null)
       : await login(email, password);
     setBusy(false);
     if (res.error) {
@@ -229,7 +236,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   const view: "quick" | "reset" | "up" | "in" = showQuick ? "quick" : resetMode ? "reset" : mode === "up" ? "up" : "in";
   const firstName = (lastAccount?.name || "").trim().split(/\s+/)[0];
 
-  const toSignUp = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setTried(false); setMode("up"); };
+  const toSignUp = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setCountry("CY"); setTried(false); setMode("up"); };
   const toSignIn = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setMode("in"); };
 
   const langSwitch = (
@@ -341,9 +348,15 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
           <input id="li-email" type="email" placeholder=" " autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Fl>
 
-        <Fl id="su-phone" label={t("Mobile number")} bad={bad("phone")} msg={fieldErr.phone}>
-          <input id="su-phone" type="tel" inputMode="tel" placeholder=" " autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </Fl>
+        <div className="sx__phone">
+          <button type="button" className={"sx__cc" + (bad("phone") ? " bad" : "")} onClick={() => setCcOpen(true)} title={t("Country code")}>
+            {country} +{callingCode(country)}
+          </button>
+          <Fl id="su-phone" label={t("Mobile number")} bad={bad("phone")} msg={fieldErr.phone}>
+            <input id="su-phone" type="tel" inputMode="tel" placeholder=" " autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </Fl>
+        </div>
+        {ccOpen && <CountrySheet value={country} onPick={setCountry} onClose={() => setCcOpen(false)} />}
 
         <div className="sx__row">
           <Fl id="li-pw" label={t("Password")} bad={bad("pw")} className="sx__pw">

@@ -1522,7 +1522,6 @@ const EL: Record<string, string> = {
   "Fill in the highlighted fields.": "Συμπληρώστε τα επισημασμένα πεδία.",
   "Required": "Υποχρεωτικό",
   "Enter a valid email.": "Εισαγάγετε ένα έγκυρο email.",
-  "Enter a valid mobile number.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού.",
   "Create your account": "Δημιουργήστε τον λογαριασμό σας",
   "All fields are needed to get started.": "Όλα τα πεδία χρειάζονται για να ξεκινήσετε.",
   "Account type": "Τύπος λογαριασμού",
