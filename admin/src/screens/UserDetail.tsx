@@ -66,9 +66,11 @@ export default function UserDetail() {
         <div>
           <h1 style={{ margin: 0 }}>{u.name || u.email}</h1>
           <div className="muted small">#{u.account_no ?? "—"} · {u.email}</div>
+          <BizLine biz={data.business} />
         </div>
         <span className="row">
           <span className={`pill ${isAgent ? "teal" : ""}`}>{role}</span>
+          <BizPills biz={data.business} />
           {u.email_verified ? <span className="pill green">verified</span> : <span className="pill amber">unverified</span>}
           {u.pro && <span className="pill purple">pro</span>}
           {data.auth?.suspended && <span className="pill red">suspended</span>}
@@ -132,6 +134,7 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
         </Card>
 
         <div className="grid" style={{ alignContent: "start" }}>
+          <BusinessCards biz={data.business} />
           <AccountHelp data={data} reload={reload} />
           <MessageUser data={data} />
           <Card title="ID verification" right={v && <Pill s={v.status} />}>
@@ -166,6 +169,98 @@ function ProfileTab({ data, isAgent, isCustomer, reload }: { data: Row; isAgent:
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- business
+// A company has no account number of its own; its business account number is the owner's.
+const coName = (c?: Row | null) => c?.display_name || c?.legal_name || "Unnamed company";
+const acctOf = (c?: Row | null) => (c?.owner?.account_no != null ? `#${c.owner.account_no}` : "—");
+const staffRole = (r?: string) => (r === "admin" ? "Company admin" : "Cleaner");
+
+function BizLine({ biz }: { biz?: Row }) {
+  const m: Row | null = biz?.membership ?? null, o: Row | null = biz?.owned ?? null;
+  const c = o ?? (m?.status === "active" ? m.company : null);
+  if (!c) return null;
+  return (
+    <div className="small" style={{ marginTop: 2 }}>
+      {o ? "Owner of " : `${staffRole(m?.role)} at `}
+      <Link to={`/companies/${c.id}`}><b>{coName(c)}</b></Link>
+      <span className="muted"> · business acct <span className="mono">{acctOf(c)}</span></span>
+    </div>
+  );
+}
+
+function BizPills({ biz }: { biz?: Row }) {
+  const m: Row | null = biz?.membership ?? null;
+  return (
+    <>
+      {biz?.owned && <span className="pill purple">business owner</span>}
+      {m?.status === "active" && <span className="pill purple">{m.role === "admin" ? "company admin" : "company staff"}</span>}
+      {m?.status === "removed" && <span className="pill">ex-staff</span>}
+      {!m && biz?.kind === "staff" && <span className="pill amber">staff · no company</span>}
+      {biz?.customer?.company_name && <span className="pill">business customer</span>}
+    </>
+  );
+}
+
+function CompanyRows(c: Row): [string, ReactNode][] {
+  return [
+    ["Company", <><Link to={`/companies/${c.id}`}><b>{coName(c)}</b></Link>{c.legal_name && c.legal_name !== c.display_name && <span className="muted small"> · {c.legal_name}</span>}</>],
+    ["Business acct no.", <><span className="mono">{acctOf(c)}</span> <span className="muted small">(owner's account)</span></>],
+    ["Owner", <UserLink u={c.owner} />],
+    ["Company status", <Pill s={c.status} />],
+    ["Reg / VAT no.", [c.reg_no, c.vat_no].filter(Boolean).join(" · ") || null],
+    ["Active staff", c.activeStaff],
+  ];
+}
+
+function BusinessCards({ biz }: { biz?: Row }) {
+  if (!biz) return null;
+  const m: Row | null = biz.membership, o: Row | null = biz.owned, invites: Row[] = biz.invites ?? [], bc: Row | null = biz.customer;
+  const rate = m?.rate_override && typeof m.rate_override === "object" ? m.rate_override : null;
+  return (
+    <>
+      {m && m.company && (
+        <Card title={m.status === "active" ? "Works at" : "Former company"} right={<span className={`pill ${m.status === "active" ? "purple" : ""}`}>{m.status === "active" ? staffRole(m.role) : "left"}</span>}>
+          <KV items={[
+            ...CompanyRows(m.company),
+            ["Role", staffRole(m.role)],
+            ["Joined team", fmtTime(m.joined_at)],
+            ...(m.removed_at ? [["Left team", fmtTime(m.removed_at)] as [string, ReactNode]] : []),
+            ...(m.alerts_locked ? [["Job alerts", <span className="pill amber">locked on by company</span>] as [string, ReactNode]] : []),
+            ...(rate ? [["Rate override", `${money(rate.weekday)}/h weekday · ${money(rate.weekend)}/h weekend`] as [string, ReactNode]] : []),
+          ]} />
+          {m.status === "active" && <div className="muted small" style={{ marginTop: 8 }}>Jobs, rates and payouts run through the company — this person's own cleaner payout details aren't used.</div>}
+        </Card>
+      )}
+      {!m && biz.kind === "staff" && (
+        <Card title="Business staff"><div className="muted">Marked as staff but not linked to any company.</div></Card>
+      )}
+      {o && (
+        <Card title="Owns business" right={<Pill s={o.status} />}>
+          <KV items={[
+            ...CompanyRows(o).filter(([k]) => k !== "Owner" && k !== "Company status"),
+            ["Commission", o.commission_override != null ? `${Math.round(Number(o.commission_override) * 1000) / 10}% (override)` : "default"],
+            ["Approved", o.approved_at ? fmtTime(o.approved_at) : null],
+          ]} />
+        </Card>
+      )}
+      {invites.length > 0 && (
+        <Card title="Pending team invites">
+          {invites.map((i) => (
+            <div key={i.id} className="small">
+              Invited to <Link to={`/companies/${i.company_id}`}>{coName(i.company)}</Link> as {staffRole(i.role).toLowerCase()} · expires {fmtTime(i.expires_at)}
+            </div>
+          ))}
+        </Card>
+      )}
+      {(bc?.company_name || bc?.vat_no) && (
+        <Card title="Books as a business">
+          <KV items={[["Company", bc.company_name || null], ["VAT no.", bc.vat_no || null]]} />
+        </Card>
+      )}
     </>
   );
 }

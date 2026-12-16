@@ -29,11 +29,12 @@ export default function Companies() {
           <div className="tablewrap">
             <table>
               <thead>
-                <tr><th>Company</th><th>Owner</th><th>Cities</th><th>Commission</th><th>Status</th><th>Created</th></tr>
+                <tr><th className="num">Biz acct</th><th>Company</th><th>Owner</th><th className="num">Staff</th><th>Cities</th><th>Commission</th><th>Status</th><th>Created</th></tr>
               </thead>
               <tbody>
                 {data.map((c) => (
                   <tr key={c.id} className="click" onClick={() => nav(`/companies/${c.id}`)}>
+                    <td className="num mono" title="Owner's account no.">{c.owner?.account_no ?? "—"}</td>
                     <td>
                       <div className="row" style={{ gap: 8 }}>
                         {c.logo_url && <img src={c.logo_url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover" }} />}
@@ -41,6 +42,7 @@ export default function Companies() {
                       </div>
                     </td>
                     <td>{c.owner?.name || c.owner?.email || "—"}</td>
+                    <td className="num">{c.activeStaff ?? 0}</td>
                     <td className="small">{(c.cities ?? []).join(", ") || "—"}</td>
                     <td>{c.commission_override == null ? <span className="muted">default</span> : `${pct(c.commission_override)}%`}</td>
                     <td><Pill s={c.status} /></td>

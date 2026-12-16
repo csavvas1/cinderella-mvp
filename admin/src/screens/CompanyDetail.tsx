@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Row, call, useApi } from "../api";
-import { Card, KV, Loading, Pill, UserLink, fmtTime } from "../ui";
+import { Card, KV, Loading, Pill, Stat, UserLink, fmtDay, fmtTime, money } from "../ui";
 import { pct } from "./Companies";
 
 export default function CompanyDetail() {
@@ -46,9 +46,20 @@ export default function CompanyDetail() {
       </div>
       {(err || error) && <div className="err mb">{err || error}</div>}
 
+      {c.money && (
+        <div className="grid stats mb">
+          <Stat label="Bookings" value={c.money.bookings} sub={`${c.money.completed} completed · ${c.money.cancelled} cancelled`} />
+          <Stat label="Gross (completed)" value={money(c.money.gross)} />
+          <Stat label="Platform income" value={money(c.money.income)} />
+          <Stat label="Owed to company" value={money(c.money.toCompany)} sub={`+ ${money(c.money.tips)} tips`} />
+          <Stat label="Refunded" value={money(c.money.refunded)} />
+        </div>
+      )}
+
       <Card title="Details">
         <KV items={[
-          ["Owner", <UserLink u={c.owner} id={c.owner_id} />],
+          ["Business acct no.", c.owner?.account_no != null ? <span className="mono">#{c.owner.account_no} <span className="muted small">(owner's account)</span></span> : "—"],
+          ["Owner", <><UserLink u={c.owner} id={c.owner_id} />{c.owner?.email && <span className="muted small"> · {c.owner.email}</span>}{c.owner?.phone && <span className="muted small"> · {c.owner.phone}</span>}</>],
           ["Legal name", c.legal_name || "—"],
           ["Display name", c.display_name || "—"],
           ["Registration no.", c.reg_no || "—"],
@@ -64,6 +75,11 @@ export default function CompanyDetail() {
           ["Last note", c.review_note || "—"],
         ]} />
       </Card>
+
+      <Team c={c} />
+      <Invites rows={c.invites ?? []} />
+      <Requests rows={c.requests ?? []} people={c.people ?? {}} />
+      <Jobs rows={c.jobs ?? []} people={c.people ?? {}} />
 
       {reviewable && (
         <Card title="Review">
@@ -95,5 +111,149 @@ export default function CompanyDetail() {
       </Card>
 
     </>
+  );
+}
+
+const eur = (n: unknown) => (Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(2));
+
+function Team({ c }: { c: Row }) {
+  const members: Row[] = c.members ?? [];
+  const active = members.filter((m) => m.status === "active");
+  const rc = c.rate_card ?? {};
+  return (
+    <Card title={`Team (${active.length} active${members.length > active.length ? `, ${members.length - active.length} left` : ""})`}>
+      {!members.length ? <div className="muted">No staff yet.</div> : (
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th>
+                <th>Rate €/h</th><th>Alerts</th><th className="num">Push</th><th>Joined</th><th>Left</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => {
+                const u: Row = m.user ?? {};
+                const ro = m.rate_override;
+                return (
+                  <tr key={m.id} className={m.status === "removed" ? "muted" : ""}>
+                    <td className="num mono">{u.account_no ?? "—"}</td>
+                    <td><UserLink u={m.user} id={m.user_id} /></td>
+                    <td>{u.email ?? "—"}</td>
+                    <td className="nowrap">{u.phone || <span className="muted">—</span>}</td>
+                    <td><span className={`pill ${m.role === "admin" ? "purple" : ""}`}>{m.role === "admin" ? "co. admin" : "cleaner"}</span></td>
+                    <td><span className={`pill ${m.status === "active" ? "green" : ""}`}>{m.status === "active" ? "active" : "left"}</span></td>
+                    <td className="nowrap">{ro
+                      ? <span title="Own rate (fixed)">€{eur(ro.weekday)}/€{eur(ro.weekend)} <span className="muted small">own</span></span>
+                      : <span className="muted">{rc.weekday ? `€${eur(rc.weekday)}/€${eur(rc.weekend)} general` : "general"}</span>}</td>
+                    <td>{m.alerts_locked ? <span className="pill amber" title="Company controls this person's job alerts">locked</span> : <span className="muted">—</span>}</td>
+                    <td className="num">{m.pushSubs || <span className={m.status === "active" ? "err" : "muted"}>0</span>}</td>
+                    <td className="nowrap muted small">{fmtTime(m.joined_at)}</td>
+                    <td className="nowrap muted small">{m.removed_at ? fmtTime(m.removed_at) : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function inviteState(i: Row): string {
+  if (i.accepted_at) return "accepted";
+  if (i.revoked_at) return "revoked";
+  if (new Date(i.expires_at).getTime() < Date.now()) return "expired";
+  return "pending";
+}
+const INVITE_TONE: Record<string, string> = { accepted: "green", pending: "amber", revoked: "", expired: "" };
+
+function Invites({ rows }: { rows: Row[] }) {
+  if (!rows.length) return null;
+  const open = rows.filter((i) => inviteState(i) === "pending").length;
+  return (
+    <Card title={`Invites (${open} pending)`}>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>State</th><th>Sent</th><th>Expires / done</th></tr></thead>
+          <tbody>
+            {rows.map((i) => {
+              const s = inviteState(i);
+              return (
+                <tr key={i.id}>
+                  <td>{[i.first_name, i.last_name].filter(Boolean).join(" ") || "—"}</td>
+                  <td>{i.email}</td>
+                  <td className="nowrap">{i.phone || <span className="muted">—</span>}</td>
+                  <td>{i.role === "admin" ? "co. admin" : "cleaner"}</td>
+                  <td><span className={`pill ${INVITE_TONE[s]}`}>{s}</span></td>
+                  <td className="nowrap muted small">{fmtTime(i.created_at)}</td>
+                  <td className="nowrap muted small">{fmtTime(i.accepted_at ?? i.revoked_at ?? i.expires_at)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function reqWhat(r: Row): string {
+  const p: Row = r.payload ?? {};
+  if (r.kind === "time_off") return `Time off ${p.from ?? "?"} → ${p.to ?? "?"}${p.note ? ` · “${p.note}”` : ""}`;
+  return `New weekly hours${p.note ? ` · “${p.note}”` : ""}`;
+}
+
+function Requests({ rows, people }: { rows: Row[]; people: Record<string, Row> }) {
+  if (!rows.length) return null;
+  const pending = rows.filter((r) => r.status === "pending").length;
+  return (
+    <Card title={`Schedule requests (${pending} pending)`}>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th>When</th><th>Staff</th><th>Request</th><th>Status</th><th>Decided by</th><th>Decided</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="nowrap muted small">{fmtTime(r.created_at)}</td>
+                <td><UserLink u={people[r.user_id]} id={r.user_id} /></td>
+                <td>{reqWhat(r)}</td>
+                <td><Pill s={r.status} /></td>
+                <td>{r.decided_by ? <UserLink u={people[r.decided_by]} id={r.decided_by} /> : <span className="muted">—</span>}</td>
+                <td className="nowrap muted small">{r.decided_at ? fmtTime(r.decided_at) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function Jobs({ rows, people }: { rows: Row[]; people: Record<string, Row> }) {
+  return (
+    <Card title={`Recent jobs (${rows.length}${rows.length === 100 ? "+" : ""})`}>
+      {!rows.length ? <div className="muted">No jobs yet.</div> : (
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Date</th><th>Customer</th><th>Address</th><th>Cleaner</th><th className="num">Hours</th><th className="num">Pay</th><th>Status</th></tr></thead>
+            <tbody>
+              {rows.map((j) => (
+                <tr key={j.id}>
+                  <td className="nowrap">{j.booking_id ? <Link to={`/bookings/${j.booking_id}`}>{fmtDay(j.date, j.time)}</Link> : fmtDay(j.date, j.time)}</td>
+                  <td>{j.customer_uid ? <UserLink u={{ id: j.customer_uid, name: j.customer_name }} /> : j.customer_name || "—"}</td>
+                  <td className="small">{j.address || "—"}</td>
+                  <td>{j.cleaner_uid ? <UserLink u={people[j.cleaner_uid]} id={j.cleaner_uid} /> : <span className="muted">unassigned</span>}</td>
+                  <td className="num">{j.duration_hours ?? "—"}</td>
+                  <td className="num">{money(j.cleaner_pay)}</td>
+                  <td><Pill s={j.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

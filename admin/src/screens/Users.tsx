@@ -1,5 +1,5 @@
 import { FormEvent, MouseEvent, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Row, call, useApi } from "../api";
 import { Card, DateRange, Loading, Pill, fmtTime, inRange } from "../ui";
@@ -21,11 +21,27 @@ export default function Users() {
 
   const rows: Row[] = useMemo(() => {
     const t = text.trim().toLowerCase();
+    const co = (u: Row): Row | null => u.company ?? null;
+    const isStaff = (u: Row) => co(u)?.role !== "owner" && co(u)?.member === "active";
+    const match = (u: Row) => {
+      switch (role) {
+        case "all": return true;
+        case "admins": return u.is_admin;
+        case "cleaners": return u.is_agent && !isStaff(u);
+        case "customers": return !u.is_agent;
+        case "business": return !!co(u) || u.account_kind === "staff";
+        case "owners": return co(u)?.role === "owner";
+        case "staff": return isStaff(u);
+        case "bizcustomers": return !!u.business_customer?.company_name;
+        default: return true;
+      }
+    };
     return (data?.rows ?? []).filter((u: Row) =>
-      (role === "all" || (role === "admins" ? u.is_admin : role === "cleaners" ? u.is_agent : !u.is_agent)) &&
+      match(u) &&
       (!idCheck || (idCheck === "none" ? !u.verification : u.verification === idCheck)) &&
       inRange(u.created_at, from, to) &&
-      (!t || [u.account_no, u.name, u.email, u.phone, u.id].some((v) => String(v ?? "").toLowerCase().includes(t))));
+      (!t || [u.account_no, u.name, u.email, u.phone, u.id, co(u)?.name, co(u)?.accountNo, u.business_customer?.company_name]
+        .some((v) => String(v ?? "").toLowerCase().includes(t))));
   }, [data, role, text, idCheck, from, to]);
 
   async function act(id: string, action: string, params: Row, ok: string) {
@@ -64,12 +80,16 @@ export default function Users() {
       {adding && <AddUser onDone={(m) => { setMsg(m); if (m.ok) { setAdding(false); reload(); } }} onCancel={() => setAdding(false)} />}
       <Card>
         <div className="row mb">
-          <input type="search" placeholder="Account no, name, email, phone…" value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="search" placeholder="Account no, name, email, phone, company…" value={text} onChange={(e) => setText(e.target.value)} />
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="all">All</option>
             <option value="admins">Admins</option>
-            <option value="cleaners">Cleaners</option>
+            <option value="cleaners">Independent cleaners</option>
             <option value="customers">Customers only</option>
+            <option value="business">All business</option>
+            <option value="owners">Business owners</option>
+            <option value="staff">Business staff</option>
+            <option value="bizcustomers">Business customers</option>
           </select>
           <select value={idCheck} onChange={(e) => setIdCheck(e.target.value)}>
             <option value="">Any ID check</option>
@@ -89,7 +109,7 @@ export default function Users() {
             <table>
               <thead>
                 <tr>
-                  <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Admin</th>
+                  <th className="num">Acct</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Business</th><th>Admin</th>
                   <th className="num">Bookings</th><th className="num">Jobs</th><th className="num">Properties</th>
                   <th className="num">Push</th><th>ID check</th><th>Joined</th><th />
                 </tr>
@@ -102,12 +122,17 @@ export default function Users() {
                     <td>{u.email}</td>
                     <td className="nowrap">{u.phone || <span className="muted">—</span>}</td>
                     <td onClick={stop}>
-                      <select className="rolesel" value={u.is_agent ? "cleaner" : "customer"} disabled={busy === u.id}
-                        onChange={(e) => changeRole(u, e.target.value)}>
-                        <option value="customer">customer</option>
-                        <option value="cleaner">cleaner</option>
-                      </select>
+                      {u.company && u.company.role !== "owner" && u.company.member === "active"
+                        ? <span className="muted small" title="Managed by their company">staff</span>
+                        : (
+                          <select className="rolesel" value={u.is_agent ? "cleaner" : "customer"} disabled={busy === u.id}
+                            onChange={(e) => changeRole(u, e.target.value)}>
+                            <option value="customer">customer</option>
+                            <option value="cleaner">cleaner</option>
+                          </select>
+                        )}
                     </td>
+                    <td onClick={stop}><BizCell u={u} /></td>
                     <td onClick={stop}>
                       <button className={`pill admintog ${u.is_admin ? "teal" : ""}`} disabled={busy === u.id} onClick={() => toggleAdmin(u)}
                         title={u.is_admin ? "Remove admin access" : "Make admin"}>
@@ -127,13 +152,30 @@ export default function Users() {
                     </td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={13} className="muted">No users match.</td></tr>}
+                {!rows.length && <tr><td colSpan={14} className="muted">No users match.</td></tr>}
               </tbody>
             </table>
           </div>
         )}
       </Card>
     </>
+  );
+}
+
+function BizCell({ u }: { u: Row }) {
+  const c: Row | null = u.company ?? null;
+  if (!c) {
+    if (u.account_kind === "staff") return <span className="pill amber">staff · no company</span>;
+    if (u.business_customer?.company_name) return <span className="small muted" title="Books as a business">{u.business_customer.company_name}</span>;
+    return <span className="muted">—</span>;
+  }
+  const what = c.role === "owner" ? "owner" : c.member === "removed" ? "left" : c.role === "admin" ? "co. admin" : "staff";
+  return (
+    <span className="nowrap small">
+      <Link to={`/companies/${c.id}`}>{c.name}</Link>
+      <span className="muted"> · #{c.accountNo ?? "?"}</span>{" "}
+      <span className={`pill ${c.role === "owner" ? "purple" : c.member === "removed" ? "" : "teal"}`}>{what}</span>
+    </span>
   );
 }
 

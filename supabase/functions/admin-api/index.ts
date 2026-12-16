@@ -521,10 +521,15 @@ async function bookingDetail(p: Row) {
     booking.external_booking_id ? q(admin.from("external_bookings").select("*").eq("id", booking.external_booking_id).maybeSingle()) : null,
     booking.series_id ? q(admin.from("bookings").select("id, date, time, status").eq("series_id", booking.series_id).order("date")) : [],
   ]);
-  const users = await userMap([booking.user_id, job?.cleaner_uid, job?.customer_uid, booking.cleaner_id]);
+  const companyId = booking.company_id ?? job?.company_id ?? null;
+  const [users, cos] = await Promise.all([
+    userMap([booking.user_id, job?.cleaner_uid, job?.customer_uid, booking.cleaner_id]),
+    companySummaries([companyId]),
+  ]);
   const cleanerUid = job?.cleaner_uid ?? (isUuid(booking.cleaner_id) ? booking.cleaner_id : null);
   return {
     booking, job, address, external, series,
+    company: companyId ? cos[companyId] ?? null : null,
     customer: users[booking.user_id] ?? null,
     cleaner: cleanerUid ? users[cleanerUid] ?? null : null,
     notifications, bookingReminders, reviewReminders,
@@ -535,21 +540,32 @@ async function bookingDetail(p: Row) {
 
 // ---------------------------------------------------------------------------
 async function usersList() {
-  const [users, bookings, jobs, subs, verifs, addrs, admins] = await Promise.all([
-    q(admin.from("users").select("id, account_no, name, email, phone, is_agent, launch_side, email_verified, created_at").order("created_at", { ascending: false })),
+  const [users, bookings, jobs, subs, verifs, addrs, admins, cos, members] = await Promise.all([
+    q(admin.from("users").select("id, account_no, name, email, phone, is_agent, account_kind, business_customer, launch_side, email_verified, created_at").order("created_at", { ascending: false })),
     q(admin.from("bookings").select("user_id, status").limit(10000)),
     q(admin.from("jobs").select("cleaner_uid, status").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
     q(admin.from("identity_verifications").select("user_id, status")),
     q(admin.from("addresses").select("user_id")),
     q(admin.from("admins").select("user_id")),
+    q(admin.from("companies").select("id, owner_id, display_name, legal_name, status")),
+    q(admin.from("company_members").select("user_id, company_id, role, status")),
   ]) as Row[][];
   const tally = (rows: Row[], k: string) => rows.reduce((a: Record<string, number>, r) => { if (r[k]) a[r[k]] = (a[r[k]] ?? 0) + 1; return a; }, {});
   const b = tally(bookings, "user_id"), j = tally(jobs, "cleaner_uid"), s = tally(subs, "user_id"), a = tally(addrs, "user_id");
   const v = Object.fromEntries(verifs.map((x) => [x.user_id, x.status]));
   const adm = new Set(admins.map((x) => x.user_id));
+  const coById = Object.fromEntries(cos.map((c) => [c.id, c]));
+  const usersById = Object.fromEntries(users.map((u) => [u.id, u]));
+  const companyName = (c: Row) => c.display_name || c.legal_name || "Unnamed company";
+  const biz: Record<string, Row> = {};
+  for (const m of members) {
+    const c = coById[m.company_id];
+    if (c) biz[m.user_id] = { id: c.id, name: companyName(c), role: m.role, member: m.status, status: c.status, accountNo: usersById[c.owner_id]?.account_no ?? null };
+  }
+  for (const c of cos) biz[c.owner_id] = { id: c.id, name: companyName(c), role: "owner", member: "active", status: c.status, accountNo: usersById[c.owner_id]?.account_no ?? null };
   return {
-    rows: users.map((u) => ({ ...u, is_admin: adm.has(u.id), bookings: b[u.id] ?? 0, jobs: j[u.id] ?? 0, pushSubs: s[u.id] ?? 0, properties: a[u.id] ?? 0, verification: v[u.id] ?? null })),
+    rows: users.map((u) => ({ ...u, is_admin: adm.has(u.id), bookings: b[u.id] ?? 0, jobs: j[u.id] ?? 0, pushSubs: s[u.id] ?? 0, properties: a[u.id] ?? 0, verification: v[u.id] ?? null, company: biz[u.id] ?? null })),
   };
 }
 
@@ -586,6 +602,8 @@ async function addUser(p: Row) {
 async function setRole(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
   if (!ROLES.includes(p.role)) throw new Error("bad role");
+  const staff: Row | null = await q(admin.from("company_members").select("status").eq("user_id", p.id).eq("status", "active").maybeSingle());
+  if (staff) throw new Error("This person is company staff. Their role is managed by the company — remove them from the team first.");
   if (p.role === "customer") {
     const { count } = await admin.from("jobs").select("id", { count: "exact", head: true })
       .eq("cleaner_uid", p.id).in("status", LIVE_JOB).gte("date", nicosiaDate(0));
@@ -613,6 +631,8 @@ async function removeUser(p: Row, uid: string) {
   if (p.id === uid) throw new Error("You can't remove your own account.");
   const isAdm: Row | null = await q(admin.from("admins").select("user_id").eq("user_id", p.id).maybeSingle());
   if (isAdm) throw new Error("Remove admin access first.");
+  const owns: Row | null = await q(admin.from("companies").select("display_name").eq("owner_id", p.id).maybeSingle());
+  if (owns) throw new Error(`This account owns the business "${owns.display_name || "unnamed"}" — deleting it would delete the company and its team links.`);
   const counts = await Promise.all([
     admin.from("bookings").select("id", { count: "exact", head: true }).or(`user_id.eq.${p.id},cleaner_id.eq.${p.id}`),
     admin.from("jobs").select("id", { count: "exact", head: true }).or(`customer_uid.eq.${p.id},cleaner_uid.eq.${p.id}`),
@@ -1090,17 +1110,68 @@ async function companies(p: Row) {
     .order("created_at", { ascending: true }).limit(200);
   if (status) query = query.eq("status", status);
   const rows: Row[] = await q(query);
-  const owners = await ownersOf([...new Set(rows.map((r) => r.owner_id as string))]);
-  return rows.map((r) => ({ ...r, owner: owners[r.owner_id] ?? null }));
+  const ids = rows.map((r) => r.id);
+  const [owners, members] = await Promise.all([
+    ownersOf([...new Set(rows.map((r) => r.owner_id as string))]),
+    ids.length ? q(admin.from("company_members").select("company_id").eq("status", "active").in("company_id", ids)) : [],
+  ]) as [Record<string, Row>, Row[]];
+  return rows.map((r) => ({
+    ...r, owner: owners[r.owner_id] ?? null,
+    activeStaff: members.filter((m) => m.company_id === r.id).length,
+  }));
+}
+
+// Companies have no account number of their own: the business account number is the owner's.
+const COMPANY_SUMMARY = "id, owner_id, legal_name, display_name, reg_no, vat_no, logo_url, cities, status, commission_override, created_at, approved_at";
+
+async function companySummaries(ids: unknown[]): Promise<Record<string, Row>> {
+  const uniqIds = [...new Set(ids.filter(isUuid))] as string[];
+  if (!uniqIds.length) return {};
+  const [rows, members]: Row[][] = await Promise.all([
+    q(admin.from("companies").select(COMPANY_SUMMARY).in("id", uniqIds)),
+    q(admin.from("company_members").select("company_id, status").in("company_id", uniqIds)),
+  ]);
+  const owners = await ownersOf(rows.map((r) => r.owner_id));
+  return Object.fromEntries(rows.map((r) => [r.id, {
+    ...r, owner: owners[r.owner_id] ?? null,
+    activeStaff: members.filter((m) => m.company_id === r.id && m.status === "active").length,
+  }]));
 }
 
 async function companyDetail(p: Row) {
   if (!isUuid(p.id)) throw new Error("bad id");
-  const c: Row | null = await q(admin.from("companies").select("*").eq("id", p.id).maybeSingle());
+  const id = p.id as string;
+  const c: Row | null = await q(admin.from("companies").select("*").eq("id", id).maybeSingle());
   if (!c) throw new Error("Company not found");
-  const owners = await ownersOf([c.owner_id]);
+  const [members, invites, requests, jobs, bookings]: Row[][] = await Promise.all([
+    q(admin.from("company_members").select("id, user_id, role, status, alerts_locked, rate_override, joined_at, removed_at").eq("company_id", id).order("joined_at")),
+    q(admin.from("company_invites").select("id, email, first_name, last_name, phone, role, expires_at, accepted_at, revoked_at, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(100)),
+    q(admin.from("schedule_requests").select("id, user_id, kind, payload, status, decided_by, decided_at, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(100)),
+    q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status").eq("company_id", id).order("date", { ascending: false }).limit(300)),
+    q(admin.from("bookings").select("id, user_id, total, commission, cleaner_pay, cleaner_commission, tip, status, refund").eq("company_id", id).limit(5000)),
+  ]);
+  const memberIds = members.map((m) => m.user_id);
+  const [owners, staffUsers, subs, people] = await Promise.all([
+    ownersOf([c.owner_id]),
+    memberIds.length ? q(admin.from("users").select("id, name, email, phone, account_no, is_agent, account_kind").in("id", memberIds)) : [],
+    memberIds.length ? q(admin.from("push_subscriptions").select("user_id").in("user_id", memberIds)) : [],
+    userMap([...jobs.map((j) => j.cleaner_uid), ...requests.map((r) => r.user_id), ...requests.map((r) => r.decided_by)]),
+  ]) as [Record<string, Row>, Row[], Row[], Record<string, Row>];
+  const staffById = Object.fromEntries(staffUsers.map((u) => [u.id, u]));
+  const done = bookings.filter((b) => b.status === "completed");
   const [insurance] = c.insurance_url ? await signEvidence([c.insurance_url]) : [null];
-  return { ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null };
+  return {
+    ...c, insurance_url: insurance, owner: owners[c.owner_id] ?? null,
+    members: members.map((m) => ({ ...m, user: staffById[m.user_id] ?? null, pushSubs: subs.filter((s) => s.user_id === m.user_id).length })),
+    invites, requests, people,
+    jobs: jobs.slice(0, 100),
+    money: {
+      bookings: bookings.length, completed: done.length,
+      cancelled: bookings.filter((b) => b.status === "cancelled").length,
+      gross: sum(done, "total"), income: income(done), tips: sum(done, "tip"), toCompany: toCleaner(done),
+      refunded: sum(bookings.filter((b) => refundStatus(b) === "approved"), "total"),
+    },
+  };
 }
 
 function companyMissing(c: Row): string | null {
@@ -1179,8 +1250,8 @@ async function userDetail(p: Row) {
   const [addresses, memberships, bookings, jobs, ratedAsCustomer, verification, billing, subs, audit, passkeys, reviewsReceived, reviewsGiven, sessions, authUser] = await Promise.all([
     q(admin.from("addresses").select("id, nickname, address, property_type, apartment_number, floor, bedrooms, bathrooms, kitchens, common_rooms, auto_dispatch, share_code, created_at").eq("user_id", id).order("created_at")),
     q(admin.from("property_members").select("id, address_id, role, created_at").eq("user_id", id)),
-    q(admin.from("bookings").select("id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, rate_per_hour, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, rating, review_text, cancelled_by, cancelled_at, confirmed_at, created_at, job_id").eq("user_id", id).order("date", { ascending: false }).limit(300)),
-    q(admin.from("jobs").select("id, booking_id, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status, agent_rating_of_customer, agent_rating_note, cancelled_at, cleaner_cancelled_at, modified_at, created_at").eq("cleaner_uid", id).order("date", { ascending: false }).limit(300)),
+    q(admin.from("bookings").select("id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, rate_per_hour, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, rating, review_text, cancelled_by, cancelled_at, confirmed_at, created_at, job_id, company_id").eq("user_id", id).order("date", { ascending: false }).limit(300)),
+    q(admin.from("jobs").select("id, booking_id, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status, agent_rating_of_customer, agent_rating_note, cancelled_at, cleaner_cancelled_at, modified_at, created_at, company_id").eq("cleaner_uid", id).order("date", { ascending: false }).limit(300)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, date, agent_rating_of_customer, agent_rating_note").eq("customer_uid", id).not("agent_rating_of_customer", "is", null)),
     q(admin.from("identity_verifications").select("doc_type, doc_number, expiry, status, submitted_at, updated_at, photos").eq("user_id", id).maybeSingle()),
     q(admin.from("billing_events").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(100)),
@@ -1193,11 +1264,22 @@ async function userDetail(p: Row) {
     admin.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null),
   ]) as Row[];
   const refCols = "id, name, email, is_agent, account_no, referral_code, created_at";
-  const [isAdm, referrer, referrals] = await Promise.all([
+  const [isAdm, referrer, referrals, member, owned, invites] = await Promise.all([
     q(admin.from("admins").select("user_id").eq("user_id", id).maybeSingle()),
     profile.referred_by_code ? q(admin.from("users").select(refCols).eq("referral_code", String(profile.referred_by_code).toUpperCase()).limit(1).maybeSingle()) : null,
     profile.referral_code ? q(admin.from("users").select(refCols).eq("referred_by_code", String(profile.referral_code).toUpperCase()).order("created_at", { ascending: false })) : [],
-  ]) as [Row | null, Row | null, Row[]];
+    q(admin.from("company_members").select("id, company_id, role, status, alerts_locked, rate_override, joined_at, removed_at").eq("user_id", id).maybeSingle()),
+    q(admin.from("companies").select("id").eq("owner_id", id).maybeSingle()),
+    profile.email ? q(admin.from("company_invites").select("id, company_id, role, expires_at, created_at").ilike("email", String(profile.email)).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())) : [],
+  ]) as [Row | null, Row | null, Row[], Row | null, Row | null, Row[]];
+  const cos = await companySummaries([member?.company_id, owned?.id, ...invites.map((i) => i.company_id)]);
+  const business = {
+    kind: profile.account_kind ?? "customer",
+    customer: profile.business_customer ?? null,
+    membership: member ? { ...member, company: cos[member.company_id] ?? null } : null,
+    owned: owned ? cos[owned.id] ?? null : null,
+    invites: invites.map((i) => ({ ...i, company: cos[i.company_id] ?? null })),
+  };
 
   const memberAddrIds = (memberships as Row[]).map((m) => m.address_id).filter(isUuid);
   const jobBookingIds = (jobs as Row[]).map((j) => j.booking_id).filter(isUuid);
@@ -1234,7 +1316,7 @@ async function userDetail(p: Row) {
   };
 
   return {
-    profile, addresses, shared, memberships, bookings, jobs: jobsOut, billing, passkeys, people, geo, money, referrer, referrals,
+    profile, addresses, shared, memberships, bookings, jobs: jobsOut, billing, passkeys, people, geo, money, referrer, referrals, business,
     ratings: {
       asCleaner: { avg: Number(profile.customer_rating ?? 0), count: Number(profile.customer_reviews_count ?? 0) },
       asCustomer: { avg: custRatings.length ? round2(custRatings.reduce((a, n) => a + n, 0) / custRatings.length) : 0, count: custRatings.length },
@@ -1297,7 +1379,8 @@ async function search(p: Row) {
   const byRange = (table: string, cols: string, col = "id") =>
     range ? q(admin.from(table).select(cols).gte(col, range[0]).lte(col, range[1]).limit(20)) : Promise.resolve([]);
 
-  const userCols = "id, name, email, phone, account_no, is_agent";
+  const userCols = "id, name, email, phone, account_no, is_agent, account_kind";
+  const companyCols = "id, owner_id, display_name, legal_name, reg_no, vat_no, status";
   const bookingCols = "id, user_id, date, time, status, total, address_nickname, cleaner_name";
   const userOrs = [`name.ilike.${like}`, `email.ilike.${like}`, `phone.ilike.${like}`, `referral_code.ilike.${like}`,
     `stripe_customer_id.ilike.${like}`, `stripe_subscription_id.ilike.${like}`];
@@ -1319,17 +1402,34 @@ async function search(p: Row) {
       : byRange("external_bookings", "id, user_id, beds24_booking_id"),
     byRange("user_reports", "id, reporter_id, reported_id, reason, status, created_at"),
   ]) as Row[][];
+  const userIds = [...users, ...usersById].map((u) => u.id);
+  const [companiesByText, companiesById, companiesByOwner] = await Promise.all([
+    q(admin.from("companies").select(companyCols).or(`display_name.ilike.${like},legal_name.ilike.${like},reg_no.ilike.${like},vat_no.ilike.${like}`).limit(15)),
+    byRange("companies", companyCols),
+    userIds.length ? q(admin.from("companies").select(companyCols).in("owner_id", userIds)) : [],
+  ]) as Row[][];
+  const companyRows = [...companiesByText, ...companiesById, ...companiesByOwner];
+  const staffRows: Row[] = userIds.length ? await q(admin.from("company_members").select("user_id, company_id, role, status").in("user_id", userIds)) : [];
+  const staffCos = await companySummaries(staffRows.map((m) => m.company_id));
 
   const extIds = ext.map((e) => e.id);
   const extBookings: Row[] = extIds.length ? await q(admin.from("bookings").select("id, external_booking_id").in("external_booking_id", extIds)) : [];
   const names = await userMap([...bookingsById, ...bookingsBySeries, ...bookingsByText].map((b) => b.user_id)
     .concat(billing.map((b) => b.user_id), addrs.map((a) => a.user_id), addrsById.map((a) => a.user_id), ext.map((e) => e.user_id),
-      reports.flatMap((r) => [r.reporter_id, r.reported_id])));
+      reports.flatMap((r) => [r.reporter_id, r.reported_id]), companyRows.map((c) => c.owner_id)));
   const who = (uid: string) => names[uid]?.name || names[uid]?.email || uid?.slice(0, 8);
 
   const hits: Hit[] = [];
+  for (const c of companyRows) {
+    const o = names[c.owner_id];
+    hits.push({ kind: "Business", id: c.id, label: c.display_name || c.legal_name || "Unnamed company", sub: `#${o?.account_no ?? "?"} · ${c.status} · owner ${who(c.owner_id)}${c.vat_no ? ` · VAT ${c.vat_no}` : ""}`, link: `/companies/${c.id}` });
+  }
   for (const u of [...users, ...usersById]) {
-    hits.push({ kind: u.is_agent ? "Cleaner" : "Customer", id: u.id, label: u.name || u.email, sub: `#${u.account_no ?? "?"} · ${u.email ?? ""} · ${u.phone ?? ""}`, link: `/users/${u.id}` });
+    const m = staffRows.find((x) => x.user_id === u.id);
+    const co = m ? staffCos[m.company_id] : null;
+    const kind = m && m.status === "active" ? (m.role === "admin" ? "Company admin" : "Staff") : u.is_agent ? "Cleaner" : "Customer";
+    const at = co ? ` · ${co.display_name || co.legal_name}${m?.status === "removed" ? " (left)" : ""}` : "";
+    hits.push({ kind, id: u.id, label: u.name || u.email, sub: `#${u.account_no ?? "?"} · ${u.email ?? ""} · ${u.phone ?? ""}${at}`, link: `/users/${u.id}` });
   }
   for (const b of [...bookingsById, ...bookingsBySeries, ...bookingsByText]) {
     hits.push({ kind: "Booking", id: b.id, label: `${b.address_nickname ?? "Booking"} · ${b.date} ${String(b.time ?? "").slice(0, 5)}`, sub: `${b.status} · €${b.total ?? 0} · ${who(b.user_id)} → ${b.cleaner_name ?? "?"}`, link: `/users/${b.user_id}?tab=orders&order=${b.id}` });

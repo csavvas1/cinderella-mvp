@@ -78,7 +78,7 @@ function SupportActions({ b, reload }: { b: Row; reload: () => void }) {
           <div className="row">
             <select value={cleaner} onChange={(e) => setCleaner(e.target.value)} aria-label="Cleaner">
               <option value="">Reassign to cleaner</option>
-              {cleaners.map((u: Row) => <option key={u.id} value={u.id}>{u.name || u.email}</option>)}
+              {cleaners.map((u: Row) => <option key={u.id} value={u.id}>{u.name || u.email}{u.company?.member === "active" ? ` (${u.company.name})` : ""}</option>)}
             </select>
             <button className="btn" disabled={busy || !cleaner} onClick={reassign}>Reassign</button>
           </div>
@@ -150,6 +150,17 @@ export default function BookingDetail() {
               ["Cleaner id (booking)", b.cleaner_id ? <span className="mono">{b.cleaner_id}</span> : null],
             ]} />
           </Card>
+          {data.company && (
+            <Card title="Done for business">
+              <KV items={[
+                ["Company", <Link to={`/companies/${data.company.id}`}>{data.company.display_name || data.company.legal_name || "Company"}</Link>],
+                ["Business acct no.", data.company.owner?.account_no != null ? <span className="mono">#{data.company.owner.account_no} <span className="muted small">(owner's account)</span></span> : null],
+                ["Owner", <UserLink u={data.company.owner} id={data.company.owner_id} />],
+                ["Company status", <Pill s={data.company.status} />],
+              ]} />
+              <div className="small muted" style={{ marginTop: 6 }}>Cleaner pay goes to the company, not the individual cleaner.</div>
+            </Card>
+          )}
           {data.address && (
             <Card title="Property">
               <KV items={[

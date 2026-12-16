@@ -5,6 +5,7 @@ import { Card, Loading } from "../ui";
 
 const tone: Record<string, string> = {
   Customer: "teal", Cleaner: "purple", Booking: "green", Job: "amber", Payment: "red", Property: "", "Beds24 booking": "",
+  Business: "purple", Staff: "teal", "Company admin": "teal",
 };
 
 export default function Search() {
@@ -26,7 +27,7 @@ export default function Search() {
           {!hits.length ? (
             <div className="muted">
               Nothing found. Try an account no. (e.g. 1001), email, phone, name, booking/job ID (full or first 8 characters),
-              Stripe ref, referral/share code, Beds24 booking ID or address.
+              Stripe ref, referral/share code, Beds24 booking ID, address, or company name / reg. no. / VAT no.
             </div>
           ) : (
             <div className="tablewrap">
