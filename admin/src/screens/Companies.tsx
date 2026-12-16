@@ -3,16 +3,18 @@ import { Row, useApi } from "../api";
 import { Card, Loading, Pill, fmtDay } from "../ui";
 
 const TABS: [string, string][] = [
-  ["review", "In review"], ["changes_requested", "Changes requested"], ["approved", "Approved"],
-  ["suspended", "Suspended"], ["setup", "Setup"], ["signup", "Not registered yet"], ["all", "All"],
+  ["all", "All"], ["review", "In review"], ["changes_requested", "Changes requested"], ["setup", "Setup"],
+  ["approved", "Approved"], ["suspended", "Suspended"], ["signup", "Not registered yet"],
 ];
 
 export const pct = (v: unknown) => v == null ? "" : String(Math.round(Number(v) * 1000) / 10);
 
 export default function Companies() {
   const [sp, setSp] = useSearchParams();
-  const status = sp.get("status") ?? "review";
-  const { data, error, loading } = useApi<Row[]>("companies", { status }, 60_000);
+  const status = sp.get("status") ?? "all";
+  const { data: all, error, loading } = useApi<Row[]>("companies", { status: "all" }, 60_000);
+  const count = (k: string) => k === "all" ? all?.length ?? 0 : (all ?? []).filter((c) => c.status === k).length;
+  const data = all && (status === "all" ? all : all.filter((c) => c.status === status));
   const nav = useNavigate();
   return (
     <>
@@ -20,7 +22,7 @@ export default function Companies() {
       <Card>
         <div className="tabs">
           {TABS.map(([k, label]) => (
-            <button key={k} className={status === k ? "on" : ""} onClick={() => setSp({ status: k })}>{label}</button>
+            <button key={k} className={status === k ? "on" : ""} onClick={() => setSp({ status: k })}>{label}{all ? ` (${count(k)})` : ""}</button>
           ))}
         </div>
         {status === "signup" && (
