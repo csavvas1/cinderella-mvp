@@ -59,6 +59,10 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const [display, setDisplay] = useState("");
   const [regNo, setRegNo] = useState("");
   const [vatNo, setVatNo] = useState("");
+  const [regAddress, setRegAddress] = useState("");
+  const [regCity, setRegCity] = useState("");
+  const [regPostcode, setRegPostcode] = useState("");
+  const [tin, setTin] = useState("");
   const [holder, setHolder] = useState("");
   const [iban, setIban] = useState("");
 
@@ -82,7 +86,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
 
   function open(e: Exclude<Editor, null>) {
     setErr("");
-    if (e === "details") { setLegal(c.legalName); setDisplay(c.displayName); setRegNo(c.regNo ?? ""); setVatNo(c.vatNo ?? ""); }
+    if (e === "details") { setLegal(c.legalName); setDisplay(c.displayName); setRegNo(c.regNo ?? ""); setVatNo(c.vatNo ?? ""); setRegAddress(c.regAddress ?? ""); setRegCity(c.regCity ?? ""); setRegPostcode(c.regPostcode ?? ""); setTin(c.tin ?? ""); }
     if (e === "payout") { setHolder(c.payout?.holder ?? ""); setIban(c.payout?.iban ?? ""); }
     setEditor(e);
   }
@@ -163,7 +167,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
   const steps: { key: string; label: string; sub: string; icon: ReactNode; done: boolean; open: () => void }[] = [
     { key: "details", label: t("Company details"), icon: <Building2 size={18} />, done: k.details,
       sub: vStatus === "mismatch" ? t("Doesn't match the Cyprus Registrar. Tap to fix.")
-        : k.details ? c.legalName : t("Legal name, display name, registration"), open: () => open("details") },
+        : k.details ? c.legalName : t("Legal name, registration, registered address"), open: () => open("details") },
     { key: "logo", label: t("Logo"), icon: <Camera size={18} />, done: k.logo,
       sub: k.logo ? t("Added") : t("Shown to customers next to your cleaners"), open: () => open("logo") },
     { key: "cities", label: t("Cities served"), icon: <MapPin size={18} />, done: k.cities,
@@ -271,10 +275,25 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           <div className="tiny muted" style={{ marginTop: 8 }}>{t("We check these against the Cyprus Registrar of Companies and the EU VAT register.")}</div>
+          <div className="label">{t("Registered address")}</div>
+          <input className="input" value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="12 Makarios Ave, Office 3" autoComplete="street-address" />
+          <div className="row" style={{ gap: 8 }}>
+            <div className="grow">
+              <div className="label">{t("City")}</div>
+              <input className="input" value={regCity} onChange={(e) => setRegCity(e.target.value)} placeholder="Limassol" autoComplete="address-level2" />
+            </div>
+            <div className="grow">
+              <div className="label">{t("Postcode")}</div>
+              <input className="input" value={regPostcode} onChange={(e) => setRegPostcode(e.target.value)} placeholder="3030" autoComplete="postal-code" />
+            </div>
+          </div>
+          <div className="label">{t("Tax ID (TIC) — optional")}</div>
+          <input className="input" value={tin} onChange={(e) => setTin(e.target.value)} placeholder={t("Same as registration no.")} />
+          <div className="tiny muted" style={{ marginTop: 8 }}>{t("Needed for EU tax reporting (DAC7). We report your company, not your staff, as the seller.")}</div>
           {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
           <div style={{ height: 14 }} />
-          <button className="btn" disabled={busy || !legal.trim() || !display.trim() || !regNo.trim()}
-            onClick={() => save({ legalName: legal.trim(), displayName: display.trim(), regNo: regNo.trim(), vatNo: vatNo.trim() })}>{busy ? t("Checking with the Registrar…") : t("Save")}</button>
+          <button className="btn" disabled={busy || !legal.trim() || !display.trim() || !regNo.trim() || !regAddress.trim() || !regCity.trim() || !regPostcode.trim()}
+            onClick={() => save({ legalName: legal.trim(), displayName: display.trim(), regNo: regNo.trim(), vatNo: vatNo.trim(), regAddress: regAddress.trim(), regCity: regCity.trim(), regPostcode: regPostcode.trim(), tin: tin.trim() })}>{busy ? t("Checking with the Registrar…") : t("Save")}</button>
         </Sheet>
       )}
 

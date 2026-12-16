@@ -33,13 +33,13 @@ function buildCsv(d: Row): string {
     csvLine(["Paid to cleaners (EUR)", s.cleanerPay]),
     csvLine(["Tips to cleaners (EUR)", s.tips]),
     "",
-    csvLine(["Cleaner payouts"]),
-    csvLine(["Cleaner", "Account", "Email", "Jobs", "Hours", "Booking value", "Commission", "Cleaner pay", "Tips", "Total to cleaner", "Payouts on hold"]),
-    ...d.cleaners.map((c: Row) => csvLine([c.name, c.account_no ?? "", c.email ?? "", c.jobs, c.hours, c.bookingValue, c.commission, c.cleanerPay, c.tips, c.toCleaner, c.hold ? "yes" : ""])),
+    csvLine(["Payees (company work is paid to the company)"]),
+    csvLine(["Payee", "Type", "Staff", "Account", "Email", "Jobs", "Hours", "Booking value", "Commission", "Cleaner pay", "Tips", "Total to payee", "Not yet paid out", "Payouts on hold"]),
+    ...d.cleaners.map((c: Row) => csvLine([c.name, c.type === "company" ? "Company" : "Cleaner", c.staff ?? "", c.account_no ?? "", c.email ?? "", c.jobs, c.hours, c.bookingValue, c.commission, c.cleanerPay, c.tips, c.toCleaner, c.unpaid ?? 0, c.hold ? "yes" : ""])),
     "",
     csvLine(["Bookings"]),
-    csvLine(["Date", "Time", "Booking ID", "Status", "Property", "Customer", "Customer account", "Cleaner", "Cleaner account", "Hours", "Total", "Commission", "VAT in commission", "Cleaner pay", "Tip", "Refund status", "Refunded", "Test"]),
-    ...d.rows.map((r: Row) => csvLine([r.date, r.time, r.id, r.status, r.property, r.customer, r.customerAccount, r.cleaner, r.cleanerAccount, r.hours, r.total, r.commission, r.commissionVat, r.cleanerPay, r.tip, r.refund, r.refunded, r.test ? "yes" : ""])),
+    csvLine(["Date", "Time", "Booking ID", "Status", "Property", "Customer", "Customer account", "Cleaner", "Cleaner account", "Company", "Hours", "Total", "Commission", "VAT in commission", "Cleaner pay", "Tip", "Refund status", "Refunded", "Paid out", "Test"]),
+    ...d.rows.map((r: Row) => csvLine([r.date, r.time, r.id, r.status, r.property, r.customer, r.customerAccount, r.cleaner, r.cleanerAccount, r.company ?? "", r.hours, r.total, r.commission, r.commissionVat, r.cleanerPay, r.tip, r.refund, r.refunded, r.paidOut ? "yes" : "", r.test ? "yes" : ""])),
   ];
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
@@ -47,15 +47,121 @@ function buildCsv(d: Row): string {
 function buildDac7Csv(d: Row): string {
   const lines = [
     csvLine([`DAC7 reportable sellers ${d.year}`, "Fees withheld = cleaner commission; the customer service fee is charged to customers"]),
-    csvLine(["Account", "Email", "Legal name", "Date of birth", "TIN", "TIN issued by", "Address", "City", "Postcode", "Country", "VAT number",
+    csvLine(["Seller type", "Account", "Email", "Legal name", "Date of birth", "Registration no.", "TIN", "TIN issued by", "Address", "City", "Postcode", "Country", "VAT number",
       "Q1 consideration", "Q2 consideration", "Q3 consideration", "Q4 consideration", "Total consideration",
       "Q1 activities", "Q2 activities", "Q3 activities", "Q4 activities", "Total activities",
       "Q1 fees", "Q2 fees", "Q3 fees", "Q4 fees", "Tax details missing", "Reminders sent", "Payouts on hold"]),
-    ...d.sellers.map((s: Row) => csvLine([s.account_no ?? "", s.email ?? "", s.name, s.birth_date ?? "", s.tin ?? "", s.tin_country ?? "",
+    ...d.sellers.map((s: Row) => csvLine([s.type === "company" ? "Entity" : "Individual", s.account_no ?? "", s.email ?? "", s.name, s.birth_date ?? "", s.reg_no ?? "", s.tin ?? "", s.tin_country ?? "",
       s.address ?? "", s.city ?? "", s.postcode ?? "", s.country ?? "", s.vat_number ?? "",
       ...s.amount, s.total, ...s.count, s.activities, ...s.fees, s.missing ? "yes" : "", s.missing ? s.reminders : "", s.hold ? "yes" : ""])),
   ];
   return "﻿" + lines.join("\r\n") + "\r\n";
+}
+
+function Payouts() {
+  const { data, error, loading, reload } = useApi<Row>("payoutsDue");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  async function pay(p: Row) {
+    const method = window.prompt(`Pay ${money(p.amount)} to ${p.name} for ${p.count} cleaning${p.count === 1 ? "" : "s"} (${p.from} to ${p.to}).\n\nHow was it sent? (e.g. Bank transfer, Card)`, p.method ? (String(p.method).startsWith("Card") ? "Card" : "Bank transfer") : "Bank transfer");
+    if (method === null) return;
+    const reference = window.prompt("Payment reference (optional)", "");
+    if (reference === null) return;
+    setBusy(p.key); setMsg(null);
+    try {
+      const r = await call<Row>("markPaid", { type: p.type, id: p.id, to: data?.to, method, reference });
+      setMsg(`Recorded ${money(r.payout.amount)} to ${p.name}. They have been notified.`);
+      reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function voidIt(r: Row) {
+    if (!window.confirm(`Void the ${money(r.amount)} payout to ${r.name}? Its ${r.bookings_count} cleaning${r.bookings_count === 1 ? "" : "s"} will show as not paid out again. Only do this if the money was not sent or came back.`)) return;
+    setBusy(r.id); setMsg(null);
+    try {
+      await call("voidPayout", { id: r.id });
+      setMsg("Payout voided.");
+      reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!data) return <Card title="Payouts" className="mb noprint"><Loading error={error} loading={loading} /></Card>;
+  const recent: Row[] = showAll ? data.recent : data.recent.slice(0, 8);
+  return (
+    <Card title={`Payouts due · ${money(data.total)}`} className="mb noprint" right={msg && <span className="muted small">{msg}</span>}>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        Completed, not refunded cleanings up to {data.to} that have not been paid out yet. Send the money by bank or card, then mark it paid here.
+      </p>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th>Payee</th><th>Period</th><th className="num">Cleanings</th><th>Pay to</th><th className="num">Amount</th><th /></tr></thead>
+          <tbody>
+            {data.payees.map((p: Row) => (
+              <tr key={p.key}>
+                <td>
+                  <Link to={p.type === "company" ? `/companies/${p.id}` : `/users/${p.id}?tab=money`}>{p.name}</Link>
+                  {p.account_no && <span className="muted small mono"> · {p.account_no}</span>}
+                  {p.type === "company" && <span className="pill purple" style={{ marginLeft: 6 }}>Company</span>}
+                  {p.hold && <span className="pill red" style={{ marginLeft: 6 }}>On hold</span>}
+                </td>
+                <td className="nowrap small">{p.from === p.to ? p.from : `${p.from} – ${p.to}`}</td>
+                <td className="num">{p.count}</td>
+                <td className="small">{p.method || <span className="err">No payout details</span>}</td>
+                <td className="num"><b>{money(p.amount)}</b></td>
+                <td className="num">
+                  <button className="btn sm primary" disabled={!!busy || p.hold} title={p.hold ? (p.type === "company" ? "Company registered details missing (DAC7)" : "Tax details missing (DAC7)") : undefined} onClick={() => pay(p)}>
+                    {busy === p.key ? "Saving…" : "Mark paid"}
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {!data.payees.length && <tr><td colSpan={6} className="muted">Nothing to pay right now.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {data.recent.length > 0 && (
+        <>
+          <div className="section-title">Recent payouts</div>
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>Paid</th><th>Payee</th><th>Period</th><th className="num">Cleanings</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
+              <tbody>
+                {recent.map((r: Row) => (
+                  <tr key={r.id} style={r.status === "void" ? { opacity: 0.55 } : undefined}>
+                    <td className="nowrap small">{String(r.paid_at).slice(0, 10)}</td>
+                    <td>
+                      <Link to={r.company_id ? `/companies/${r.company_id}` : `/users/${r.user_id}?tab=money`}>{r.name}</Link>
+                      {r.type === "company" && <span className="pill purple" style={{ marginLeft: 6 }}>Company</span>}
+                    </td>
+                    <td className="nowrap small">{r.period_from === r.period_to ? r.period_from : `${r.period_from} – ${r.period_to}`}</td>
+                    <td className="num">{r.bookings_count}</td>
+                    <td className="small">{r.method ?? "—"}</td>
+                    <td className="small mono">{r.reference ?? "—"}</td>
+                    <td className="num">{r.status === "void" ? <s>{money(r.amount)}</s> : <b>{money(r.amount)}</b>}</td>
+                    <td className="num">
+                      {r.status === "void" ? <span className="pill">void</span>
+                        : <button className="btn sm" disabled={!!busy} onClick={() => voidIt(r)}>{busy === r.id ? "…" : "Void"}</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.recent.length > 8 && <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setShowAll(!showAll)}>{showAll ? "Show less" : `Show all ${data.recent.length}`}</button>}
+        </>
+      )}
+    </Card>
+  );
 }
 
 export default function Finance() {
@@ -99,12 +205,12 @@ export default function Finance() {
     try {
       const p = await call<Row>("dac7Remind", { preview: true });
       if (!p.due) {
-        setDacInfo(p.recent ? `No reminders due. ${p.recent} reminded in the last 7 days.` : "No cleaners are missing tax details.");
+        setDacInfo(p.recent ? `No reminders due. ${p.recent} reminded in the last 7 days.` : "No cleaners or companies are missing tax details.");
         return;
       }
-      if (!window.confirm(`Send a tax details reminder to ${p.due} cleaner${p.due === 1 ? "" : "s"}?`)) return;
+      if (!window.confirm(`Send a tax details reminder to ${p.due} seller${p.due === 1 ? "" : "s"} (cleaners and company owners)?`)) return;
       const r = await call<Row>("dac7Remind");
-      setDacInfo(`Reminder sent to ${r.sent} cleaner${r.sent === 1 ? "" : "s"}`);
+      setDacInfo(`Reminder sent to ${r.sent} seller${r.sent === 1 ? "" : "s"}`);
     } catch (e) {
       setDacInfo((e as Error).message);
     } finally {
@@ -175,6 +281,8 @@ export default function Finance() {
         {dacInfo && <span className="muted small">{dacInfo}</span>}
       </div>
 
+      <Payouts />
+
       <p className="muted small mb printonly">
         Period {from} to {to} · {who === "real" ? "Real clients" : who === "test" ? "Test accounts" : "All accounts"}
       </p>
@@ -225,16 +333,19 @@ export default function Finance() {
             </Card>
           )}
 
-          <Card title={`Cleaner payouts (${d.cleaners.length})`} className="mb">
+          <Card title={`Earnings by payee (${d.cleaners.length})`} className="mb">
+            <p className="muted small" style={{ marginTop: 0 }}>Work done by company staff is paid to the company, not to each staff member.</p>
             <div className="tablewrap">
               <table>
-                <thead><tr><th>Cleaner</th><th className="num">Jobs</th><th className="num">Hours</th><th className="num">Booking value</th><th className="num">Commission</th><th className="num">Cleaner pay</th><th className="num">Tips</th><th className="num">Total to cleaner</th></tr></thead>
+                <thead><tr><th>Payee</th><th className="num">Jobs</th><th className="num">Hours</th><th className="num">Booking value</th><th className="num">Commission</th><th className="num">Cleaner pay</th><th className="num">Tips</th><th className="num">Total to payee</th><th className="num">Not paid out</th></tr></thead>
                 <tbody>
                   {d.cleaners.map((c: Row, i: number) => (
-                    <tr key={c.id ?? `n${i}`}>
+                    <tr key={c.key ?? c.id ?? `n${i}`}>
                       <td>
-                        {c.id ? <Link to={`/users/${c.id}?tab=money`}>{c.name}</Link> : c.name}
+                        {c.id ? <Link to={c.type === "company" ? `/companies/${c.id}` : `/users/${c.id}?tab=money`}>{c.name}</Link> : c.name}
                         {c.account_no && <span className="muted small mono"> · {c.account_no}</span>}
+                        {c.type === "company" && <span className="pill purple" style={{ marginLeft: 6 }}>Company{c.staff ? ` · ${c.staff} staff` : ""}</span>}
+                        {c.taxMissing && <span className="pill amber" style={{ marginLeft: 6 }}>Tax details missing</span>}
                         {c.hold && <span className="pill red" style={{ marginLeft: 6 }}>On hold</span>}
                       </td>
                       <td className="num">{c.jobs}</td>
@@ -244,9 +355,10 @@ export default function Finance() {
                       <td className="num">{money(c.cleanerPay)}</td>
                       <td className="num">{money(c.tips)}</td>
                       <td className="num"><b>{money(c.toCleaner)}</b></td>
+                      <td className="num">{c.unpaid ? money(c.unpaid) : <span className="muted">—</span>}</td>
                     </tr>
                   ))}
-                  {!d.cleaners.length && <tr><td colSpan={8} className="muted">No completed cleanings in this period.</td></tr>}
+                  {!d.cleaners.length && <tr><td colSpan={9} className="muted">No completed cleanings in this period.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -262,10 +374,10 @@ export default function Finance() {
                       <td className="nowrap"><Link to={`/bookings/${r.id}`}>{r.date}</Link> <span className="muted small">{r.time}</span></td>
                       <td>{r.property}</td>
                       <td>{r.customer}{r.test && <span className="pill" style={{ marginLeft: 6 }}>test</span>}</td>
-                      <td>{r.cleaner}</td>
+                      <td>{r.cleaner}{r.company && <div className="muted small">{r.company}</div>}</td>
                       <td className="num">{money(r.total)}</td>
                       <td className="num">{money(r.commission)}</td>
-                      <td className="num">{money(r.cleanerPay)}</td>
+                      <td className="num">{money(r.cleanerPay)}{r.paidOut && <span className="pill green" style={{ marginLeft: 6 }}>paid</span>}</td>
                       <td className="num">{r.tip ? money(r.tip) : <span className="muted">—</span>}</td>
                       <td className="num">{r.refunded ? <span className="pill red">{money(r.refunded)}</span> : <span className="muted">—</span>}</td>
                     </tr>

@@ -54,6 +54,7 @@ export default function CompanyDetail() {
           <Stat label="Platform income" value={money(c.money.income)} />
           <Stat label="Owed to company" value={money(c.money.toCompany)} sub={`+ ${money(c.money.tips)} tips`} />
           <Stat label="Refunded" value={money(c.money.refunded)} />
+          <Stat label="Not paid out" value={money(c.money.unpaid ?? 0)} sub={`${money(c.money.paidOut ?? 0)} paid out so far`} to="/finance" hot={(c.money.unpaid ?? 0) > 0} />
         </div>
       )}
 
@@ -65,6 +66,9 @@ export default function CompanyDetail() {
           ["Display name", c.display_name || "—"],
           ["Registration no.", c.reg_no || "—"],
           ["VAT no.", c.vat_no || "—"],
+          ["TIN", c.tin || <span className="muted">same as registration no.</span>],
+          ["Registered address", [c.reg_address, c.reg_city, c.reg_postcode].filter(Boolean).join(", ") || "—"],
+          ["DAC7 seller details", c.taxMissing ? <span className="pill amber">missing — payouts on hold once they earn</span> : <span className="pill green">complete</span>],
           ["Cities", (c.cities ?? []).join(", ") || "—"],
           ["Rate card", c.rate_card?.weekday ? `€${c.rate_card.weekday}/h weekday · €${c.rate_card.weekend}/h weekend` : "—"],
           ["Payout", c.payout?.type === "card" && c.payout?.card?.last4
@@ -86,6 +90,7 @@ export default function CompanyDetail() {
       <Invites rows={c.invites ?? []} locked={locked} run={run} />
       <Requests rows={c.requests ?? []} people={c.people ?? {}} />
       <Jobs rows={c.jobs ?? []} people={c.people ?? {}} />
+      <Payouts rows={c.payouts ?? []} />
 
       {reviewable && (
         <Card title="Review">
@@ -119,6 +124,31 @@ export default function CompanyDetail() {
       </Card>
 
     </>
+  );
+}
+
+function Payouts({ rows }: { rows: Row[] }) {
+  if (!rows.length) return null;
+  return (
+    <Card title={`Payouts (${rows.length})`} right={<Link to="/finance" className="small">Pay or void in Finance</Link>}>
+      <div className="tablewrap">
+        <table>
+          <thead><tr><th>Paid</th><th>Period</th><th className="num">Cleanings</th><th>Method</th><th>Reference</th><th className="num">Amount</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} style={r.status === "void" ? { opacity: 0.55 } : undefined}>
+                <td className="nowrap small">{fmtTime(r.paid_at)}</td>
+                <td className="nowrap small">{r.period_from === r.period_to ? r.period_from : `${r.period_from} – ${r.period_to}`}</td>
+                <td className="num">{r.bookings_count}</td>
+                <td className="small">{r.method ?? "—"}</td>
+                <td className="small mono">{r.reference ?? "—"}</td>
+                <td className="num">{r.status === "void" ? <><s>{money(r.amount)}</s> <span className="pill">void</span></> : <b>{money(r.amount)}</b>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 

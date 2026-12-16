@@ -34,6 +34,10 @@ export interface Company {
   displayName: string;
   regNo?: string;
   vatNo?: string;
+  tin?: string;
+  regAddress?: string;
+  regCity?: string;
+  regPostcode?: string;
   logoUrl?: string;
   cities: string[];
   rateCard: CompanyRateCard;
@@ -54,6 +58,10 @@ export interface CompanyRow {
   display_name: string;
   reg_no: string | null;
   vat_no: string | null;
+  tin?: string | null;
+  reg_address?: string | null;
+  reg_city?: string | null;
+  reg_postcode?: string | null;
   logo_url: string | null;
   cities: string[] | null;
   rate_card: CompanyRateCard | null;
@@ -73,6 +81,10 @@ export function rowToCompany(r: CompanyRow): Company {
     displayName: r.display_name ?? "",
     regNo: r.reg_no ?? undefined,
     vatNo: r.vat_no ?? undefined,
+    tin: r.tin ?? undefined,
+    regAddress: r.reg_address ?? undefined,
+    regCity: r.reg_city ?? undefined,
+    regPostcode: r.reg_postcode ?? undefined,
     logoUrl: r.logo_url ?? undefined,
     cities: r.cities ?? [],
     rateCard: r.rate_card ?? {},
@@ -96,6 +108,10 @@ export function companyToRow(p: CompanyPatch): Partial<CompanyRow> {
   if (p.displayName !== undefined) o.display_name = p.displayName.trim();
   if (p.regNo !== undefined) o.reg_no = p.regNo.trim() || null;
   if (p.vatNo !== undefined) o.vat_no = p.vatNo.trim() || null;
+  if (p.tin !== undefined) o.tin = p.tin.trim() || null;
+  if (p.regAddress !== undefined) o.reg_address = p.regAddress.trim() || null;
+  if (p.regCity !== undefined) o.reg_city = p.regCity.trim() || null;
+  if (p.regPostcode !== undefined) o.reg_postcode = p.regPostcode.trim() || null;
   if (p.logoUrl !== undefined) o.logo_url = p.logoUrl || null;
   if (p.cities !== undefined) o.cities = p.cities;
   if (p.rateCard !== undefined) o.rate_card = p.rateCard;
@@ -118,11 +134,14 @@ export function ibanValid(raw: string): boolean {
   return m === 1;
 }
 
+// Registered address is needed to report the company as the DAC7 seller (cleaner_agreement §11.5).
+export const companyAddressOk = (c: Company) => !!c.regAddress?.trim() && !!c.regCity?.trim() && !!c.regPostcode?.trim();
+
 const posRate = (n?: number) => Number.isFinite(n) && (n as number) > 0;
 
 export function companyChecklist(c: Company) {
   return {
-    details: !!c.legalName.trim() && !!c.displayName.trim() && !!c.regNo?.trim() && c.verification?.status !== "mismatch",
+    details: !!c.legalName.trim() && !!c.displayName.trim() && !!c.regNo?.trim() && companyAddressOk(c) && c.verification?.status !== "mismatch",
     logo: !!c.logoUrl,
     cities: c.cities.length > 0,
     rates: posRate(c.rateCard.weekday) && posRate(c.rateCard.weekend),

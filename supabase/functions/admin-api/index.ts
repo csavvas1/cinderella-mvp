@@ -9,6 +9,7 @@
 //        | "sendPasswordReset" | "resetLink" | "setPassword" | "changeEmail" | "signOutEverywhere"
 //        | "setSuspended" | "decideRefund" | "setBookingStatus" | "reassignCleaner" | "messageUser" | "broadcastPreview" | "broadcast" | "broadcastTest"
 //        | "reports" | "report" | "resolveReport" | "errors" | "adminLog" | "finance" | "dac7" | "dac7Remind"
+//        | "payoutsDue" | "markPaid" | "voidPayout"
 //        | "companies" | "companyDetail" | "decideCompany" | "setCompanyCommission" | "setCompanySuspended", ...params }
 // Service-role bearer (pg_cron) may only call { action: "digest" | "nearStart", dryRun? }.
 // ============================================================================
@@ -328,12 +329,58 @@ async function bookingsList(p: Row) {
 const VAT_RATE = 0.19;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Staff earnings belong to their company (cleaner_agreement §11.4): bookings with a company_id
+// are paid to, and reported for, the company instead of the staff member who cleaned.
+async function cleanerResolver(bs: Row[]): Promise<(b: Row) => string | null> {
+  const jobIds = [...new Set(bs.map((b) => b.job_id).filter(isUuid))] as string[];
+  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, cleaner_uid").in("id", jobIds)) : [];
+  const of = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
+  return (b) => (b.job_id && of[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
+}
+const payeeKey = (b: Row, cleanerId: string | null) =>
+  isUuid(b.company_id) ? `co:${b.company_id}` : cleanerId ?? `name:${b.cleaner_name ?? "unknown"}`;
+const payoutAmount = (b: Row) => Number(b.cleaner_pay ?? 0) - Number(b.cleaner_commission ?? 0) + Number(b.tip ?? 0);
+
+const COMPANY_TAX = "id, owner_id, legal_name, display_name, reg_no, vat_no, tin, reg_address, reg_city, reg_postcode, payout";
+async function companyMap(ids: unknown[]): Promise<Record<string, Row>> {
+  const uniq = [...new Set(ids.filter(isUuid))] as string[];
+  if (!uniq.length) return {};
+  const rows: Row[] = await q(admin.from("companies").select(COMPANY_TAX).in("id", uniq));
+  return Object.fromEntries(rows.map((c) => [c.id, c]));
+}
+const filled = (v: unknown) => !!String(v ?? "").trim();
+function companyTaxMissing(c: Row | null | undefined): boolean {
+  return !c || !["legal_name", "reg_no", "reg_address", "reg_city", "reg_postcode"].every((k) => filled(c[k]));
+}
+
+// Payout holds (DAC7 Annex III): cleaners without tax details, companies without their
+// registered details. A company's reminders are sent to, and counted against, its owner.
+async function holdsFor(cleanerIds: string[], cos: Row[]) {
+  const ownerIds = cos.map((c) => c.owner_id).filter(isUuid) as string[];
+  const [taxIds, rem] = await Promise.all([
+    cleanerIds.length ? q(admin.from("tax_details").select("user_id").in("user_id", cleanerIds)) : [],
+    reminderMap([...new Set([...cleanerIds, ...ownerIds])]),
+  ]) as [Row[], Record<string, Row>];
+  const hasTax = new Set(taxIds.map((t) => t.user_id));
+  return {
+    user: (id: string | null) => !!id && !hasTax.has(id) && taxHold(rem[id]),
+    company: (c: Row | null | undefined) => !!c && companyTaxMissing(c) && taxHold(rem[c.owner_id]),
+    rem,
+  };
+}
+
+function payoutMethodLabel(type: string, holder: unknown, last4: unknown): string | null {
+  if (!type) return null;
+  const tail = String(last4 ?? "").replace(/\s/g, "").slice(-4);
+  return [type === "card" ? "Card" : "Bank", tail ? `••${tail}` : "", holder ? `· ${holder}` : ""].filter(Boolean).join(" ");
+}
+
 async function finance(p: Row) {
   const from = String(p.from ?? ""), to = String(p.to ?? "");
   if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new Error("bad period");
   const who = p.who === "test" || p.who === "all" ? p.who : "real";
   const [bookings, test] = await Promise.all([
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, company_id, payout_id, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
       .gte("date", from).lte("date", to).order("date").order("time").limit(10000)),
     testUserIds(),
   ]) as [Row[], Set<string>];
@@ -341,11 +388,9 @@ async function finance(p: Row) {
   const done = scoped.filter((b) => b.status === "completed");
   const refunded = scoped.filter((b) => refundStatus(b) === "approved");
 
-  const jobIds = [...done, ...refunded].map((b) => b.job_id).filter(isUuid);
-  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, cleaner_uid").in("id", jobIds)) : [];
-  const cleanerOf = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
-  const cleanerId = (b: Row): string | null => (b.job_id && cleanerOf[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
-  const users = await userMap([...scoped.map((b) => b.user_id), ...[...done, ...refunded].map(cleanerId)]);
+  const cleanerId = await cleanerResolver([...done, ...refunded]);
+  const cos = await companyMap([...done, ...refunded].map((b) => b.company_id));
+  const users = await userMap([...scoped.map((b) => b.user_id), ...[...done, ...refunded].map(cleanerId), ...Object.values(cos).map((c) => c.owner_id)]);
 
   const vatIn = (g: number) => round2(g - g / (1 + VAT_RATE));
   const totals = (bs: Row[], rs: Row[]) => {
@@ -367,29 +412,34 @@ async function finance(p: Row) {
 
   const agg: Record<string, Row> = {};
   for (const b of done) {
-    const id = cleanerId(b) ?? `name:${b.cleaner_name ?? "unknown"}`;
-    const u = users[id];
-    const c = agg[id] ??= {
-      id: u ? id : null, name: u?.name || b.cleaner_name || "Unknown cleaner", email: u?.email ?? null, account_no: u?.account_no ?? null,
-      jobs: 0, hours: 0, bookingValue: 0, commission: 0, cleanerPay: 0, tips: 0,
-    };
+    const cid = cleanerId(b), key = payeeKey(b, cid);
+    const c = agg[key] ??= (() => {
+      const zero = { key, jobs: 0, hours: 0, bookingValue: 0, commission: 0, cleanerPay: 0, tips: 0, unpaid: 0, unpaidCount: 0 };
+      if (isUuid(b.company_id)) {
+        const co = cos[b.company_id], owner = co ? users[co.owner_id] : null;
+        return { ...zero, type: "company", id: b.company_id, name: co?.display_name || "Company", legalName: co?.legal_name || null,
+          email: owner?.email ?? null, account_no: owner?.account_no ?? null, staffIds: new Set<string>() };
+      }
+      const u = cid ? users[cid] : null;
+      return { ...zero, type: "cleaner", id: u ? cid : null, name: u?.name || b.cleaner_name || "Unknown cleaner", email: u?.email ?? null, account_no: u?.account_no ?? null };
+    })();
+    if (c.staffIds && cid) c.staffIds.add(cid);
     c.jobs++;
     c.hours += Number(b.duration_hours ?? 0);
     c.bookingValue += Number(b.total ?? 0);
     c.commission += Number(b.commission ?? 0) + Number(b.cleaner_commission ?? 0);
     c.cleanerPay += Number(b.cleaner_pay ?? 0) - Number(b.cleaner_commission ?? 0);
     c.tips += Number(b.tip ?? 0);
+    if (!b.payout_id && refundStatus(b) !== "approved") { c.unpaid += payoutAmount(b); c.unpaidCount++; }
   }
-  const cleanerIds = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
-  const [taxIds, rem] = await Promise.all([
-    cleanerIds.length ? q(admin.from("tax_details").select("user_id").in("user_id", cleanerIds)) : [],
-    reminderMap(cleanerIds),
-  ]) as [Row[], Record<string, Row>];
-  const hasTax = new Set(taxIds.map((t) => t.user_id));
-  const cleaners = Object.values(agg).map((c) => ({
+  const list = Object.values(agg);
+  const holds = await holdsFor(list.filter((c) => c.type === "cleaner" && c.id).map((c) => c.id), list.filter((c) => c.type === "company").map((c) => cos[c.id]).filter(Boolean));
+  const cleaners = list.map(({ staffIds, ...c }) => ({
     ...c, hours: round2(c.hours), bookingValue: round2(c.bookingValue), commission: round2(c.commission),
-    cleanerPay: round2(c.cleanerPay), tips: round2(c.tips), toCleaner: round2(c.cleanerPay + c.tips),
-    hold: !!c.id && !hasTax.has(c.id) && taxHold(rem[c.id]),
+    cleanerPay: round2(c.cleanerPay), tips: round2(c.tips), toCleaner: round2(c.cleanerPay + c.tips), unpaid: round2(c.unpaid),
+    staff: staffIds ? staffIds.size : null,
+    taxMissing: c.type === "company" ? companyTaxMissing(cos[c.id]) : null,
+    hold: c.type === "company" ? holds.company(cos[c.id]) : holds.user(c.id),
   })).sort((a, b) => b.toCleaner - a.toCleaner);
 
   const rowIds = new Set<string>();
@@ -404,9 +454,11 @@ async function finance(p: Row) {
         property: b.address_nickname || b.address || "",
         customer: cu?.name || cu?.email || "", customerAccount: cu?.account_no ?? "",
         cleaner: cl?.name || b.cleaner_name || "", cleanerAccount: cl?.account_no ?? "",
+        company: isUuid(b.company_id) ? cos[b.company_id]?.display_name ?? "Company" : "",
         hours: Number(b.duration_hours ?? 0), total: Number(b.total ?? 0), commission, commissionVat: vatIn(commission),
         cleanerPay: round2(Number(b.cleaner_pay ?? 0) - ccomm), tip: Number(b.tip ?? 0),
         refund: refundStatus(b) ?? "", refunded: refundStatus(b) === "approved" ? Number(b.total ?? 0) : 0,
+        paidOut: !!b.payout_id,
         test: test.has(b.user_id),
       };
     });
@@ -414,55 +466,181 @@ async function finance(p: Row) {
   return { from, to, who, vatRate: VAT_RATE, summary: totals(done, refunded), byMonth, cleaners, rows };
 }
 
-// DAC7 (Directive (EU) 2021/514) yearly seller report: one row per cleaner paid through the
-// platform, with the details they entered themselves and quarterly consideration / activity
-// counts. Consideration is the gross cleaning price + tips; fees withheld are the
-// cleaner commission (the customer service fee is not charged to the seller).
+// ---------------------------------------------------------------------------
+// Payouts are sent by hand (bank/card) and recorded here; each booking settled points at its payout.
+// Due = completed, not refunded, real (non-test) bookings with no payout yet.
+async function dueBookings(to: string): Promise<{ rows: Row[]; cleanerId: (b: Row) => string | null }> {
+  const [bookings, test] = await Promise.all([
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, company_id, job_id, date, cleaner_pay, cleaner_commission, tip, refund")
+      .eq("status", "completed").is("payout_id", null).lte("date", to).order("date").limit(20000)),
+    testUserIds(),
+  ]) as [Row[], Set<string>];
+  const rows = bookings.filter((b) => !test.has(b.user_id) && refundStatus(b) !== "approved");
+  return { rows, cleanerId: await cleanerResolver(rows) };
+}
+
+async function payoutsDue(p: Row) {
+  const to = DAY_RE.test(String(p.to ?? "")) ? String(p.to) : nicosiaDate();
+  const { rows, cleanerId } = await dueBookings(to);
+  const agg: Record<string, Row> = {};
+  for (const b of rows) {
+    const cid = cleanerId(b), key = payeeKey(b, cid);
+    if (key.startsWith("name:")) continue;
+    const c = agg[key] ??= { key, type: isUuid(b.company_id) ? "company" : "cleaner", id: isUuid(b.company_id) ? b.company_id : cid, amount: 0, count: 0, from: b.date, to: b.date };
+    c.amount += payoutAmount(b);
+    c.count++;
+    if (b.date < c.from) c.from = b.date;
+    if (b.date > c.to) c.to = b.date;
+  }
+  const list = Object.values(agg);
+  const cos = await companyMap(list.filter((c) => c.type === "company").map((c) => c.id));
+  const cleanerIds = list.filter((c) => c.type === "cleaner").map((c) => c.id);
+  const [users, profiles, holds] = await Promise.all([
+    userMap([...cleanerIds, ...Object.values(cos).map((c) => c.owner_id)]),
+    cleanerIds.length ? q(admin.from("users").select("id, agent_profile").in("id", cleanerIds)) : [],
+    holdsFor(cleanerIds, Object.values(cos)),
+  ]) as [Record<string, Row>, Row[], Awaited<ReturnType<typeof holdsFor>>];
+  const profileOf = Object.fromEntries(profiles.map((u) => [u.id, u.agent_profile ?? {}]));
+  const payees = list.map((c) => {
+    if (c.type === "company") {
+      const co = cos[c.id], owner = co ? users[co.owner_id] : null, po = co?.payout ?? {};
+      return { ...c, amount: round2(c.amount), name: co?.display_name || "Company", email: owner?.email ?? null, account_no: owner?.account_no ?? null,
+        method: payoutMethodLabel(po.type === "card" ? "card" : po.iban ? "bank" : "", po.holder, po.type === "card" ? po.card?.last4 : po.iban),
+        taxMissing: companyTaxMissing(co), hold: holds.company(co) };
+    }
+    const u = users[c.id], ap = profileOf[c.id] ?? {};
+    return { ...c, amount: round2(c.amount), name: u?.name || "Cleaner", email: u?.email ?? null, account_no: u?.account_no ?? null,
+      method: payoutMethodLabel(ap.payoutType ?? "", ap.payoutName, ap.payoutNumber), taxMissing: null, hold: holds.user(c.id) };
+  }).sort((a, b) => b.amount - a.amount);
+  const recent: Row[] = await q(admin.from("payouts").select("*").order("paid_at", { ascending: false }).limit(50));
+  const rcos = await companyMap(recent.map((r) => r.company_id));
+  const rusers = await userMap(recent.map((r) => r.user_id));
+  return {
+    to, payees, total: round2(payees.reduce((a, c) => a + c.amount, 0)),
+    recent: recent.map((r) => ({ ...r, name: r.company_id ? rcos[r.company_id]?.display_name ?? "Company" : rusers[r.user_id]?.name ?? "Cleaner", type: r.company_id ? "company" : "cleaner" })),
+  };
+}
+
+const money = (n: number) => `€${n.toFixed(2)}`;
+
+async function markPaid(p: Row, uid: string) {
+  const type = p.type === "company" ? "company" : p.type === "cleaner" ? "cleaner" : null;
+  if (!type || !isUuid(p.id)) throw new Error("bad payee");
+  const to = DAY_RE.test(String(p.to ?? "")) ? String(p.to) : nicosiaDate();
+  const method = String(p.method ?? "").trim().slice(0, 40) || null;
+  const reference = String(p.reference ?? "").trim().slice(0, 120) || null;
+  const { rows, cleanerId } = await dueBookings(to);
+  const mine = rows.filter((b) => payeeKey(b, cleanerId(b)) === (type === "company" ? `co:${p.id}` : p.id));
+  if (!mine.length) throw new Error("Nothing to pay");
+  let co: Row | null = null, payeeUser: string = p.id;
+  if (type === "company") {
+    co = (await companyMap([p.id]))[p.id] ?? null;
+    if (!co) throw new Error("Company not found");
+    payeeUser = co.owner_id;
+    if ((await holdsFor([], [co])).company(co)) throw new Error("Payouts are on hold until the company's registered details are added");
+  } else if ((await holdsFor([p.id], [])).user(p.id)) {
+    throw new Error("Payouts are on hold until the cleaner adds tax details");
+  }
+  const dates = mine.map((b) => b.date).sort();
+  const payout: Row = await q(admin.from("payouts").insert({
+    company_id: type === "company" ? p.id : null, user_id: type === "cleaner" ? p.id : null,
+    amount: round2(mine.reduce((a, b) => a + payoutAmount(b), 0)), bookings_count: mine.length,
+    period_from: dates[0], period_to: dates[dates.length - 1], method, reference, created_by: uid,
+  }).select("*").single());
+  const claimed: Row[] = await q(admin.from("bookings").update({ payout_id: payout.id })
+    .in("id", mine.map((b) => b.id)).is("payout_id", null).select("id"));
+  if (claimed.length !== mine.length) {
+    const got = new Set(claimed.map((b) => b.id));
+    const kept = mine.filter((b) => got.has(b.id));
+    if (!kept.length) {
+      await q(admin.from("payouts").delete().eq("id", payout.id));
+      throw new Error("These bookings were just paid by someone else");
+    }
+    payout.amount = round2(kept.reduce((a, b) => a + payoutAmount(b), 0));
+    payout.bookings_count = kept.length;
+    await q(admin.from("payouts").update({ amount: payout.amount, bookings_count: kept.length }).eq("id", payout.id));
+  }
+  const n = payout.bookings_count;
+  await notify(payeeUser, type === "company" ? "customer" : "agent", "admin_message", "Payout sent",
+    `We've sent ${money(Number(payout.amount))} for ${n} cleaning${n === 1 ? "" : "s"}${type === "company" ? ` by ${co!.display_name}` : ""}`
+      + `${reference ? ` (ref ${reference})` : ""}. It can take a few working days to arrive.`);
+  return { payout, type, name: type === "company" ? co!.display_name : null };
+}
+
+async function voidPayout(p: Row, uid: string) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const po: Row | null = await q(admin.from("payouts").select("*").eq("id", p.id).maybeSingle());
+  if (!po) throw new Error("Payout not found");
+  if (po.status === "void") throw new Error("Already voided");
+  await q(admin.from("bookings").update({ payout_id: null }).eq("payout_id", p.id));
+  await q(admin.from("payouts").update({ status: "void", voided_at: new Date().toISOString() }).eq("id", p.id));
+  return { ...po, status: "void", voided_by: uid };
+}
+
+// DAC7 (Directive (EU) 2021/514) yearly seller report: one row per seller paid through the
+// platform — an independent cleaner, or a company for its staff's work (§11.5) — with
+// quarterly consideration / activity counts. Consideration is the gross cleaning price + tips;
+// fees withheld are the cleaner commission (the customer service fee is not charged to the seller).
 async function dac7(p: Row) {
   const year = Number(p.year);
   if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new Error("bad year");
   const [bookings, test] = await Promise.all([
-    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, date, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
+    q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, company_id, date, cleaner_pay, cleaner_commission, tip, status, refund, job_id")
       .eq("status", "completed").gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).limit(20000)),
     testUserIds(),
   ]) as [Row[], Set<string>];
   const real = bookings.filter((b) => !test.has(b.user_id));
-  const jobIds = real.map((b) => b.job_id).filter(isUuid);
-  const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, cleaner_uid").in("id", jobIds)) : [];
-  const cleanerOf = Object.fromEntries(jobs.map((j) => [j.id, j.cleaner_uid]));
-  const cleanerId = (b: Row): string | null => (b.job_id && cleanerOf[b.job_id]) || (isUuid(b.cleaner_id) ? b.cleaner_id : null);
+  const cleanerId = await cleanerResolver(real);
 
-  const agg: Record<string, { id: string | null; name: string; amount: number[]; count: number[]; fees: number[] }> = {};
+  const agg: Record<string, { type: string; id: string | null; name: string; amount: number[]; count: number[]; fees: number[] }> = {};
   for (const b of real) {
-    const id = cleanerId(b) ?? `name:${b.cleaner_name ?? "unknown"}`;
+    const cid = cleanerId(b), key = payeeKey(b, cid);
     const qi = Math.floor((Number(String(b.date).slice(5, 7)) - 1) / 3);
     const pay = Number(b.cleaner_pay ?? 0);
     const refunded = refundStatus(b) === "approved";
-    const c = agg[id] ??= { id: isUuid(id) ? id : null, name: b.cleaner_name || "Unknown cleaner", amount: [0, 0, 0, 0], count: [0, 0, 0, 0], fees: [0, 0, 0, 0] };
+    const c = agg[key] ??= isUuid(b.company_id)
+      ? { type: "company", id: b.company_id, name: "Company", amount: [0, 0, 0, 0], count: [0, 0, 0, 0], fees: [0, 0, 0, 0] }
+      : { type: "individual", id: isUuid(key) ? key : null, name: b.cleaner_name || "Unknown cleaner", amount: [0, 0, 0, 0], count: [0, 0, 0, 0], fees: [0, 0, 0, 0] };
     c.amount[qi] += pay + Number(b.tip ?? 0) - (refunded ? pay : 0);
     if (!refunded) c.fees[qi] += Number(b.cleaner_commission ?? 0);
     c.count[qi]++;
   }
-  const ids = Object.values(agg).map((c) => c.id).filter(Boolean) as string[];
+  const list = Object.values(agg);
+  const ids = list.filter((c) => c.type === "individual" && c.id).map((c) => c.id) as string[];
+  const cos = await companyMap(list.filter((c) => c.type === "company").map((c) => c.id));
   const [users, taxRows, rem] = await Promise.all([
-    userMap(ids),
+    userMap([...ids, ...Object.values(cos).map((c) => c.owner_id)]),
     ids.length ? q(admin.from("tax_details").select("*").in("user_id", ids)) : [],
-    reminderMap(ids),
+    reminderMap([...ids, ...Object.values(cos).map((c) => c.owner_id)]),
   ]) as [Record<string, Row>, Row[], Record<string, Row>];
   const taxOf = Object.fromEntries(taxRows.map((t) => [t.user_id, t]));
 
-  const sellers = Object.values(agg).map((c) => {
-    const u = c.id ? users[c.id] : null, t = c.id ? taxOf[c.id] : null, r = c.id ? rem[c.id] : null;
+  const sellers = list.map((c) => {
     const amount = c.amount.map(round2);
-    return {
-      id: c.id, account_no: u?.account_no ?? null, email: u?.email ?? null,
-      name: t?.legal_name || u?.name || c.name, missing: !t,
-      reminders: Number(r?.sent ?? 0), hold: !t && taxHold(r),
-      birth_date: t?.birth_date ?? null, tin: t?.tin ?? null, tin_country: t?.tin_country ?? null,
-      address: t?.address ?? null, city: t?.city ?? null, postcode: t?.postcode ?? null, country: t?.country ?? null,
-      vat_number: t?.vat_number ?? null,
+    const figures = {
       amount, count: c.count, total: round2(amount.reduce((a, n) => a + n, 0)),
       activities: c.count.reduce((a, n) => a + n, 0), fees: c.fees.map(round2),
+    };
+    if (c.type === "company") {
+      const co = c.id ? cos[c.id] : null, owner = co ? users[co.owner_id] : null, r = co ? rem[co.owner_id] : null;
+      const missing = companyTaxMissing(co);
+      return {
+        type: "company", id: c.id, account_no: owner?.account_no ?? null, email: owner?.email ?? null,
+        name: co?.legal_name || co?.display_name || c.name, missing,
+        reminders: Number(r?.sent ?? 0), hold: missing && taxHold(r),
+        birth_date: null, tin: co?.tin || co?.reg_no || null, tin_country: "CY", reg_no: co?.reg_no ?? null,
+        address: co?.reg_address ?? null, city: co?.reg_city ?? null, postcode: co?.reg_postcode ?? null, country: "CY",
+        vat_number: co?.vat_no ?? null, ...figures,
+      };
+    }
+    const u = c.id ? users[c.id] : null, t = c.id ? taxOf[c.id] : null, r = c.id ? rem[c.id] : null;
+    return {
+      type: "individual", id: c.id, account_no: u?.account_no ?? null, email: u?.email ?? null,
+      name: t?.legal_name || u?.name || c.name, missing: !t,
+      reminders: Number(r?.sent ?? 0), hold: !t && taxHold(r),
+      birth_date: t?.birth_date ?? null, tin: t?.tin ?? null, tin_country: t?.tin_country ?? null, reg_no: null,
+      address: t?.address ?? null, city: t?.city ?? null, postcode: t?.postcode ?? null, country: t?.country ?? null,
+      vat_number: t?.vat_number ?? null, ...figures,
     };
   }).sort((a, b) => b.total - a.total);
   return { year, sellers, missing: sellers.filter((s) => s.missing).length };
@@ -483,24 +661,35 @@ async function reminderMap(ids: string[]): Promise<Record<string, Row>> {
   return Object.fromEntries(rows.map((r) => [r.user_id, r]));
 }
 
-// Cleaners with at least one completed real cleaning and no tax details.
+// Independent cleaners with at least one completed real cleaning and no tax details, plus owners
+// of companies with completed real bookings whose registered details are incomplete. Staff are
+// never asked: their company is the seller.
 async function taxRemindTargets() {
-  const [agents, taxed, test] = await Promise.all([
-    q(admin.from("users").select("id, name, email").eq("is_agent", true)),
+  const [agents, taxed, test, coBookings] = await Promise.all([
+    q(admin.from("users").select("id, name, email, account_kind").eq("is_agent", true)),
     q(admin.from("tax_details").select("user_id")),
     testUserIds(),
-  ]) as [Row[], Row[], Set<string>];
+    q(admin.from("bookings").select("company_id, user_id").eq("status", "completed").not("company_id", "is", null).limit(20000)),
+  ]) as [Row[], Row[], Set<string>, Row[]];
   const hasTax = new Set(taxed.map((t) => t.user_id));
-  const candidates = agents.filter((a) => !hasTax.has(a.id) && !test.has(a.id));
-  if (!candidates.length) return { due: [] as Row[], recent: 0, rem: {} as Record<string, Row> };
+  const candidates = agents.filter((a) => !hasTax.has(a.id) && !test.has(a.id) && a.account_kind !== "staff");
   const ids = candidates.map((a) => a.id);
+  const cos = Object.values(await companyMap(coBookings.filter((b) => !test.has(b.user_id)).map((b) => b.company_id)))
+    .filter((c) => companyTaxMissing(c) && !test.has(c.owner_id));
+  const owners = await userMap(cos.map((c) => c.owner_id));
   const [jobs, rem] = await Promise.all([
-    q(admin.from("jobs").select("cleaner_uid, customer_uid").eq("status", "completed").in("cleaner_uid", ids).limit(20000)),
-    reminderMap(ids),
+    ids.length ? q(admin.from("jobs").select("cleaner_uid, customer_uid, company_id").eq("status", "completed").in("cleaner_uid", ids).limit(20000)) : [],
+    reminderMap([...ids, ...cos.map((c) => c.owner_id)]),
   ]) as [Row[], Record<string, Row>];
-  const earned = new Set(jobs.filter((j) => !test.has(j.customer_uid)).map((j) => j.cleaner_uid));
+  const earned = new Set(jobs.filter((j) => !test.has(j.customer_uid) && !j.company_id).map((j) => j.cleaner_uid));
+  const byId = new Map<string, Row>();
+  for (const a of candidates) if (earned.has(a.id)) byId.set(a.id, a);
+  for (const c of cos) {
+    const o = owners[c.owner_id];
+    if (o) byId.set(o.id, { id: o.id, name: o.name, email: o.email, company: c.display_name || c.legal_name || "your company" });
+  }
+  const sellers = [...byId.values()];
   const cutoff = Date.now() - REMIND_GAP_DAYS * 86400e3;
-  const sellers = candidates.filter((a) => earned.has(a.id));
   const isRecent = (a: Row) => !!rem[a.id]?.last_at && new Date(rem[a.id].last_at).getTime() > cutoff;
   return { due: sellers.filter((a) => !isRecent(a)), recent: sellers.filter(isRecent).length, rem };
 }
@@ -517,21 +706,26 @@ async function dac7Remind(p: Row) {
     await q(admin.from("tax_reminders").upsert({ user_id: a.id, sent, first_at: firstAt.toISOString(), last_at: now.toISOString() }));
     const holdDay = new Date(Math.max(now.getTime(), firstAt.getTime() + HOLD_AFTER_DAYS * 86400e3));
     const holdLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Nicosia", day: "numeric", month: "long", year: "numeric" }).format(holdDay);
-    const title = sent === 1 ? "Add your tax details" : sent === 2 ? "Reminder: add your tax details" : "Final reminder: add your tax details";
-    const body = "EU tax rules (DAC7) require us to collect tax details from everyone who earns through Cinderella. Add them in Profile > Tax details."
+    const what = a.company ? "company tax details" : "tax details";
+    const where = a.company ? "Business > Company setup > Company details" : "Profile > Tax details";
+    const title = sent === 1 ? `Add your ${what}` : sent === 2 ? `Reminder: add your ${what}` : `Final reminder: add your ${what}`;
+    const who = a.company ? `${a.company}'s registered details (legal name, registration number and registered address)` : "tax details";
+    const body = `EU tax rules (DAC7) require us to collect ${a.company ? "the registered details of every company" : "tax details from everyone"} that earns through Cinderella. Add ${a.company ? who : "them"} in ${where}.`
       + (sent >= HOLD_AFTER_SENT ? ` Payouts are held from ${holdLabel} until they are added.` : "");
-    await notify(a.id, "agent", "admin_message", title, body);
+    await notify(a.id, a.company ? "customer" : "agent", "admin_message", title, body);
     if (a.email && await emailAllowed(admin, a.id)) {
       const res = await sendEmail(a.email, title, {
         greeting: hi(a.name),
         heading: title,
-        intro: "EU tax rules (DAC7) require every platform to collect tax details from people who earn through it. We still need yours so your payouts can continue without interruption."
+        intro: (a.company
+          ? `EU tax rules (DAC7) require every platform to report the companies that earn through it. We still need ${who} so payouts for your team's work can continue without interruption.`
+          : "EU tax rules (DAC7) require every platform to collect tax details from people who earn through it. We still need yours so your payouts can continue without interruption.")
           + (sent >= HOLD_AFTER_SENT ? `\n\nPayouts are held from ${holdLabel} until your details are added.` : ""),
         rows: [
-          { label: "Where", value: "Profile > Tax details" },
+          { label: "Where", value: where },
           { label: "Takes", value: "About two minutes" },
         ],
-        cta: { label: "Add tax details", url: SITE_URL },
+        cta: { label: `Add ${what}`, url: SITE_URL },
         note: "Your details are stored securely and used only for the annual DAC7 report to the tax authority.",
       });
       if (res.ok) emailed++;
@@ -1224,12 +1418,13 @@ async function companyDetail(p: Row) {
   const id = p.id as string;
   const c: Row | null = await q(admin.from("companies").select("*").eq("id", id).maybeSingle());
   if (!c) throw new Error("Company not found");
-  const [members, invites, requests, jobs, bookings]: Row[][] = await Promise.all([
+  const [members, invites, requests, jobs, bookings, payouts]: Row[][] = await Promise.all([
     q(admin.from("company_members").select("id, user_id, role, status, alerts_locked, rate_override, joined_at, removed_at").eq("company_id", id).order("joined_at")),
     q(admin.from("company_invites").select("id, email, first_name, last_name, phone, role, expires_at, accepted_at, revoked_at, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(100)),
     q(admin.from("schedule_requests").select("id, user_id, kind, payload, status, decided_by, decided_at, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(100)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, date, time, duration_hours, cleaner_pay, status").eq("company_id", id).order("date", { ascending: false }).limit(300)),
-    q(admin.from("bookings").select("id, user_id, total, commission, cleaner_pay, cleaner_commission, tip, status, refund").eq("company_id", id).limit(5000)),
+    q(admin.from("bookings").select("id, user_id, total, commission, cleaner_pay, cleaner_commission, tip, status, refund, payout_id").eq("company_id", id).limit(5000)),
+    q(admin.from("payouts").select("*").eq("company_id", id).order("paid_at", { ascending: false }).limit(50)),
   ]);
   const memberIds = members.map((m) => m.user_id);
   const [owners, staffUsers, subs, people, idvs] = await Promise.all([
@@ -1254,7 +1449,10 @@ async function companyDetail(p: Row) {
       cancelled: bookings.filter((b) => b.status === "cancelled").length,
       gross: sum(done, "total"), income: income(done), tips: sum(done, "tip"), toCompany: toCleaner(done),
       refunded: sum(bookings.filter((b) => refundStatus(b) === "approved"), "total"),
+      unpaid: round2(done.filter((b) => !b.payout_id && refundStatus(b) !== "approved").reduce((a, b) => a + payoutAmount(b), 0)),
+      paidOut: round2(payouts.filter((x) => x.status === "paid").reduce((a, x) => a + Number(x.amount ?? 0), 0)),
     },
+    payouts, taxMissing: companyTaxMissing(c),
   };
 }
 
@@ -2265,6 +2463,17 @@ serve("admin-api", async (req) => {
       case "dac7": {
         const r = await dac7(body);
         await logAction(uid, "export_dac7", null, null, { year: r.year, sellers: r.sellers.length, missing: r.missing });
+        return json(r);
+      }
+      case "payoutsDue": return json(await payoutsDue(body));
+      case "markPaid": {
+        const r = await markPaid(body, uid);
+        await logAction(uid, "mark_payout_paid", r.type === "company" ? "company" : "user", body.id, { payout_id: r.payout.id, amount: r.payout.amount, bookings: r.payout.bookings_count, to: r.payout.period_to, method: r.payout.method, reference: r.payout.reference, name: r.name });
+        return json(r);
+      }
+      case "voidPayout": {
+        const r = await voidPayout(body, uid);
+        await logAction(uid, "void_payout", r.company_id ? "company" : "user", r.company_id ?? r.user_id, { payout_id: r.id, amount: r.amount });
         return json(r);
       }
       case "dac7Remind": {
