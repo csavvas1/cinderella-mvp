@@ -4,7 +4,7 @@ import { Card, Loading, Pill, fmtDay } from "../ui";
 
 const TABS: [string, string][] = [
   ["review", "In review"], ["changes_requested", "Changes requested"], ["approved", "Approved"],
-  ["suspended", "Suspended"], ["setup", "Setup"], ["all", "All"],
+  ["suspended", "Suspended"], ["setup", "Setup"], ["signup", "Not registered yet"], ["all", "All"],
 ];
 
 export const pct = (v: unknown) => v == null ? "" : String(Math.round(Number(v) * 1000) / 10);
@@ -23,6 +23,9 @@ export default function Companies() {
             <button key={k} className={status === k ? "on" : ""} onClick={() => setSp({ status: k })}>{label}</button>
           ))}
         </div>
+        {status === "signup" && (
+          <div className="small muted mb">Signed up as a business but haven't tapped "Get started" on the Business tab, so there's no company to review yet. Click a row to open the owner's profile.</div>
+        )}
         <Loading error={error} loading={loading && !data} />
         {data && !data.length && <div className="muted">No companies here.</div>}
         {data && data.length > 0 && (
@@ -33,7 +36,7 @@ export default function Companies() {
               </thead>
               <tbody>
                 {data.map((c) => (
-                  <tr key={c.id} className="click" onClick={() => nav(`/companies/${c.id}`)}>
+                  <tr key={c.id} className="click" onClick={() => nav(c.signup ? `/users/${c.id}` : `/companies/${c.id}`)}>
                     <td className="num mono" title="Owner's account no.">{c.owner?.account_no ?? "—"}</td>
                     <td>
                       <div className="row" style={{ gap: 8 }}>
@@ -45,7 +48,7 @@ export default function Companies() {
                     <td className="num">{c.activeStaff ?? 0}</td>
                     <td className="small">{(c.cities ?? []).join(", ") || "—"}</td>
                     <td>{c.commission_override == null ? <span className="muted">default</span> : `${pct(c.commission_override)}%`}</td>
-                    <td><Pill s={c.status} /></td>
+                    <td>{c.signup ? <span className="pill" title="No company created yet">not registered</span> : <Pill s={c.status} />}</td>
                     <td className="small">{fmtDay(c.created_at?.slice(0, 10))}</td>
                   </tr>
                 ))}

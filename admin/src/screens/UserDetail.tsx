@@ -257,8 +257,9 @@ function BusinessCards({ biz }: { biz?: Row }) {
         </Card>
       )}
       {(bc?.company_name || bc?.vat_no) && (
-        <Card title="Books as a business">
+        <Card title="Signed up as a business" right={!o ? <span className="pill amber">not registered</span> : undefined}>
           <KV items={[["Company", bc.company_name || null], ["VAT no.", bc.vat_no || null]]} />
+          {!o && <div className="muted small" style={{ marginTop: 8 }}>No company yet — they haven't tapped "Get started" on the Business tab. Listed under Companies → Not registered yet.</div>}
         </Card>
       )}
     </>

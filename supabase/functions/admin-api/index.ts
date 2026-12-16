@@ -1103,7 +1103,24 @@ async function ownersOf(ids: string[]): Promise<Record<string, Row>> {
   return Object.fromEntries(rows.map((u) => [u.id, u]));
 }
 
+// Signed up as a business (users.business_customer) but never tapped "Get started", so no companies row yet.
+async function businessSignups(): Promise<Row[]> {
+  const users: Row[] = await q(admin.from("users")
+    .select("id, name, email, phone, account_no, business_customer, created_at")
+    .not("business_customer", "is", null).order("created_at", { ascending: true }).limit(500));
+  if (!users.length) return [];
+  const owned: Row[] = await q(admin.from("companies").select("owner_id").in("owner_id", users.map((u) => u.id)));
+  const has = new Set(owned.map((c) => c.owner_id));
+  return users.filter((u) => !has.has(u.id) && u.business_customer?.company_name).map((u) => ({
+    id: u.id, signup: true, owner_id: u.id,
+    display_name: u.business_customer.company_name, legal_name: u.business_customer.vat_no ? `VAT ${u.business_customer.vat_no}` : "",
+    logo_url: null, cities: [], status: "signup", commission_override: null, created_at: u.created_at, approved_at: null,
+    owner: { id: u.id, name: u.name, email: u.email, phone: u.phone, account_no: u.account_no }, activeStaff: 0,
+  }));
+}
+
 async function companies(p: Row) {
+  if (p.status === "signup") return businessSignups();
   const status = p.status === "all" ? null : COMPANY_STATUSES.includes(p.status) ? p.status : "review";
   let query = admin.from("companies")
     .select("id, owner_id, legal_name, display_name, logo_url, cities, status, commission_override, created_at, approved_at")
@@ -1111,14 +1128,15 @@ async function companies(p: Row) {
   if (status) query = query.eq("status", status);
   const rows: Row[] = await q(query);
   const ids = rows.map((r) => r.id);
-  const [owners, members] = await Promise.all([
+  const [owners, members, signups] = await Promise.all([
     ownersOf([...new Set(rows.map((r) => r.owner_id as string))]),
     ids.length ? q(admin.from("company_members").select("company_id").eq("status", "active").in("company_id", ids)) : [],
-  ]) as [Record<string, Row>, Row[]];
-  return rows.map((r) => ({
+    status ? [] : businessSignups(),
+  ]) as [Record<string, Row>, Row[], Row[]];
+  return [...rows.map((r) => ({
     ...r, owner: owners[r.owner_id] ?? null,
     activeStaff: members.filter((m) => m.company_id === r.id).length,
-  }));
+  })), ...signups];
 }
 
 // Companies have no account number of their own: the business account number is the owner's.
