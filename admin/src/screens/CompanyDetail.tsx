@@ -149,12 +149,34 @@ function Registry({ c, locked, run }: { c: Row; locked: boolean; run: (a: string
         ...(v?.warnings?.length ? [["Warnings", <ul style={{ margin: 0, paddingLeft: 18 }}>{v.warnings.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>] as [string, ReactNode]] : []),
         ...(v?.suggestion ? [["Registry suggests", `${v.suggestion.name} · ${v.suggestion.reg_no}`] as [string, ReactNode]] : []),
         ...(v?.status === "manual" && v?.note ? [["Manual note", v.note] as [string, ReactNode]] : []),
+        ["Check manually", <CheckLinks c={c} />],
       ]} />
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn" disabled={locked} onClick={() => run("recheckCompany", {})}>Re-check now</button>
         {v?.status !== "manual" && <button className="btn" disabled={locked} onClick={manual}>Mark verified manually</button>}
       </div>
     </Card>
+  );
+}
+
+// Official sources, pre-filled with the company's own numbers where the site allows it.
+function CheckLinks({ c }: { c: Row }) {
+  const reg = String(c.reg_no ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const vat = String(c.vat_no ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^CY/, "");
+  const name = String(c.legal_name || c.display_name || "").trim();
+  const links: [string, string][] = [];
+  if (reg) {
+    links.push(["Registrar of Companies", `https://efiling.drcor.mcit.gov.cy/DrcorPublic/SearchResults.aspx?name=%25&number=${reg}&searchtype=optStartMatch&index=1&tname=%25&sc=0`]);
+    links.push(["Registry record (data.gov.cy)", `https://www.data.gov.cy/api/action/datastore/search.json?resource_id=b48bf3b6-51f2-4368-8eaa-63d61836aaa9&filters[registration_no]=${reg}`]);
+  } else if (name) {
+    links.push(["Registry name search (data.gov.cy)", `https://www.data.gov.cy/api/action/datastore/search.json?resource_id=b48bf3b6-51f2-4368-8eaa-63d61836aaa9&q=${encodeURIComponent(name)}&limit=20`]);
+  }
+  if (vat) links.push(["VAT in VIES", `https://ec.europa.eu/taxation_customs/vies/rest-api/ms/CY/vat/${encodeURIComponent(vat)}`]);
+  if (!links.length) return <span className="muted">No registration or VAT number entered</span>;
+  return (
+    <span className="row" style={{ gap: 14, flexWrap: "wrap" }}>
+      {links.map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer">{label}</a>)}
+    </span>
   );
 }
 
