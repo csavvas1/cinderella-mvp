@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Row, call, useApi } from "../api";
@@ -27,6 +27,7 @@ export default function CompanyDetail() {
   const rateNum = rate === null || rate === "" ? NaN : Number(rate);
   const rateOk = Number.isFinite(rateNum) && rateNum >= 0 && rateNum <= 100;
   const reviewable = c.status === "review" || c.status === "changes_requested";
+  const regOk = ["verified", "manual"].includes(c.verification?.status);
 
   function suspend() {
     const reason = prompt(`Suspend ${c!.display_name}? Its team stops being bookable.\n\nReason (sent to the owner):`);
@@ -79,6 +80,8 @@ export default function CompanyDetail() {
         ]} />
       </Card>
 
+      <Registry c={c} locked={locked} run={run} />
+
       <Team c={c} />
       <Invites rows={c.invites ?? []} />
       <Requests rows={c.requests ?? []} people={c.people ?? {}} />
@@ -89,8 +92,9 @@ export default function CompanyDetail() {
           <textarea className="mb" rows={2} maxLength={600} value={note} placeholder="Note to the company (required for changes)"
             onChange={(e) => setNote(e.target.value)} style={{ width: "100%" }} />
           {!c.agreement && <div className="small muted mb">Can't approve yet — the owner hasn't accepted the Service Provider Agreement. They'll be asked when they submit.</div>}
+          {!regOk && <div className="small muted mb">Can't approve yet — the registry check hasn't passed. Re-check it or mark it verified manually above.</div>}
           <div className="row">
-            <button className="btn primary" disabled={locked || !c.agreement} title={c.agreement ? "" : "Owner hasn't accepted the Service Provider Agreement"} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
+            <button className="btn primary" disabled={locked || !c.agreement || !regOk} title={!c.agreement ? "Owner hasn't accepted the Service Provider Agreement" : !regOk ? "Registry check not passed" : ""} onClick={() => run("decideCompany", { decision: "approve", note })}>Approve</button>
             <button className="btn" disabled={locked || !note.trim() || c.status !== "review"} onClick={() => run("decideCompany", { decision: "changes", note })}>Request changes</button>
           </div>
         </Card>
@@ -118,7 +122,43 @@ export default function CompanyDetail() {
   );
 }
 
-const eur = (n: unknown) => (Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(2));
+export const VERIF: Record<string, [string, string]> = {
+  verified: ["green", "registry ✓"], manual: ["purple", "verified manually"],
+  mismatch: ["red", "registry mismatch"], unavailable: ["amber", "registry unavailable"],
+};
+export function VerifPill({ v }: { v: Row | null | undefined }) {
+  const [cls, label] = VERIF[v?.status] ?? ["", "not checked"];
+  return <span className={`pill ${cls}`}>{label}</span>;
+}
+
+function Registry({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p: Row) => void }) {
+  const v: Row | null = c.verification ?? null;
+  const r: Row | null = v?.registry ?? null;
+  function manual() {
+    const note = prompt("Mark as verified manually.\n\nHow did you verify it? (e.g. checked certificate of incorporation)");
+    if (note?.trim()) run("setCompanyVerified", { note });
+  }
+  return (
+    <Card title="Registry check">
+      <div className="small muted mb">Cyprus Registrar of Companies (data.gov.cy) + EU VIES for VAT. Runs automatically when the owner saves their details.</div>
+      <KV items={[
+        ["Result", <><VerifPill v={v} />{v?.checked_at && <span className="muted small"> · {fmtTime(v.checked_at)}</span>}</>],
+        ["Registry record", r ? <span>{r.name} · {r.reg_no} · {r.type} · <b>{r.status}</b>{r.registered_on && <span className="muted small"> · reg. {r.registered_on}</span>}</span> : "—"],
+        ["VAT (VIES)", v?.vat ? <span>{v.vat.valid ? <span className="pill green">valid</span> : <span className="pill red">not valid</span>}{v.vat.name && <span className="muted small"> · {v.vat.name}</span>}</span> : c.vat_no ? "not checked" : "no VAT no."],
+        ...(v?.issues?.length ? [["Issues", <ul style={{ margin: 0, paddingLeft: 18 }}>{v.issues.map((s: string, i: number) => <li key={i} className="err">{s}</li>)}</ul>] as [string, ReactNode]] : []),
+        ...(v?.warnings?.length ? [["Warnings", <ul style={{ margin: 0, paddingLeft: 18 }}>{v.warnings.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>] as [string, ReactNode]] : []),
+        ...(v?.suggestion ? [["Registry suggests", `${v.suggestion.name} · ${v.suggestion.reg_no}`] as [string, ReactNode]] : []),
+        ...(v?.status === "manual" && v?.note ? [["Manual note", v.note] as [string, ReactNode]] : []),
+      ]} />
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn" disabled={locked} onClick={() => run("recheckCompany", {})}>Re-check now</button>
+        {v?.status !== "manual" && <button className="btn" disabled={locked} onClick={manual}>Mark verified manually</button>}
+      </div>
+    </Card>
+  );
+}
+
+const eur = (n: unknown) =>(Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(2));
 
 function Team({ c }: { c: Row }) {
   const members: Row[] = c.members ?? [];

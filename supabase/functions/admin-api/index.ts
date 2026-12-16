@@ -16,6 +16,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, preflight, requireUser, serve } from "../_shared/http.ts";
 import { BRAND, type EmailPayload, emailAllowed, renderHtml, sendEmail, SITE_URL, unsubscribeUrl } from "../_shared/email.ts";
 import { deliverAlert, pushToUser as sharedPush } from "../_shared/push.ts";
+import { verifyCompany } from "../_shared/verify.ts";
 
 const hi = (name?: string | null) => {
   const first = (name ?? "").trim().split(/\s+/)[0];
@@ -1123,7 +1124,7 @@ async function companies(p: Row) {
   if (p.status === "signup") return businessSignups();
   const status = p.status === "all" ? null : COMPANY_STATUSES.includes(p.status) ? p.status : "review";
   let query = admin.from("companies")
-    .select("id, owner_id, legal_name, display_name, logo_url, cities, status, commission_override, created_at, approved_at")
+    .select("id, owner_id, legal_name, display_name, reg_no, vat_no, logo_url, cities, status, commission_override, created_at, approved_at, verification_status:verification->>status")
     .order("created_at", { ascending: true }).limit(200);
   if (status) query = query.eq("status", status);
   const rows: Row[] = await q(query);
@@ -1222,6 +1223,11 @@ async function decideCompany(p: Row) {
     const missing = companyMissing(c);
     if (missing) throw new Error(missing);
     if (!await agreementOf(c.owner_id)) throw new Error("Owner hasn't accepted the Service Provider Agreement");
+    const vs = c.verification?.status;
+    if (vs !== "verified" && vs !== "manual") {
+      throw new Error(vs === "mismatch" ? "Company details don't match the official registry"
+        : "Registry check not passed — re-check or mark verified manually");
+    }
     await q(admin.from("companies").update({
       status: "approved", review_note: null, approved_at: c.approved_at ?? new Date().toISOString(),
     }).eq("id", id));
@@ -1233,6 +1239,28 @@ async function decideCompany(p: Row) {
     await notify(c.owner_id, "customer", "company_changes", "Changes requested", note, {}, false);
   }
   return { id, name: c.display_name as string, decision, note: note || null };
+}
+
+async function recheckCompany(p: Row) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const c: Row | null = await q(admin.from("companies").select("id, display_name, legal_name, reg_no, vat_no").eq("id", p.id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  const v = await verifyCompany(c as { legal_name: string | null; display_name: string | null; reg_no: string | null; vat_no: string | null });
+  await q(admin.from("companies").update({ verification: v }).eq("id", p.id));
+  return { id: c.id as string, name: c.display_name as string, verification: v };
+}
+
+async function setCompanyVerified(p: Row, uid: string) {
+  if (!isUuid(p.id)) throw new Error("bad id");
+  const note = String(p.note ?? "").trim().slice(0, 600);
+  if (!note) throw new Error("Add a note on how you verified it");
+  const c: Row | null = await q(admin.from("companies").select("id, display_name, verification").eq("id", p.id).maybeSingle());
+  if (!c) throw new Error("Company not found");
+  const prev = c.verification ?? {};
+  const v = { ...prev, status: "manual", checked_at: new Date().toISOString(), by: uid, note,
+    issues: prev.issues ?? [], warnings: prev.warnings ?? [] };
+  await q(admin.from("companies").update({ verification: v }).eq("id", p.id));
+  return { id: c.id as string, name: c.display_name as string, verification: v, from: prev.status ?? null, note };
 }
 
 async function setCompanyCommission(p: Row) {
@@ -2191,6 +2219,16 @@ serve("admin-api", async (req) => {
       case "decideCompany": {
         const r = await decideCompany(body);
         await logAction(uid, "decide_company", "company", r.id, { company: r.name, decision: r.decision, note: r.note });
+        return json(r);
+      }
+      case "recheckCompany": {
+        const r = await recheckCompany(body);
+        await logAction(uid, "recheck_company", "company", r.id, { company: r.name, status: r.verification.status, issues: r.verification.issues });
+        return json(r);
+      }
+      case "setCompanyVerified": {
+        const r = await setCompanyVerified(body, uid);
+        await logAction(uid, "verify_company_manual", "company", r.id, { company: r.name, from: r.from, note: r.note });
         return json(r);
       }
       case "setCompanyCommission": {

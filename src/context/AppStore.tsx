@@ -17,7 +17,7 @@ import { isBiometricAvailable, registerBiometric, verifyBiometric } from "../lib
 import { enablePush, disablePush, syncExistingSubscription, refreshPushHealth } from "../lib/push";
 import { t, fmtDate, lang, setLang, type Lang } from "../lib/i18n";
 import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, cardToRow, rowToBooking, bookingToRow, rowToJob, jobToRow, rowToNotif, notifToRow, rowToListing, listingToRow, rowToExternalBooking, externalBookingToRow, rowToReview, reviewToRow, rowToThread, rowToMessage, type ProfileFields, type UsersRow, type AddressRow, type CardRow, type BookingRow, type JobRow, type NotifRow, type ListingRow, type ExternalBookingRow, type ReviewRow, type ThreadRow, type MessageRow } from "../lib/profile";
-import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
+import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady, verificationOk } from "../lib/company";
 import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizAddresses, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
 import { resetDemoTeam } from "../lib/team";
 import { validatePhone } from "../lib/phone";
@@ -3108,10 +3108,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     saveCompany: async (patch) => {
       if (!company) return { error: t("Register your company first.") };
-      patchAcct({ company: { ...company, ...patch } });
+      const idChanged = (["legalName", "regNo", "vatNo"] as const).some((k) => k in patch && (patch[k] ?? "") !== (company[k] ?? ""));
+      const next = { ...company, ...patch, ...(idChanged ? { verification: null } : {}) };
+      patchAcct({ company: next });
       if (!isRealUser) return {};
       const { error } = await supabase.from("companies").update(companyToRow(patch)).eq("id", company.id);
       if (error) { patchAcct({ company }); return { error: error.message }; }
+      if (idChanged || (!next.verification && next.regNo?.trim())) {
+        const { data } = await supabase.functions.invoke("verify-company", { body: {} });
+        if (data?.verification) patchAcct({ company: { ...next, verification: data.verification } });
+      }
       return {};
     },
     submitCompany: async () => {
@@ -3128,9 +3134,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }), 2500);
         return {};
       }
+      let verification = company.verification ?? null;
+      if (!verification) {
+        const { data } = await supabase.functions.invoke("verify-company", { body: {} });
+        verification = data?.verification ?? null;
+        if (verification) patchAcct({ company: { ...company, verification } });
+      }
+      if (!verificationOk(verification)) {
+        return { error: verification?.issues?.[0] ?? t("We couldn't check your company with the Cyprus Registrar. Try again in a minute.") };
+      }
       const { error } = await supabase.from("companies").update({ status: "review" }).eq("id", company.id);
       if (error) return { error: error.message };
-      patchAcct({ company: { ...company, status: "review", reviewNote: undefined } });
+      patchAcct({ company: { ...company, verification, status: "review", reviewNote: undefined } });
       return {};
     },
     deactivateAgent: () => {

@@ -14,6 +14,20 @@ export function payoutIsCard(p?: CompanyPayout | null): boolean {
   return p?.type === "card" && !!p.card?.last4;
 }
 
+// Written only by the verify-company / admin-api edge functions (official registry + VIES check).
+export interface CompanyVerification {
+  status: "verified" | "mismatch" | "unavailable" | "manual";
+  checked_at: string;
+  issues: string[];
+  warnings: string[];
+  registry?: { name: string; reg_no: string; type: string; status: string; registered_on: string } | null;
+  vat?: { valid: boolean; name?: string } | null;
+  suggestion?: { name: string; reg_no: string } | null;
+}
+
+export const verificationOk = (v?: CompanyVerification | null) =>
+  !!v && (v.status === "verified" || v.status === "unavailable" || v.status === "manual");
+
 export interface Company {
   id: string;
   legalName: string;
@@ -29,6 +43,7 @@ export interface Company {
   reviewNote?: string;
   commissionOverride?: number | null;
   approvedAt?: string;
+  verification?: CompanyVerification | null;
   isOwner?: boolean;   // false = signed in as one of the company's admins
 }
 
@@ -48,6 +63,7 @@ export interface CompanyRow {
   review_note: string | null;
   commission_override: number | string | null;
   approved_at: string | null;
+  verification?: CompanyVerification | null;
 }
 
 export function rowToCompany(r: CompanyRow): Company {
@@ -66,12 +82,13 @@ export function rowToCompany(r: CompanyRow): Company {
     reviewNote: r.review_note ?? undefined,
     commissionOverride: r.commission_override == null ? null : Number(r.commission_override),
     approvedAt: r.approved_at ?? undefined,
+    verification: r.verification ?? null,
   };
 }
 
 // Only owner-editable columns. status/review_note/commission_override/approved_at are
 // set by the server (companies_guard ignores client writes to them).
-export type CompanyPatch = Partial<Omit<Company, "id" | "status" | "reviewNote" | "commissionOverride" | "approvedAt" | "isOwner">>;
+export type CompanyPatch = Partial<Omit<Company, "id" | "status" | "reviewNote" | "commissionOverride" | "approvedAt" | "isOwner" | "verification">>;
 
 export function companyToRow(p: CompanyPatch): Partial<CompanyRow> {
   const o: Partial<CompanyRow> = {};
@@ -105,7 +122,7 @@ const posRate = (n?: number) => Number.isFinite(n) && (n as number) > 0;
 
 export function companyChecklist(c: Company) {
   return {
-    details: !!c.legalName.trim() && !!c.displayName.trim(),
+    details: !!c.legalName.trim() && !!c.displayName.trim() && !!c.regNo?.trim() && c.verification?.status !== "mismatch",
     logo: !!c.logoUrl,
     cities: c.cities.length > 0,
     rates: posRate(c.rateCard.weekday) && posRate(c.rateCard.weekend),

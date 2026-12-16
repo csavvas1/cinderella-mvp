@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+﻿import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Building2, Camera, Check, ChevronRight, Euro, EyeOff, FileText, Image as ImageIcon, MapPin, Plus, ShieldCheck, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
@@ -121,13 +121,49 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
     if (res.error) setErr(res.error);
   }
 
+  const v = c.verification;
+  const vStatus = v?.status;
+  const editable = st === "setup" || st === "changes_requested";
+
+  async function applySuggestion() {
+    if (!v?.suggestion) return;
+    setSubmitErr(""); setBusy(true);
+    const res = await saveCompany({ legalName: v.suggestion.name, regNo: v.suggestion.reg_no });
+    setBusy(false);
+    if (res.error) setSubmitErr(res.error);
+  }
+
+  const registryNote = !editable || !vStatus ? null
+    : vStatus === "mismatch" ? (
+      <div className="setupnote setupnote--changes">
+        <span className="setupnote__ic"><AlertCircle size={16} /></span>
+        <div>
+          <b>{t("Your details don't match the Cyprus Registrar")}</b>
+          {v!.issues.map((s, i) => <div key={i}>{s}</div>)}
+          <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            {v!.suggestion && (
+              <button type="button" className="btn agent" style={{ width: "auto", padding: "6px 12px", fontSize: 13 }} disabled={busy} onClick={() => void applySuggestion()}>
+                {t("Use {name} · {reg}", { name: v!.suggestion.name, reg: v!.suggestion.reg_no })}
+              </button>
+            )}
+            <button type="button" className="btn secondary" style={{ width: "auto", padding: "6px 12px", fontSize: 13 }} onClick={() => open("details")}>{t("Edit details")}</button>
+          </div>
+        </div>
+      </div>
+    ) : vStatus === "unavailable" ? (
+      <div className="setupnote"><span className="setupnote__ic"><AlertCircle size={16} /></span><div><b>{t("Registry check pending")}</b>{t("We couldn't reach the Cyprus Registrar right now. We'll check your registration during review.")}</div></div>
+    ) : (
+      <div className="setupnote"><span className="setupnote__ic"><ShieldCheck size={16} /></span><div><b>{t("Verified with the Cyprus Registrar")}</b>{v!.registry ? `${v!.registry.name} · ${v!.registry.reg_no}` : t("Your company details match the official records.")}</div></div>
+    );
+
   const payCard = companyPayoutCard(cards, c.payout);
   const ibanClean = iban.replace(/\s+/g, "").toUpperCase();
   const ibanOk = ibanValid(ibanClean);
 
   const steps: { key: string; label: string; sub: string; icon: ReactNode; done: boolean; open: () => void }[] = [
     { key: "details", label: t("Company details"), icon: <Building2 size={18} />, done: k.details,
-      sub: k.details ? c.legalName : t("Legal name, display name, registration"), open: () => open("details") },
+      sub: vStatus === "mismatch" ? t("Doesn't match the Cyprus Registrar. Tap to fix.")
+        : k.details ? c.legalName : t("Legal name, display name, registration"), open: () => open("details") },
     { key: "logo", label: t("Logo"), icon: <Camera size={18} />, done: k.logo,
       sub: k.logo ? t("Added") : t("Shown to customers next to your cleaners"), open: () => open("logo") },
     { key: "cities", label: t("Cities served"), icon: <MapPin size={18} />, done: k.cities,
@@ -191,6 +227,7 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="setupnote"><span className="setupnote__ic"><EyeOff size={16} /></span><div><b>{t("Not visible yet")}</b>{t("Customers can't see your team until your company is approved.")}</div></div>
       )}
+      {registryNote}
 
       <div className="card setsteps">
         {steps.map((s, i) => (
@@ -216,7 +253,10 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
 
       {editor === "details" && (
         <Sheet title={t("Company details")} onClose={() => setEditor(null)}>
-          <div className="label">{t("Legal name")}</div>
+          {vStatus === "mismatch" && (
+            <div className="loginerr" style={{ marginBottom: 10 }}>{v!.issues.map((s, i) => <div key={i}>{s}</div>)}</div>
+          )}
+          <div className="label">{t("Legal name (exactly as registered)")}</div>
           <input className="input" value={legal} onChange={(e) => setLegal(e.target.value)} placeholder="Sparkle Cleaning Ltd" autoFocus />
           <div className="label">{t("Display name")}</div>
           <input className="input" value={display} onChange={(e) => setDisplay(e.target.value)} placeholder="Sparkle" />
@@ -230,10 +270,11 @@ export default function CompanySetup({ onClose }: { onClose: () => void }) {
               <input className="input" value={vatNo} onChange={(e) => setVatNo(e.target.value)} placeholder="CY12345678X" />
             </div>
           </div>
+          <div className="tiny muted" style={{ marginTop: 8 }}>{t("We check these against the Cyprus Registrar of Companies and the EU VAT register.")}</div>
           {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
           <div style={{ height: 14 }} />
-          <button className="btn" disabled={busy || !legal.trim() || !display.trim()}
-            onClick={() => save({ legalName: legal, displayName: display, regNo, vatNo })}>{busy ? t("Saving…") : t("Save")}</button>
+          <button className="btn" disabled={busy || !legal.trim() || !display.trim() || !regNo.trim()}
+            onClick={() => save({ legalName: legal.trim(), displayName: display.trim(), regNo: regNo.trim(), vatNo: vatNo.trim() })}>{busy ? t("Checking with the Registrar…") : t("Save")}</button>
         </Sheet>
       )}
 

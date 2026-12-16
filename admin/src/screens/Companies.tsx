@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Row, useApi } from "../api";
 import { Card, DateRange, Loading, Pill, fmtDay, inRange } from "../ui";
+import { VerifPill } from "./CompanyDetail";
 
 const STATUSES: [string, string][] = [
   ["review", "In review"], ["changes_requested", "Changes requested"], ["setup", "Setup"],
@@ -79,7 +80,7 @@ export default function Companies() {
           <div className="tablewrap">
             <table>
               <thead>
-                <tr><th>Company</th><th className="num">Owner acct</th><th className="num">Staff</th><th>Cities</th><th>Commission</th><th>Status</th><th>Created</th></tr>
+                <tr><th>Company</th><th className="num">Owner acct</th><th className="num">Staff</th><th>Cities</th><th>Commission</th><th>Registry</th><th>Status</th><th>Created</th></tr>
               </thead>
               <tbody>
                 {data.map((c) => (
@@ -98,6 +99,7 @@ export default function Companies() {
                     <td className="num">{c.activeStaff ?? 0}</td>
                     <td className="small">{(c.cities ?? []).join(", ") || "—"}</td>
                     <td>{c.commission_override == null ? <span className="muted">default</span> : `${pct(c.commission_override)}%`}</td>
+                    <td>{c.signup ? <span className="muted">—</span> : <VerifPill v={{ status: c.verification_status }} />}</td>
                     <td>{c.signup ? <span className="pill" title="No company created yet">not registered</span> : <Pill s={c.status} />}</td>
                     <td className="small">{fmtDay(c.created_at?.slice(0, 10))}</td>
                   </tr>
