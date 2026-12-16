@@ -195,7 +195,7 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
-    supportUnread, todoProperty, todoPhone, openSupport, company, companyUnlocked, accountKind, saveCompany,
+    supportUnread, todoPhone, openSupport, company, companyUnlocked, accountKind, saveCompany,
   } = useStore();
   const isStaff = accountKind === "staff";
 
@@ -1147,7 +1147,6 @@ export default function Account() {
           {accountNo && <span className="acct-hero__chip">{t("Member #{n}", { n: accountNo })}</span>}
           <button type="button" className="acct-hero__edit" onClick={() => setEditProfile(true)}>
             <Pencil size={13} strokeWidth={2.4} /> {t("Edit profile")}
-            {todoPhone > 0 && <span className="setrow__badge acct-hero__badge">1</span>}
           </button>
         </div>
       </div>
@@ -1206,7 +1205,6 @@ export default function Account() {
             <span className="setrow__ic"><Home size={17} /></span>
             <span className="setrow__label">{t("My properties")}</span>
           </div>
-          {todoProperty > 0 && <span className="setrow__badge">1</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
         )}

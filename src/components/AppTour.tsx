@@ -12,7 +12,7 @@ const STOPS: Stop[] = [
   { target: () => document.querySelectorAll(".wolt .wolt__round")[0] ?? null, title: "Your bookings", body: "Upcoming and past cleans live here. Reschedule or cancel from the booking.", mood: "idle", round: true },
   { target: () => document.querySelectorAll(".wolt .wolt__round")[1] ?? null, title: "Messages", body: "Chat with your cleaner before and on the day of the clean.", mood: "idle", round: true },
   { target: () => document.querySelector(".notifbell__btn"), title: "Notifications", body: "We'll let you know when a cleaner accepts, is on the way or has finished.", mood: "idle", round: true },
-  { target: () => document.querySelector(".profilebtn"), title: "Your account", body: "Your homes, language and settings live here. A red number means something needs your attention.", mood: "happy", round: true },
+  { target: () => document.querySelector(".profilebtn"), title: "Your account", body: "Your homes, language and settings live here. A red number means a new message from support.", mood: "happy", round: true },
   { title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "happy" },
 ];
 const HANDOFF: Stop = { target: () => document.querySelector('[data-tour="add-property"]'), title: "Last step: add your home", body: "So cleaners know where to come and how big the job is.", mood: "wave" };

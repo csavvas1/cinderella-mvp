@@ -545,9 +545,8 @@ interface AppState {
   // in-app support chat (one conversation per user, answered from the admin dashboard)
   supportMessages: SupportMessage[];
   supportUnread: number;
-  todoProperty: number;                 // 1 while a customer has no property
   todoPhone: number;                    // 1 while the phone is missing or fails validatePhone
-  accountTodo: number;                  // profile icon count: todoProperty + todoPhone + supportUnread
+  accountTodo: number;                  // profile icon count: unread support messages only
   supportOpen: boolean;
   openSupport: () => void;
   closeSupport: () => void;
@@ -2020,7 +2019,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const staffAcct = (acct.accountKind ?? "customer") === "staff";
   const supportUnreadN = supportMessages.filter((m) => m.fromAdmin && !m.read).length;
-  const todoProperty = !staffAcct && acct.addresses.length === 0 ? 1 : 0;
   const todoPhone = !staffAcct && !validatePhone(acct.phone ?? "").ok ? 1 : 0;
 
   const value: AppState = {
@@ -3326,9 +3324,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     closeAccount: () => setAccountOpen(false),
     supportMessages,
     supportUnread: supportUnreadN,
-    todoProperty,
     todoPhone,
-    accountTodo: todoProperty + todoPhone + supportUnreadN,
+    accountTodo: supportUnreadN,
     supportOpen,
     openSupport: () => setSupportOpen(true),
     closeSupport: () => setSupportOpen(false),

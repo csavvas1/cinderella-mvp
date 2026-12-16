@@ -1583,7 +1583,7 @@ const EL: Record<string, string> = {
   "Enter a valid mobile number for {country}.": "Γράψε έναν έγκυρο αριθμό κινητού ({country}).",
   "This number doesn't look real. Enter your own mobile.": "Αυτός ο αριθμός δεν φαίνεται πραγματικός. Γράψε το δικό σου κινητό.",
   "Check your phone number": "Έλεγξε τον αριθμό τηλεφώνου σου",
-  "Your homes, language and settings live here. A red number means something needs your attention.": "Τα σπίτια σου, η γλώσσα και οι ρυθμίσεις βρίσκονται εδώ. Ένας κόκκινος αριθμός σημαίνει ότι κάτι χρειάζεται την προσοχή σου.",
+  "Your homes, language and settings live here. A red number means a new message from support.": "Τα σπίτια σου, η γλώσσα και οι ρυθμίσεις βρίσκονται εδώ. Ένας κόκκινος αριθμός σημαίνει νέο μήνυμα από την υποστήριξη.",
   "Last step: add your home": "Τελευταίο βήμα: πρόσθεσε το σπίτι σου",
   "So cleaners know where to come and how big the job is.": "Ώστε οι καθαριστές να ξέρουν πού να έρθουν και πόσο μεγάλη είναι η δουλειά.",
   "Add my home": "Πρόσθεσε σπίτι",
