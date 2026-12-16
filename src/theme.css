@@ -2289,6 +2289,14 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-where--empty .bk-where__chg { padding: 6px; }
 .bk-sep { height: 0; border-top: 1.5px dashed var(--border); margin: 10px -12px 9px; }
 .bk-browse { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.bk-where--todo { padding: 8px 10px; border: 1.5px solid var(--indigo); border-radius: 16px; }
+.bk-where__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-left: -2px; }
+.bk-where--pulse { animation: bkWherePulse 1.2s ease-out .6s 1; }
+@keyframes bkWherePulse {
+  0% { box-shadow: 0 0 0 0 rgba(14,124,123,.38); }
+  100% { box-shadow: 0 0 0 12px rgba(14,124,123,0); }
+}
+@media (prefers-reduced-motion: reduce) { .bk-where--pulse { animation: none; } }
 .bk-prop__ic {
   flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); color: var(--indigo-ink); border: 1px solid var(--border);

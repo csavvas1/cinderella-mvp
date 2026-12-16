@@ -1555,7 +1555,6 @@ const EL: Record<string, string> = {
   "Upcoming and past cleans live here. Reschedule or cancel from the booking.": "Εδώ βρίσκονται οι επερχόμενοι και οι προηγούμενοι καθαρισμοί. Αλλάξτε ώρα ή ακυρώστε από την κράτηση.",
   "Chat with your cleaner before and on the day of the clean.": "Συνομιλήστε με τον καθαριστή σας πριν και την ημέρα του καθαρισμού.",
   "We'll let you know when a cleaner accepts, is on the way or has finished.": "Θα σας ενημερώνουμε όταν ένας καθαριστής αποδεχτεί, είναι καθ' οδόν ή έχει τελειώσει.",
-  "Your homes, saved cards, language and settings are all in here.": "Τα σπίτια σας, οι αποθηκευμένες κάρτες, η γλώσσα και οι ρυθμίσεις βρίσκονται όλα εδώ.",
   "You're ready": "Είστε έτοιμοι",
   "That's the tour. Book your first clean whenever you like.": "Αυτή ήταν η ξενάγηση. Κλείστε τον πρώτο σας καθαρισμό όποτε θέλετε.",
   "{n} of {m}": "{n} από {m}",
@@ -1577,6 +1576,10 @@ const EL: Record<string, string> = {
   "Enter a valid mobile number for {country}.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού για {country}.",
   "This number doesn't look real. Enter your own mobile.": "Αυτός ο αριθμός δεν φαίνεται πραγματικός. Εισαγάγετε το δικό σας κινητό.",
   "Check your phone number": "Ελέγξτε τον αριθμό τηλεφώνου σας",
+  "Your homes, language and settings live here. A red number means something needs your attention.": "Τα σπίτια σας, η γλώσσα και οι ρυθμίσεις βρίσκονται εδώ. Ένας κόκκινος αριθμός σημαίνει ότι κάτι χρειάζεται την προσοχή σας.",
+  "Last step: add your home": "Τελευταίο βήμα: προσθέστε το σπίτι σας",
+  "So cleaners know where to come and how big the job is.": "Ώστε οι καθαριστές να ξέρουν πού να έρθουν και πόσο μεγάλη είναι η δουλειά.",
+  "Add my home": "Προσθήκη σπιτιού",
 };
 
 export default EL;

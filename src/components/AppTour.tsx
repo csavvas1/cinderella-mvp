@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, X } from "lucide-react";
 import Mascot, { type MascotMood } from "./Mascot";
@@ -12,19 +12,22 @@ const STOPS: Stop[] = [
   { target: () => document.querySelectorAll(".wolt .wolt__round")[0] ?? null, title: "Your bookings", body: "Upcoming and past cleans live here. Reschedule or cancel from the booking.", mood: "idle", round: true },
   { target: () => document.querySelectorAll(".wolt .wolt__round")[1] ?? null, title: "Messages", body: "Chat with your cleaner before and on the day of the clean.", mood: "idle", round: true },
   { target: () => document.querySelector(".notifbell__btn"), title: "Notifications", body: "We'll let you know when a cleaner accepts, is on the way or has finished.", mood: "idle", round: true },
-  { target: () => document.querySelector(".profilebtn"), title: "Your account", body: "Your homes, saved cards, language and settings are all in here.", mood: "happy", round: true },
+  { target: () => document.querySelector(".profilebtn"), title: "Your account", body: "Your homes, language and settings live here. A red number means something needs your attention.", mood: "happy", round: true },
   { title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "happy" },
 ];
+const HANDOFF: Stop = { target: () => document.querySelector('[data-tour="add-property"]'), title: "Last step: add your home", body: "So cleaners know where to come and how big the job is.", mood: "wave" };
 
 type Hole = { x: number; y: number; w: number; h: number; r: number };
 
-export default function AppTour({ onClose }: { onClose: (finished: boolean) => void }) {
+export default function AppTour({ onClose, onAddHome }: { onClose: (finished: boolean) => void; onAddHome?: () => void }) {
+  const handoff = !!onAddHome;
+  const stops = useMemo(() => (handoff ? [...STOPS.slice(0, -1), HANDOFF] : STOPS), [handoff]);
   const [i, setI] = useState(0);
   const [hole, setHole] = useState<Hole | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const host = document.querySelector(".phone") as HTMLElement | null;
-  const stop = STOPS[i];
-  const last = i === STOPS.length - 1;
+  const stop = stops[i];
+  const last = i === stops.length - 1;
 
   const measure = useCallback(() => {
     if (!host) return;
@@ -46,8 +49,8 @@ export default function AppTour({ onClose }: { onClose: (finished: boolean) => v
     return () => window.removeEventListener("resize", measure);
   }, [measure]);
   useEffect(() => {
-    if (stop.target && !stop.target()) setI((n) => Math.min(n + 1, STOPS.length - 1));
-  }, [stop]);
+    if (stop.target && !stop.target()) setI((n) => Math.min(n + 1, stops.length - 1));
+  }, [stop, stops]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(false); };
     window.addEventListener("keydown", onKey);
@@ -60,7 +63,7 @@ export default function AppTour({ onClose }: { onClose: (finished: boolean) => v
     ? { top: "50%", transform: "translateY(-50%)" }
     : below ? { top: hole.y + hole.h + 14 } : { bottom: size.h - hole.y + 14 };
   const arrowX = hole ? Math.min(Math.max(hole.x + hole.w / 2 - 16, 24), size.w - 56) : 0;
-  const steps = STOPS.length - 2;
+  const steps = stops.length - 2;
 
   const ui = (
     <div className="tour" role="dialog" aria-modal="true" aria-label={t("App tour")} data-testid="app-tour">
@@ -81,12 +84,19 @@ export default function AppTour({ onClose }: { onClose: (finished: boolean) => v
         </div>
         <div className="tour__foot">
           <span className="tour__dots" aria-hidden="true">
-            {STOPS.map((_, n) => <i key={n} className={n === i ? "on" : n < i ? "done" : ""} />)}
+            {stops.map((_, n) => <i key={n} className={n === i ? "on" : n < i ? "done" : ""} />)}
           </span>
           {i > 0 && !last && <button type="button" className="tour__back" onClick={() => setI(i - 1)}>{t("Back")}</button>}
-          <button type="button" className="tour__next" data-testid="tour-next" onClick={next}>
-            {i === 0 ? t("Show me") : last ? t("Done") : t("Next")} {!last && <ArrowRight size={15} strokeWidth={2.6} />}
-          </button>
+          {last && handoff ? (
+            <>
+              <button type="button" className="tour__back" data-testid="tour-later" onClick={() => onClose(true)}>{t("Later")}</button>
+              <button type="button" className="tour__next" data-testid="tour-add-home" onClick={() => { onClose(true); onAddHome?.(); }}>{t("Add my home")}</button>
+            </>
+          ) : (
+            <button type="button" className="tour__next" data-testid="tour-next" onClick={next}>
+              {i === 0 ? t("Show me") : last ? t("Done") : t("Next")} {!last && <ArrowRight size={15} strokeWidth={2.6} />}
+            </button>
+          )}
         </div>
       </div>
     </div>
