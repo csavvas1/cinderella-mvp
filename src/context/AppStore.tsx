@@ -3098,8 +3098,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return {};
       }
       if (!currentKey) return { error: t("Please sign in again.") };
-      const { data, error } = await supabase.from("companies")
-        .insert({ owner_id: currentKey, display_name: acct.name }).select("*").single();
+      const { data: existing } = await supabase.from("companies").select("*").eq("owner_id", currentKey).maybeSingle();
+      const { data, error } = existing ? { data: existing, error: null } : await supabase.from("companies")
+        .insert({ owner_id: currentKey, display_name: acct.businessCustomer?.companyName || acct.name, vat_no: acct.businessCustomer?.vatNo ?? null })
+        .select("*").single();
       if (error) return { error: error.message };
       patchAcct({ company: { ...rowToCompany(data as CompanyRow), isOwner: true } });
       return {};
