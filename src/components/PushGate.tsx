@@ -4,6 +4,7 @@ import { t } from "../lib/i18n";
 import { isIos, refreshPushHealth, type PushHealth } from "../lib/push";
 
 export const PUSH_PAUSE_MSG = "Your availability is paused because notifications are off. Turn them on to resume.";
+export const STAFF_PAUSE_MSG = "Your availability is paused because notifications are off. Turn them on to receive jobs from {company}.";
 
 function isAndroid() { return /Android/i.test(navigator.userAgent); }
 

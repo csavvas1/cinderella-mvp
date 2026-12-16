@@ -4,7 +4,8 @@ import { Check, Zap } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
-import { PushSoftPrompt } from "../../components/PushGate";
+import { PushSoftPrompt, STAFF_PAUSE_MSG } from "../../components/PushGate";
+import { useMyCompany } from "../business/shared";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { t, tn, LOCALE } from "../../lib/i18n";
 
@@ -38,13 +39,14 @@ function expiryLabel(ms: number) {
 }
 
 export default function Jobs() {
-  const { jobs, dismissJob, acknowledgeJob, myUid, agentProfile, setAgentProfile } = useStore();
+  const { jobs, dismissJob, acknowledgeJob, myUid, agentProfile, setAgentProfile, accountKind } = useStore();
   const nav = useNavigate();
   const instantOn = agentProfile.instantBook !== false;
   const [now, setNow] = useState(() => Date.now());
   const pushHealth = usePushHealth();
   const [promptOff, setPromptOff] = useState(() => sessionStorage.getItem("push-prompt-agent") === "later");
   const showPrompt = !promptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install");
+  const companyName = useMyCompany(showPrompt && accountKind === "staff").data?.company?.name;
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -94,7 +96,7 @@ export default function Jobs() {
       {showPrompt && (
         <PushSoftPrompt
           health={pushHealth}
-          text="Job alerts are off, so you may miss new jobs. Turn them on to stay bookable. Meanwhile, we'll email you job updates."
+          text={companyName ? t(STAFF_PAUSE_MSG, { company: companyName }) : "Job alerts are off, so you may miss new jobs. Turn them on to stay bookable. Meanwhile, we'll email you job updates."}
           dismissLabel="Not now"
           onDismiss={() => { sessionStorage.setItem("push-prompt-agent", "later"); setPromptOff(true); }}
         />

@@ -8,7 +8,8 @@ import { t, tn, fmtDate, localized } from "../../lib/i18n";
 import Mascot from "../../components/Mascot";
 import { AGENT_PUSH_GATE } from "../../lib/push";
 import { usePushHealth } from "../../lib/usePushHealth";
-import { PushHelp, PUSH_PAUSE_MSG } from "../../components/PushGate";
+import { PushHelp, PUSH_PAUSE_MSG, STAFF_PAUSE_MSG } from "../../components/PushGate";
+import { useMyCompany } from "../business/shared";
 
 const STATUS_LABEL: Record<string, string> = localized(() => ({
   pending: t("Pending"),
@@ -29,7 +30,7 @@ function splitAt(text: string, token: string): [string, string] {
 export default function JobDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { jobs, setJobStatus, acknowledgeJob, markJobSeen, myUid, createThread, isRealUser, requestPushPermission } = useStore();
+  const { jobs, setJobStatus, acknowledgeJob, markJobSeen, myUid, createThread, isRealUser, requestPushPermission, accountKind } = useStore();
   // agent side: only surface a job assigned to THIS user as the cleaner. A
   // deep-link to a job the user merely booked as a customer must not open here.
   const j = jobs.find((x) => x.id === id && x.cleanerUid === myUid);
@@ -37,6 +38,7 @@ export default function JobDetail() {
   const gateOn = AGENT_PUSH_GATE && isRealUser && j?.status === "pending";
   const pushHealth = usePushHealth(gateOn);
   const acceptBlocked = gateOn && pushHealth !== "ok";
+  const companyName = useMyCompany(acceptBlocked && accountKind === "staff").data?.company?.name;
   // Opening ANY job clears its alert on the Jobs/agent tabs — once the agent has
   // seen the job, the "new" badge shouldn't linger regardless of what they tap
   // next (accepting/declining is still available, just no longer flagged as new).
@@ -185,7 +187,7 @@ export default function JobDetail() {
       {acceptBlocked && pushHealth !== "checking" && (
         <div className="pushhelp" style={{ marginBottom: 12 }} role="alert">
           <b>{t("You can't accept jobs right now")}</b>
-          <p className="sub" style={{ margin: "4px 0 0" }}>{t(PUSH_PAUSE_MSG)}</p>
+          <p className="sub" style={{ margin: "4px 0 0" }}>{companyName ? t(STAFF_PAUSE_MSG, { company: companyName }) : t(PUSH_PAUSE_MSG)}</p>
           <PushHelp health={pushHealth} />
           {pushHealth === "off" && (
             <button className="btn sm agent" style={{ marginTop: 10 }} onClick={() => { void requestPushPermission(); }}>
