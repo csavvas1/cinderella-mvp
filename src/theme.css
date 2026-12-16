@@ -2289,13 +2289,25 @@ input[type="range"]::-webkit-slider-thumb {
 .bk-where--empty .bk-where__chg { padding: 6px; }
 .bk-sep { height: 0; border-top: 1.5px dashed var(--border); margin: 10px -12px 9px; }
 .bk-where--todo { padding: 8px 10px; border: 1.5px solid var(--indigo); border-radius: 16px; }
-.bk-where__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-left: -2px; }
-.bk-where--pulse { animation: bkWherePulse 1.2s ease-out .6s 1; }
-@keyframes bkWherePulse {
-  0% { box-shadow: 0 0 0 0 rgba(14,124,123,.38); }
-  100% { box-shadow: 0 0 0 12px rgba(14,124,123,0); }
+.bk-where--todo .bk-where__chg {
+  position: relative; width: 32px; height: 32px; padding: 0; justify-content: center;
+  background: var(--indigo); color: #fff; box-shadow: 0 4px 12px -4px rgba(14,124,123,.55);
+  animation: bkPlusBreathe 2.8s ease-in-out infinite;
 }
-@media (prefers-reduced-motion: reduce) { .bk-where--pulse { animation: none; } }
+.bk-where--todo .bk-where__chg::before,
+.bk-where--todo .bk-where__chg::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--indigo);
+  opacity: 0; pointer-events: none; animation: bkPlusRipple 2.8s cubic-bezier(.2,.6,.3,1) infinite;
+}
+.bk-where--todo .bk-where__chg::after { animation-delay: .5s; }
+.bk-where--todo .bk-where__chg svg { animation: bkPlusTurn 2.8s cubic-bezier(.5,0,.2,1) infinite; }
+@keyframes bkPlusBreathe { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.08); } 28% { transform: scale(1); } }
+@keyframes bkPlusRipple { 0% { transform: scale(1); opacity: .55; } 60%, 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes bkPlusTurn { 0%, 6% { transform: rotate(0); } 30%, 100% { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .bk-where--todo .bk-where__chg, .bk-where--todo .bk-where__chg svg { animation: none; }
+  .bk-where--todo .bk-where__chg::before, .bk-where--todo .bk-where__chg::after { animation: none; opacity: 0; }
+}
 .bk-prop__ic {
   flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); color: var(--indigo-ink); border: 1px solid var(--border);

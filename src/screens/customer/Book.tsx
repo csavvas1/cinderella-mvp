@@ -164,8 +164,6 @@ export default function Book() {
       localStorage.setItem(guideKey, JSON.stringify({ ...g, tourDone: true }));
     } catch { /* ignore */ }
   }
-  const [pulse] = useState(() => { try { return !sessionStorage.getItem("bk-where-pulse"); } catch { return false; } });
-  useEffect(() => { try { sessionStorage.setItem("bk-where-pulse", "1"); } catch { /* ignore */ } }, []);
   const addr = addresses.find((a) => a.id === addrId);
   const timeSet = !!time;
   const durSet = duration > 0;
@@ -342,7 +340,7 @@ export default function Book() {
 
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
         <button type="button" data-tour="add-property"
-          className={"bk-where" + (addr ? "" : " bk-where--empty") + (hasProperty ? "" : " bk-where--todo" + (pulse ? " bk-where--pulse" : ""))}
+          className={"bk-where" + (addr ? "" : " bk-where--empty") + (hasProperty ? "" : " bk-where--todo")}
           onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
           <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
           <span className="bk-loc__txt">
@@ -352,7 +350,6 @@ export default function Book() {
           <span className="bk-where__chg">
             {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <Plus size={16} strokeWidth={2.6} />}
           </span>
-          {!hasProperty && <span className="bk-where__dot" aria-hidden="true" />}
         </button>
         <div className="bk-sep" role="presentation" />
         <div className="bk-cal">
