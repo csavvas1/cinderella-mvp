@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { isBiometricAvailable, prefetchBiometricOptions, verifyBiometric } from "../lib/webauthn";
 import { t } from "../lib/i18n";
+import PhoneInput, { phoneError } from "./PhoneInput";
+import { formatPhone, validatePhone, type CountryCode } from "../lib/phone";
 
 type Editing = null | "phone" | "password" | "business";
 
@@ -20,6 +22,8 @@ export default function DetailsModal({
 
   // phone draft — saved directly (no SMS verification)
   const [phoneDraft, setPhoneDraft] = useState(phone);
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
+  const [phoneErr, setPhoneErr] = useState("");
   const [bizName, setBizName] = useState(business?.companyName ?? "");
   const [bizVat, setBizVat] = useState(business?.vatNo ?? "");
 
@@ -94,16 +98,22 @@ export default function DetailsModal({
         {editing === "phone" ? (
           <div className="card">
             <div className="label">{t("Phone")}</div>
-            <input className="input" value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} autoFocus />
+            <PhoneInput value={phoneDraft} onChange={(v) => { setPhoneDraft(v); setPhoneErr(""); }}
+              country={phoneCc} onCountry={setPhoneCc} autoFocus bad={!!phoneErr} />
+            {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             <div className="row" style={{ gap: 8, marginTop: 10 }}>
-              <button className="btn sm secondary grow" onClick={() => { setPhoneDraft(phone); setEditing(null); }}>{t("Cancel")}</button>
+              <button className="btn sm secondary grow" onClick={() => { setPhoneDraft(phone); setPhoneErr(""); setEditing(null); }}>{t("Cancel")}</button>
               <button className="btn sm grow" disabled={!phoneDraft || phoneDraft === phone}
                 style={{ opacity: (!phoneDraft || phoneDraft === phone) ? 0.5 : 1 }}
-                onClick={() => { onSavePhone(phoneDraft.trim()); setEditing(null); }}>{t("Save")}</button>
+                onClick={() => {
+                  const v = validatePhone(phoneDraft, phoneCc);
+                  if (!v.ok) { setPhoneErr(phoneError(phoneDraft, phoneCc)); return; }
+                  onSavePhone(v.e164); setEditing(null);
+                }}>{t("Save")}</button>
             </div>
           </div>
         ) : (
-          <DetailRow label={t("Phone")} value={phone || t("Not set")} onEdit={() => { setPhoneDraft(phone); setEditing("phone"); }} />
+          <DetailRow label={t("Phone")} value={phone ? formatPhone(phone) : t("Not set")} onEdit={() => { setPhoneDraft(phone); setPhoneErr(""); setEditing("phone"); }} />
         )}
 
         {/* BUSINESS — books on the business commission tier */}

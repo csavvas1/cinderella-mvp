@@ -7,8 +7,10 @@ import { cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
+import PhoneInput, { phoneError } from "../../components/PhoneInput";
+import { validatePhone, type CountryCode } from "../../lib/phone";
 import SetupGuide from "../../components/SetupGuide";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Phone, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, MapPin, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE, localized } from "../../lib/i18n";
 
@@ -47,6 +49,8 @@ export default function Book() {
   const [propOpen, setPropOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
+  const [phoneErr, setPhoneErr] = useState("");
   const nav = useNavigate();
   const location = useLocation();
 
@@ -170,7 +174,7 @@ export default function Book() {
     // reach the customer). But a no-property user is only browsing cleaners +
     // rates, so don't gate the browse path on phone — otherwise "Browse
     // cleaners & rates" just bounces them to Account and never opens the list.
-    if (hasProperty && !userPhone.trim()) { setPhoneDraft(""); setPhoneOpen(true); return; }
+    if (hasProperty && !userPhone.trim()) { setPhoneDraft(""); setPhoneErr(""); setPhoneOpen(true); return; }
     const draft = {
       addrId,
       addressNickname: addr?.nickname ?? "",
@@ -421,7 +425,7 @@ export default function Book() {
 
       {hasProperty && !incomplete && !userPhone.trim() && (
         <div className="note amber" style={{ marginTop: 12 }}>
-          {t("Add your phone number before booking:")} <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneOpen(true); }}>{t("add it now")}</button>.
+          {t("Add your phone number before booking:")} <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneErr(""); setPhoneOpen(true); }}>{t("add it now")}</button>.
         </div>
       )}
 
@@ -526,14 +530,16 @@ export default function Book() {
               <button className="iconbtn" onClick={() => setPhoneOpen(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
             <p className="tiny muted" style={{ margin: "0 0 12px" }}>{t("Your cleaner uses it to reach you on the day.")}</p>
-            <div className="phonefield">
-              <Phone size={16} className="phonefield__ic" />
-              <input className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus placeholder="+357 99 123456"
-                value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} />
-            </div>
+            <PhoneInput value={phoneDraft} onChange={(v) => { setPhoneDraft(v); setPhoneErr(""); }}
+              country={phoneCc} onCountry={setPhoneCc} autoFocus bad={!!phoneErr} />
+            {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             <div style={{ height: 14 }} />
-            <button className="btn" disabled={phoneDraft.replace(/\D/g, "").length < 8}
-              onClick={() => { setUserPhone(phoneDraft.trim()); setPhoneOpen(false); }}>{t("Save")}</button>
+            <button className="btn" disabled={!phoneDraft.trim()}
+              onClick={() => {
+                const v = validatePhone(phoneDraft, phoneCc);
+                if (!v.ok) { setPhoneErr(phoneError(phoneDraft, phoneCc)); return; }
+                setUserPhone(v.e164); setPhoneOpen(false);
+              }}>{t("Save")}</button>
           </div>
         </div>,
         sheetHost,
