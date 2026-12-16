@@ -139,6 +139,7 @@ export default function Book() {
   }, [recurrence, days, date]);
 
   const hasProperty = addresses.length > 0;
+  const phoneOk = validatePhone(userPhone).ok;
   // The tour opens once per account, after any first-run overlay (splash, consent, prefs, Face ID offer, sheets) is gone.
   // Book is also rendered off-screen as the swipe neighbour of Bookings, so only start while it is the current page.
   const guideKey = "cind-guide:" + (userEmail || "guest");
@@ -200,7 +201,7 @@ export default function Book() {
     // reach the customer). But a no-property user is only browsing cleaners +
     // rates, so don't gate the browse path on phone — otherwise "Browse
     // cleaners & rates" just bounces them to Account and never opens the list.
-    if (hasProperty && !userPhone.trim()) { setPhoneDraft(""); setPhoneErr(""); setPhoneOpen(true); return; }
+    if (hasProperty && !phoneOk) { setPhoneDraft(userPhone); setPhoneErr(""); setPhoneOpen(true); return; }
     const draft = {
       addrId,
       addressNickname: addr?.nickname ?? "",
@@ -448,9 +449,9 @@ export default function Book() {
         </div>
       </section>
 
-      {hasProperty && !incomplete && !userPhone.trim() && (
+      {hasProperty && !incomplete && !phoneOk && (
         <div className="note amber" style={{ marginTop: 12 }}>
-          {t("Add your phone number before booking:")} <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(""); setPhoneErr(""); setPhoneOpen(true); }}>{t("add it now")}</button>.
+          {t("Add your phone number before booking:")} <button className="linklike" style={{ padding: 0 }} onClick={() => { setPhoneDraft(userPhone); setPhoneErr(""); setPhoneOpen(true); }}>{t("add it now")}</button>.
         </div>
       )}
 
