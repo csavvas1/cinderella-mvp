@@ -39,7 +39,7 @@ export function CountrySheet({ value, onPick, onClose }: { value: CountryCode; o
         <div className="ccsheet__list">
           {list.map((c) => (
             <button key={c.code} type="button" className={"ccsheet__row" + (c.code === value ? " on" : "")}
-              onClick={() => { onPick(c.code); onClose(); }}>
+              aria-current={c.code === value || undefined} onClick={() => { onPick(c.code); onClose(); }}>
               <span>{t(c.name)}</span><b>+{c.dial}</b>
             </button>
           ))}
@@ -63,7 +63,7 @@ export default function PhoneInput({ id, value, onChange, country, onCountry, au
   const [picking, setPicking] = useState(false);
   return (
     <div className={"phonein" + (bad ? " bad" : "")}>
-      <button type="button" className="phonein__cc" onClick={() => setPicking(true)} aria-label={t("Country code")}>
+      <button type="button" className="phonein__cc" onClick={() => setPicking(true)} title={t("Country code")}>
         {country} +{callingCode(country)} <ChevronDown size={13} strokeWidth={2.4} />
       </button>
       <input id={id} className="input" type="tel" inputMode="tel" autoComplete="tel" autoFocus={autoFocus}
