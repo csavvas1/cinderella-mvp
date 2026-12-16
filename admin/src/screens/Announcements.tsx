@@ -5,10 +5,19 @@ import { Card, DateRange, Loading, UserLink, fmtTime, inRange } from "../ui";
 import { AnnouncementPreview } from "../previews";
 
 type Type = "notice" | "promo";
-type Audience = "all" | "customers" | "cleaners";
+type Audience = string;
 
 const TYPE_LABEL: Record<string, string> = { notice: "Service notice", promo: "Promotion" };
-const AUDIENCE_LABEL: Record<string, string> = { all: "Everyone", customers: "Customers", cleaners: "Cleaners" };
+const AUDIENCE_LABEL: Record<string, string> = {
+  all: "Everyone", customers: "Customers", cleaners: "Independent cleaners", owners: "Company owners", staff: "Company staff",
+};
+const GROUPS = ["all", "customers", "cleaners", "owners", "staff"];
+const coName = (c?: Row) => c?.display_name || c?.legal_name || "a company";
+const audLabel = (a: string, cos: Row[]) => AUDIENCE_LABEL[a] ?? (a.startsWith("company:") ? coName(cos.find((c) => c.id === a.slice(8))) : a);
+function useCompanies() {
+  const { data } = useApi<Row[]>("companies", { status: "all" });
+  return (data ?? []).filter((c) => !c.signup && c.status !== "rejected");
+}
 
 export default function Announcements() {
   const history = useApi<Row[]>("announcements", {}, 60_000);
@@ -41,6 +50,7 @@ function Composer({ draft, onClose, onSaved, onSent }: {
 }) {
   const [type, setType] = useState<Type>(draft?.type ?? "notice");
   const [audience, setAudience] = useState<Audience>(draft?.audience ?? "all");
+  const cos = useCompanies();
   const [inapp, setInapp] = useState(true);
   const [push, setPush] = useState(true);
   const [email, setEmail] = useState(draft?.type === "promo");
@@ -68,7 +78,7 @@ function Composer({ draft, onClose, onSaved, onSent }: {
     e.preventDefault();
     if (!preview) return;
     const parts = [inapp && `${preview.inapp} in-app`, push && `${preview.push} push`, email && `${preview.email} email`].filter(Boolean).join(", ");
-    if (!confirm(`Send "${title.trim()}" as ${TYPE_LABEL[type]} to ${AUDIENCE_LABEL[audience]}?\n\n${parts}`)) return;
+    if (!confirm(`Send "${title.trim()}" as ${TYPE_LABEL[type]} to ${audLabel(audience, cos)}?\n\n${parts}`)) return;
     setBusy(true); setMsg(null);
     try {
       const r = await call<Row>("broadcast", { type, audience, inapp, push, email, title: title.trim(), body: body.trim(), ...mail, draftId: draft?.id });
@@ -123,11 +133,16 @@ function Composer({ draft, onClose, onSaved, onSent }: {
             <option value="notice">Service notice</option>
             <option value="promo">Promotion</option>
           </select>
-          <select value={audience} onChange={(e) => setAudience(e.target.value as Audience)} aria-label="Audience">
-            <option value="all">Everyone</option>
-            <option value="customers">Customers</option>
-            <option value="cleaners">Cleaners</option>
+          <select value={audience.startsWith("company:") ? "company" : audience} aria-label="Audience"
+            onChange={(e) => setAudience(e.target.value === "company" ? (cos[0] ? `company:${cos[0].id}` : "owners") : e.target.value)}>
+            {GROUPS.map((g) => <option key={g} value={g}>{AUDIENCE_LABEL[g]}</option>)}
+            <option value="company" disabled={!cos.length}>One company</option>
           </select>
+          {audience.startsWith("company:") && (
+            <select value={audience} onChange={(e) => setAudience(e.target.value)} aria-label="Company">
+              {cos.map((c) => <option key={c.id} value={`company:${c.id}`}>{coName(c)}</option>)}
+            </select>
+          )}
         </div>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={120} required aria-label="Title" />
         <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message" maxLength={2000} rows={5} required aria-label="Message" />
@@ -166,6 +181,7 @@ function Drafts({ data, error, loading, openId, onOpen, onDeleted }: {
   openId?: string; onOpen: (d: Row) => void; onDeleted: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const cos = useCompanies();
   const rows = data ?? [];
   if (data && !rows.length) return null;
 
@@ -189,7 +205,7 @@ function Drafts({ data, error, loading, openId, onOpen, onDeleted }: {
                 <tr key={d.id} className="click" onClick={() => onOpen(d)} style={d.id === openId ? { background: "var(--surface)" } : undefined}>
                   <td className="nowrap muted small">{fmtTime(d.updated_at ?? d.created_at)}</td>
                   <td className="nowrap">{TYPE_LABEL[d.type] ?? d.type}</td>
-                  <td className="nowrap">{AUDIENCE_LABEL[d.audience] ?? d.audience}</td>
+                  <td className="nowrap">{audLabel(d.audience, cos)}</td>
                   <td className="small" style={{ maxWidth: 360 }}><FileText size={13} className="muted" style={{ verticalAlign: -2, marginRight: 6 }} />{d.title || <span className="muted">Untitled</span>}</td>
                   <td className="small muted nowrap">{d.promo?.label ?? "—"}</td>
                   <td className="num nowrap" onClick={(e) => e.stopPropagation()}>
@@ -226,9 +242,10 @@ function History({ data, error, loading }: { data: Row[] | null; error: string |
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState<Row | null>(null);
+  const cos = useCompanies();
   const all = data ?? [];
   const needle = q.trim().toLowerCase();
-  const rows = all.filter((r) => (!type || r.type === type) && (!audience || r.audience === audience) && inRange(r.at, from, to)
+  const rows = all.filter((r) => (!type || r.type === type) && (!audience || r.audience === audience || (audience === "company" && String(r.audience).startsWith("company:"))) && inRange(r.at, from, to)
     && (!needle || `${r.title} ${r.body}`.toLowerCase().includes(needle)));
   const filtered = !!(q || type || audience || from || to);
 
@@ -246,9 +263,8 @@ function History({ data, error, loading }: { data: Row[] | null; error: string |
             </select>
             <select value={audience} onChange={(e) => setAudience(e.target.value)} aria-label="Audience">
               <option value="">All audiences</option>
-              <option value="all">Everyone</option>
-              <option value="customers">Customers</option>
-              <option value="cleaners">Cleaners</option>
+              {GROUPS.map((g) => <option key={g} value={g}>{AUDIENCE_LABEL[g]}</option>)}
+              <option value="company">One company</option>
             </select>
             <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
             {filtered && <button className="btn" onClick={() => { setQ(""); setType(""); setAudience(""); setFrom(""); setTo(""); }}>Clear filters</button>}
@@ -268,7 +284,7 @@ function History({ data, error, loading }: { data: Row[] | null; error: string |
                     <td className="nowrap small">{fmtClock(r.at)}</td>
                     <td><UserLink u={r.admin} id={r.admin_uid} /></td>
                     <td className="nowrap">{TYPE_LABEL[r.type] ?? r.type}</td>
-                    <td className="nowrap">{AUDIENCE_LABEL[r.audience] ?? r.audience}</td>
+                    <td className="nowrap">{audLabel(r.audience, cos)}</td>
                     <td className="small" style={{ maxWidth: 320 }}>{r.title}</td>
                     <td className="num">{r.recipients ?? r.logged}</td>
                     <td className="num">{r.channels?.inapp && r.logged ? `${r.read} / ${r.logged}` : "—"}</td>
@@ -282,12 +298,12 @@ function History({ data, error, loading }: { data: Row[] | null; error: string |
           </div>
         </>
       )}
-      {open && <AnnouncementModal a={open} onClose={() => setOpen(null)} />}
+      {open && <AnnouncementModal a={open} cos={cos} onClose={() => setOpen(null)} />}
     </Card>
   );
 }
 
-function AnnouncementModal({ a, onClose }: { a: Row; onClose: () => void }) {
+function AnnouncementModal({ a, cos, onClose }: { a: Row; cos: Row[]; onClose: () => void }) {
   const [data, setData] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -323,7 +339,7 @@ function AnnouncementModal({ a, onClose }: { a: Row; onClose: () => void }) {
           <div>
             <div style={{ fontWeight: 700, fontSize: 16 }}>{a.title}</div>
             <div className="muted small">
-              {fmtDate(a.at)} · {fmtClock(a.at)} · {TYPE_LABEL[a.type] ?? a.type} · {AUDIENCE_LABEL[a.audience] ?? a.audience} · sent by <UserLink u={a.admin} id={a.admin_uid} />
+              {fmtDate(a.at)} · {fmtClock(a.at)} · {TYPE_LABEL[a.type] ?? a.type} · {audLabel(a.audience, cos)} · sent by <UserLink u={a.admin} id={a.admin_uid} />
             </div>
           </div>
           <button className="btn" onClick={onClose} aria-label="Close"><X size={15} /></button>

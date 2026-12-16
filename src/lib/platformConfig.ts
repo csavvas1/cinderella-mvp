@@ -44,7 +44,8 @@ export async function refreshPlatformConfig(): Promise<boolean> {
   ]);
   const data = settings.data;
   if (settings.error || !data?.commission_tiers) return false;
-  const feePromos: FeePromo[] = (promos.data ?? []).map((p) => ({
+  // business / company:<id> promos only touch company commission server-side
+  const feePromos: FeePromo[] = (promos.data ?? []).filter((p) => p.audience === "customers" || p.audience === "cleaners").map((p) => ({
     startsOn: p.starts_on,
     endsOn: p.ends_on,
     rate: Number(p.rate) || 0,

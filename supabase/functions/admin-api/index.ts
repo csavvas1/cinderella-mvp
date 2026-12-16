@@ -906,12 +906,23 @@ async function messageUser(p: Row) {
 // promos use promo_push/marketing_opt_in. A test send targets only the calling admin and skips the toggles.
 async function broadcastAudience(p: Row, testUid?: string) {
   const type = p.type === "promo" ? "promo" : "notice";
-  const audience = ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all";
-  const [users, subs, authList] = await Promise.all([
+  const audience = announceAudience(p.audience);
+  const [users, subs, authList, cos, mems] = await Promise.all([
     q(admin.from("users").select("id, name, email, is_agent, email_notifications, push_notifications, marketing_opt_in, promo_push")),
     q(admin.from("push_subscriptions").select("user_id")),
     admin.auth.admin.listUsers({ perPage: 1000 }),
-  ]) as [Row[], Row[], { data: { users: Row[] } }];
+    q(admin.from("companies").select("id, owner_id, status")),
+    q(admin.from("company_members").select("company_id, user_id, role").eq("status", "active")),
+  ]) as [Row[], Row[], { data: { users: Row[] } }, Row[], Row[]];
+  const liveCos = cos.filter((c) => c.status !== "rejected");
+  const owners = new Set([...liveCos.map((c) => c.owner_id), ...mems.filter((m) => m.role === "admin").map((m) => m.user_id)]);
+  const staff = new Set(mems.filter((m) => m.role === "cleaner").map((m) => m.user_id));
+  for (const u of users) u.seg = owners.has(u.id) ? "owner" : staff.has(u.id) ? "staff" : u.is_agent ? "cleaner" : "customer";
+  const coId = audience.startsWith("company:") ? audience.slice(8) : null;
+  const coHeads = new Set(coId ? [...liveCos.filter((c) => c.id === coId).map((c) => c.owner_id),
+    ...mems.filter((m) => m.company_id === coId && m.role === "admin").map((m) => m.user_id)] : []);
+  const inAudience = (u: Row) => audience === "all" || (coId ? coHeads.has(u.id)
+    : u.seg === ({ customers: "customer", cleaners: "cleaner", owners: "owner", staff: "staff" } as Row)[audience]);
   const now = Date.now();
   const banned = new Set((authList.data?.users ?? []).filter((a) => a.banned_until && new Date(a.banned_until).getTime() > now).map((a) => a.id));
   const hasPush = new Set(subs.map((s) => s.user_id));
@@ -920,17 +931,31 @@ async function broadcastAudience(p: Row, testUid?: string) {
     const list = users.filter((u) => u.id === testUid);
     return { type, audience, list, hasPush, pushable: list.filter((u) => hasPush.has(u.id)), emailable: list.filter((u) => u.email) };
   }
-  const list = users.filter((u) => !banned.has(u.id)
-    && (audience === "all" || (audience === "cleaners" ? !!u.is_agent : !u.is_agent)));
+  const list = users.filter((u) => !banned.has(u.id) && inAudience(u));
   const pushable = list.filter((u) => hasPush.has(u.id) && (promo ? u.promo_push !== false : u.push_notifications !== false));
   const emailable = list.filter((u) => u.email && (promo ? u.marketing_opt_in === true : u.email_notifications !== false));
   return { type, audience, list, hasPush, pushable, emailable };
 }
 
+// all | customers | cleaners (independent) | owners (company owners + admins) | staff (company cleaners) | company:<id> (its owner + admins)
+function announceAudience(a: unknown): string {
+  const s = String(a ?? "");
+  if (["all", "customers", "cleaners", "owners", "staff"].includes(s)) return s;
+  if (s.startsWith("company:") && isUuid(s.slice(8))) return s;
+  return "all";
+}
+
+const segOf = (u: Row) => u.seg ?? (u.is_agent ? "cleaner" : "customer");
+const segHome = (u: Row) => segOf(u) === "owner" ? "/business/jobs" : segOf(u) === "customer" ? "/" : "/agent/jobs";
+
 function broadcastEmail(type: string, u: Row, subject: string, body: string, unsub?: string): EmailPayload {
+  const seg = segOf(u);
+  const promoCta = seg === "owner" ? { label: "Open your company", url: `${SITE_URL}/business/jobs` }
+    : seg === "customer" ? { label: "Book a cleaner", url: `${SITE_URL}/book` }
+    : { label: "Open Jobs", url: `${SITE_URL}/agent/jobs` };
   return {
     greeting: hi(u.name), heading: subject, intro: body,
-    cta: { label: type === "promo" ? (u.is_agent ? "Open Jobs" : "Book a cleaner") : `Open ${BRAND}`, url: type !== "promo" ? SITE_URL : u.is_agent ? `${SITE_URL}/agent/jobs` : `${SITE_URL}/book` },
+    cta: type === "promo" ? promoCta : { label: `Open ${BRAND}`, url: SITE_URL },
     unsubscribeUrl: unsub,
   };
 }
@@ -942,7 +967,8 @@ function emailPreview(p: Row) {
   const body = String(p.body ?? "").trim().slice(0, 2000);
   const subject = String(p.emailSubject ?? "").trim().slice(0, 150) || title || "Email subject";
   const text = String(p.emailBody ?? "").trim().slice(0, 4000) || body || "Email body";
-  const u = { name: "Maria", is_agent: p.audience === "cleaners" };
+  const a = announceAudience(p.audience);
+  const u = { name: "Maria", seg: a === "cleaners" ? "cleaner" : a === "staff" ? "staff" : a === "owners" || a.startsWith("company:") ? "owner" : "customer" };
   return { subject, html: renderHtml(broadcastEmail(type, u, subject, text, type === "promo" ? "#" : undefined)) };
 }
 
@@ -961,7 +987,7 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
   const notifId: Record<string, string> = {};
   if (ch.inapp && a.list.length) {
     const rows = a.list.map((u) => ({
-      user_id: u.id, audience: a.audience === "cleaners" || (a.audience === "all" && u.is_agent) ? "agent" : "customer",
+      user_id: u.id, audience: segOf(u) === "owner" ? "business" : segOf(u) === "customer" ? "customer" : "agent",
       kind: "broadcast", title, body, read: false,
     }));
     for (let i = 0; i < rows.length; i += 500) {
@@ -978,7 +1004,7 @@ async function broadcast(p: Row, dryRun: boolean, testUid?: string) {
     }
     return ok;
   };
-  const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, u.is_agent ? "/agent/jobs" : "/", false)) > 0) : new Set<string>();
+  const pushOk = ch.push ? await inChunks(a.pushable, async (u) => (await pushToUser(u.id, title, body, segHome(u), false)) > 0) : new Set<string>();
   const emailOk = ch.email ? await inChunks(a.emailable, async (u) =>
     (await sendEmail(u.email, emailSubject, broadcastEmail(a.type, u, emailSubject, emailBody,
       a.type === "promo" ? await unsubscribeUrl(u.id) : undefined))).ok) : new Set<string>();
@@ -1634,7 +1660,7 @@ async function promos() {
     today,
     promos: rows.map((r) => ({
       ...r,
-      bookings: r.audience === "cleaners"
+      bookings: r.audience !== "customers"
         ? usedC.filter((u) => u.cleaner_promo_id === r.id).length
         : used.filter((u) => u.promo_id === r.id).length,
       state: r.ends_on < today ? "ended" : r.starts_on > today ? "upcoming" : "active",
@@ -1652,6 +1678,13 @@ function promoDraft(p: Row): Row {
   const from = promoDay(p.starts_on), to = promoDay(p.ends_on);
   const pct = `${+(Number(p.rate) * 100).toFixed(2)}%`;
   const zero = Number(p.rate) === 0;
+  if (p.audience === "business" || String(p.audience).startsWith("company:")) {
+    return {
+      audience: p.audience === "business" ? "owners" : p.audience,
+      title: `${p.label}: ${zero ? "zero commission" : `${pct} commission`} for your company`,
+      body: `For every job your team is booked for between ${from} and ${to}, ${zero ? "your company keeps the full rate with no commission" : `our commission drops to just ${pct}`}. The rate is locked in when the job is booked.`,
+    };
+  }
   if (p.audience === "cleaners") {
     return {
       audience: "cleaners",
@@ -1674,7 +1707,7 @@ async function drafts() {
 function draftRow(p: Row): Row {
   return {
     type: p.type === "promo" ? "promo" : "notice",
-    audience: ["all", "customers", "cleaners"].includes(p.audience) ? p.audience : "all",
+    audience: announceAudience(p.audience),
     title: String(p.title ?? "").trim().slice(0, 120),
     body: String(p.body ?? "").trim().slice(0, 2000),
     email_subject: String(p.emailSubject ?? "").trim().slice(0, 150) || null,
@@ -1703,7 +1736,8 @@ function promoRow(p: Row): Row {
   if (p.endsOn < p.startsOn) throw new Error("End date is before the start date");
   const rate = Number(p.rate);
   if (!Number.isFinite(rate) || rate < 0 || rate > 0.5) throw new Error("Rate must be 0–50%");
-  const audience = p.audience === "cleaners" ? "cleaners" : "customers";
+  const a = String(p.audience ?? "");
+  const audience = a === "cleaners" || a === "business" ? a : a.startsWith("company:") && isUuid(a.slice(8)) ? a : "customers";
   const alert_title = String(p.alertTitle ?? "").trim().slice(0, 60) || null;
   const alert_body = String(p.alertBody ?? "").trim().slice(0, 140) || null;
   return { label, audience, starts_on: p.startsOn, ends_on: p.endsOn, rate: Math.round(rate * 10000) / 10000, alert_title, alert_body };

@@ -76,6 +76,7 @@ code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; fon
 .prow.ended { opacity: .55; }
 .prate { display: grid; place-items: center; height: 30px; border-radius: 8px; background: var(--indigo-soft); color: var(--indigo-dark); font-size: 13.5px; font-weight: 800; }
 .prate.cleaners { background: #efe7fb; color: #6d3fc0; }
+.prate.business { background: #fdf0dc; color: #9a5b00; }
 .prate.soft { background: var(--surface); color: var(--text); }
 .prow.ended .prate { background: var(--surface); color: var(--muted); }
 .prow__main { min-width: 0; }
@@ -83,6 +84,7 @@ code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; fon
 .prow__sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
 .ptag { font-size: 10.5px; font-weight: 700; color: var(--indigo-dark); }
 .ptag.cleaners { color: #6d3fc0; }
+.ptag.business { color: #9a5b00; }
 .ptag::before { content: "·"; margin-right: 6px; color: var(--muted); }
 .prow__side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; text-align: right; white-space: nowrap; }
 .prow__side.row-x { flex-direction: row; align-items: center; gap: 12px; }

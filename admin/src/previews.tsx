@@ -58,11 +58,11 @@ const BUBBLES = [
 }) as CSSProperties);
 
 export function PromoPreview({ audience = "customers", label, pctValue, alertTitle, startsOn, endsOn, today }: {
-  audience?: "customers" | "cleaners"; label: string; pctValue: number; alertTitle: string;
+  audience?: "customers" | "cleaners" | "business"; label: string; pctValue: number; alertTitle: string;
   startsOn: string; endsOn: string; today: string;
 }) {
-  const cleaners = audience === "cleaners";
-  const c = COPY[audience];
+  const cleaners = audience !== "customers";
+  const c = COPY[audience === "business" ? "cleaners" : audience];
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn);
   const asOf = valid && startsOn > today ? startsOn : today;
   const upcoming = asOf !== today;
@@ -79,6 +79,13 @@ export function PromoPreview({ audience = "customers", label, pctValue, alertTit
   const fee = `${pct(Math.max(0, pctValue))} ${feeWord(cleaners)}`;
   const title = label.trim() || "Limited-time offer";
   const shownTitle = alertTitle.trim() || headline;
+
+  if (audience === "business") return (
+    <div className="small muted" style={{ lineHeight: 1.5 }}>
+      Companies don't see a banner in the app. The lower commission ({fee}) is applied automatically to every job their team is booked for
+      {valid ? ` between ${fmt(startsOn)} and ${fmt(endsOn)}` : ""}, and a draft announcement to the company owners is added to Announcements for you to send.
+    </div>
+  );
 
   return (
     <div className="pv">

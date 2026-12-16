@@ -373,16 +373,24 @@ function CommissionSettings() {
   );
 }
 
-type Audience = "customers" | "cleaners";
+type Group = "customers" | "cleaners" | "business";
+type Audience = Group | `company:${string}`;
 type PromoForm = {
   kind: "promo" | "event"; id?: string; audience: Audience; label: string; startsOn: string; endsOn: string; pct: string;
   alertTitle: string; alertBody: string; saveAsEvent: boolean; repeatYearly: boolean;
 };
 type Note = { text: string; draft?: boolean } | null;
-const AUD: Record<Audience, { who: string; group: string; fee: string; tone: string }> = {
+const AUD: Record<Group, { who: string; group: string; fee: string; tone: string }> = {
   customers: { who: "Customer", group: "Customers", fee: "Service fee", tone: "teal" },
   cleaners: { who: "Cleaner", group: "Cleaners", fee: "Commission", tone: "purple" },
+  business: { who: "Company", group: "Companies", fee: "Commission", tone: "amber" },
 };
+const groupOf = (a: Audience): Group => (a.startsWith("company:") ? "business" : (a as Group));
+const coName = (c?: Row) => c?.display_name || c?.legal_name || "Company";
+function audLabel(a: Audience, cos: Row[]) {
+  if (!a.startsWith("company:")) return AUD[a as Group].group;
+  return coName(cos.find((c) => c.id === a.slice(8)));
+}
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtMonthDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -392,7 +400,10 @@ const addDays = (d: string, n: number) => {
   return x.toISOString().slice(0, 10);
 };
 const pctOf = (r: unknown) => String(+(Number(r) * 100).toFixed(2));
-const asAudience = (a: unknown): Audience => (a === "cleaners" ? "cleaners" : "customers");
+const asAudience = (a: unknown): Audience => {
+  const s = String(a ?? "");
+  return s === "cleaners" || s === "business" || s.startsWith("company:") ? (s as Audience) : "customers";
+};
 const dayNum = (d: string) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000);
 const spanDays = (a: string, b: string) => dayNum(b) - dayNum(a) + 1;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -420,15 +431,16 @@ function Acts({ busy, onEdit, onDelete }: { busy: boolean; onEdit: () => void; o
   );
 }
 
-function PromoRow({ p, today, busy, onEdit, onDelete }: {
-  p: Row; today: string; busy: boolean; onEdit: () => void; onDelete: () => void;
+function PromoRow({ p, cos, today, busy, onEdit, onDelete }: {
+  p: Row; cos: Row[]; today: string; busy: boolean; onEdit: () => void; onDelete: () => void;
 }) {
   const aud = asAudience(p.audience);
+  const g = groupOf(aud);
   return (
     <div className={`prow ${p.state ?? ""}`}>
-      <span className={`prate ${aud}`}>{pctOf(p.rate)}%</span>
+      <span className={`prate ${g}`}>{pctOf(p.rate)}%</span>
       <div className="prow__main">
-        <div className="prow__title">{p.label}<span className={`ptag ${aud}`}>{AUD[aud].group}</span></div>
+        <div className="prow__title">{p.label}<span className={`ptag ${g}`}>{audLabel(aud, cos)}</span></div>
         <div className="prow__sub">{fmtRange(p.starts_on, p.ends_on)}</div>
       </div>
       <div className="prow__side">
@@ -440,16 +452,17 @@ function PromoRow({ p, today, busy, onEdit, onDelete }: {
   );
 }
 
-function EventRow({ e, busy, onEdit, onDelete, onApply, onRepeat }: {
-  e: Row; busy: boolean; onEdit: () => void; onDelete: () => void; onApply: () => void; onRepeat: () => void;
+function EventRow({ e, cos, busy, onEdit, onDelete, onApply, onRepeat }: {
+  e: Row; cos: Row[]; busy: boolean; onEdit: () => void; onDelete: () => void; onApply: () => void; onRepeat: () => void;
 }) {
   const aud = asAudience(e.audience);
+  const g = groupOf(aud);
   const year = e.next.starts_on.slice(0, 4);
   return (
     <div className="prow">
-      <span className={`prate ${aud} soft`}>{pctOf(e.rate)}%</span>
+      <span className={`prate ${g} soft`}>{pctOf(e.rate)}%</span>
       <div className="prow__main">
-        <div className="prow__title">{e.label}<span className={`ptag ${aud}`}>{AUD[aud].group}</span></div>
+        <div className="prow__title">{e.label}<span className={`ptag ${g}`}>{audLabel(aud, cos)}</span></div>
         <div className="prow__sub">{fmtMonthDay(e.starts_on)} – {fmtMonthDay(e.ends_on)} · {plural(spanDays(e.starts_on, e.ends_on), "day")}</div>
       </div>
       <div className="prow__side row-x">
@@ -469,6 +482,8 @@ function EventRow({ e, busy, onEdit, onDelete, onApply, onRepeat }: {
 function Promos() {
   const { data, error, loading, reload } = useApi<Row>("promos");
   const ev = useApi<Row[]>("events");
+  const coApi = useApi<Row[]>("companies", { status: "all" });
+  const cos: Row[] = (coApi.data ?? []).filter((c) => !c.signup && c.status !== "rejected");
   const today: string = data?.today ?? new Date().toISOString().slice(0, 10);
   const blank = (): PromoForm => ({ kind: "promo", audience: "customers", label: "", startsOn: today, endsOn: addDays(today, 6), pct: "", alertTitle: "", alertBody: "", saveAsEvent: false, repeatYearly: false });
   const [form, setForm] = useState<PromoForm | null>(null);
@@ -551,7 +566,7 @@ function Promos() {
   const set = (k: "audience" | "label" | "startsOn" | "endsOn" | "pct" | "alertTitle" | "alertBody", v: string) => setForm((f) => f && ({ ...f, [k]: v }));
   const setFlag = (k: "saveAsEvent" | "repeatYearly", v: boolean) => setForm((f) => f && ({ ...f, [k]: v }));
 
-  const promoRow = (p: Row) => <PromoRow key={p.id} p={p} today={today} busy={busy} onEdit={() => open("promo", p)} onDelete={() => removePromo(p)} />;
+  const promoRow = (p: Row) => <PromoRow key={p.id} p={p} cos={cos} today={today} busy={busy} onEdit={() => open("promo", p)} onDelete={() => removePromo(p)} />;
 
   return (
     <>
@@ -583,21 +598,22 @@ function Promos() {
       <Loading error={ev.error} loading={ev.loading && !ev.data} />
       {ev.data && <div className="plist">
         {events.length
-          ? events.map((e) => <EventRow key={e.id} e={e} busy={busy} onEdit={() => open("event", e)} onDelete={() => removeEvent(e)} onApply={() => apply(e)} onRepeat={() => toggleRepeat(e)} />)
+          ? events.map((e) => <EventRow key={e.id} e={e} cos={cos} busy={busy} onEdit={() => open("event", e)} onDelete={() => removeEvent(e)} onApply={() => apply(e)} onRepeat={() => toggleRepeat(e)} />)
           : <div className="pempty">None yet. Tick “Save as event” when adding a promo.</div>}
       </div>}
 
-      {form && <PromoEditor form={form} today={today} busy={busy} err={formErr} set={set} setFlag={setFlag} onSave={save} onClose={close} />}
+      {form && <PromoEditor form={form} cos={cos} today={today} busy={busy} err={formErr} set={set} setFlag={setFlag} onSave={save} onClose={close} />}
     </>
   );
 }
 
-function PromoEditor({ form, today, busy, err, set, setFlag, onSave, onClose }: {
-  form: PromoForm; today: string; busy: boolean; err: string | null;
+function PromoEditor({ form, cos, today, busy, err, set, setFlag, onSave, onClose }: {
+  form: PromoForm; cos: Row[]; today: string; busy: boolean; err: string | null;
   set: (k: "audience" | "label" | "startsOn" | "endsOn" | "pct" | "alertTitle" | "alertBody", v: string) => void;
   setFlag: (k: "saveAsEvent" | "repeatYearly", v: boolean) => void; onSave: () => void; onClose: () => void;
 }) {
   const cust = form.audience === "customers";
+  const g = groupOf(form.audience);
   const days = /^\d{4}-\d{2}-\d{2}$/.test(form.startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(form.endsOn) && form.endsOn >= form.startsOn
     ? spanDays(form.startsOn, form.endsOn) : 0;
   const suggested = promoHeadline(form.pct === "" ? 0 : Number(form.pct), !cust);
@@ -617,17 +633,23 @@ function PromoEditor({ form, today, busy, err, set, setFlag, onSave, onClose }: 
           </label>
           <div className="field">For
             <div className="seg">
-              {(["customers", "cleaners"] as const).map((a) => (
-                <button key={a} type="button" className={form.audience === a ? "on" : ""} onClick={() => set("audience", a)}>{AUD[a].group}</button>
+              {(["customers", "cleaners", "business"] as const).map((a) => (
+                <button key={a} type="button" className={g === a ? "on" : ""} onClick={() => set("audience", a)}>{AUD[a].group}</button>
               ))}
             </div>
+            {g === "business" && (
+              <select value={form.audience} onChange={(e) => set("audience", e.target.value)} aria-label="Which companies" style={{ marginTop: 6 }}>
+                <option value="business">All companies</option>
+                {cos.map((c) => <option key={c.id} value={`company:${c.id}`}>{coName(c)}</option>)}
+              </select>
+            )}
           </div>
           <label className="field">{cust ? "Service fee" : "Commission"}
             <span className="pf-pct"><input className="pct" type="number" min={0} max={50} step={0.5} value={form.pct} placeholder="0" onChange={(e) => set("pct", e.target.value)} />%</span>
           </label>
           <label className="field">From<input type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
           <label className="field">To<input type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
-          <label className="field pf-wide"><span>Banner title <span className="pf-opt">· optional</span></span>
+          <label className="field pf-wide"><span>{g === "business" ? "Short title" : "Banner title"} <span className="pf-opt">· optional</span></span>
             <input value={form.alertTitle} maxLength={60} placeholder={suggested} onChange={(e) => set("alertTitle", e.target.value)} />
           </label>
         </div>
@@ -651,7 +673,7 @@ function PromoEditor({ form, today, busy, err, set, setFlag, onSave, onClose }: 
         </div>
 
         <div className="pf-preview">
-          <PromoPreview audience={form.audience} label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
+          <PromoPreview audience={g} label={form.label} pctValue={form.pct === "" ? 0 : Number(form.pct)} alertTitle={form.alertTitle}
               startsOn={form.startsOn} endsOn={form.endsOn} today={today} />
         </div>
       </div>
