@@ -9,7 +9,7 @@ import { useMyCompany } from "../screens/business/shared";
 import { t } from "../lib/i18n";
 
 export default function AppBar() {
-  const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, supportUnread,
+  const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, accountTodo,
     company, companyUnlocked, accountKind, businessCustomer } = useStore();
   const staff = accountKind === "staff";
   const { data: mine } = useMyCompany(staff);
@@ -39,7 +39,7 @@ export default function AppBar() {
               <path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5" />
             </svg>
           )}
-          {supportUnread > 0 && !accountOpen && <span className="notifbadge notifbadge--ondark">{supportUnread > 9 ? "9+" : supportUnread}</span>}
+          {accountTodo > 0 && !accountOpen && <span className="notifbadge notifbadge--ondark">{accountTodo > 9 ? "9+" : accountTodo}</span>}
         </button>
         {staff ? (
           <div className="companypill" aria-label={t("Your company")}>

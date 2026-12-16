@@ -20,6 +20,7 @@ import { rowToProfile, profileToRow, rowToAddress, addressToRow, rowToCard, card
 import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, companyToRow, companyReady } from "../lib/company";
 import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizAddresses, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
 import { resetDemoTeam } from "../lib/team";
+import { validatePhone } from "../lib/phone";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -544,6 +545,9 @@ interface AppState {
   // in-app support chat (one conversation per user, answered from the admin dashboard)
   supportMessages: SupportMessage[];
   supportUnread: number;
+  todoProperty: number;                 // 1 while a customer has no property
+  todoPhone: number;                    // 1 while the phone is missing or fails validatePhone
+  accountTodo: number;                  // profile icon count: todoProperty + todoPhone + supportUnread
   supportOpen: boolean;
   openSupport: () => void;
   closeSupport: () => void;
@@ -2014,6 +2018,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return () => { active = false; sub.subscription.unsubscribe(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const staffAcct = (acct.accountKind ?? "customer") === "staff";
+  const supportUnreadN = supportMessages.filter((m) => m.fromAdmin && !m.read).length;
+  const todoProperty = !staffAcct && acct.addresses.length === 0 ? 1 : 0;
+  const todoPhone = !staffAcct && !validatePhone(acct.phone ?? "").ok ? 1 : 0;
+
   const value: AppState = {
     role,
     setRole,
@@ -3300,7 +3309,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     openAccount: () => setAccountOpen(true),
     closeAccount: () => setAccountOpen(false),
     supportMessages,
-    supportUnread: supportMessages.filter((m) => m.fromAdmin && !m.read).length,
+    supportUnread: supportUnreadN,
+    todoProperty,
+    todoPhone,
+    accountTodo: todoProperty + todoPhone + supportUnreadN,
     supportOpen,
     openSupport: () => setSupportOpen(true),
     closeSupport: () => setSupportOpen(false),
