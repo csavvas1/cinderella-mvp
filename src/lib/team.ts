@@ -14,7 +14,7 @@ export type StaffState = "setting_up" | "live" | "paused" | "removed";
 export interface TeamStaff {
   userId: string; name: string; email: string; phone: string | null; photoUrl: string | null;
   state: StaffState; pausedAt: string | null; daySchedule: DaySchedule; timeOff: Range[];
-  rateOverride: { weekday: number; weekend: number } | null; upcoming: number;
+  rateOverride: { weekday: number; weekend: number } | null; citiesOverride?: string[] | null; upcoming: number;
   joinedAt: string | null; removedAt: string | null;
 }
 export type TeamRole = "cleaner" | "admin";
@@ -128,6 +128,17 @@ export function setStaffRate(isDemo: boolean, userId: string, rateOverride: { we
     return wait({ ok: true });
   }
   return callFn("company-team", { action: "set_rate", userId, rateOverride });
+}
+
+// null / all company cities = follows the company's cities
+export function setStaffCities(isDemo: boolean, userId: string, cities: string[] | null): Promise<unknown> {
+  if (isDemo) {
+    const s = D().staff.find((x) => x.userId === userId);
+    if (!s) return fail("Not on your team.");
+    s.citiesOverride = cities && cities.length ? [...cities] : null;
+    return wait({ ok: true });
+  }
+  return callFn("company-team", { action: "set_cities", userId, cities });
 }
 
 export function decideRequest(isDemo: boolean, requestId: string, approve: boolean): Promise<unknown> {

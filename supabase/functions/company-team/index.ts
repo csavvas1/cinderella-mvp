@@ -1,5 +1,5 @@
 // company-team: everything the owner does with staff, and what staff ask of the owner.
-// Owner/admin: list | set_schedule | set_rate | decide_request | reassign | remove
+// Owner/admin: list | set_schedule | set_rate | set_cities | decide_request | reassign | remove
 // Owner only: remove_admin
 // Staff: my | request | cancel_request  (staff can't leave; only the owner removes them)
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -152,7 +152,7 @@ serve("company-team", async (req) => {
 
   if (action === "list") {
     const [{ data: mems }, { data: invites }, { data: reqs }] = await Promise.all([
-      admin.from("company_members").select("user_id, status, role, rate_override, joined_at, removed_at").eq("company_id", company.id),
+      admin.from("company_members").select("user_id, status, role, rate_override, cities_override, joined_at, removed_at").eq("company_id", company.id),
       admin.from("company_invites").select("id, email, first_name, last_name, phone, role, expires_at, created_at")
         .eq("company_id", company.id).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: false }),
       admin.from("schedule_requests").select("id, user_id, kind, payload, status, created_at")
@@ -174,7 +174,7 @@ serve("company-team", async (req) => {
       return {
         userId: m.user_id, name: u?.name ?? "", email: u?.email ?? "", phone: u?.phone ?? null,
         photoUrl: p.photoUrl ?? null, state, pausedAt: u?.push_paused_at ?? null,
-        daySchedule: p.daySchedule ?? {}, timeOff: p.timeOff ?? [], rateOverride: m.rate_override,
+        daySchedule: p.daySchedule ?? {}, timeOff: p.timeOff ?? [], rateOverride: m.rate_override, citiesOverride: m.cities_override ?? null,
         upcoming: (jobs ?? []).filter((j) => j.cleaner_uid === m.user_id).length,
         joinedAt: m.joined_at, removedAt: m.removed_at,
       };
@@ -221,6 +221,22 @@ serve("company-team", async (req) => {
       rate = { weekday: wd, weekend: we };
     }
     const { error } = await admin.from("company_members").update({ rate_override: rate }).eq("company_id", company.id).eq("user_id", userId);
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (action === "set_cities") {
+    const userId = String(body.userId ?? "");
+    if (!await member(userId)) return json({ error: "Not on your team." }, 404);
+    const { data: co } = await admin.from("companies").select("cities").eq("id", company.id).maybeSingle();
+    const allowed = ((co as { cities?: string[] } | null)?.cities) ?? [];
+    let cities: string[] | null = null;
+    if (Array.isArray(body.cities) && body.cities.length) {
+      cities = [...new Set(body.cities.map(String))];
+      if (cities.some((c) => !allowed.includes(c))) return json({ error: "Pick from your company's cities." }, 400);
+      if (cities.length === allowed.length) cities = null;
+    }
+    const { error } = await admin.from("company_members").update({ cities_override: cities }).eq("company_id", company.id).eq("user_id", userId);
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true });
   }

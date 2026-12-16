@@ -4,7 +4,7 @@ import { UserPlus, RotateCw, X, Mail, Phone, CalendarOff, Euro, CalendarClock, B
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { useStore } from "../../context/AppStore";
 import {
-  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, decideRequest, removeStaff, removeAdmin,
+  inviteStaff, resendInvite, revokeInvite, setStaffSchedule, setStaffRate, setStaffCities, decideRequest, removeStaff, removeAdmin,
   type DaySchedule, type Range, type TeamRequest, type TeamStaff, type TeamAdmin, type TeamRole,
 } from "../../lib/team";
 import { DAYS, Avatar, StateBadge, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
@@ -140,6 +140,11 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   const [wd, setWd] = useState(String(s.rateOverride?.weekday ?? base.weekday));
   const [we, setWe] = useState(String(s.rateOverride?.weekend ?? base.weekend));
   const ownUp = Number(wd) > 0 && Number(we) > 0 ? upchargeOf({ weekday: Number(wd), weekend: Number(we) }, base) : null;
+  const coCities = company?.cities ?? [];
+  const initCities = s.citiesOverride?.filter((c) => coCities.includes(c)) ?? [];
+  const [cities, setCities] = useState<string[]>(initCities.length ? initCities : coCities);
+  const citiesDirty = [...cities].sort().join() !== [...(initCities.length ? initCities : coCities)].sort().join();
+  const toggleCity = (c: string) => setCities((p) => p.includes(c) ? p.filter((x) => x !== c) : [...p, c]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -163,6 +168,7 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
   const saveHours = async () => { if (await run(() => setStaffSchedule(isDemo, s.userId, { daySchedule: ds }), t("Hours saved"))) setEditHours(false); };
   const saveOff = async (next: Range[]) => { if (await run(() => setStaffSchedule(isDemo, s.userId, { timeOff: next }), t("Time off saved"))) { setTimeOff(next); setAddOff(false); setFrom(""); setTo(""); } };
   const saveRate = () => run(() => setStaffRate(isDemo, s.userId, custom ? { weekday: Number(wd), weekend: Number(we) } : null), t("Pay rate saved"));
+  const saveCities = () => run(() => setStaffCities(isDemo, s.userId, cities.length === coCities.length ? null : cities), t("Cities saved"));
   const doRemove = async () => { if (await run(() => removeStaff(isDemo, s.userId), t("Removed"))) onClose(); };
 
   const showJobs = () => {
@@ -246,6 +252,17 @@ function StaffSheet({ s, onClose }: { s: TeamStaff; onClose: () => void }) {
             </div>
           </> : <button className="linklike" style={{ marginTop: 8 }} onClick={() => setAddOff(true)}>+ {t("Add time off")}</button>}
         </div>
+
+        {coCities.length > 1 && <>
+          <div className="teamsec">{t("Cities")}</div>
+          <div className="card" style={{ padding: 12 }}>
+            <div className="tiny muted" style={{ marginBottom: 8 }}>{t("Where {name} takes jobs", { name: s.name.split(" ")[0] })}</div>
+            <div className="chips">
+              {coCities.map((c) => <button key={c} type="button" className={"citychip" + (cities.includes(c) ? " active" : "")} onClick={() => toggleCity(c)}>{t(c)}</button>)}
+            </div>
+            {citiesDirty && <button className="btn" style={{ width: "100%", marginTop: 10 }} disabled={busy || !cities.length} onClick={saveCities}>{t("Save cities")}</button>}
+          </div>
+        </>}
 
         <div className="teamsec">{t("Pay rate")}</div>
         <div className="card" style={{ padding: 12 }}>
