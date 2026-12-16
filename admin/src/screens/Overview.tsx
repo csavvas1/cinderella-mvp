@@ -170,6 +170,10 @@ const ISSUE_TYPES: [string, string, string, string][] = [
   ["medium", "Refund requested", "Customer asked for a refund that is still pending.", "Customer's refunds"],
   ["medium", "Live job with no cleaner account", "Active job with no cleaner account linked.", "Customer's order"],
   ["medium", "Paused — notifications off", "Cleaner has upcoming jobs but no device with notifications on. They're hidden from search and can't accept until they turn them back on.", "Cleaner's profile"],
+  ["medium", "Cleaner application waiting", "A solo cleaner applied and is waiting for review (company staff are excluded).", "Cleaner's profile"],
+  ["medium", "Company waiting for review", "A company submitted its details. The line shows whether the registry check passed.", "Company"],
+  ["medium", "Approved company fails registry check", "An approved company's registry check now shows a mismatch or couldn't run.", "Company"],
+  ["low", "Company cleaners paused", "Staff of an approved company with notifications off (and no upcoming jobs). They can't get job alerts.", "Company"],
   ["medium", "Edge function errors", "A server function failed since you last resolved this (or in the last 7 days). Top 5 shown.", "System"],
   ["low", "Past date but not completed", "Cleaning date has passed but the booking is still confirmed/upcoming.", "Customer's order"],
 ];

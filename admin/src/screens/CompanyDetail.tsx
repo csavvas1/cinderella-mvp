@@ -195,7 +195,7 @@ function Team({ c, locked, run }: { c: Row; locked: boolean; run: (a: string, p:
                     <td className="nowrap muted small">{fmtTime(m.joined_at)}</td>
                     <td className="nowrap muted small">{m.removed_at ? fmtTime(m.removed_at) : "—"}</td>
                     <td>{m.status === "active" && m.user_id !== c.owner_id && (
-                      <button className="btn small" disabled={locked} onClick={() => {
+                      <button className="btn sm" disabled={locked} onClick={() => {
                         if (confirm(`Remove ${u.first_name || u.email || "this person"} from ${c.display_name}?
 
 Their login is blocked and their push alerts are cleared. Upcoming jobs must be moved first.`))
@@ -242,7 +242,7 @@ function Invites({ rows, locked, run }: { rows: Row[]; locked: boolean; run: (a:
                   <td className="nowrap muted small">{fmtTime(i.created_at)}</td>
                   <td className="nowrap muted small">{fmtTime(i.accepted_at ?? i.revoked_at ?? i.expires_at)}</td>
                   <td>{!i.accepted_at && !i.revoked_at && (
-                    <button className="btn small" disabled={locked} onClick={() => { if (confirm(`Revoke the invite to ${i.email}?`)) run("revokeCompanyInvite", { inviteId: i.id }); }}>Revoke</button>
+                    <button className="btn sm" disabled={locked} onClick={() => { if (confirm(`Revoke the invite to ${i.email}?`)) run("revokeCompanyInvite", { inviteId: i.id }); }}>Revoke</button>
                   )}</td>
                 </tr>
               );

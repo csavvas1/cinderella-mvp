@@ -108,8 +108,8 @@ async function overview() {
   const resolvedKeys = new Set(resolutions.map((r) => r.key));
   const errorsResolvedAt = resolutions.find((r) => r.key === "function_errors")?.resolved_at as string | undefined;
   const errorsSince = errorsResolvedAt ?? new Date(Date.now() - 7 * 86400e3).toISOString();
-  const [users, bookings, jobs, subs, openReports, fnErrors, test, supportMsgs, supportResolved] = await Promise.all([
-    q(admin.from("users").select("id, name, email, is_agent, created_at")),
+  const [users, bookings, jobs, subs, openReports, fnErrors, test, supportMsgs, supportResolved, comps, members] = await Promise.all([
+    q(admin.from("users").select("id, name, email, is_agent, agent_status, created_at")),
     q(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, status, total, commission, cleaner_pay, cleaner_commission, tip, refund, created_at, job_id").limit(10000)),
     q(admin.from("jobs").select("id, booking_id, cleaner_uid, customer_uid, customer_name, address, status, date, time, created_at").limit(10000)),
     q(admin.from("push_subscriptions").select("user_id")),
@@ -118,7 +118,9 @@ async function overview() {
     testUserIds(),
     q(admin.from("support_messages").select("user_id, from_admin, created_at").order("created_at", { ascending: false }).limit(5000)),
     q(admin.from("support_threads").select("user_id").not("resolved_at", "is", null)),
-  ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Set<string>, Row[], Row[]];
+    q(admin.from("companies").select("id, owner_id, display_name, legal_name, status, verification, created_at")),
+    q(admin.from("company_members").select("company_id, user_id").eq("status", "active")),
+  ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Set<string>, Row[], Row[], Row[], Row[]];
 
   const live = (b: Row) => !["cancelled", "declined"].includes(b.status);
   const real = bookings.filter((b) => !test.has(b.user_id));
@@ -204,6 +206,34 @@ async function overview() {
       issues.push({ severity: "medium", kind: "no_push", title: "Paused — notifications off (cleaner has upcoming jobs)", detail: u?.email ?? uid, userId: uid, who: who(uid), link: `/users/${uid}?tab=profile` });
     }
   }
+  const memberIds = new Set(members.map((m) => m.user_id));
+  for (const u of users) {
+    if (!u.is_agent || u.agent_status !== "review" || isTest(u.id) || memberIds.has(u.id)) continue;
+    issues.push({ severity: "medium", kind: "application_review", title: "Cleaner application waiting for review", detail: `${u.email ?? ""} · applied ${String(u.created_at).slice(0, 10)}`, userId: u.id, who: who(u.id), link: `/users/${u.id}?tab=profile` });
+  }
+  const compById = Object.fromEntries(comps.map((c) => [c.id, c]));
+  for (const c of comps) {
+    if (isTest(c.owner_id)) continue;
+    const name = c.display_name || c.legal_name || "Company";
+    const vs = c.verification?.status as string | undefined;
+    const regOk = vs === "verified" || vs === "manual";
+    const base = { companyId: c.id, userId: c.owner_id, who: who(c.owner_id), link: `/companies/${c.id}` };
+    if (c.status === "review") {
+      issues.push({ ...base, severity: "medium", kind: "company_review", title: `Company waiting for review: ${name}`, detail: regOk ? "Registry check passed" : `Registry: ${vs ?? "not checked"}` });
+    } else if (c.status === "approved" && vs && !regOk) {
+      issues.push({ ...base, severity: "medium", kind: "company_registry", title: `Approved company fails registry check: ${name}`, detail: (c.verification?.issues ?? []).join("; ") || vs });
+    }
+  }
+  const pausedByCompany = new Map<string, number>();
+  for (const m of members) {
+    const c = compById[m.company_id];
+    if (c?.status !== "approved" || withPush.has(m.user_id) || isTest(m.user_id) || cleanersLive.has(m.user_id)) continue;
+    pausedByCompany.set(m.company_id, (pausedByCompany.get(m.company_id) ?? 0) + 1);
+  }
+  for (const [cid, n] of pausedByCompany) {
+    const c = compById[cid];
+    issues.push({ severity: "low", kind: "company_staff_paused", title: `${n} company cleaner${n === 1 ? "" : "s"} paused (notifications off)`, detail: c.display_name || c.legal_name || "Company", companyId: cid, userId: c.owner_id, who: who(c.owner_id), link: `/companies/${cid}`, count: n });
+  }
   for (const r of openReports) {
     if (isTest(r.reported_id)) continue;
     issues.push({ severity: "high", kind: "open_report", title: `Chat report: ${String(r.reason).replace("_", " ")}`, detail: `Reported ${String(r.created_at).slice(0, 10)}`, reportId: r.id, userId: r.reported_id, who: who(r.reported_id), link: `/reports?id=${r.id}` });
@@ -215,7 +245,7 @@ async function overview() {
     const since = errorsResolvedAt ? `since resolved ${new Date(errorsResolvedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Nicosia" })}` : "in the last 7 days";
     issues.push({ severity: "medium", kind: "function_errors", title: `${fnErrors.length} edge function error${fnErrors.length === 1 ? "" : "s"} ${since}`, detail: top, count: fnErrors.length, userId: null, who: null, link: "/system" });
   }
-  for (const i of issues) i.key = i.kind === "function_errors" ? "function_errors" : `${i.kind}:${i.reportId ?? i.jobId ?? i.bookingId ?? i.userId}`;
+  for (const i of issues) i.key = i.kind === "function_errors" ? "function_errors" : `${i.kind}:${i.reportId ?? i.jobId ?? i.bookingId ?? i.companyId ?? i.userId}`;
   const open = issues.filter((i) => i.kind === "function_errors" || !resolvedKeys.has(i.key));
   // Once the underlying condition clears, forget the resolution so a recurrence alerts again.
   const liveKeys = new Set(issues.map((i) => i.key));
@@ -1984,6 +2014,10 @@ const DIGEST_LABEL: Record<string, string> = {
   no_push: "Paused — notifications off",
   function_errors: "Function errors (24h)",
   past_not_completed: "Past date, not completed",
+  application_review: "Cleaner applications to review",
+  company_review: "Companies to review",
+  company_registry: "Approved companies failing registry check",
+  company_staff_paused: "Company cleaners paused",
 };
 
 // Daily issues email to every admin; called by pg_cron with the service-role key. Skipped when there are no issues.
