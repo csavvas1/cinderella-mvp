@@ -302,6 +302,8 @@ export default function Account() {
       setDeleteErr(
         m.includes("active_bookings") ? t("Cancel or complete your upcoming bookings and jobs first.")
         : m.includes("active_subscription") ? t("Cancel your active subscription first.")
+        : m.includes("company_has_staff") ? t("Remove your company's staff first.")
+        : m.includes("company_active_jobs") ? t("Cancel or move your company's upcoming jobs first.")
         : m.includes("is_admin") ? t("Admin accounts can't be deleted here.")
         : t("Could not delete your account. Please try again.")
       );
@@ -1483,6 +1485,7 @@ export default function Account() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: "center", marginBottom: 6 }}><b style={{ fontSize: 18 }}>{t("Delete account?")}</b></div>
             <p className="sub" style={{ textAlign: "center" }}>{t("Your profile, properties, cards and ID documents are removed and you can't sign in again. Booking, payment and tax records are kept as required by law. This can't be undone.")}</p>
+            {company && !isStaff && <p className="sub" style={{ textAlign: "center" }}>{t("Your company is closed too. Remove your staff and cancel its upcoming jobs first.")}</p>}
             {deleteErr && <p className="sub" style={{ textAlign: "center", color: "var(--red)" }}>{deleteErr}</p>}
             <div style={{ height: 12 }} />
             <button className="btn danger" disabled={deleting} onClick={deleteMyAccount}>{deleting ? t("Deleting…") : t("Delete account")}</button>
