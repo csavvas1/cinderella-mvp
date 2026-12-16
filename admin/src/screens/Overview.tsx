@@ -220,8 +220,8 @@ type FeeView = "customers" | "cleaners" | "business" | "api";
 
 const FEE_GROUPS: Record<FeeView, { title: string; sub: string; Icon: typeof Users }> = {
   customers: { title: "Customers", sub: "added on top", Icon: Users },
-  cleaners: { title: "Cleaners", sub: "taken from payout", Icon: Wallet },
-  business: { title: "Business", sub: "added on top", Icon: Briefcase },
+  cleaners: { title: "Cleaners & companies", sub: "taken from payout", Icon: Wallet },
+  business: { title: "Business customers", sub: "added on top", Icon: Briefcase },
   api: { title: "Channel manager", sub: "per connected property", Icon: Plug },
 };
 
@@ -299,7 +299,7 @@ function CommissionSettings() {
     const hours = t.minMonthlyHours > 0;
     return (
       <FeeRow key={t.id} title={v === "business" ? "Service fee" : t.label}
-        hint={hours && <><input className="pct hrs" type="number" min={1} max={744} step={1} value={f?.hours ?? ""} onChange={(e) => set(t.id, "hours", e.target.value)} /> h+ / month</>}
+        hint={v === "business" && !hours ? "customers booking as a business" : hours && <><input className="pct hrs" type="number" min={1} max={744} step={1} value={f?.hours ?? ""} onChange={(e) => set(t.id, "hours", e.target.value)} /> h+ / month</>}
         pct={f?.pct ?? ""} was={was}
         changed={Number(f?.pct) !== was || (hours && Number(f?.hours) !== t.minMonthlyHours)}
         onPct={(x) => set(t.id, "pct", x)} />
@@ -346,7 +346,7 @@ function CommissionSettings() {
           onPct={setProPct} />
       </FeeGroup>
       <FeeGroup view="cleaners">
-        <FeeRow title="Commission"
+        <FeeRow title="Commission" hint="companies too, unless overridden"
           pct={cleanerPct} was={asPct(cur.cleaner_commission_rate)} changed={Number(cleanerPct) !== asPct(cur.cleaner_commission_rate)}
           onPct={setCleanerPct} />
       </FeeGroup>

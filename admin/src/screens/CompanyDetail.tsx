@@ -101,7 +101,7 @@ export default function CompanyDetail() {
       )}
 
       <Card title="Commission override">
-        <div className="small muted mb">Empty = the platform business tier applies.</div>
+        <div className="small muted mb">Commission taken from this company's jobs. Empty = the standard cleaner commission (Fees → Cleaners) applies.</div>
         <div className="row">
           <input className="pct" inputMode="decimal" value={rateVal} placeholder="12.5"
             onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ""))} /> %
