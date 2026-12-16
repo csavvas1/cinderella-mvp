@@ -282,6 +282,9 @@ async function bookingsList(p: Row) {
     if (p.from) query = query.gte("date", String(p.from));
     if (p.to) query = query.lte("date", String(p.to));
     if (isUuid(p.userId)) query = query.eq("user_id", p.userId);
+    if (p.company === "any") query = query.not("company_id", "is", null);
+    else if (p.company === "solo") query = query.is("company_id", null);
+    else if (isUuid(p.company)) query = query.eq("company_id", p.company);
     if (p.refund === "any") query = query.not("refund->>status", "is", null);
     else if (p.refund === "approved" || p.refund === "pending" || p.refund === "declined") query = query.eq("refund->>status", p.refund);
     if (p.who === "real" && test.size) query = query.not("user_id", "in", testList);
@@ -291,7 +294,7 @@ async function bookingsList(p: Row) {
   };
   const sort = p.sort === "created" ? "created_at" : "date";
   const [{ data, error, count }, all] = await Promise.all([
-    filter(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, created_at, job_id", { count: "exact" }))
+    filter(admin.from("bookings").select("id, user_id, cleaner_id, cleaner_name, address_nickname, address, date, time, duration_hours, total, commission, cleaner_pay, tip, status, payment_method, urgent, recurring, refund, created_at, job_id, company_id", { count: "exact" }))
       .order(sort, { ascending: false }).order("created_at", { ascending: false })
       .range(page * size, page * size + size - 1),
     q(filter(admin.from("bookings").select("total, commission, cleaner_pay, cleaner_commission, tip, refund")).limit(10000)),
@@ -306,11 +309,14 @@ async function bookingsList(p: Row) {
   const jobs: Row[] = jobIds.length ? await q(admin.from("jobs").select("id, status, cleaner_uid").in("id", jobIds)) : [];
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
   const users = await userMap([...rows.map((r) => r.user_id), ...jobs.map((j) => j.cleaner_uid)]);
+  const compIds = [...new Set(rows.map((r) => r.company_id).filter(isUuid))];
+  const comps: Row[] = compIds.length ? await q(admin.from("companies").select("id, display_name, legal_name").in("id", compIds)) : [];
+  const compById = Object.fromEntries(comps.map((c) => [c.id, { id: c.id, name: c.display_name || c.legal_name || "Company" }]));
   return {
     total: count ?? 0, page, pageSize: size, totals,
     rows: rows.map((r) => {
       const j = r.job_id ? jobById[r.job_id] : null;
-      return { ...r, test: test.has(r.user_id), customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null };
+      return { ...r, test: test.has(r.user_id), customer: users[r.user_id] ?? null, job: j ? { id: j.id, status: j.status } : null, cleaner: j?.cleaner_uid ? users[j.cleaner_uid] ?? null : null, company: r.company_id ? compById[r.company_id] ?? null : null };
     }),
   };
 }

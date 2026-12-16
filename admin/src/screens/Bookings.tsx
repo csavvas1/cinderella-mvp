@@ -20,6 +20,7 @@ export default function Bookings() {
   const [from, setFrom] = useState(sp.get("from") ?? "");
   const [to, setTo] = useState(sp.get("to") ?? "");
   const [who, setWho] = useState(sp.get("who") ?? "");
+  const [company, setCompany] = useState(sp.get("company") ?? "");
   const [sort, setSort] = useState("date");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Row | null>(null);
@@ -30,19 +31,22 @@ export default function Bookings() {
     setFrom(sp.get("from") ?? "");
     setTo(sp.get("to") ?? "");
     setWho(sp.get("who") ?? "");
+    setCompany(sp.get("company") ?? "");
   }, [sp]);
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 300);
     return () => clearTimeout(t);
   }, [text]);
-  useEffect(() => setPage(0), [q, status, refund, from, to, who, sort, userId]);
+  useEffect(() => setPage(0), [q, status, refund, from, to, who, company, sort, userId]);
 
-  const filtered = !!(text || status || refund || from || to || who || userId);
-  const clear = () => { setText(""); setStatus(""); setRefund(""); setFrom(""); setTo(""); setWho(""); nav("/bookings"); };
+  const filtered = !!(text || status || refund || from || to || who || company || userId);
+  const clear = () => { setText(""); setStatus(""); setRefund(""); setFrom(""); setTo(""); setWho(""); setCompany(""); nav("/bookings"); };
 
   const { data, error, loading } = useApi<Row>("bookings", {
-    q: q || undefined, status: status || undefined, refund: refund || undefined, from: from || undefined, to: to || undefined, who: who || undefined, sort, userId, page, pageSize: PAGE,
+    q: q || undefined, status: status || undefined, refund: refund || undefined, from: from || undefined, to: to || undefined, who: who || undefined, company: company || undefined, sort, userId, page, pageSize: PAGE,
   });
+  const { data: comps } = useApi<Row[]>("companies", { status: "all" }, 300_000);
+  const companyList = (comps ?? []).filter((c) => !c.signup).sort((a, b) => String(a.display_name ?? "").localeCompare(String(b.display_name ?? "")));
 
   return (
     <>
@@ -57,6 +61,12 @@ export default function Bookings() {
             <option value="">All accounts</option>
             <option value="real">Real clients</option>
             <option value="test">Test accounts</option>
+          </select>
+          <select value={company} onChange={(e) => setCompany(e.target.value)}>
+            <option value="">Any cleaner type</option>
+            <option value="solo">Solo cleaners</option>
+            <option value="any">Any company</option>
+            {companyList.map((c) => <option key={c.id} value={c.id}>{c.display_name || c.legal_name}</option>)}
           </select>
           <select value={refund} onChange={(e) => setRefund(e.target.value)}>
             <option value="">All refunds</option>
@@ -87,7 +97,7 @@ export default function Bookings() {
               <table>
                 <thead>
                   <tr>
-                    <th>Order</th><th>Date</th><th>Property</th><th>Account</th><th>Customer</th><th>Cleaner</th>
+                    <th>Order</th><th>Date</th><th>Property</th><th>Account</th><th>Customer</th><th>Cleaner</th><th>Company</th>
                     <th className="num">Total</th><th className="num">Commission</th><th>Booking</th><th>Job</th><th>Created</th>
                   </tr>
                 </thead>
@@ -100,6 +110,7 @@ export default function Bookings() {
                       <td className="mono small nowrap">{b.customer?.account_no ? `#${b.customer.account_no}` : <span className="muted">—</span>}</td>
                       <td><UserLink u={b.customer} id={b.user_id} /></td>
                       <td>{b.cleaner ? <UserLink u={b.cleaner} /> : b.cleaner_name || <span className="muted">—</span>}</td>
+                      <td>{b.company ? <Link to={`/companies/${b.company.id}`} onClick={(e) => e.stopPropagation()}>{b.company.name}</Link> : <span className="muted">—</span>}</td>
                       <td className="num">{money(b.total)}</td>
                       <td className="num">{money(b.commission)}</td>
                       <td><Pill s={b.status} /></td>
@@ -107,7 +118,7 @@ export default function Bookings() {
                       <td className="nowrap muted small">{fmtTime(b.created_at)}</td>
                     </tr>
                   ))}
-                  {!data.rows.length && <tr><td colSpan={11} className="muted">No bookings match.</td></tr>}
+                  {!data.rows.length && <tr><td colSpan={12} className="muted">No bookings match.</td></tr>}
                 </tbody>
               </table>
             </div>
