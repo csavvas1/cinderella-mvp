@@ -46,8 +46,8 @@ const c = OPERATOR;
 const TERMS: LegalDoc = {
   id: "terms",
   title: "Terms & Conditions",
-  version: 4,
-  effectiveDate: "2026-12-15",
+  version: 5,
+  effectiveDate: "2026-12-16",
   audience: "customer",
   summary: "The rules for using the platform, and the limits of our responsibility.",
   body: `# Terms & Conditions
@@ -57,11 +57,11 @@ const TERMS: LegalDoc = {
 _Last updated: [DATE]. Operated by ${c.companyName} (Reg. No. ${c.regNo}), ${c.regAddress}, ${c.country} ("we", "us", "the Platform")._
 
 ## 1. What we are
-1.1 The Platform is an **online marketplace** that connects individuals and businesses who want cleaning services ("Customers") with independent, self-employed cleaning service providers ("Cleaners").
+1.1 The Platform is an **online marketplace** that connects individuals and businesses who want cleaning services ("Customers") with independent cleaning service providers ("Cleaners"). A Cleaner is either a self-employed individual or a cleaning company registered on the Platform ("Company") whose staff carry out the jobs ("Staff").
 
-1.2 **We are an intermediary only.** We are not a cleaning company. We do not employ the Cleaners and we do not ourselves provide cleaning services. The cleaning contract is formed **directly between the Customer and the Cleaner**. We are not a party to it.
+1.2 **We are an intermediary only.** We are not a cleaning company. We do not employ the Cleaners and we do not ourselves provide cleaning services. The cleaning contract is formed **directly between the Customer and the Cleaner**. Where the job is done by Staff of a Company, the contract is between the Customer and that **Company**, which is responsible for its Staff. We are not a party to it.
 
-1.3 Cleaners are **independent self-employed contractors**. They are not our employees, agents, or workers. See the separate Cleaner (Service Provider) Agreement.
+1.3 Cleaners are **independent contractors**. Neither self-employed Cleaners nor Companies or their Staff are our employees, agents, or workers. Staff work for their Company, not for us. See the separate Cleaner (Service Provider) Agreement.
 
 ## 2. Eligibility & accounts
 2.1 You must be at least 18 and legally able to enter contracts.
@@ -89,7 +89,7 @@ _Last updated: [DATE]. Operated by ${c.companyName} (Reg. No. ${c.regNo}), ${c.r
 5.4 You are responsible for securing valuables and for providing safe access to the property.
 
 ## 6. Payments & service fee
-6.1 We (via our payment processor) collect payment from the Customer, deduct our service fee, and remit the balance to the Cleaner.
+6.1 We (via our payment processor) collect payment from the Customer, deduct our service fee, and remit the balance to the Cleaner. For jobs done by Staff, the balance is remitted to their Company, not to the individual Staff member.
 6.2 Our service fee and commission structure are disclosed in-app and may change on notice, in line with applicable EU Platform-to-Business rules.
 
 ## 7. Cancellations & refunds
@@ -264,8 +264,8 @@ Contact: ${c.email}
 const CLEANER_AGREEMENT: LegalDoc = {
   id: "cleaner_agreement",
   title: "Cleaner (Service Provider) Agreement",
-  version: 4,
-  effectiveDate: "2026-12-15",
+  version: 5,
+  effectiveDate: "2026-12-16",
   audience: "cleaner",
   summary: "Your terms as an independent, self-employed service provider using the Platform.",
   body: `# Cleaner (Service Provider) Agreement
@@ -273,6 +273,8 @@ const CLEANER_AGREEMENT: LegalDoc = {
 **DRAFT — pending legal review. The employment-status position below is the single highest-risk area and MUST be checked by a Cyprus lawyer against the actual working relationship and the EU Platform Work Directive.**
 
 _Between ${c.companyName} ("the Platform") and you, the service provider ("you", "the Cleaner")._
+
+_This Agreement applies to self-employed Cleaners and to cleaning companies registered on the Platform ("Companies"). Section 11 sets out the extra terms for Companies and for people who work as their staff ("Staff")._
 
 ## 1. Independent contractor status
 1.1 You provide cleaning services as an **independent, self-employed business**. You are **not** an employee, worker, agent, or partner of the Platform.
@@ -322,7 +324,16 @@ _Between ${c.companyName} ("the Platform") and you, the service provider ("you",
 9.1 Governed by the laws of the ${c.country}; the courts of Cyprus have jurisdiction.
 
 ## 10. Acknowledgement
-By accepting, you confirm you have **read and understood** this Agreement, that you act as an independent self-employed provider, and that you are responsible for your own taxes and social insurance.
+By accepting, you confirm you have **read and understood** this Agreement, that you act as an independent self-employed provider (or on behalf of, or as Staff of, a Company), and that you are responsible for your own taxes and social insurance.
+
+## 11. Companies and Staff
+11.1 A Company accepts this Agreement through its owner, who confirms they are authorised to bind the Company. References to "you" in sections 1 to 9 then mean the Company.
+11.2 The Company is responsible for its Staff: their conduct, the quality and safety of their work, their right to work, and any employment, tax, and social-insurance obligations between the Company and its Staff. The Platform is not the employer of any Staff member.
+11.3 The Company **vouches for each Staff member** it adds. It confirms it has checked their identity and suitability. The Platform may also run its own light identity check on Staff and may block a Staff member from taking jobs if that check fails.
+11.4 Payments for jobs done by Staff are remitted to the **Company**, not to the Staff member. The Company pays its Staff under its own arrangements. Any commission rate agreed with the Company applies to those jobs.
+11.5 For tax reporting (including DAC7), the **Company is the seller** for jobs done by its Staff, and must provide its company identification details when requested.
+11.6 Staff accept this Agreement as individuals when they join a Company. Staff agree to the conduct, quality, and job-alert rules in sections 3 and 6. The rates and cities a Staff member works in are set by the Company within the Platform.
+11.7 The Platform may suspend a Company, or remove a Staff member from it, under section 6. If a Company is suspended or closed, its Staff can no longer take jobs for it.
 
 Contact: ${c.email}
 `,
@@ -419,8 +430,8 @@ Contact: ${c.email}
 const PLATFORM_DISCLOSURES: LegalDoc = {
   id: "platform_disclosures",
   title: "Platform Disclosures",
-  version: 1,
-  effectiveDate: "2026-01-01",
+  version: 2,
+  effectiveDate: "2026-12-16",
   audience: "customer",
   summary: "Ranking, dispute resolution, verification limits and content — as EU law requires.",
   body: `# Platform Disclosures
@@ -437,6 +448,7 @@ const PLATFORM_DISCLOSURES: LegalDoc = {
 - your **favourites**.
 1.3 We do **not** accept payment from cleaners for higher ranking. Any future paid-placement or promoted feature would be **clearly labelled** as such.
 1.4 Trust badges (e.g. "Verified", "Top rated") are derived from **objective, published criteria** (identity verification status, rating thresholds, and job counts).
+1.5 Staff of a registered cleaning company are ranked by the same parameters as self-employed cleaners. Companies cannot pay for their Staff to rank higher.
 
 ## 2. Dispute resolution & Online Dispute Resolution (ODR)
 2.1 If you have a complaint, contact us first at ${c.email}; we aim to resolve it fairly.
@@ -450,7 +462,7 @@ const PLATFORM_DISCLOSURES: LegalDoc = {
 3.4 Decisions to remove content or restrict accounts can be **appealed** by replying to our decision notice; we will review appeals in good faith.
 
 ## 4. What verification does and does not mean
-4.1 A "Verified" badge means we carried out a **basic identity check** on the documents provided at the time.
+4.1 A "Verified" badge means we carried out a **basic identity check** on the documents provided at the time. For a cleaning company, it means we checked the company's registration details; its Staff are vouched for by the company and may also have a light identity check.
 4.2 It is **not** a guarantee of a cleaner's skill, honesty, safety, insurance, right to work, or the quality of any clean. It is **not** a background/criminal-record check unless expressly stated. You remain responsible for your own judgement and for securing your property.
 
 ## 5. Your content and our licence
