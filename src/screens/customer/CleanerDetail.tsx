@@ -524,7 +524,7 @@ export default function CleanerDetail() {
             </div>
             <p className="tiny muted" style={{ margin: "0 0 12px" }}>{t("Your cleaner uses it to reach you on the day.")}</p>
             <PhoneInput value={phoneDraft} onChange={(v) => { setPhoneDraft(v); setPhoneErr(""); }}
-              country={phoneCc} onCountry={setPhoneCc} autoFocus bad={!!phoneErr} />
+              country={phoneCc} onCountry={(c) => { setPhoneCc(c); setPhoneErr(""); }} autoFocus bad={!!phoneErr} />
             {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             <div style={{ height: 14 }} />
             <button className="btn" disabled={!phoneDraft.trim()}

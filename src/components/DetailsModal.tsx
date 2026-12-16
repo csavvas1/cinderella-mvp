@@ -99,7 +99,7 @@ export default function DetailsModal({
           <div className="card">
             <div className="label">{t("Phone")}</div>
             <PhoneInput value={phoneDraft} onChange={(v) => { setPhoneDraft(v); setPhoneErr(""); }}
-              country={phoneCc} onCountry={setPhoneCc} autoFocus bad={!!phoneErr} />
+              country={phoneCc} onCountry={(c) => { setPhoneCc(c); setPhoneErr(""); }} autoFocus bad={!!phoneErr} />
             {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             <div className="row" style={{ gap: 8, marginTop: 10 }}>
               <button className="btn sm secondary grow" onClick={() => { setPhoneDraft(phone); setPhoneErr(""); setEditing(null); }}>{t("Cancel")}</button>

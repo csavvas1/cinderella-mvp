@@ -68,7 +68,7 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
           {needPhone && (
             <>
               <div className="label" style={{ marginTop: 14 }}>{t("Phone")}</div>
-              <PhoneInput value={phone} onChange={(v) => { setPhone(v); setPhoneErr(""); }} country={phoneCc} onCountry={setPhoneCc} bad={!!phoneErr} />
+              <PhoneInput value={phone} onChange={(v) => { setPhone(v); setPhoneErr(""); }} country={phoneCc} onCountry={(c) => { setPhoneCc(c); setPhoneErr(""); }} bad={!!phoneErr} />
               {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             </>
           )}

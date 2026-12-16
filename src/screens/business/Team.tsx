@@ -117,7 +117,7 @@ function AddStaffSheet({ isOwner, onClose, onSent }: { isOwner: boolean; onClose
       <label className="flabel" style={{ marginTop: 10 }}>{t("Email")}</label>
       <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
       <label className="flabel" style={{ marginTop: 10 }}>{t("Phone")}</label>
-      <PhoneInput value={phone} onChange={setPhone} country={phoneCc} onCountry={setPhoneCc} />
+      <PhoneInput value={phone} onChange={(v) => { setPhone(v); setErr(""); }} country={phoneCc} onCountry={(c) => { setPhoneCc(c); setErr(""); }} />
       {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
       <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy || !first.trim() || !last.trim() || !email.trim() || !phone.trim()} onClick={send}>
         {busy ? t("Sending…") : t("Send invite")}
