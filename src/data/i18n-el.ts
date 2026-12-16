@@ -1599,6 +1599,7 @@ const EL: Record<string, string> = {
   "United Kingdom": "Ηνωμένο Βασίλειο",
   "Enter a valid mobile number for {country}.": "Εισαγάγετε έναν έγκυρο αριθμό κινητού για {country}.",
   "This number doesn't look real. Enter your own mobile.": "Αυτός ο αριθμός δεν φαίνεται πραγματικός. Εισαγάγετε το δικό σας κινητό.",
+  "Check your phone number": "Ελέγξτε τον αριθμό τηλεφώνου σας",
 };
 
 export default EL;

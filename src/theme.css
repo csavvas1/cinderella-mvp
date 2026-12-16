@@ -720,6 +720,7 @@ body {
 .acct-hero__chip { background: var(--card); border: 1px solid var(--border); color: var(--muted); }
 .acct-hero__edit { cursor: pointer; border: none; background: var(--indigo-soft); color: var(--indigo-ink); }
 .acct-hero__edit:active { opacity: .7; }
+.acct-hero__badge { margin-left: 2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
 .signout {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%; height: 52px; margin-top: 18px; cursor: pointer;

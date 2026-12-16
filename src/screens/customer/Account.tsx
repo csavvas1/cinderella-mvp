@@ -195,7 +195,7 @@ export default function Account() {
     pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
-    supportUnread, openSupport, company, companyUnlocked, accountKind, saveCompany,
+    supportUnread, todoProperty, todoPhone, openSupport, company, companyUnlocked, accountKind, saveCompany,
   } = useStore();
   const isStaff = accountKind === "staff";
 
@@ -1147,18 +1147,19 @@ export default function Account() {
           {accountNo && <span className="acct-hero__chip">{t("Member #{n}", { n: accountNo })}</span>}
           <button type="button" className="acct-hero__edit" onClick={() => setEditProfile(true)}>
             <Pencil size={13} strokeWidth={2.4} /> {t("Edit profile")}
+            {todoPhone > 0 && <span className="setrow__badge acct-hero__badge">1</span>}
           </button>
         </div>
       </div>
 
-      {!isStaff && !userPhone.trim() && (
+      {todoPhone > 0 && (
         <div className="phonebanner" onClick={() => setEditProfile(true)}>
           <span className="phonebanner__ic">!</span>
           <span className="phonebanner__t">
-            <b>{t("Add your phone number")}</b>
+            <b>{userPhone.trim() ? t("Check your phone number") : t("Add your phone number")}</b>
             <span>{t("Cleaners need it to reach you on the day of the cleaning.")}</span>
           </span>
-          <button type="button" className="phonebanner__btn">{t("Add")}</button>
+          <button type="button" className="phonebanner__btn">{userPhone.trim() ? t("Edit") : t("Add")}</button>
         </div>
       )}
 
@@ -1205,6 +1206,7 @@ export default function Account() {
             <span className="setrow__ic"><Home size={17} /></span>
             <span className="setrow__label">{t("My properties")}</span>
           </div>
+          {todoProperty > 0 && <span className="setrow__badge">1</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
         )}
