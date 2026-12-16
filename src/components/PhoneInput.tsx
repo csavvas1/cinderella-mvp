@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
-import { COUNTRIES, callingCode, countryOf, validatePhone, type CountryCode } from "../lib/phone";
-import { t } from "../lib/i18n";
+import { callingCode, countriesIn, countryOf, regionName, validatePhone, type CountryCode } from "../lib/phone";
+import { lang, t } from "../lib/i18n";
 
 export function countryName(code: CountryCode): string {
-  const c = COUNTRIES.find((x) => x.code === code);
-  return c ? t(c.name) : code;
+  return regionName(code, lang);
 }
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function phoneError(raw: string, country: CountryCode): string {
   const r = validatePhone(raw, country);
@@ -19,12 +20,13 @@ export function phoneError(raw: string, country: CountryCode): string {
 
 export function CountrySheet({ value, onPick, onClose }: { value: CountryCode; onPick: (c: CountryCode) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
+  const all = useMemo(() => countriesIn(lang), []);
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase().replace(/^\+/, "");
-    if (!s) return COUNTRIES;
-    return COUNTRIES.filter((c) =>
-      t(c.name).toLowerCase().includes(s) || c.name.toLowerCase().includes(s) || c.code.toLowerCase() === s || c.dial.startsWith(s));
-  }, [q]);
+    const s = fold(q.trim().replace(/^\+/, ""));
+    if (!s) return all;
+    return all.filter((c) =>
+      fold(c.name).includes(s) || fold(regionName(c.code)).includes(s) || c.code.toLowerCase() === s || c.dial.startsWith(s));
+  }, [q, all]);
   const ui = (
     <div className="modal__backdrop" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div className="modal ccsheet" role="dialog" aria-label={t("Country code")} onClick={(e) => e.stopPropagation()}>
@@ -40,7 +42,7 @@ export function CountrySheet({ value, onPick, onClose }: { value: CountryCode; o
           {list.map((c) => (
             <button key={c.code} type="button" className={"ccsheet__row" + (c.code === value ? " on" : "")}
               aria-current={c.code === value || undefined} onClick={() => { onPick(c.code); onClose(); }}>
-              <span>{t(c.name)}</span><b>+{c.dial}</b>
+              <span>{c.name}</span><b>+{c.dial}</b>
             </button>
           ))}
         </div>

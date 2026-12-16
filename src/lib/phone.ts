@@ -43,14 +43,18 @@ export function countryOf(raw: string): CountryCode | undefined {
 
 export const callingCode = (c: CountryCode): string => getCountryCallingCode(c);
 
-const regionName = (() => {
-  try {
-    const dn = new Intl.DisplayNames(["en"], { type: "region" });
-    return (c: string) => dn.of(c) ?? c;
-  } catch {
-    return (c: string) => c;
+const namers: Record<string, (c: string) => string> = {};
+export function regionName(code: string, locale = "en"): string {
+  if (!namers[locale]) {
+    try {
+      const dn = new Intl.DisplayNames([locale], { type: "region" });
+      namers[locale] = (c) => dn.of(c) ?? c;
+    } catch {
+      namers[locale] = (c) => c;
+    }
   }
-})();
+  return namers[locale](code);
+}
 
 const TOP: CountryCode[] = ["CY", "GR", "GB"];
 const ALL: Country[] = getCountries().map((code) => ({ code, dial: getCountryCallingCode(code), name: regionName(code) }));
@@ -59,3 +63,13 @@ export const COUNTRIES: Country[] = [
   ...TOP.map((c) => ALL.find((x) => x.code === c)!),
   ...ALL.filter((x) => !TOP.includes(x.code)).sort((a, b) => a.name.localeCompare(b.name)),
 ];
+
+// Country list in the UI language: Cyprus, Greece, UK first, the rest sorted by their local name.
+export function countriesIn(locale: string): Country[] {
+  if (locale === "en") return COUNTRIES;
+  const named = ALL.map((c) => ({ ...c, name: regionName(c.code, locale) }));
+  return [
+    ...TOP.map((c) => named.find((x) => x.code === c)!),
+    ...named.filter((x) => !TOP.includes(x.code)).sort((a, b) => a.name.localeCompare(b.name, locale)),
+  ];
+}

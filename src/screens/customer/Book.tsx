@@ -354,7 +354,6 @@ export default function Book() {
           </span>
           {!hasProperty && <span className="bk-where__dot" aria-hidden="true" />}
         </button>
-        {!hasProperty && <p className="bk-browse">{t("Add a property to book a cleaner. You can browse cleaners and rates in the meantime.")}</p>}
         <div className="bk-sep" role="presentation" />
         <div className="bk-cal">
           <div className="bk-cal__nav">
