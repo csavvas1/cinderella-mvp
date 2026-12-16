@@ -9,6 +9,8 @@ import {
 } from "../../lib/team";
 import { DAYS, Avatar, StateBadge, teamChanged, useTeam, Sheet, shortDate, type Day } from "./shared";
 import { t } from "../../lib/i18n";
+import PhoneInput, { phoneError } from "../../components/PhoneInput";
+import { validatePhone, type CountryCode } from "../../lib/phone";
 import RateCardSheet, { UPCHARGES, upchargeLabel, upchargeOf } from "./RateCardSheet";
 
 function WeekGrid({ ds }: { ds: DaySchedule }) {
@@ -77,12 +79,15 @@ function AddStaffSheet({ isOwner, onClose, onSent }: { isOwner: boolean; onClose
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const send = async () => {
+    const pv = validatePhone(phone, phoneCc);
+    if (!pv.ok) { setErr(phoneError(phone, phoneCc)); return; }
     setBusy(true); setErr("");
     try {
-      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: phone.trim(), role });
+      const r = await inviteStaff(isDemo, { firstName: first, lastName: last, email, phone: pv.e164, role });
       teamChanged(); onSent(r.invite.email);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
@@ -112,7 +117,7 @@ function AddStaffSheet({ isOwner, onClose, onSent }: { isOwner: boolean; onClose
       <label className="flabel" style={{ marginTop: 10 }}>{t("Email")}</label>
       <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
       <label className="flabel" style={{ marginTop: 10 }}>{t("Phone")}</label>
-      <input className="input" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
+      <PhoneInput value={phone} onChange={setPhone} country={phoneCc} onCountry={setPhoneCc} />
       {err && <div className="loginerr" style={{ marginTop: 10 }}>{err}</div>}
       <button className="btn" style={{ marginTop: 16, width: "100%" }} disabled={busy || !first.trim() || !last.trim() || !email.trim() || !phone.trim()} onClick={send}>
         {busy ? t("Sending…") : t("Send invite")}

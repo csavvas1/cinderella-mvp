@@ -3,6 +3,7 @@
 // shapes so every button in the walkthrough works without touching Supabase.
 import { supabase } from "./supabase";
 import { t } from "./i18n";
+import { validatePhone } from "./phone";
 import { demoCompany, demoTeamSeed, demoStaffRequests, STAFF_DEMO_EMAIL } from "../data/demoBusiness";
 
 type Slot = { start: string; end: string };
@@ -81,7 +82,7 @@ export function inviteStaff(isDemo: boolean, v: { firstName: string; lastName: s
     const email = v.email.trim().toLowerCase();
     if (!v.firstName.trim() || !v.lastName.trim()) return fail("Enter a first and last name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email.");
-    if (v.phone.replace(/\D/g, "").length < 8) return fail("Enter a valid phone number.");
+    if (!validatePhone(v.phone).ok) return fail("Enter a valid phone number.");
     if (d.invites.some((i) => i.email === email)) return fail("You already invited this email.");
     if (d.admins.some((a) => a.email === email)) return fail("This person is already an admin.");
     const inv: TeamInvite = { id: rid(), email, first_name: v.firstName.trim(), last_name: v.lastName.trim(), phone: v.phone.trim(), role: v.role ?? "cleaner",

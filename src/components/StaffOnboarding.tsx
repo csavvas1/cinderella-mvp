@@ -9,6 +9,8 @@ import { t } from "../lib/i18n";
 import { CLEANER_DOC_IDS } from "../data/legal";
 import LegalDocModal from "./LegalDocModal";
 import { JOB_ALERTS_CONSENT } from "./ConsentGate";
+import PhoneInput, { phoneError } from "./PhoneInput";
+import { validatePhone, type CountryCode } from "../lib/phone";
 
 const BIO_MIN = 20;
 
@@ -30,7 +32,7 @@ function localThumb(f: File): Promise<string> {
     img.src = src;
   });
 }
-const phoneOk = (p: string) => p.replace(/\D/g, "").length >= 8;
+const phoneOk = (p: string, cc: CountryCode = "CY") => validatePhone(p, cc).ok;
 
 // Staff can't work until customers can see who is coming: a face, a phone the
 // company and customer can reach, languages and a short intro.
@@ -44,6 +46,7 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
   const company = data?.company;
   const [photo, setPhoto] = useState(agentProfile.photoUrl || "");
   const [phone, setPhone] = useState(userPhone);
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
   const [langs, setLangs] = useState<string[]>(agentProfile.languages ?? []);
   const [bio, setBio] = useState(agentProfile.bio || "");
   const [picker, setPicker] = useState(false);
@@ -71,7 +74,7 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
   const bioLeft = Math.max(0, BIO_MIN - bio.trim().length);
   const missing = [
     !photo && t("a profile photo"),
-    !phoneOk(phone) && t("your phone number"),
+    !phoneOk(phone, phoneCc) && t("your phone number"),
     !langs.length && t("a language"),
     bioLeft > 0 && t("a short intro"),
     askConsent && !agreed && t("your agreement to job alerts"),
@@ -79,8 +82,10 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
 
   function finish() {
     if (missing.length) return;
+    const v = validatePhone(phone, phoneCc);
+    if (!v.ok) return;
     if (askConsent) recordConsent(CLEANER_DOC_IDS);
-    setUserPhone(phone.trim());
+    setUserPhone(v.e164);
     setAgentProfile({ ...agentProfile, photoUrl: photo, languages: langs, bio: bio.trim() });
   }
 
@@ -107,8 +112,11 @@ export default function StaffOnboarding({ onSupport }: { onSupport: () => void }
 
         <div className="card" style={{ marginTop: 14 }}>
           <label className="flabel" htmlFor="sob-phone">{t("Phone number")}</label>
-          <input id="sob-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="+357 99 123456"
-            value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <PhoneInput id="sob-phone" value={phone} onChange={setPhone} country={phoneCc} onCountry={setPhoneCc}
+            bad={phone.replace(/\D/g, "").length >= 8 && !phoneOk(phone, phoneCc)} />
+          {phone.replace(/\D/g, "").length >= 8 && !phoneOk(phone, phoneCc) && (
+            <div className="loginerr" style={{ marginTop: 8 }}>{phoneError(phone, phoneCc)}</div>
+          )}
           <div className="label" style={{ marginTop: 14 }}>{t("Languages you speak")}</div>
           <div className="citychips">
             {LANGUAGES.map((l) => (

@@ -6,6 +6,8 @@ import { CLEANER_DOC_IDS } from "../data/legal";
 import ConsentGate from "./ConsentGate";
 import CleanerSetup from "./CleanerSetup";
 import { t } from "../lib/i18n";
+import PhoneInput, { phoneError } from "./PhoneInput";
+import { validatePhone, type CountryCode } from "../lib/phone";
 
 type Step = "intro" | "consent" | "setup";
 
@@ -13,8 +15,10 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
   const { userPhone, setUserPhone, hasAcceptedCurrent, recordConsent, activateAgent, agentUnlocked, setRole } = useStore();
   const [step, setStep] = useState<Step>("intro");
   const [phone, setPhone] = useState(userPhone);
-  const needPhone = !userPhone.trim();
-  const canContinue = !needPhone || phone.trim().length >= 6;
+  const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
+  const [phoneErr, setPhoneErr] = useState("");
+  const needPhone = !validatePhone(userPhone).ok;
+  const canContinue = !needPhone || !!phone.trim();
 
   // a previously approved cleaner re-activating goes straight in; everyone else does the setup checklist
   function activate() {
@@ -24,7 +28,11 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
   }
 
   function next() {
-    if (needPhone) setUserPhone(phone.trim());
+    if (needPhone) {
+      const v = validatePhone(phone, phoneCc);
+      if (!v.ok) { setPhoneErr(phoneError(phone, phoneCc)); return; }
+      setUserPhone(v.e164);
+    }
     // already accepted at the current version: re-activating shouldn't re-prompt
     if (hasAcceptedCurrent(CLEANER_DOC_IDS)) activate();
     else setStep("consent");
@@ -60,8 +68,8 @@ export default function BecomeCleaner({ onClose }: { onClose: () => void }) {
           {needPhone && (
             <>
               <div className="label" style={{ marginTop: 14 }}>{t("Phone")}</div>
-              <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone}
-                onChange={(e) => setPhone(e.target.value)} placeholder="+357" />
+              <PhoneInput value={phone} onChange={(v) => { setPhone(v); setPhoneErr(""); }} country={phoneCc} onCountry={setPhoneCc} bad={!!phoneErr} />
+              {phoneErr && <div className="loginerr" style={{ marginTop: 8 }}>{phoneErr}</div>}
             </>
           )}
           <div style={{ height: 14 }} />
