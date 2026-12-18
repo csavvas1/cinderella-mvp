@@ -272,8 +272,8 @@ function seedNotifications(): AppNotification[] {
       createdAt: Date.now() - 2 * hr, title: "New booking request",
       body: "Andreas Pavlou booked a Short-let clean · 12 Amathus Ave · 2026-06-19 11:00." },
     { id: "seed-n2", audience: "customer", kind: "job_completed", bookingId: "b2", read: false,
-      createdAt: Date.now() - 26 * hr, title: "Cleaning completed",
-      body: "Elena Demetriou marked your cleaning at My Home as done. Leave a review?" },
+      createdAt: Date.now() - 26 * hr, title: "My Home is sparkling!",
+      body: "Elena Demetriou just finished. Tap to rate Elena, it takes one second." },
   ];
 }
 
@@ -289,7 +289,10 @@ function buildJobStatusNotif(status: Job["status"], bk: Booking | undefined, boo
       title: "Booking declined", body: `${who} can't take your cleaning${when}. Try another cleaner.` });
   if (status === "completed")
     return makeNotif({ audience: "customer", kind: "job_completed", bookingId,
-      title: "Cleaning completed", body: `${who} marked your cleaning${when} as done. Leave a review?` });
+      title: `${bk?.addressNickname ?? "Your home"} is sparkling!`,
+      body: bk
+        ? `${who} just finished. Tap to rate ${who.split(" ")[0]}, it takes one second.`
+        : `${who} just finished. Tap to rate, it takes one second.` });
   return null;
 }
 
