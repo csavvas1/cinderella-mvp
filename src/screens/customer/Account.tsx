@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Vibrate, Volume2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf, cardAsCompanyPayout, companyPayoutCard } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -23,6 +23,7 @@ import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { supabase, uploadUserFile } from "../../lib/supabase";
 import { lang, t, tn, LOCALE, fmtDate, type Lang, localized } from "../../lib/i18n";
+import { canVibrate, getFeelPrefs, setFeelPrefs, type FeelPrefs } from "../../lib/feel";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -241,6 +242,12 @@ export default function Account() {
   const [showAddCard, setShowAddCard] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [feelPrefs, setFeelPrefsState] = useState<FeelPrefs>(getFeelPrefs);
+  function toggleFeel(k: keyof FeelPrefs) {
+    const next = { ...feelPrefs, [k]: !feelPrefs[k] };
+    setFeelPrefs(next);
+    setFeelPrefsState(next);
+  }
   const [showProps, setShowProps] = useState(false);
   const [companyOpen, setCompanyOpen] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -1470,6 +1477,31 @@ export default function Account() {
                   ))}
                 </div>
               </div>
+            </div>
+            <div className="label">{t("Feel")}</div>
+            <div className="card setgroup">
+              <div className="setrow setrow--tap" onClick={() => toggleFeel("sound")}>
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Volume2 size={17} /></span>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="setrow__label">{t("Sounds")}</div>
+                    <div className="setrow__sub">{t("Soft chime when a booking is confirmed or a cleaning is done")}</div>
+                  </div>
+                </div>
+                <div className={"switch" + (feelPrefs.sound ? " on" : "")}><div className="switch__dot" /></div>
+              </div>
+              {canVibrate && (
+                <div className="setrow setrow--tap" onClick={() => toggleFeel("vibrate")}>
+                  <div className="setrow__main">
+                    <span className="setrow__ic"><Vibrate size={17} /></span>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="setrow__label">{t("Vibration")}</div>
+                      <div className="setrow__sub">{t("Short buzz on important moments")}</div>
+                    </div>
+                  </div>
+                  <div className={"switch" + (feelPrefs.vibrate ? " on" : "")}><div className="switch__dot" /></div>
+                </div>
+              )}
             </div>
             {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
           </div>
