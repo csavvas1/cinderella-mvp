@@ -1,0 +1,43 @@
+export type GuestPick = { cleanerId: string; date: string; time: string; duration: number };
+export type GuestData = { favourites: string[]; pick: GuestPick | null };
+export type GateReason = "book" | "properties" | "cards" | "addHome" | "agent";
+
+export const emptyGuestData = (): GuestData => ({ favourites: [], pick: null });
+
+// Mirrors the SQL in supabase/guest_mode.sql: first word + initial of last word.
+export function shortName(full: string | null | undefined): string {
+  const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
+export function mergeFavourites(account: string[] | null | undefined, guest: string[] | null | undefined): string[] {
+  return [...new Set([...(account ?? []), ...(guest ?? [])])];
+}
+
+export function sanitizeGuestData(raw: unknown): GuestData {
+  if (!raw || typeof raw !== "object") return emptyGuestData();
+  const r = raw as Record<string, unknown>;
+  const favourites = Array.isArray(r.favourites) ? r.favourites.filter((x): x is string => typeof x === "string") : [];
+  const p = r.pick as Record<string, unknown> | null | undefined;
+  const pick = p && typeof p.cleanerId === "string" && typeof p.date === "string"
+    && typeof p.time === "string" && typeof p.duration === "number"
+    ? { cleanerId: p.cleanerId, date: p.date, time: p.time, duration: p.duration }
+    : null;
+  return { favourites, pick };
+}
+
+export function pickToDraft(
+  pick: GuestPick,
+  base: Record<string, unknown>,
+  home: { id: string; nickname?: string; address?: string } | null,
+  homeCity: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    scope: "whole", recurrence: "none", ...base,
+    date: pick.date, time: pick.time, duration: pick.duration,
+  };
+  if (home) Object.assign(out, { addrId: home.id, addressNickname: home.nickname ?? "", address: home.address ?? "", city: homeCity });
+  return out;
+}
