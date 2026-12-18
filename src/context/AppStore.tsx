@@ -1607,19 +1607,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (liftArmed.current) return;                        // already scheduled
     // mid sign-in, "still logged out" is NOT ready — lifting then reveals the
     // faded Login hero, which reads as a second loading screen
-    const ready = !authLoading && (authPending.current ? loggedIn && dataReady : (!loggedIn || dataReady));
+    const ready = !authLoading && (authPending.current ? loggedIn && dataReady : (!inApp || dataReady));
     if (!ready) return;
     liftArmed.current = true;
     const elapsed = Date.now() - splashRaisedAt.current;
     const wait = Math.max(0, (coldOpen.current ? COLD_SPLASH_MS : MIN_SPLASH_MS) - elapsed);
     const t = setTimeout(() => setSplashUp(false), wait);
     return () => clearTimeout(t);
-  }, [splashUp, authLoading, loggedIn, dataReady]);
+  }, [splashUp, authLoading, loggedIn, inApp, dataReady]);
 
   // Fetch the public agent directory once the user is signed in (RLS on the view
   // requires an authenticated session). Adapts each real agent into a Cleaner.
   useEffect(() => {
-    if (!loggedIn) { setRealCleaners([]); setDataReady(false); return; }
+    if (!loggedIn && !guest) { setRealCleaners([]); setDataReady(false); return; }
+    if (!loggedIn && guest) {
+      let active = true; let settled = 0;
+      const markSettled = () => { if (active && ++settled >= 2) setDataReady(true); };
+      const settleTimer = setTimeout(() => { if (active) setDataReady(true); }, 4000);
+      supabase.from("guest_agents").select("*").then(({ data, error }) => {
+        if (!active) return;
+        if (error) console.error("guest_agents fetch failed:", error.message);
+        const list = ((data ?? []) as Omit<PublicAgentRow, "account_no">[])
+          .map((r) => agentRowToCleaner({ ...r, account_no: null }))
+          .filter((c): c is Cleaner => c !== null)
+          .map((c) => ({ ...c, city: "", serviceCities: [] }));
+        setRealCleaners(list);
+        markSettled();
+      });
+      supabase.from("guest_reviews").select("*").then(({ data, error }) => {
+        if (!active) return;
+        if (error) console.error("guest_reviews fetch failed:", error.message);
+        const grouped: UserReviews = {};
+        for (const r of (data ?? []) as Omit<ReviewRow, "author_id">[]) {
+          (grouped[r.cleaner_id] ??= []).push(rowToReview({ ...r, author_id: null }));
+        }
+        for (const k of Object.keys(grouped)) grouped[k].sort((a, b) => (a.date < b.date ? 1 : -1));
+        setDbReviews(grouped);
+        markSettled();
+      });
+      return () => { active = false; clearTimeout(settleTimer); };
+    }
     let active = true;
     // dataReady gates the splash lift: flip true once BOTH loads settle (ok or
     // error — an error shouldn't trap the user behind the curtain forever).
@@ -1655,7 +1682,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       markSettled();
     });
     return () => { active = false; clearTimeout(settleTimer); };
-  }, [loggedIn, currentKey]);
+  }, [loggedIn, guest, currentKey]);
 
   useEffect(() => {
     if (!loggedIn || isDemoKey(currentKey)) { setBusySlots([]); return; }
