@@ -14,7 +14,7 @@ import LinkedCalendar from "../../components/LinkedCalendar";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import Mascot, { PageHeader } from "../../components/Mascot";
 import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
-import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
+import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress, Recurrence } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
 import { sendEmailToUser } from "../../lib/notify";
 import { feel } from "../../lib/feel";
@@ -218,6 +218,56 @@ export default function Bookings() {
     nav("/book");
   }
 
+  // Persist a review and tell the cleaner. Shared by the review modal and the
+  // Sparkling pop-up so both write through the same path.
+  function saveReview(b: Booking, rating: number, text: string) {
+    const r: Review = {
+      // author = the reviewer's real account name (was hardcoded
+      // "Savvas (you)" which mislabelled every review). id must be a real
+      // UUID or the Postgres insert (id uuid) silently fails and the
+      // review never persists for the agent to see.
+      id: crypto.randomUUID(), author: (userName || "Customer").trim(), rating, text,
+      date: localISO(),
+    };
+    addReview(b.cleanerId, r);
+    updateBooking(b.id, { rating, reviewText: text });
+    notify({
+      audience: "agent", kind: "review_new", jobId: b.jobId,
+      title: "New review", body: `You got a ${rating}-star review for ${b.addressNickname} (${fmtDate(b.date, false, "en-GB")}).`,
+    });
+    // branded email to the cleaner that a review was left
+    const revJob = b.jobId ? jobs.find((j) => j.id === b.jobId) : undefined;
+    if (revJob?.cleanerUid && revJob.cleanerUid !== myUid)
+      void sendEmailToUser(revJob.cleanerUid, revJob.id, {
+        subject: `New ${rating}-star review for ${b.addressNickname}`,
+        heading: `You received a ${rating}-star review`,
+        intro: rating >= 4
+          ? `Great work. Your customer rated the cleaning at ${b.addressNickname} ${rating} out of 5. Strong reviews move you up in search results.`
+          : `Your customer rated the cleaning at ${b.addressNickname} ${rating} out of 5. Take a look at their feedback, it helps you keep improving.`,
+        rows: [
+          { label: "Property", value: b.addressNickname },
+          { label: "Date", value: fmtDate(b.date, true, "en-GB") },
+          { label: "Rating", value: `${rating} / 5` },
+          ...(text ? [{ label: "Comment", value: text }] : []),
+        ],
+        cta: { label: "Open the job", url: `${window.location.origin}/agent/job/${revJob.id}` },
+      });
+  }
+
+  // Book the same cleaner again: property + 4h (+ recurrence on the cleaning's
+  // weekday) prefilled on Book with the day and time empty. "See available
+  // cleaners" then opens this cleaner's profile directly.
+  function rebookCleaner(b: Booking, recurrence: Recurrence) {
+    const prop = addresses.find((a) => a.id === b.addressId) ?? addresses.find((a) => a.nickname === b.addressNickname);
+    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(b.date + "T00:00:00").getDay()];
+    sessionStorage.setItem("book-preset", JSON.stringify({
+      addrId: prop?.id, duration: 4, clearSlot: true, recurrence,
+      days: recurrence === "none" ? [] : [weekday],
+      rebookCleanerId: realCleaners.some((c) => c.id === b.cleanerId) ? b.cleanerId : undefined,
+    }));
+    nav("/book");
+  }
+
   return (
     <div className="pad">
       <PageHeader title={t("Calendar")} scene="calendar" />
@@ -326,6 +376,7 @@ export default function Bookings() {
                   nav("/messages?thread=" + tid);
                 }}
                 onReview={(b) => setReviewFor(b)}
+                onRebook={(b) => rebookCleaner(b, "none")}
                 onRefund={(b) => setRefundFor(b)}
                 onTip={(b) => setTipFor(b)}
                 onAddForDay={(date) => {
@@ -384,41 +435,9 @@ export default function Bookings() {
         <ReviewModal
           booking={reviewFor}
           onClose={() => setReviewFor(null)}
-          onSubmit={(rating, text) => {
-            const r: Review = {
-              // author = the reviewer's real account name (was hardcoded
-              // "Savvas (you)" which mislabelled every review). id must be a real
-              // UUID or the Postgres insert (id uuid) silently fails and the
-              // review never persists for the agent to see.
-              id: crypto.randomUUID(), author: (userName || "Customer").trim(), rating, text,
-              date: localISO(),
-            };
-            addReview(reviewFor.cleanerId, r);
-            updateBooking(reviewFor.id, { rating, reviewText: text });
-            notify({
-              audience: "agent", kind: "review_new", jobId: reviewFor.jobId,
-              title: "New review", body: `You got a ${rating}-star review for ${reviewFor.addressNickname} (${fmtDate(reviewFor.date, false, "en-GB")}).`,
-            });
-            // branded email to the cleaner that a review was left
-            const revJob = reviewFor.jobId ? jobs.find((j) => j.id === reviewFor.jobId) : undefined;
-            if (revJob?.cleanerUid && revJob.cleanerUid !== myUid)
-              void sendEmailToUser(revJob.cleanerUid, revJob.id, {
-                subject: `New ${rating}-star review for ${reviewFor.addressNickname}`,
-                heading: `You received a ${rating}-star review`,
-                intro: rating >= 4
-                  ? `Great work. Your customer rated the cleaning at ${reviewFor.addressNickname} ${rating} out of 5. Strong reviews move you up in search results.`
-                  : `Your customer rated the cleaning at ${reviewFor.addressNickname} ${rating} out of 5. Take a look at their feedback, it helps you keep improving.`,
-                rows: [
-                  { label: "Property", value: reviewFor.addressNickname },
-                  { label: "Date", value: fmtDate(reviewFor.date, true, "en-GB") },
-                  { label: "Rating", value: `${rating} / 5` },
-                  ...(text ? [{ label: "Comment", value: text }] : []),
-                ],
-                cta: { label: "Open the job", url: `${window.location.origin}/agent/job/${revJob.id}` },
-              });
-            // NOTE: do not close here — the modal shows a thank-you step and
-            // closes itself via onClose after a short delay.
-          }}
+          // NOTE: do not close here — the modal shows a thank-you step and
+          // closes itself via onClose after a short delay.
+          onSubmit={(rating, text) => saveReview(reviewFor, rating, text)}
         />
       )}
 
@@ -999,7 +1018,7 @@ const DOW_INITIALS = Array.from({ length: 7 }, (_, i) =>
   new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "narrow" }));
 
 function CalendarView({
-  bookings, cancelledBookings, onBook, onEdit, onMessage, onReview, onRefund, onTip, onAddForDay,
+  bookings, cancelledBookings, onBook, onEdit, onMessage, onReview, onRebook, onRefund, onTip, onAddForDay,
 }: {
   bookings: Booking[];
   cancelledBookings: Booking[];
@@ -1007,6 +1026,7 @@ function CalendarView({
   onEdit: (b: Booking) => void;
   onMessage: (b: Booking) => void;
   onReview: (b: Booking) => void;
+  onRebook: (b: Booking) => void;
   onRefund: (b: Booking) => void;
   onTip: (b: Booking) => void;
   onAddForDay: (date: string) => void;
@@ -1363,6 +1383,12 @@ function CalendarView({
                             <button className="btn sm danger grow" onClick={() => onRefund(b)}>{t("Request refund")}</button>
                           )}
                         </div>
+                      )}
+                      {b.status === "completed" && (
+                        <button className="btn sm secondary" onClick={() => onRebook(b)}
+                          style={{ width: "100%", marginTop: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                          <Repeat size={15} />{t("Book {name} again", { name: b.cleanerName })}
+                        </button>
                       )}
                       {!b.refund && !refundOpen(b) && (
                         <div className="refundclosed" style={{ marginTop: 8 }}>
