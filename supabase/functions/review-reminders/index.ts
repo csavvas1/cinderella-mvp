@@ -68,7 +68,22 @@ async function pushToUser(userId: string, title: string, body: string, url = "/"
   if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
 }
 
-serve("review-reminders", async (_req) => {
+function reviewCopy(stage: 1 | 2, lang: string, cleaner: string, property: string) {
+  if (lang === "el") return stage === 1
+    ? { title: "Πώς ήταν ο καθαρισμός;", body: `${cleaner} · Ένα πάτημα αρκεί. Τα αστέρια σου φέρνουν περισσότερη δουλειά.` }
+    : { title: "Έχεις ένα λεπτό;", body: `${cleaner} · Θα χαρεί να μάθει πώς βρήκες τον καθαρισμό (${property}).` };
+  return stage === 1
+    ? { title: `How did ${cleaner} do?`, body: `One tap is all it takes. Your stars help ${cleaner} get more work.` }
+    : { title: "Got a second?", body: `${cleaner} would love to hear how ${property} turned out.` };
+}
+
+serve("review-reminders", async (req) => {
+  // dryRun returns the text for a sample only; it claims, inserts and sends nothing.
+  const opts = await req.json().catch(() => ({})) as { dryRun?: boolean; sample?: { cleaner?: string; property?: string } };
+  if (opts.dryRun) {
+    const c = opts.sample?.cleaner ?? "Elena Demetriou", p = opts.sample?.property ?? "My Home";
+    return json({ dryRun: true, en: [reviewCopy(1, "en", c, p), reviewCopy(2, "en", c, p)], el: [reviewCopy(1, "el", c, p), reviewCopy(2, "el", c, p)] });
+  }
   const now = Date.now();
   // Look back 30 days — long enough to cover both stages, bounded so the scan
   // stays cheap. Only completed + unrated bookings are candidates.
@@ -82,6 +97,8 @@ serve("review-reminders", async (_req) => {
     .gte("date", since);
   if (error) return json({ error: error.message }, 500);
   if (!bookings?.length) return json({ ok: true, scanned: 0, sent: 0 });
+  const { data: langRows } = await admin.from("users").select("id, lang").in("id", [...new Set(bookings.map((b) => b.user_id))]);
+  const langOf = new Map((langRows ?? []).map((u) => [u.id as string, (u.lang as string) ?? "en"]));
 
   // Which (booking, stage) reminders already went out?
   const ids = bookings.map((b) => b.id);
@@ -119,10 +136,7 @@ serve("review-reminders", async (_req) => {
       continue;
     }
 
-    const title = stage === 1 ? "How was your cleaning?" : "A quick reminder";
-    const body = stage === 1
-      ? `Rate ${b.cleaner_name} for ${b.address_nickname}. It only takes a few seconds.`
-      : `${b.cleaner_name} would love your feedback for ${b.address_nickname}. Leave a quick review?`;
+    const { title, body } = reviewCopy(stage, langOf.get(b.user_id) ?? "en", b.cleaner_name, b.address_nickname);
 
     // 1) in-app notification (customer audience)
     await admin.from("notifications").insert({

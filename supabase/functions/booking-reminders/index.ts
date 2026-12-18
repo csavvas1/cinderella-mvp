@@ -22,7 +22,20 @@ function startUtc(dateISO: string, time: string): number {
   return nicosiaLocalToUtc(y, m, d, hh || 0, mm || 0);
 }
 
-serve("booking-reminders", async (_req) => {
+function soonCopy(lang: string, cleaner: string, time: string, property: string) {
+  const first = cleaner.split(" ")[0] || cleaner;
+  return lang === "el"
+    ? { title: "Ο καθαρισμός πλησιάζει", body: `${cleaner} · Άφιξη γύρω στις ${time} (${property}). Θέλεις να πεις κάτι; Στείλε μήνυμα στην εφαρμογή.` }
+    : { title: `${first} is on the way soon`, body: `${first} arrives around ${time} at ${property}. Anything to tell ${first}? Send a message in the app.` };
+}
+
+serve("booking-reminders", async (req) => {
+  // dryRun returns the text for a sample only; it claims, inserts and sends nothing.
+  const opts = await req.json().catch(() => ({})) as { dryRun?: boolean; sample?: { cleaner?: string; property?: string; time?: string } };
+  if (opts.dryRun) {
+    const c = opts.sample?.cleaner ?? "Elena Demetriou", p = opts.sample?.property ?? "My Home", tm = opts.sample?.time ?? "11:00";
+    return json({ dryRun: true, en: soonCopy("en", c, tm, p), el: soonCopy("el", c, tm, p) });
+  }
   const now = Date.now();
   const today = new Date(now).toISOString().slice(0, 10);
   const tomorrow = new Date(now + 864e5).toISOString().slice(0, 10);
@@ -33,6 +46,8 @@ serve("booking-reminders", async (_req) => {
     .in("date", [today, tomorrow]);
   if (error) return json({ error: error.message }, 500);
   if (!bookings?.length) return json({ ok: true, scanned: 0, sent: 0 });
+  const { data: langRows } = await admin.from("users").select("id, lang").in("id", [...new Set(bookings.map((b) => b.user_id))]);
+  const langOf = new Map((langRows ?? []).map((u) => [u.id as string, (u.lang as string) ?? "en"]));
 
   const ids = bookings.map((b) => b.id);
   const { data: already } = await admin.from("booking_reminders").select("booking_id, audience").in("booking_id", ids);
@@ -57,8 +72,7 @@ serve("booking-reminders", async (_req) => {
     if (custDue && !sent.has(`${b.id}:customer`)) {
       const claim = await admin.from("booking_reminders").insert({ booking_id: b.id, audience: "customer" });
       if (!claim.error) {
-        const title = "Your cleaning is coming up";
-        const body = `${b.cleaner_name} arrives around ${b.time} for ${b.address_nickname}.`;
+        const { title, body } = soonCopy(langOf.get(b.user_id) ?? "en", b.cleaner_name, b.time, b.address_nickname);
         await admin.from("notifications").insert({ user_id: b.user_id, audience: "customer", kind: "booking_reminder", title, body, read: false, booking_id: b.id, job_id: b.job_id ?? null });
         try { await pushToUser(admin, b.user_id, title, body, "/bookings", false); } catch { /* best-effort */ }
         {
