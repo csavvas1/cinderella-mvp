@@ -435,9 +435,9 @@ export default function Bookings() {
         <ReviewModal
           booking={reviewFor}
           onClose={() => setReviewFor(null)}
-          // NOTE: do not close here — the modal shows a thank-you step and
-          // closes itself via onClose after a short delay.
+          // do not close here: the modal shows its own thank-you step
           onSubmit={(rating, text) => saveReview(reviewFor, rating, text)}
+          onRebook={(rec) => { const b = reviewFor; setReviewFor(null); rebookCleaner(b, rec); }}
         />
       )}
 
@@ -612,8 +612,9 @@ function SeriesModal({ sample, onClose, onSave, onCancelSeries }: {
 }
 
 /* ---------------- Review modal ---------------- */
-function ReviewModal({ booking, onClose, onSubmit }: {
+function ReviewModal({ booking, onClose, onSubmit, onRebook }: {
   booking: Booking; onClose: () => void; onSubmit: (rating: number, text: string) => void;
+  onRebook?: (recurrence: Recurrence) => void;
 }) {
   // Two guided steps then a thank-you: pick stars → optional comment → confirm.
   // One review per completed job — no edit, so this only ever opens unreviewed.
@@ -625,15 +626,8 @@ function ReviewModal({ booking, onClose, onSubmit }: {
   const LABELS = ["", t("Poor"), t("Fair"), t("Good"), t("Great"), t("Excellent")];
   const shown = hover || rating;
 
-  // On the thank-you step, auto-dismiss shortly after so the user isn't stuck.
-  useEffect(() => {
-    if (step !== "done") return;
-    const timer = setTimeout(onClose, 1900);
-    return () => clearTimeout(timer);
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-
   function submit() {
-    onSubmit(rating, text.trim()); // persists + notifies (parent no longer closes)
+    onSubmit(rating, text.trim()); // persists + notifies
     setStep("done");
   }
 
@@ -710,8 +704,23 @@ function ReviewModal({ booking, onClose, onSubmit }: {
           <p className="sub" style={{ textAlign: "center", margin: "6px 0 0" }}>
             {t("Your review for {name} has been sent.", { name: booking.cleanerName })}
           </p>
-          <div style={{ height: 14 }} />
-          <button className="btn" style={{ width: "100%" }} onClick={onClose}>{t("Done")}</button>
+          {onRebook && rating >= 4 ? (
+            <div style={{ width: "100%", marginTop: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+              <Mascot mood="proud" size={64} />
+              <b>{t("Book {name} again", { name: booking.cleanerName })}</b>
+              <div className="row" style={{ gap: 8, width: "100%" }}>
+                {([["weekly", t("Every week")], ["biweekly", t("Every 2 weeks")], ["none", t("Just once")]] as const).map(([rec, label]) => (
+                  <button key={rec} type="button" className="btn sm secondary grow" onClick={() => onRebook(rec)}>{label}</button>
+                ))}
+              </div>
+              <button type="button" className="linkbtn" onClick={onClose}>{t("Maybe later")}</button>
+            </div>
+          ) : (
+            <>
+              <div style={{ height: 14 }} />
+              <button className="btn" style={{ width: "100%" }} onClick={onClose}>{t("Done")}</button>
+            </>
+          )}
         </div>
       )}
     </Modal>

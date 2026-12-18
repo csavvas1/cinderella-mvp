@@ -59,3 +59,28 @@ test("Finished card Book again prefills Book and goes straight to the cleaner", 
   await page.getByRole("button", { name: "See available cleaners" }).click();
   await expect(page).toHaveURL(new RegExp(`#/cleaner/${env.cleaner.id}$`));
 });
+
+test("Review thank-you offers Book again with a frequency and does not auto-close", async ({ page }) => {
+  const { id } = await seedCompleted(null);
+  // keep the Sparkling pop-up out of this test
+  await page.addInitScript((bid) => localStorage.setItem("sparkle-seen:" + bid, "1"), id);
+  await signInCustomer(page);
+  await go(page, "/bookings");
+  await openToday(page);
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await page.getByRole("radio", { name: "5 stars" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Submit review" }).click();
+
+  const box = page.locator(".modal", { hasText: "Book E2E Cleaner again" });
+  await expect(box).toBeVisible();
+  await page.waitForTimeout(2_500);
+  await expect(box).toBeVisible();
+
+  await box.getByRole("button", { name: "Every week" }).click();
+  await expect(page).toHaveURL(/#\/book$/);
+  const form = JSON.parse((await session(page, "book-form"))!);
+  expect(form.recurrence).toBe("weekly");
+  expect(form.days).toHaveLength(1);
+  expect(form.duration).toBe(4);
+});
