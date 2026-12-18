@@ -2110,6 +2110,11 @@ async function resolveReport(p: Row, uid: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Messages guests (no account) send through the in-app support form.
+async function guestSupportList() {
+  return { rows: await q(admin.from("guest_support").select("id,email,body,created_at").order("created_at", { ascending: false }).limit(500)) };
+}
+
 // Support chat (support_messages): one conversation per user. A conversation
 // awaits a reply while its newest message is from the user and it isn't resolved.
 async function supportList(p: Row) {
@@ -2539,6 +2544,7 @@ serve("admin-api", async (req) => {
         return json(r);
       }
       case "support": return json(await supportList(body));
+      case "guestSupport": return json(await guestSupportList());
       case "navCounts": return json(await navCounts());
       case "supportThread": return json(await supportThread(body));
       case "supportReply": {

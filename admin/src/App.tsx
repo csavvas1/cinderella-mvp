@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, Building2, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
+import { Activity, Building2, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Mail, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
 import { call, setOnAuthFail, supabase } from "./api";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
@@ -12,6 +12,7 @@ import UserDetail from "./screens/UserDetail";
 import Search from "./screens/Search";
 import Reports from "./screens/Reports";
 import Support from "./screens/Support";
+import GuestSupport from "./screens/GuestSupport";
 import System from "./screens/System";
 import Announcements from "./screens/Announcements";
 import Finance from "./screens/Finance";
@@ -83,6 +84,7 @@ function SideNav({ email }: { email?: string }) {
       <NavLink to="/finance"><Wallet size={17} /> Company finance</NavLink>
       <NavLink to="/reports"><Flag size={17} /> Reports<Badge n={c?.reports} /></NavLink>
       <NavLink to="/support"><LifeBuoy size={17} /> Support<Badge n={c?.support} /></NavLink>
+      <NavLink to="/guest-support"><Mail size={17} /> Guest support</NavLink>
       <NavLink to="/announcements"><Megaphone size={17} /> Announcements</NavLink>
       <NavLink to="/system"><Activity size={17} /> System</NavLink>
       <div className="spacer" />
@@ -156,6 +158,7 @@ export default function App() {
           <Route path="/search" element={<Search />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/support" element={<Support />} />
+          <Route path="/guest-support" element={<GuestSupport />} />
           <Route path="/announcements" element={<Announcements />} />
           <Route path="/broadcasts" element={<Navigate to="/announcements" replace />} />
           <Route path="/system" element={<System />} />
