@@ -22,6 +22,7 @@ import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizAddresses, 
 import { resetDemoTeam } from "../lib/team";
 import { validatePhone } from "../lib/phone";
 import { feel } from "../lib/feel";
+import { emptyGuestData, mergeFavourites, sanitizeGuestData, type GateReason, type GuestData, type GuestPick } from "../lib/guest";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -443,6 +444,14 @@ interface AppState {
 
   favourites: string[];
   toggleFavourite: (cleanerId: string) => void;
+  guest: boolean;
+  inApp: boolean;
+  continueAsGuest: () => void;
+  guestPick: GuestPick | null;
+  clearPick: () => void;
+  gateReason: GateReason | null;
+  requireAccount: (reason: GateReason, pick?: GuestPick) => void;
+  closeGate: () => void;
 
   // browseable cleaners: real agent accounts merged with the mock directory.
   cleaners: Cleaner[];
@@ -720,6 +729,8 @@ interface Persisted {
   // last signed-in account, remembered across sign-out so the login screen can
   // offer a quick Face ID unlock instead of forgetting who you are.
   lastAccount: { email: string; name: string } | null;
+  guest: boolean;
+  guestData: GuestData;
 }
 
 function loadPersisted(): Persisted {
@@ -734,6 +745,7 @@ function loadPersisted(): Persisted {
     biometricEnabled: false,
     biometricEmail: null,
     lastAccount: null,
+    guest: false, guestData: emptyGuestData(),
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -745,6 +757,8 @@ function loadPersisted(): Persisted {
       ...fallback,
       ...obj,
       themePref,
+      guest: obj.guest === true,
+      guestData: sanitizeGuestData(obj.guestData),
       accounts: { [DEMO_EMAIL]: seededAccount("Savvas"), ...(obj.accounts ?? {}) },
     };
   } catch {
@@ -765,6 +779,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // currentEmail = the account's email address (from the Supabase session, or the demo email).
   const [currentEmail, setCurrentEmail] = useState<string | null>(init.current.currentEmail);
   const [loggedIn, setLoggedIn] = useState<boolean>(init.current.loggedIn);
+  const [guest, setGuest] = useState<boolean>(init.current.guest);
+  const [guestData, setGuestData] = useState<GuestData>(init.current.guestData);
+  const guestDataRef = useRef(guestData);
+  guestDataRef.current = guestData;
+  const [gateReason, setGateReason] = useState<GateReason | null>(null);
+  const inApp = loggedIn || guest;
   // true until the initial Supabase session check resolves (avoids a login flash).
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   // true when the user arrived via a password-reset link (show the set-new-password screen).
@@ -1165,9 +1185,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    const snapshot: Persisted = { accounts, currentKey, currentEmail, loggedIn, role, jobs, themePref, biometricEnabled, biometricEmail, lastAccount };
+    const snapshot: Persisted = { accounts, currentKey, currentEmail, loggedIn, role, jobs, themePref, biometricEnabled, biometricEmail, lastAccount, guest, guestData };
     localStorage.setItem(KEY, JSON.stringify(snapshot));
-  }, [accounts, currentKey, currentEmail, loggedIn, role, jobs, themePref, biometricEnabled, biometricEmail, lastAccount]);
+  }, [accounts, currentKey, currentEmail, loggedIn, role, jobs, themePref, biometricEnabled, biometricEmail, lastAccount, guest, guestData]);
 
   // resolve theme whenever the preference changes, and — when following the
   // system — keep it live as the OS scheme flips.
@@ -1385,7 +1405,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           customerRep: profile?.customerRep ?? base.customerRep,
           supplyWarningAckVersion: profile?.supplyWarningAckVersion ?? base.supplyWarningAckVersion,
           accountNo: profile?.accountNo ?? base.accountNo,
-          favourites: profile?.favourites ?? base.favourites,
+          favourites: mergeFavourites(profile?.favourites ?? base.favourites, guestDataRef.current.favourites),
           pro: profile?.pro ?? base.pro,
           // fall back to local: signup seeds it before the users-row write lands
           businessCustomer: profile?.businessCustomer ?? base.businessCustomer ?? null,
@@ -1424,6 +1444,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setCurrentKey(uid);
     setCurrentEmail(sessionEmail);
     setLoggedIn(true);
+    const gFav = guestDataRef.current.favourites;
+    if (gFav.length) {
+      const merged = mergeFavourites(profile?.favourites, gFav);
+      void supabase.from("users").update(profileToRow({ favourites: merged })).eq("id", uid)
+        .then(({ error }) => { if (error) console.error("guest favourites merge failed:", error.message); });
+    }
+    // keep the held pick until the Shell consumes it; drop everything else
+    setGuest(false);
+    setGuestData((g) => ({ favourites: [], pick: g.pick }));
     // clear any stale optimistic reviews from localStorage — real users get truth from DB
     setAccounts((p) => p[uid] ? { ...p, [uid]: { ...p[uid], reviews: {} } } : p);
     // remember this account across sign-out so the login screen can offer a
@@ -1458,6 +1487,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // phone + referral code. Consent is captured later on the mandatory screen.
   async function doSignup(email: string, password: string, name: string, phone?: string, referredByCode?: string,
     business?: { companyName: string; vatNo?: string } | null): Promise<{ error?: string }> {
+    const cameFromGuest = guest; // engagement: users.from_guest
+    void cameFromGuest;
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(), password,
       options: { data: { name } },
@@ -1467,12 +1498,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const code = referredByCode?.trim().toUpperCase() || undefined;
     // seed local shell immediately so the app is usable without waiting on the row
     const biz = business?.companyName.trim() ? { companyName: business.companyName.trim(), vatNo: business.vatNo?.trim() || undefined } : null;
-    setAccounts((p) => ({ ...p, [uid]: { ...emptyAccount(name || "New user", code, false, phone?.trim() || ""), businessCustomer: biz } }));
+    const seedFav = guestDataRef.current.favourites;
+    setAccounts((p) => ({ ...p, [uid]: { ...emptyAccount(name || "New user", code, false, phone?.trim() || ""), businessCustomer: biz, favourites: seedFav } }));
     setCurrentKey(uid);
     setCurrentEmail(data.user.email ?? email.trim());
     setLastAccount({ email: data.user.email ?? email.trim(), name });
     setRole("customer");
     setLoggedIn(true);
+    setGuest(false);
+    setGuestData((g) => ({ favourites: [], pick: g.pick }));
+    setGateReason(null);
     if (data.session) void isBiometricAvailable().then((ok) => { if (ok) setOfferBiometric(true); });
     // new account starts unverified — show the banner + send the welcome/verify email
     setEmailVerified(false);
@@ -1481,6 +1516,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       name, phone: phone?.trim() || null, referred_by_code: code ?? null,
       referral_code: makeReferralCode(uid),
       business_customer: biz ? { company_name: biz.companyName, vat_no: biz.vatNo ?? null } : null,
+      favourites: seedFav.length ? seedFav : undefined,
     }).eq("id", uid);
     // eslint-disable-next-line no-console
     if (e) console.error("signup profile write failed:", e.message);
@@ -1499,6 +1535,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setLastAccount(null);
       if (biometricEmail === currentEmail?.toLowerCase()) { setBiometricEnabled(false); setBiometricEmail(null); }
       setLoggedIn(false);
+      setGuest(false); setGuestData(emptyGuestData());
       setCurrentKey(null);
       setCurrentEmail(null);
       setAccountOpen(false);
@@ -1515,6 +1552,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setJobs([]);
     }
     setLoggedIn(false);
+    setGuest(false); setGuestData(emptyGuestData());
     setCurrentKey(null);
     setCurrentEmail(null);
     setAccountOpen(false); // don't re-open the account sheet on next sign-in
@@ -2851,13 +2889,37 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return out;
     },
 
-    favourites: acct.favourites ?? [],
+    favourites: guest && !loggedIn ? guestData.favourites : acct.favourites ?? [],
     toggleFavourite: (cleanerId) => {
+      if (guest && !loggedIn) {
+        setGuestData((g) => ({ ...g, favourites: g.favourites.includes(cleanerId) ? g.favourites.filter((x) => x !== cleanerId) : [...g.favourites, cleanerId] }));
+        return;
+      }
       const cur = acct.favourites ?? [];
       const next = cur.includes(cleanerId) ? cur.filter((x) => x !== cleanerId) : [...cur, cleanerId];
       patchAcct({ favourites: next });
       writeProfile({ favourites: next }); // persist to users.favourites
     },
+    guest,
+    inApp,
+    continueAsGuest: () => {
+      setGuest(true);
+      setRole("customer");
+      // engagement: guest_metric('browsed')
+    },
+    guestPick: guestData.pick,
+    clearPick: () => setGuestData((g) => ({ ...g, pick: null })),
+    gateReason,
+    requireAccount: (reason, pick) => {
+      if (pick) setGuestData((g) => ({ ...g, pick }));
+      if (reason === "book") {
+        // engagement: guest_metric('tapped_book')
+      }
+      if (reason === "agent") sessionStorage.setItem("guest-intent", "agent");
+      setAccountOpen(false);
+      setGateReason(reason);
+    },
+    closeGate: () => setGateReason(null),
 
     // Real agents only — mock CLEANERS are hidden from the browsable list for
     // live testing. (The CLEANERS array still backs isRealAgent detection +
