@@ -11,11 +11,10 @@ const TABLE: Record<Moment, { buzz: "buzz" | "tick" | null; chime: boolean }> = 
   done:      { buzz: "buzz", chime: true },
   refreshed: { buzz: "tick", chime: false },
 };
-const PATTERN: Record<"buzz" | "tick", number | number[]> = { buzz: [18, 60, 32], tick: 8 };
+const PATTERN: Record<"buzz" | "tick", number | number[]> = { buzz: [18, 60, 32], tick: 12 };
 // A realtime echo can land right after the screen already celebrated: don't double up.
 const GAP_MS = 1500;
-let lastBuzz = 0;
-let lastChime = 0;
+const last: Partial<Record<Moment, number>> = {};
 
 export const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
 
@@ -33,7 +32,11 @@ export function getFeelPrefs(): FeelPrefs {
 }
 
 export function setFeelPrefs(p: FeelPrefs) {
-  localStorage.setItem(KEY, JSON.stringify(p));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    /* private-mode Safari can throw */
+  }
 }
 
 type AudioWin = Window & { webkitAudioContext?: typeof AudioContext };
@@ -49,28 +52,51 @@ function audio(): AudioContext | null {
     if (nav.audioSession) nav.audioSession.type = "ambient";
     ctx = new AC();
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  // Covers iOS "interrupted" after backgrounding, not just "suspended".
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
   return ctx;
 }
 
-// iOS only starts audio inside a tap: warm the context on taps until it runs.
+// iOS only starts audio inside a user activation (not pointerdown): warm the context until it runs.
+const UNLOCK_EVENTS = ["pointerup", "touchend", "click", "keydown"] as const;
+let armed = false;
+
+function unlock() {
+  if (!getFeelPrefs().sound) return;
+  if (audio()?.state === "running") disarm();
+}
+
+function arm() {
+  if (armed) return;
+  armed = true;
+  for (const e of UNLOCK_EVENTS) window.addEventListener(e, unlock, true);
+}
+
+function disarm() {
+  if (!armed) return;
+  armed = false;
+  for (const e of UNLOCK_EVENTS) window.removeEventListener(e, unlock, true);
+}
+
 if (typeof window !== "undefined") {
-  const unlock = () => {
-    if (!getFeelPrefs().sound) return;
-    if (audio()?.state === "running") window.removeEventListener("pointerdown", unlock, true);
-  };
-  window.addEventListener("pointerdown", unlock, true);
+  arm();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx && ctx.state !== "running") arm();
+  });
 }
 
 function chime() {
   const c = audio();
   if (!c) return;
+  // Notes scheduled on a non-running context would play late, on the next tap.
+  if (c.state !== "running") return;
   const t0 = c.currentTime + 0.01;
   const out = c.createGain();
   out.gain.value = 0.16;
   out.connect(c.destination);
+  let o: OscillatorNode | null = null;
   for (const [freq, at] of [[1318.5, 0], [1760, 0.09]] as const) {
-    const o = c.createOscillator();
+    o = c.createOscillator();
     const g = c.createGain();
     o.type = "sine";
     o.frequency.value = freq;
@@ -81,21 +107,20 @@ function chime() {
     o.start(t0 + at);
     o.stop(t0 + at + 0.5);
   }
+  if (o) o.onended = () => out.disconnect();
 }
 
 export function feel(m: Moment) {
-  const { buzz, chime: ring } = TABLE[m];
-  const p = getFeelPrefs();
-  const now = Date.now();
   try {
-    if (buzz && p.vibrate && canVibrate && now - lastBuzz > GAP_MS) {
-      lastBuzz = now;
-      navigator.vibrate(PATTERN[buzz]);
+    const { buzz, chime: ring } = TABLE[m];
+    const now = Date.now();
+    if (buzz === "buzz" || ring) {
+      if (now - (last[m] ?? 0) < GAP_MS) return;
+      last[m] = now;
     }
-    if (ring && p.sound && now - lastChime > GAP_MS) {
-      lastChime = now;
-      chime();
-    }
+    const p = getFeelPrefs();
+    if (buzz && p.vibrate && canVibrate) navigator.vibrate(PATTERN[buzz]);
+    if (ring && p.sound) chime();
   } catch {
     /* feedback is optional */
   }
