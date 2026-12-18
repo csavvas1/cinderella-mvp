@@ -688,7 +688,7 @@ function useModalBehaviour() {
 
 export default function App() {
   useLang();
-  const { loggedIn, recovering, needsCustomerConsent, needsPrefs, splashUp, dark, loginDemo, logout, myUid } = useStore();
+  const { loggedIn, guest, inApp, recovering, needsCustomerConsent, needsPrefs, splashUp, dark, loginDemo, logout, myUid } = useStore();
   const [invite, setInvite] = useState(() => sessionStorage.getItem("invite-token") || "");
   const [demoSignup, setDemoSignup] = useState(() => sessionStorage.getItem("demo-variant") === "signup");
   useEffect(() => {
@@ -702,7 +702,7 @@ export default function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) { sessionStorage.removeItem("demo-variant"); setDemoSignup(false); } }, [loggedIn, demoSignup]);
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };
-  const branded = (splashUp || !loggedIn) && !recovering;
+  const branded = (splashUp || !inApp) && !recovering;
   useEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute("data-splash", branded);
@@ -719,11 +719,13 @@ export default function App() {
   // slides down to reveal it once the app is ready (splashUp false). Keeping the
   // content mounted under the curtain avoids the unmount/remount flash that used
   // to flicker between the login glide and the app appearing.
-  const content = !loggedIn
+  const content = !loggedIn && !guest
     ? invite ? <InviteAccept token={invite} onDone={doneInvite} /> : <Login key={demoSignup ? "demo" : "real"} demoSignup={demoSignup} />
-    : needsCustomerConsent
-      ? <ConsentScreen />
-      : <><Shell key={myUid ?? ""} />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
+    : !loggedIn
+      ? <Shell key="guest" />
+      : needsCustomerConsent
+        ? <ConsentScreen />
+        : <><Shell key={myUid ?? ""} />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
   return (
     <PhoneFrame>
       {content}

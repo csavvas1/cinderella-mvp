@@ -12,7 +12,7 @@ import "./theme.css";
 // fires a second after launch, so reloading on the spot restarted the splash
 // intro; swap builds the next time the app is backgrounded instead.
 function signedOut(): boolean {
-  try { return !JSON.parse(localStorage.getItem("cinderella-state-v11") ?? "{}").loggedIn; } catch { return true; }
+  try { return (() => { const s = JSON.parse(localStorage.getItem("cinderella-state-v11") ?? "{}"); return !(s.loggedIn || s.guest); })(); } catch { return true; }
 }
 
 if ("serviceWorker" in navigator) {
