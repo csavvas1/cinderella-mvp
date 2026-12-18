@@ -1,20 +1,22 @@
 import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
-import type { CSSProperties } from "react";
 import Mascot from "../../components/Mascot";
 import { t, fmtDate } from "../../lib/i18n";
+import { feel, reducedMotion } from "../../lib/feel";
 
-const CONFETTI_COLORS = ["#0e7c7b", "#f5b638", "#e8603c", "#2bb3a8", "#16a34a"];
-const CONFETTI = Array.from({ length: 16 }, (_, i) => {
-  const a = (i / 16) * Math.PI * 2 + (i % 2 ? 0.2 : -0.1);
-  const dist = 78 + (i % 3) * 18;
+// Brand teal, sun, coral. Positions are fixed per index so re-renders don't reshuffle.
+const BRAND = ["#0e7c7b", "#ffc94d", "#e8603c"];
+const FALL = Array.from({ length: 42 }, (_, i) => {
+  const r = (n: number) => (((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1) + 1) % 1;
   return {
-    "--dx": `${Math.round(Math.cos(a) * dist)}px`,
-    "--dy": `${Math.round(Math.sin(a) * dist * 0.8 + 18)}px`,
-    "--r": `${(i % 2 ? 1 : -1) * (160 + i * 23)}deg`,
-    background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-    animationDelay: `${(i % 4) * 40}ms`,
+    left: `${(r(1) * 100).toFixed(1)}%`,
+    background: BRAND[i % 3],
+    "--drift": `${Math.round((r(2) - 0.5) * 120)}px`,
+    "--spin": `${Math.round(360 + r(3) * 540) * (i % 2 ? 1 : -1)}deg`,
+    animationDuration: `${(1.5 + r(4) * 0.7).toFixed(2)}s`,
+    animationDelay: `${Math.round(r(5) * 350)}ms`,
   } as CSSProperties;
 });
 
@@ -25,6 +27,15 @@ export default function Confirmed() {
   const b = bookings.find((x) => x.id === id);
 
   const awaiting = b?.status === "awaiting";
+  const booked = !!b && !awaiting;
+  const [still] = useState(reducedMotion);
+  const [party, setParty] = useState(true);
+  useEffect(() => {
+    if (!booked) return;
+    feel("booked");
+    const id = setTimeout(() => setParty(false), 2600);
+    return () => clearTimeout(id);
+  }, [booked]);
 
   if (!b) {
     return (
@@ -41,10 +52,24 @@ export default function Confirmed() {
 
   return (
     <div className="pad fadein" style={{ textAlign: "center", paddingTop: 28 }}>
-      <div className="celebrate">
-        {!awaiting && CONFETTI.map((s, i) => <span key={i} className={"celebrate__bit" + (i % 3 === 0 ? " celebrate__bit--dot" : "")} style={s} />)}
-        <Mascot mood={awaiting ? "wave" : "happy"} size={110} />
-      </div>
+      {awaiting ? (
+        <div className="celebrate celebrate--wait">
+          <Mascot mood="wave" size={110} />
+        </div>
+      ) : (
+        <div className="celebrate">
+          {!still && <><span className="celebrate__ring" /><span className="celebrate__ring celebrate__ring--2" /></>}
+          <span className="celebrate__shadow" />
+          <span className="celebrate__fly">
+            <Mascot mood="happy" size={110} shadow={false} className="celebrate__msc" />
+          </span>
+        </div>
+      )}
+      {booked && party && !still && (
+        <div className="confetti" aria-hidden="true">
+          {FALL.map((s, i) => <span key={i} className={"confetti__bit" + (i % 4 === 0 ? " confetti__bit--dot" : "")} style={s} />)}
+        </div>
+      )}
       <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? t("Request sent") : t("You're booked")}</h1>
       {awaiting && (
         <p className="sub">{t("Waiting for {name} to accept. You'll be notified once confirmed.", { name: b?.cleanerName ?? "" })}</p>

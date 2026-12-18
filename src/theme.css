@@ -265,22 +265,73 @@ body {
   100% { transform: translateY(-21.7%); opacity: 0; }
 }
 
-/* ---------- booking confirmed: sponge pops in, confetti bursts once ---------- */
+/* ---------- booking confirmed: ring pulse, jump + spin, full-screen confetti ---------- */
+/* Every transform keyframe lists the same functions so the 360deg spin interpolates (no matrix fallback). */
 .celebrate { position: relative; width: 110px; height: 118px; margin: 0 auto; }
-.celebrate .msc { animation: cel-pop .55s cubic-bezier(.3,1.5,.5,1) both; }
-.celebrate__bit {
-  position: absolute; left: 50%; top: 42%; width: 7px; height: 12px; border-radius: 2px;
-  opacity: 0; pointer-events: none;
-  animation: cel-burst 1.15s cubic-bezier(.15,.7,.3,1) .18s forwards;
+.celebrate--wait .msc { animation: cel-pop .55s cubic-bezier(.3,1.5,.5,1) both; }
+.celebrate__ring {
+  position: absolute; left: 50%; top: 46%; width: 120px; height: 120px; margin: -60px 0 0 -60px;
+  border-radius: 50%; border: 3px solid var(--sun-ring); opacity: 0; pointer-events: none;
+  animation: cel-ring .9s cubic-bezier(.2,.7,.3,1) .05s both;
 }
-.celebrate__bit--dot { width: 8px; height: 8px; border-radius: 50%; }
+.celebrate__ring--2 { animation-delay: .32s; }
+.celebrate__shadow {
+  position: absolute; left: 27px; top: 97px; width: 56px; height: 8px; border-radius: 50%;
+  background: rgba(7, 20, 24, .16); animation: cel-shadow 1.3s both;
+}
+.celebrate__fly {
+  position: absolute; left: 0; top: 0; width: 110px; height: 110px; line-height: 0;
+  transform-origin: 50% 55%; will-change: transform; animation: cel-jump 1.3s both;
+}
+.celebrate .celebrate__msc .msc__body {
+  animation: cel-squash 1.3s both, cel-sway 2.8s ease-in-out 1.3s infinite;
+}
 @keyframes cel-pop { 0% { transform: scale(.4) translateY(20%); opacity: 0; } 100% { transform: none; opacity: 1; } }
-@keyframes cel-burst {
-  0% { transform: translate(-50%, -50%) scale(.3) rotate(0deg); opacity: 1; }
-  75% { opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--r)); opacity: 0; }
+@keyframes cel-ring { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes cel-jump {
+  0%   { transform: translateY(0) rotate(0deg) scale(.6); opacity: 0; animation-timing-function: cubic-bezier(.3,1.4,.5,1); }
+  12%  { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+  24%  { transform: translateY(0) rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.2,.7,.35,1); }
+  48%  { transform: translateY(-48%) rotate(200deg) scale(1); animation-timing-function: cubic-bezier(.6,0,.8,.4); }
+  68%  { transform: translateY(0) rotate(360deg) scale(1); }
+  80%  { transform: translateY(-9%) rotate(360deg) scale(1); animation-timing-function: cubic-bezier(.6,0,.8,.4); }
+  90%, 100% { transform: translateY(0) rotate(360deg) scale(1); opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .celebrate .msc { animation: none; } .celebrate__bit { display: none; } }
+@keyframes cel-squash {
+  0%, 12% { transform: scale(1, 1) rotate(0deg); }
+  22%     { transform: scale(1.14, .84) rotate(0deg); }
+  30%     { transform: scale(.92, 1.1) rotate(0deg); }
+  44%, 64% { transform: scale(1, 1) rotate(0deg); }
+  70%     { transform: scale(1.16, .84) rotate(0deg); }
+  78%     { transform: scale(.95, 1.06) rotate(0deg); }
+  90%     { transform: scale(1.05, .95) rotate(0deg); }
+  100%    { transform: scale(1, 1) rotate(0deg); }
+}
+@keyframes cel-sway {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  25%      { transform: scale(1, 1) rotate(-4deg); }
+  75%      { transform: scale(1, 1) rotate(4deg); }
+}
+@keyframes cel-shadow {
+  0%       { transform: scaleX(.6); opacity: 0; }
+  12%      { transform: scaleX(1); opacity: 1; }
+  22%      { transform: scaleX(1.12); opacity: 1; }
+  48%      { transform: scaleX(.45); opacity: .35; }
+  68%      { transform: scaleX(1.15); opacity: 1; }
+  80%      { transform: scaleX(.85); opacity: .8; }
+  90%, 100% { transform: scaleX(1); opacity: 1; }
+}
+.confetti { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.confetti__bit {
+  position: absolute; top: -16px; width: 7px; height: 12px; border-radius: 2px;
+  will-change: transform; animation: cel-fall 2s cubic-bezier(.25,.6,.45,1) both;
+}
+.confetti__bit--dot { width: 8px; height: 8px; border-radius: 50%; }
+@keyframes cel-fall {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); opacity: 0; }
+}
 /* ---------- page header: title left, the page's own sponge scene right ---------- */
 .phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 100px; margin: -4px 0 6px; }
 .phead__text { flex: 1; min-width: 0; }
