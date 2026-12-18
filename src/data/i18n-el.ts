@@ -1617,6 +1617,7 @@ const EL: Record<string, string> = {
   "Rate {n} star": "Βαθμολογία {n} αστέρι",
   "Rate {n} stars": "Βαθμολογία {n} αστέρια",
   "Continue as guest": "Συνέχεια ως επισκέπτης",
+  "See cleaners near you": "Δες καθαριστές κοντά σου",
   "Your home": "Το σπίτι σου",
   "Added at booking": "Προστίθεται στην κράτηση",
   "No cleanings yet": "Δεν υπάρχουν καθαρισμοί ακόμα",
