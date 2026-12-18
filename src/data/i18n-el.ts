@@ -1617,6 +1617,20 @@ const EL: Record<string, string> = {
   "Rate {n} star": "Βαθμολογία {n} αστέρι",
   "Rate {n} stars": "Βαθμολογία {n} αστέρια",
   "Continue as guest": "Συνέχεια ως επισκέπτης",
+  "Your home": "Το σπίτι σου",
+  "Added at booking": "Προστίθεται στην κράτηση",
+  "No cleanings yet": "Δεν υπάρχουν καθαρισμοί ακόμα",
+  "Create account to book": "Δημιούργησε λογαριασμό για κράτηση",
+  "Your pick is saved while you sign up": "Η επιλογή σου μένει αποθηκευμένη όσο εγγράφεσαι",
+  "Saved {name}": "Αποθηκεύτηκε: {name}",
+  "Hi there": "Γεια σου",
+  "You're looking around as a guest": "Περιηγείσαι ως επισκέπτης",
+  "Your stuff": "Τα δικά σου",
+  "Saved cleaners": "Αποθηκευμένοι καθαριστές",
+  "Help": "Βοήθεια",
+  "Add your email and a message": "Πρόσθεσε το email σου και ένα μήνυμα",
+  "We'll reply by email": "Θα σου απαντήσουμε με email",
+  "Your email": "Το email σου",
 };
 
 export default EL;

@@ -57,7 +57,7 @@ export default function Bookings() {
   const { bookings, addresses, cancelBooking, addReview, updateBooking, updateSeries, cancelSeries,
     externalBookings, connectedListings, notify, openAccount, dismissBooking, addManualStay, removeExternalBooking,
     setBookingLate, assignDispatchCleaner, jobs, createThread, ensureThread, myUid, userName,
-    cleaners: realCleaners, accountOpen, supportOpen,
+    cleaners: realCleaners, accountOpen, supportOpen, guest, requireAccount,
     } = useStore();
   const [manualOpen, setManualOpen] = useState(false);
   const [editManual, setEditManual] = useState<import("../../types").ExternalBooking | null>(null);
@@ -311,7 +311,15 @@ export default function Bookings() {
           }}
         />
       )}
-      {!showLinked && addresses.length > 1 && (
+      {guest && (
+        <div className="propchips" data-noswipe>
+          <button className="propchip active">{t("All")}</button>
+          <button className="propchip propchip--add" onClick={() => requireAccount("addHome")}>
+            <Plus size={13} strokeWidth={2.4} />{t("Your home")}
+          </button>
+        </div>
+      )}
+      {!guest && !showLinked && addresses.length > 1 && (
         <div className="propchips" data-noswipe>
           {[{ key: "all", label: t("All") }, ...addresses.map((a) => ({ key: a.nickname, label: a.nickname }))].map((c) => (
             <button key={c.key} className={"propchip" + (activeProp === c.key ? " active" : "")} onClick={() => setPropFilter(c.key)}>
@@ -1137,6 +1145,7 @@ function CalendarView({
   onTip: (b: Booking) => void;
   onAddForDay: (date: string) => void;
 }) {
+  const { guest } = useStore();
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -1340,7 +1349,7 @@ function CalendarView({
           {upcoming.length === 0 ? (
             <div className="emptyday">
               <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
-              <b style={{ fontSize: 14 }}>{t("No upcoming cleanings")}</b>
+              <b style={{ fontSize: 14 }}>{guest ? t("No cleanings yet") : t("No upcoming cleanings")}</b>
               <button className="btn sm" style={{ marginTop: 12 }} onClick={onBook}>{t("Book a cleaner")}</button>
             </div>
           ) : upcoming.map((b) => {

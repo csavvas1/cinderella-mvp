@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Star, Heart, ArrowUpDown, SlidersHorizontal, ChevronDown, Check, Pencil, Repeat } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -37,7 +37,9 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
 
 export default function CleanerList() {
   const nav = useNavigate();
-  const { slotBookings: bookings, favourites, toggleFavourite, cleaners } = useStore();
+  const { slotBookings: bookings, favourites, toggleFavourite, cleaners, guest } = useStore();
+  const [savedMsg, setSavedMsg] = useState("");
+  useEffect(() => { if (!savedMsg) return; const id = setTimeout(() => setSavedMsg(""), 1800); return () => clearTimeout(id); }, [savedMsg]);
   const draft = JSON.parse(sessionStorage.getItem("booking-draft") || "{}");
 
   // for availability + pricing, sample the first occurrences (perf)
@@ -293,7 +295,7 @@ export default function CleanerList() {
       ) : (
         <>
           {page.map((c, i) => (
-            <CleanerCard key={c.id} c={c} fav={favourites.includes(c.id)} onFav={() => toggleFavourite(c.id)}
+            <CleanerCard key={c.id} c={c} fav={favourites.includes(c.id)} onFav={() => { if (guest && !favourites.includes(c.id)) setSavedMsg(t("Saved {name}", { name: c.name })); toggleFavourite(c.id); }}
               onOpen={() => nav("/cleaner/" + c.id)} rate={rateOf(c)} mixed={mixed} pick={showPicks && i < 3} />
           ))}
 
@@ -378,6 +380,7 @@ export default function CleanerList() {
         </div>,
         sheetHost,
       )}
+      {savedMsg && <div className="savedtoast" role="status"><Heart size={13} fill="currentColor" />{savedMsg}</div>}
     </div>
   );
 }

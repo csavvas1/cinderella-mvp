@@ -31,7 +31,7 @@ function swap(fn: () => void) {
 
 // Lives in the app bar, which stays mounted across the tabs the tour walks through.
 export function TourHost() {
-  const { role, accountKind, bookings, userEmail, addresses } = useStore();
+  const { role, accountKind, bookings, userEmail, addresses, guest } = useStore();
   const { pathname } = useLocation();
   const guideKey = "cind-guide:" + (userEmail || "guest");
   const onBook = role === "customer" && pathname === "/book";
@@ -55,7 +55,7 @@ export function TourHost() {
       localStorage.setItem(guideKey, JSON.stringify({ ...g, tourDone: true }));
     } catch { /* ignore */ }
   }, [guideKey]);
-  return touring ? <AppTour onClose={endTour} handoff={addresses.length === 0} /> : null;
+  return touring ? <AppTour onClose={endTour} handoff={addresses.length === 0 && !guest} /> : null;
 }
 
 export default function AppTour({ onClose, handoff }: { onClose: () => void; handoff: boolean }) {

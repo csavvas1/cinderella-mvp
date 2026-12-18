@@ -77,12 +77,12 @@ function biometricLabel(): string {
   return "Face ID";
 }
 // Each option names itself in its own language so it is findable from either side.
-const LANG_OPTS: { v: Lang; t: string }[] = [
+export const LANG_OPTS: { v: Lang; t: string }[] = [
   { v: "el", t: "Ελληνικά" },
   { v: "en", t: "English" },
 ];
 
-const THEME_OPTS = localized(() => [
+export const THEME_OPTS = localized(() => [
   { v: "system", t: t("System") },
   { v: "light", t: t("Light") },
   { v: "dark", t: t("Dark") },

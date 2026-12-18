@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "../context/AppStore";
 import NotificationBell from "./NotificationBell";
 import { TourHost } from "./AppTour";
@@ -11,13 +11,19 @@ import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, accountTodo,
-    company, companyUnlocked, accountKind, businessCustomer } = useStore();
+    company, companyUnlocked, accountKind, businessCustomer, guest, requireAccount, loggedIn } = useStore();
   const staff = accountKind === "staff";
   const { data: mine } = useMyCompany(staff);
   const [becoming, setBecoming] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [companySetupOpen, setCompanySetupOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  useEffect(() => {
+    if (loggedIn && sessionStorage.getItem("guest-intent") === "agent") {
+      sessionStorage.removeItem("guest-intent");
+      setBecoming(true);
+    }
+  }, [loggedIn]);
   const agent = role === "agent";
   const biz = role === "business";
   // Business accounts start as customers; the Business tab enrols the company.
@@ -63,7 +69,7 @@ export default function AppBar() {
             </button>
           ) : (
             <button className={"roletoggle__agent" + (agent ? " active agent" : "")}
-              onClick={() => (!agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
+              onClick={() => (guest ? requireAccount("agent") : !agentActivated ? setBecoming(true) : agentUnlocked ? setRole("agent") : setSetupOpen(true))}>
               <span>{t("Agent")}</span>
               {/* Only surface the count here when the agent is AWAY (customer view).
                   On the agent side the Jobs pill already shows it, so showing both

@@ -89,6 +89,7 @@ import ConsentScreen, { PrefsModal } from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
 import Bookings from "./screens/customer/Bookings";
 import Account from "./screens/customer/Account";
+import GuestAccount from "./screens/customer/GuestAccount";
 import Messages from "./screens/customer/Messages";
 
 import Jobs from "./screens/agent/Jobs";
@@ -528,7 +529,7 @@ function Shell() {
             </button>
             <div className="acctsheet__scroll" ref={scrollElRef} onScroll={onSheetScroll}
               onTouchStart={onScrollTouchStart} onTouchMove={onScrollTouchMove} onTouchEnd={onScrollTouchEnd}>
-              <Account />
+              {guest ? <GuestAccount /> : <Account />}
             </div>
           </div>
         </div>

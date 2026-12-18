@@ -44,7 +44,7 @@ const TIME_GROUPS = localized(() => [
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
-  const { addresses, userPhone, setUserPhone, userEmail } = useStore();
+  const { addresses, userPhone, setUserPhone, userEmail, guest } = useStore();
   const [propOpen, setPropOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -320,18 +320,29 @@ export default function Book() {
       </header>
 
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
-        <button type="button" data-tour="add-property"
-          className={"bk-where" + (addr ? "" : " bk-where--empty") + (hasProperty ? "" : " bk-where--todo")}
-          onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
-          <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
-          <span className="bk-loc__txt">
-            <small>{t("Cleaning at")}</small>
-            <b><span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span></b>
-          </span>
-          <span className="bk-where__chg">
-            {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <HousePlus size={18} strokeWidth={2.2} />}
-          </span>
-        </button>
+        {guest ? (
+          <div data-tour="add-property" className="bk-where bk-where--empty bk-where--guest">
+            <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
+            <span className="bk-loc__txt">
+              <small>{t("Cleaning at")}</small>
+              <b><span>{t("Your home")}</span></b>
+            </span>
+            <span className="bk-where__chg">{t("Added at booking")}</span>
+          </div>
+        ) : (
+          <button type="button" data-tour="add-property"
+            className={"bk-where" + (addr ? "" : " bk-where--empty") + (hasProperty ? "" : " bk-where--todo")}
+            onClick={() => (hasProperty ? setLocOpen(true) : setPropOpen(true))}>
+            <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
+            <span className="bk-loc__txt">
+              <small>{t("Cleaning at")}</small>
+              <b><span>{addr?.nickname ?? (hasProperty ? t("Pick a property") : t("Add a property"))}</span></b>
+            </span>
+            <span className="bk-where__chg">
+              {hasProperty ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <HousePlus size={18} strokeWidth={2.2} />}
+            </span>
+          </button>
+        )}
         <div className="bk-sep" role="presentation" />
         <div className="bk-cal">
           <div className="bk-cal__nav">

@@ -39,7 +39,7 @@ const starRow = (rating: number, size: number) =>
 export default function CleanerDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { addBookings, addJobs, slotBookings: bookings, bookings: myBookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, setUserPhone, notify, sendEmail, dismissBooking, cleaners } = useStore();
+  const { addBookings, addJobs, slotBookings: bookings, bookings: myBookings, cards, addresses, reviewsFor, favourites, toggleFavourite, customerRep, userName, userPhone, setUserPhone, notify, sendEmail, dismissBooking, cleaners, guest, requireAccount } = useStore();
   const cleaner = cleaners.find((c) => c.id === id);
   // a real agent's id is a uuid (present in the fetched real list); mocks are c1/c5
   const isRealAgent = !CLEANERS.some((c) => c.id === id);
@@ -49,7 +49,11 @@ export default function CleanerDetail() {
   const [cardId, setCardId] = useState<string>(normalizePayId(linkedCardId) ?? cards[0]?.id ?? walletId());
   const [showReviews, setShowReviews] = useState(false);
   const [openReview, setOpenReview] = useState<ReturnType<typeof reviewsFor>[number] | null>(null);
-  const [propOpen, setPropOpen] = useState(false);
+  const [propOpen, setPropOpen] = useState(() => {
+    if (sessionStorage.getItem("pick-addhome") !== "1") return false;
+    sessionStorage.removeItem("pick-addhome");
+    return true;
+  });
   const [reviewOpen, setReviewOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -468,7 +472,7 @@ export default function CleanerDetail() {
         </div>
       </div>
 
-      {isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
+      {!guest && isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
         <div style={{ marginTop: 12 }}>
           <PushSoftPrompt
             health={pushHealth}
@@ -479,21 +483,31 @@ export default function CleanerDetail() {
         </div>
       )}
 
-      {monetisationEnabled() ? (
+      {!guest && monetisationEnabled() ? (
         <>
           <div className="label">{t("Pay with")}</div>
           <PaymentPicker cards={cards} value={cardId} onChange={setCardId} allowAdd />
         </>
       ) : null}
 
-      {!canBook && (
+      {!guest && !canBook && (
         <div className="note amber" style={{ marginTop: 12 }}>
           {t("Add a property to book, your cleaner needs to know where to go.")}
         </div>
       )}
 
-      <div className="cdcta">
-        {canBook ? (
+      <div className={"cdcta" + (guest ? " cdcta--guest" : "")}>
+        {guest ? (
+          <>
+            <div className="cdcta__hint"><Check size={13} strokeWidth={2.6} />{t("Your pick is saved while you sign up")}</div>
+            <button className="btn" onClick={() => requireAccount("book", {
+              cleanerId: cleaner.id,
+              date: draft.date ?? "",
+              time: draft.time ?? "",
+              duration: Number(draft.duration) || 0,
+            })}>{t("Create account to book")}</button>
+          </>
+        ) : canBook ? (
           <>
             <div className="cdcta__sum">
               <span className="cdcta__total">€{total.toFixed(2)}</span>
