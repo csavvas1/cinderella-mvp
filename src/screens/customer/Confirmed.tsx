@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import Mascot from "../../components/Mascot";
@@ -27,15 +28,21 @@ export default function Confirmed() {
   const b = bookings.find((x) => x.id === id);
 
   const awaiting = b?.status === "awaiting";
-  const booked = !!b && !awaiting;
+  const booked = b?.status === "confirmed" || b?.status === "upcoming";
   const [still] = useState(reducedMotion);
-  const [party, setParty] = useState(true);
+  // Celebrate once per booking: back-navigation or reload shows the calm end state.
+  const [seen] = useState(() => !!id && sessionStorage.getItem(`cel:${id}`) === "1");
+  const [party, setParty] = useState(false);
   useEffect(() => {
-    if (!booked) return;
+    if (!booked || seen || !id) return;
+    sessionStorage.setItem(`cel:${id}`, "1");
     feel("booked");
-    const id = setTimeout(() => setParty(false), 2600);
-    return () => clearTimeout(id);
-  }, [booked]);
+    setParty(true);
+    const tm = setTimeout(() => setParty(false), 2600);
+    return () => clearTimeout(tm);
+  }, [booked, seen, id]);
+  const calm = still || seen || !booked;
+  const host = document.querySelector(".phone") ?? document.body;
 
   if (!b) {
     return (
@@ -57,18 +64,19 @@ export default function Confirmed() {
           <Mascot mood="wave" size={110} />
         </div>
       ) : (
-        <div className="celebrate">
-          {!still && <><span className="celebrate__ring" /><span className="celebrate__ring celebrate__ring--2" /></>}
+        <div className={"celebrate" + (calm ? " celebrate--still" : "")}>
+          {!calm && <><span className="celebrate__ring" /><span className="celebrate__ring celebrate__ring--2" /></>}
           <span className="celebrate__shadow" />
           <span className="celebrate__fly">
             <Mascot mood="happy" size={110} shadow={false} className="celebrate__msc" />
           </span>
         </div>
       )}
-      {booked && party && !still && (
+      {party && !still && createPortal(
         <div className="confetti" aria-hidden="true">
           {FALL.map((s, i) => <span key={i} className={"confetti__bit" + (i % 4 === 0 ? " confetti__bit--dot" : "")} style={s} />)}
-        </div>
+        </div>,
+        host,
       )}
       <h1 className="h1" style={{ marginTop: 10 }}>{awaiting ? t("Request sent") : t("You're booked")}</h1>
       {awaiting && (

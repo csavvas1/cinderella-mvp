@@ -281,11 +281,13 @@ body {
 }
 .celebrate__fly {
   position: absolute; left: 0; top: 0; width: 110px; height: 110px; line-height: 0;
-  transform-origin: 50% 55%; will-change: transform; animation: cel-jump 1.3s both;
+  transform-origin: 50% 55%; animation: cel-jump 1.3s both;
 }
 .celebrate .celebrate__msc .msc__body {
   animation: cel-squash 1.3s both, cel-sway 2.8s ease-in-out 1.3s infinite;
 }
+.celebrate--still .celebrate__fly, .celebrate--still .celebrate__shadow { animation: none; }
+.celebrate--still .celebrate__msc .msc__body { animation: cel-sway 2.8s ease-in-out infinite; }
 @keyframes cel-pop { 0% { transform: scale(.4) translateY(20%); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes cel-ring { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes cel-jump {
@@ -321,7 +323,7 @@ body {
   80%      { transform: scaleX(.85); opacity: .8; }
   90%, 100% { transform: scaleX(1); opacity: 1; }
 }
-.confetti { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.confetti { position: absolute; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
 .confetti__bit {
   position: absolute; top: -16px; width: 7px; height: 12px; border-radius: 2px;
   will-change: transform; animation: cel-fall 2s cubic-bezier(.25,.6,.45,1) both;

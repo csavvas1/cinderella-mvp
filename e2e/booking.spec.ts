@@ -101,6 +101,7 @@ test.describe.serial("customer books, cleaner accepts and messages", () => {
   });
 
   test("celebration keeps only the end state under reduced motion", async ({ page }) => {
+    test.skip(!bookingId, "needs the booking from the first test");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page, env.customer);
     await go(page, `/confirmed/${bookingId}`);
