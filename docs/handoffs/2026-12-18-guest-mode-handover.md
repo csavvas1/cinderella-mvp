@@ -131,7 +131,7 @@ File anchors are as of `4f04f8f`. Re-check line numbers before editing.
 - **Account sheet** (`src/screens/customer/Account.tsx`):
   - Top card: animated mascot, *Hi there* / *You're looking around as a guest*, **Create account** + **Sign in**.
   - "Your stuff": My properties → gate, Cards → gate, Saved cleaners (count, works locally).
-  - Settings: Appearance, Language. Help: Chat with support (guest email form → `guest_support` insert, inline error keeps text), Legal.
+  - Settings: Appearance, Language, Feel (Sounds, Vibration — device-only). Help: Chat with support (guest email form → `guest_support` insert, inline error keeps text), Legal.
   - **Hidden:** booking history, expense statements, ID verification, phone check, notification settings, Sign out, Delete account.
 - **CleanerList / CleanerDetail / reviews:** full list and profile. Hearts work with toast *Saved {name}*. CTA → **Create account to book** + hint *Your pick is saved while you sign up* (stores `pick`, then `requireAccount("book")`). Hide the Notifications card, Pay with, and the "Add a property" warning for guests.
 

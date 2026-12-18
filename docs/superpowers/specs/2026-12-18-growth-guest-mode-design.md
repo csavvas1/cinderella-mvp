@@ -35,7 +35,7 @@ Signing in (instead of signing up) from any guest prompt also restores the held 
 | Bell | Opens the normal notifications panel, empty state. |
 | Calendar | Real calendar component. Property chips: **All** + dashed **+ Your home** (opens sign-up). Upcoming empty state *No cleanings yet* + **Book a cleaner** (→ Book). |
 | Messages | Unchanged; existing empty state. |
-| Account sheet | Top card: animated mascot, *Hi there* / *You're looking around as a guest*, **Create account** + **Sign in**. "Your stuff": My properties → sign-up, Cards → sign-up, Saved cleaners (count) works locally. Settings: Appearance, Language. Help: Chat with support (email form), Legal. **Hidden:** booking history, expense statements, ID verification, phone check, notification settings, Sign out, Delete account. |
+| Account sheet | Top card: animated mascot, *Hi there* / *You're looking around as a guest*, **Create account** + **Sign in**. "Your stuff": My properties → sign-up, Cards → sign-up, Saved cleaners (count) works locally. Settings: Appearance, Language, Feel (Sounds, Vibration — device-only). Help: Chat with support (email form), Legal. **Hidden:** booking history, expense statements, ID verification, phone check, notification settings, Sign out, Delete account. |
 | Cleaner list | Full list of approved cleaners, all sorts/filters. Names shortened to first name + surname initial ("Maria K."). Hearts work and show toast *Saved Maria K.*. |
 | Cleaner profile / reviews | Full profile: photo, rating, reviews (with list page), level, rate, bio, availability, price breakdown for the chosen slot. CTA replaced as above. Notifications card, Pay with, and the "Add a property" warning are hidden for guests. |
 
