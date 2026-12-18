@@ -50,7 +50,11 @@ function audio(): AudioContext | null {
     // iOS 17+: "ambient" keeps web audio silent when the ringer switch is off.
     const nav = navigator as AudioNav;
     if (nav.audioSession) nav.audioSession.type = "ambient";
-    ctx = new AC();
+    const c = new AC();
+    // Re-arm the tap unlock whenever iOS suspends/interrupts the context.
+    c.onstatechange = () => (c.state === "running" ? disarm() : arm());
+    ctx = c;
+    if (c.state === "running") disarm();
   }
   // Covers iOS "interrupted" after backgrounding, not just "suspended".
   if (ctx.state !== "running") ctx.resume().catch(() => {});
@@ -62,8 +66,11 @@ const UNLOCK_EVENTS = ["pointerup", "touchend", "click", "keydown"] as const;
 let armed = false;
 
 function unlock() {
-  if (!getFeelPrefs().sound) return;
-  if (audio()?.state === "running") disarm();
+  try {
+    if (getFeelPrefs().sound) audio();
+  } catch {
+    /* feedback is optional */
+  }
 }
 
 function arm() {
@@ -78,12 +85,7 @@ function disarm() {
   for (const e of UNLOCK_EVENTS) window.removeEventListener(e, unlock, true);
 }
 
-if (typeof window !== "undefined") {
-  arm();
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && ctx && ctx.state !== "running") arm();
-  });
-}
+if (typeof window !== "undefined") arm();
 
 function chime() {
   const c = audio();
