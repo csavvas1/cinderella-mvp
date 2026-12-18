@@ -37,7 +37,7 @@ function useCountUp(target: number, delay = 0, ms = 800) {
   const shown = useRef(reducedMotion() ? target : 0);
   const [v, setV] = useState(shown.current);
   useEffect(() => {
-    if (reducedMotion()) { shown.current = target; setV(target); return; }
+    if (reducedMotion()) { shown.current = target; return; }
     const from = shown.current;
     let raf = 0;
     let start = 0;
@@ -51,7 +51,7 @@ function useCountUp(target: number, delay = 0, ms = 800) {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [target, delay, ms]);
-  return v;
+  return reducedMotion() ? target : v;
 }
 const fmtCount = (v: number, target: number) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(1));
 
