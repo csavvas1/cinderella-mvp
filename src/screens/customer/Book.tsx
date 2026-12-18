@@ -113,6 +113,11 @@ export default function Book() {
         // which dismisses that booking once the replacement is placed.
         if (p.replacesBookingId) sessionStorage.setItem("replaces-booking", p.replacesBookingId);
         else sessionStorage.removeItem("replaces-booking");
+        if (p.clearSlot) { setDate(""); setTime(""); }
+        if (p.recurrence) { setRecurrence(p.recurrence); setDays(p.days ?? []); setHasEnd(false); setEndDate(""); }
+        // a rebook sends "See available cleaners" straight to this cleaner's profile
+        if (p.rebookCleanerId) sessionStorage.setItem("rebook-cleaner", p.rebookCleanerId);
+        else sessionStorage.removeItem("rebook-cleaner");
       }
     } catch { /* ignore */ }
   }, [location.key]);
@@ -190,7 +195,8 @@ export default function Book() {
       externalBookingId,
     };
     sessionStorage.setItem("booking-draft", JSON.stringify(draft));
-    nav("/cleaners");
+    const rebook = sessionStorage.getItem("rebook-cleaner");
+    nav(rebook ? "/cleaner/" + rebook : "/cleaners");
   }
 
   const recurInvalid = recurrence !== "none" && days.length === 0;

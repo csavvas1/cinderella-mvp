@@ -394,10 +394,10 @@ function Shell() {
       || pathname.startsWith("/cleaner")   // /cleaners list + /cleaner/:id detail
       || pathname.startsWith("/reviews")   // all-reviews page reached from a cleaner
       || pathname.startsWith("/confirmed"); // post-book confirmation
-    if (!inBookFlow) sessionStorage.removeItem("book-form");
+    if (!inBookFlow) { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
   }, [pathname]);
   useEffect(() => {
-    if (role !== "customer") sessionStorage.removeItem("book-form");
+    if (role !== "customer") { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
   }, [role]);
 
   // Handle the verify-email redirect (?verified=1|0). On success, refresh the
