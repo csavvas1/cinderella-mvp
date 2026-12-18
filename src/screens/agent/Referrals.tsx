@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Check, ChevronRight, Circle, Gift, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
@@ -33,11 +34,13 @@ function prevMonthDefaults() {
 }
 
 // Rolls from the last shown value to `target` with ease-out. Starts from 0 on each visit.
-function useCountUp(target: number, delay = 0, ms = 800) {
+// SwipePager keeps neighbour tabs mounted, so a visit starts when the tab becomes active.
+function useCountUp(target: number, active: boolean, delay = 0, ms = 800) {
   const shown = useRef(reducedMotion() ? target : 0);
   const [v, setV] = useState(shown.current);
   useEffect(() => {
     if (reducedMotion()) { shown.current = target; return; }
+    if (!active) { shown.current = 0; setV(0); return; }
     const from = shown.current;
     let raf = 0;
     let start = 0;
@@ -50,7 +53,7 @@ function useCountUp(target: number, delay = 0, ms = 800) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target, delay, ms]);
+  }, [target, active, delay, ms]);
   return reducedMotion() ? target : v;
 }
 const fmtCount = (v: number, target: number) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(1));
@@ -102,12 +105,13 @@ export default function Referrals() {
 
   const total = workEarn + referEarn;
   const perHour = tasks ? workEarn / Math.max(1, hoursWorked) : 0;
-  const totalUp = useCountUp(total);
-  const workUp = useCountUp(workEarn);
-  const referUp = useCountUp(referEarn);
-  const tasksUp = useCountUp(tasks, 250, 700);
-  const hoursUp = useCountUp(hoursWorked, 250, 700);
-  const perHourUp = useCountUp(perHour, 250, 700);
+  const active = useLocation().pathname === "/agent/referrals";
+  const totalUp = useCountUp(total, active);
+  const workUp = useCountUp(workEarn, active);
+  const referUp = useCountUp(referEarn, active);
+  const tasksUp = useCountUp(tasks, active, 250, 700);
+  const hoursUp = useCountUp(hoursWorked, active, 250, 700);
+  const perHourUp = useCountUp(perHour, active, 250, 700);
 
   function copy() {
     navigator.clipboard?.writeText(inviteText).catch(() => {});
