@@ -17,6 +17,7 @@ import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/pl
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
 import { sendEmailToUser } from "../../lib/notify";
+import { feel } from "../../lib/feel";
 
 const PLATFORMS: { v: ListingPlatform; t: string }[] = [
   { v: "airbnb", t: "Airbnb" },
@@ -641,7 +642,7 @@ function ReviewModal({ booking, onClose, onSubmit }: {
                 className={"revstar" + (n <= shown ? " on" : "")}
                 onMouseEnter={() => setHover(n)}
                 onMouseLeave={() => setHover(0)}
-                onClick={() => { setRating(n); setHover(0); }}
+                onClick={() => { setRating(n); setHover(0); feel("star"); }}
               >
                 <Star size={40} fill={n <= shown ? "currentColor" : "none"} />
               </button>

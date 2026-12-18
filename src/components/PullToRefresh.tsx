@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Mascot, { mascotReact } from "./Mascot";
+import { feel } from "../lib/feel";
 
 // Instagram-style pull-to-refresh. Wraps the scrolling content. When the user
 // drags DOWN while the scroll area is already at the very top, we pull the
@@ -101,7 +102,7 @@ export default function PullToRefresh({
       setSpin(true);
       mascotReact("scrub");
       setTransform(52, true);
-      try { await onRefresh(); } finally {
+      try { await onRefresh(); feel("refreshed"); } finally {
         setSpin(false);
         setIndicator(0);
         setTransform(0, true);

@@ -21,6 +21,7 @@ import { type Company, type CompanyPatch, type CompanyRow, rowToCompany, company
 import { BIZ_DEMO_EMAIL, STAFF_DEMO_EMAIL, SIGNUP_DEMO_EMAIL, demoBizAddresses, demoBizBookings, demoBizCards, demoBizChats, demoCompany, demoCompanyJobs, demoStaffTimeOff } from "../data/demoBusiness";
 import { resetDemoTeam } from "../lib/team";
 import { validatePhone } from "../lib/phone";
+import { feel } from "../lib/feel";
 
 // Guest <-> host messages relayed from Beds24; thread id = external booking id.
 interface GuestMsgRow {
@@ -1954,7 +1955,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "jobs" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "addresses" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "property_members" }, bump)
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, bump)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, (p) => {
+        bump();
+        if (p.eventType !== "INSERT") return;
+        const n = p.new as { user_id?: string; audience?: string; kind?: string };
+        if (n.user_id !== uid || n.audience !== "customer") return;
+        // Instant bookings insert their own "accepted" row while Confirmed is already celebrating.
+        if (n.kind === "booking_accepted" && !location.hash.startsWith("#/confirmed")) feel("accepted");
+        else if (n.kind === "job_completed") feel("done");
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "cards" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "identity_verifications" }, bump)
       .on("postgres_changes", { event: "*", schema: "public", table: "connected_listings" }, bump)
