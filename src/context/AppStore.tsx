@@ -783,6 +783,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [guestData, setGuestData] = useState<GuestData>(init.current.guestData);
   const guestDataRef = useRef(guestData);
   guestDataRef.current = guestData;
+  // guest favourites handed to an account but not yet confirmed in users.favourites
+  const guestFavPendingRef = useRef<string[]>([]);
   const [gateReason, setGateReason] = useState<GateReason | null>(null);
   const inApp = loggedIn || guest;
   // true until the initial Supabase session check resolves (avoids a login flash).
@@ -817,6 +819,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const prevLoggedIn = useRef<boolean>(init.current.loggedIn);
   // real agent accounts adapted into Cleaner objects, merged with the mock list.
   const [realCleaners, setRealCleaners] = useState<Cleaner[]>([]);
+  const lastLoadGuestRef = useRef(false);
   const [busySlots, setBusySlots] = useState<SlotBooking[]>([]);
   const [realReferees, setRealReferees] = useState<Referee[]>([]);
   const [errorToast, setErrorToast] = useState<string | null>(null);
@@ -1231,6 +1234,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // A pull-to-refresh re-hydrate must NOT reset the role, or it would bounce an
   // agent back to the customer side (their current side is not persisted here).
   async function hydrateProfile(uid: string, sessionEmail: string, applyLaunchSide = true) {
+    // snapshot before any await: a concurrent hydrate may clear guestData meanwhile
+    const gFav = mergeFavourites(guestDataRef.current.favourites, guestFavPendingRef.current);
+    if (gFav.length) guestFavPendingRef.current = gFav;
     let profile: ProfileFields | null = null;
     let review: Pick<AccountData, "agentStatus" | "agentReviewNote" | "agentApprovedAt"> | null = null;
     try {
@@ -1405,7 +1411,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           customerRep: profile?.customerRep ?? base.customerRep,
           supplyWarningAckVersion: profile?.supplyWarningAckVersion ?? base.supplyWarningAckVersion,
           accountNo: profile?.accountNo ?? base.accountNo,
-          favourites: mergeFavourites(profile?.favourites ?? base.favourites, guestDataRef.current.favourites),
+          favourites: gFav.length
+            ? mergeFavourites(mergeFavourites(base.favourites, profile?.favourites), gFav)
+            : profile?.favourites ?? base.favourites,
           pro: profile?.pro ?? base.pro,
           // fall back to local: signup seeds it before the users-row write lands
           businessCustomer: profile?.businessCustomer ?? base.businessCustomer ?? null,
@@ -1444,14 +1452,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setCurrentKey(uid);
     setCurrentEmail(sessionEmail);
     setLoggedIn(true);
-    const gFav = guestDataRef.current.favourites;
-    if (gFav.length) {
-      const merged = mergeFavourites(profile?.favourites, gFav);
+    if (gFav.length && profile) {
+      const merged = mergeFavourites(profile.favourites, gFav);
       void supabase.from("users").update(profileToRow({ favourites: merged })).eq("id", uid)
-        .then(({ error }) => { if (error) console.error("guest favourites merge failed:", error.message); });
+        .then(({ error }) => {
+          if (error) console.error("guest favourites merge failed:", error.message);
+          else guestFavPendingRef.current = [];
+        });
     }
     // keep the held pick until the Shell consumes it; drop everything else
     setGuest(false);
+    setGateReason(null);
     setGuestData((g) => ({ favourites: [], pick: g.pick }));
     // clear any stale optimistic reviews from localStorage — real users get truth from DB
     setAccounts((p) => p[uid] ? { ...p, [uid]: { ...p[uid], reviews: {} } } : p);
@@ -1499,6 +1510,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // seed local shell immediately so the app is usable without waiting on the row
     const biz = business?.companyName.trim() ? { companyName: business.companyName.trim(), vatNo: business.vatNo?.trim() || undefined } : null;
     const seedFav = guestDataRef.current.favourites;
+    guestFavPendingRef.current = seedFav;
     setAccounts((p) => ({ ...p, [uid]: { ...emptyAccount(name || "New user", code, false, phone?.trim() || ""), businessCustomer: biz, favourites: seedFav } }));
     setCurrentKey(uid);
     setCurrentEmail(data.user.email ?? email.trim());
@@ -1520,6 +1532,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }).eq("id", uid);
     // eslint-disable-next-line no-console
     if (e) console.error("signup profile write failed:", e.message);
+    else if (seedFav.length) guestFavPendingRef.current = [];
     // fire the branded welcome + verify email (best-effort; needs a live session)
     void sendWelcomeEmail(name);
     return {};
@@ -1529,6 +1542,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const leaving = currentKey;
     // Local scope: the default (global) also kills this account's admin dashboard and other devices.
     await supabase.auth.signOut({ scope: "local" });
+    guestFavPendingRef.current = [];
     if (opts?.forget && leaving) {
       setAccounts((p) => { const { [leaving]: _gone, ...rest } = p; return rest; });
       setJobs([]);
@@ -1619,8 +1633,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // Fetch the public agent directory once the user is signed in (RLS on the view
   // requires an authenticated session). Adapts each real agent into a Cleaner.
   useEffect(() => {
-    if (!loggedIn && !guest) { setRealCleaners([]); setDataReady(false); return; }
+    if (!loggedIn && !guest) { setRealCleaners([]); setDataReady(false); lastLoadGuestRef.current = false; return; }
     if (!loggedIn && guest) {
+      lastLoadGuestRef.current = true;
       let active = true; let settled = 0;
       const markSettled = () => { if (active && ++settled >= 2) setDataReady(true); };
       const settleTimer = setTimeout(() => { if (active) setDataReady(true); }, 4000);
@@ -1647,6 +1662,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       });
       return () => { active = false; clearTimeout(settleTimer); };
     }
+    // drop the city-less guest list so it never shows to a signed-in user
+    if (lastLoadGuestRef.current) { setRealCleaners([]); lastLoadGuestRef.current = false; }
     let active = true;
     // dataReady gates the splash lift: flip true once BOTH loads settle (ok or
     // error — an error shouldn't trap the user behind the curtain forever).

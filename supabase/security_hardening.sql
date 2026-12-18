@@ -43,7 +43,7 @@ where u.is_agent = true
 -- The view is owner-privileged and auto-updatable: writes through it would
 -- bypass users RLS, so it must stay read-only for API roles.
 revoke insert, update, delete, truncate, trigger, references on public_agents from anon, authenticated;
-grant select on public_agents to anon, authenticated;
+grant select on public_agents to authenticated;
 
 -- ---- helper: is this statement running with server privileges? ------------
 create or replace function is_server_role() returns boolean

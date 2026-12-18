@@ -85,4 +85,4 @@ where u.is_agent = true
   and (not u.is_test or exists (select 1 from users me where me.id = auth.uid() and me.is_test));
 
 revoke insert, update, delete, truncate, trigger, references on public_agents from anon, authenticated;
-grant select on public_agents to anon, authenticated;
+grant select on public_agents to authenticated;

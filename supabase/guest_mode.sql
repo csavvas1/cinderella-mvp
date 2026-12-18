@@ -6,9 +6,9 @@
 create or replace view public.guest_agents as
 select
   u.id,
-  split_part(trim(u.name), ' ', 1)
-    || case when position(' ' in trim(u.name)) > 0
-            then ' ' || left(regexp_replace(trim(u.name), '^.*\s', ''), 1) || '.'
+  (regexp_split_to_array(btrim(u.name), '\s+'))[1]
+    || case when cardinality(regexp_split_to_array(btrim(u.name), '\s+')) > 1
+            then ' ' || left((regexp_split_to_array(btrim(u.name), '\s+'))[cardinality(regexp_split_to_array(btrim(u.name), '\s+'))], 1) || '.'
             else '' end                                   as name,
   jsonb_strip_nulls(jsonb_build_object(
     'photoUrl',    u.agent_profile->'photoUrl',
@@ -57,9 +57,9 @@ create or replace view public.guest_reviews as
 select
   r.id,
   r.cleaner_id,
-  split_part(trim(r.author), ' ', 1)
-    || case when position(' ' in trim(r.author)) > 0
-            then ' ' || left(regexp_replace(trim(r.author), '^.*\s', ''), 1) || '.'
+  (regexp_split_to_array(btrim(r.author), '\s+'))[1]
+    || case when cardinality(regexp_split_to_array(btrim(r.author), '\s+')) > 1
+            then ' ' || left((regexp_split_to_array(btrim(r.author), '\s+'))[cardinality(regexp_split_to_array(btrim(r.author), '\s+'))], 1) || '.'
             else '' end                                   as author,
   r.rating,
   r.text,
