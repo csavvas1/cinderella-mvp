@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Circle, Gift, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
@@ -10,6 +10,7 @@ import { useSwipeDownClose } from "../../lib/useSwipeDownClose";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import type { Referee } from "../../context/AppStore";
 import { t, tn, LOCALE, localized } from "../../lib/i18n";
+import { reducedMotion } from "../../lib/feel";
 
 // Month names in the UI language; monthNumber() maps a LOCALE name back to 1-12.
 const MONTHS = localized(() => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" })));
@@ -30,6 +31,29 @@ function prevMonthDefaults() {
   d.setMonth(d.getMonth() - 1);
   return { month: MONTHS[d.getMonth()], year: String(d.getFullYear()) };
 }
+
+// Rolls from the last shown value to `target` with ease-out. Starts from 0 on each visit.
+function useCountUp(target: number, delay = 0, ms = 800) {
+  const shown = useRef(reducedMotion() ? target : 0);
+  const [v, setV] = useState(shown.current);
+  useEffect(() => {
+    if (reducedMotion()) { shown.current = target; setV(target); return; }
+    const from = shown.current;
+    let raf = 0;
+    let start = 0;
+    const step = (now: number) => {
+      if (!start) start = now + delay;
+      const p = Math.min(1, Math.max(0, (now - start) / ms));
+      shown.current = from + (target - from) * (1 - Math.pow(1 - p, 3));
+      setV(shown.current);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, delay, ms]);
+  return v;
+}
+const fmtCount = (v: number, target: number) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(1));
 
 export default function Referrals() {
   const { referralCode, referees, jobs, myUid } = useStore();
@@ -77,6 +101,13 @@ export default function Referrals() {
   const referEarn = rows.reduce((s, x) => s + x.reward.referrerReward, 0);
 
   const total = workEarn + referEarn;
+  const perHour = tasks ? workEarn / Math.max(1, hoursWorked) : 0;
+  const totalUp = useCountUp(total);
+  const workUp = useCountUp(workEarn);
+  const referUp = useCountUp(referEarn);
+  const tasksUp = useCountUp(tasks, 250, 700);
+  const hoursUp = useCountUp(hoursWorked, 250, 700);
+  const perHourUp = useCountUp(perHour, 250, 700);
 
   function copy() {
     navigator.clipboard?.writeText(inviteText).catch(() => {});
@@ -97,27 +128,27 @@ export default function Referrals() {
       <div className="earncard" style={{ marginTop: 8 }}>
         <div className="earncard__head">
           <span className="earncard__lbl">{t("Total · {month}", { month: monthName })}</span>
-          <span className="earncard__amt">€{total.toFixed(0)}</span>
+          <span className="earncard__amt" data-final={`€${total.toFixed(0)}`}>€{totalUp.toFixed(0)}</span>
         </div>
         <div className="earncard__stats">
-          <div><b>€{workEarn.toFixed(0)}</b><span>{t("from work")}</span></div>
+          <div><b>€{workUp.toFixed(0)}</b><span>{t("from work")}</span></div>
           <div className="earncard__div" />
-          <div><b>€{referEarn.toFixed(0)}</b><span>{t("from referrals")}</span></div>
+          <div><b>€{referUp.toFixed(0)}</b><span>{t("from referrals")}</span></div>
         </div>
       </div>
 
       {/* work snapshot */}
       <div className="statgrid" style={{ gridTemplateColumns: "1fr 1fr 1fr", marginTop: 12 }}>
         <div className="statbox">
-          <div className="statval">{tasks}</div>
+          <div className="statval">{fmtCount(tasksUp, tasks)}</div>
           <div className="statlbl">{t("Jobs")}</div>
         </div>
         <div className="statbox">
-          <div className="statval">{hoursWorked}</div>
+          <div className="statval">{fmtCount(hoursUp, hoursWorked)}</div>
           <div className="statlbl">{t("Hours")}</div>
         </div>
         <div className="statbox">
-          <div className="statval">{tasks ? (workEarn / Math.max(1, hoursWorked)).toFixed(1) : "0"}</div>
+          <div className="statval">{tasks ? perHourUp.toFixed(1) : "0"}</div>
           <div className="statlbl">{t("€/hr avg")}</div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { env } from "./db";
-import { acceptConsents, signIn } from "./helpers";
+import { acceptConsents, go, signIn } from "./helpers";
 
 // The app tour is first-run per device and every test starts in a fresh browser context.
 test.beforeEach(async ({ page }) => {
@@ -46,4 +46,23 @@ test("Vibration row is hidden where vibrate does not exist", async ({ page }) =>
   await openSettings(page);
   await expect(page.locator(".setrow", { hasText: "Sounds" })).toBeVisible();
   await expect(page.locator(".setrow", { hasText: "Vibration" })).toHaveCount(0);
+});
+
+test("Earnings numbers count up to their final values", async ({ page }) => {
+  await signIn(page, env.cleaner);
+  await go(page, "/agent/referrals");
+  const amt = page.locator(".earncard__amt");
+  await expect(amt).toBeVisible();
+  await expect(amt).toHaveAttribute("data-final", /^€\d+$/);
+  const final = await amt.getAttribute("data-final");
+  await expect(amt).toHaveText(final!, { timeout: 3_000 });
+});
+
+test("Earnings shows final values at once under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page, env.cleaner);
+  await go(page, "/agent/referrals");
+  const amt = page.locator(".earncard__amt");
+  await expect(amt).toBeVisible();
+  expect(await amt.textContent()).toBe(await amt.getAttribute("data-final"));
 });
