@@ -9,6 +9,7 @@ import ConsentGate from "./components/ConsentGate";
 import { CLEANER_DOC_IDS } from "./data/legal";
 import TabBar from "./components/TabBar";
 import SupportChat from "./components/SupportChat";
+import GuestGate from "./components/GuestGate";
 import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
@@ -146,7 +147,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 }
 
 function Shell() {
-  const { supportOpen, openSupport, closeSupport, openAccount } = useStore();
+  const { supportOpen, openSupport, closeSupport, openAccount, guest } = useStore();
   const { accountKind, agentProfile, userPhone, needsCleanerConsent, recordConsent } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
@@ -533,6 +534,7 @@ function Shell() {
         </div>
       )}
       {supportOpen && <SupportChat onClose={closeSupport} />}
+      {guest && <GuestGate />}
     </>
   );
 }

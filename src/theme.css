@@ -5131,3 +5131,6 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__pick-name { font-weight: 700; font-size: 14px; }
 .sx__pick-sub { font-size: 12px; color: var(--muted); }
 .sx__pick-tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--indigo-soft); color: var(--indigo-ink); }
+.modal__backdrop.guestgate { padding: 0; align-items: stretch; }
+.modal.guestgate__sheet { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; padding: 0; overflow: hidden; }
+.guestgate__sheet > .sx { flex: 1; min-height: 0; }
