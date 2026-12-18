@@ -1609,6 +1609,10 @@ const EL: Record<string, string> = {
   "Last step: add your home": "Τελευταίο βήμα: πρόσθεσε το σπίτι σου",
   "So cleaners know where to come and how big the job is.": "Ώστε οι καθαριστές να ξέρουν πού να έρθουν και πόσο μεγάλη είναι η δουλειά.",
   "Add my home": "Πρόσθεσε σπίτι",
+  "Every week": "Κάθε εβδομάδα",
+  "Just once": "Μία φορά",
+  "Book {name} again": "Κλείσε ξανά: {name}",
+  "{property} is sparkling!": "{property}: όλα λάμπουν!",
 };
 
 export default EL;
