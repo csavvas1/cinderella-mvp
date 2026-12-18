@@ -1616,6 +1616,7 @@ const EL: Record<string, string> = {
   "Your home is sparkling!": "Το σπίτι σου: όλα λάμπουν!",
   "Rate {n} star": "Βαθμολογία {n} αστέρι",
   "Rate {n} stars": "Βαθμολογία {n} αστέρια",
+  "Continue as guest": "Συνέχεια ως επισκέπτης",
 };
 
 export default EL;

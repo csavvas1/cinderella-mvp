@@ -4,7 +4,9 @@ import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
 import { ArrowLeft, Briefcase, Check, Eye, EyeOff, Globe, Home } from "lucide-react";
-import { lang, setLang, t, useLang, type Lang } from "../lib/i18n";
+import { fmtDate, lang, setLang, t, useLang, type Lang } from "../lib/i18n";
+import type { GuestPick } from "../lib/guest";
+import Avatar from "../components/Avatar";
 import { callingCode, validatePhone, type CountryCode } from "../lib/phone";
 import { CountrySheet, phoneError } from "../components/PhoneInput";
 
@@ -78,10 +80,11 @@ function captureReferral(): string {
   return sessionStorage.getItem("pendingRef") || "";
 }
 
-export default function Login({ demoSignup = false }: { demoSignup?: boolean } = {}) {
-  const { loginDemo, login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition } = useStore();
+type LoginProps = { demoSignup?: boolean; initialMode?: "in" | "up"; onBack?: () => void; pick?: GuestPick | null };
+export default function Login({ demoSignup = false, initialMode, onBack, pick = null }: LoginProps = {}) {
+  const { loginDemo, login, signup, resetPassword, biometricEnabled, biometricEmail, loginWithBiometric, disableBiometric, lastAccount, beginAuthTransition, endAuthTransition, continueAsGuest, cleaners } = useStore();
   useLang();
-  const [mode, setMode] = useState<"in" | "up">(() => (demoSignup || captureReferral() ? "up" : "in"));
+  const [mode, setMode] = useState<"in" | "up">(() => initialMode ?? (demoSignup || captureReferral() ? "up" : "in"));
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [isBiz, setIsBiz] = useState(demoSignup);
@@ -258,6 +261,18 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
     </button>
   );
 
+  const picked = pick ? cleaners.find((c) => c.id === pick.cleanerId) : undefined;
+  const pickCard = pick && picked ? (
+    <div className="sx__pick">
+      <Avatar photoUrl={picked.photoUrl} name={picked.name} className="avatar sm" />
+      <div className="sx__pick-main">
+        <div className="sx__pick-name">{picked.name}</div>
+        <div className="sx__pick-sub">{[pick.date && fmtDate(pick.date, false), pick.time].filter(Boolean).join(" · ")}</div>
+      </div>
+      <span className="sx__pick-tag">{t("Saved")}</span>
+    </div>
+  ) : null;
+
   let sheet: ReactNode;
   if (view === "quick") {
     sheet = (
@@ -295,6 +310,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   } else if (view === "in") {
     sheet = (
       <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+        {pickCard}
         <h2>{t("Welcome back")}</h2>
         <p className="sx__sub">{t("Sign in to book and manage your cleans.")}</p>
         <Fl id="li-email" label={t("Email")}>
@@ -308,6 +324,9 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
         <button type="submit" className="btn sx__go" disabled={busy || locked}>
           {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Sign in")}
         </button>
+        {!onBack && (
+          <button type="button" className="btn secondary sx__guest" onClick={continueAsGuest}>{t("Continue as guest")}</button>
+        )}
         <p className="sx__alt">
           {t("New to Cinderella?")}{" "}
           <button type="button" disabled={busy} onClick={toSignUp}>{t("Create account")}</button>
@@ -317,6 +336,7 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
   } else {
     sheet = (
       <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+        {pickCard}
         <h2>{t("Create your account")}</h2>
 
         <div className={"sx__seg" + (isBiz ? " biz" : "")} role="radiogroup" aria-label={t("Account type")}>
@@ -395,6 +415,11 @@ export default function Login({ demoSignup = false }: { demoSignup?: boolean } =
 
   return (
     <div className={"screen sx sx--" + view + (authing ? " sx--out" : "")}>
+      {onBack && (
+        <button type="button" className="sx__back sx__back--overlay" onClick={onBack}>
+          <ArrowLeft size={16} strokeWidth={2.4} />{t("Back")}
+        </button>
+      )}
       <div className="sx__hero">
         <WordmarkGreek height={view === "up" ? 56 : 64} />
         <p>{t("Spotless homes, booked in a tap.")}</p>
