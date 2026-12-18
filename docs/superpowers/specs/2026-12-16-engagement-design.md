@@ -365,6 +365,13 @@ A new nav item after Overview in `admin/src/App.tsx`, route `/engagement`. Read-
 - **Browsed** (first guest session per device per day) and **tapped book** come from the guest app through the anon RPC `guest_metric(kind)`. It increments `guest_metrics(day, kind, count)`.
 - **Signed up** and **booked** are counted on the server from a new `users.from_guest boolean`, set at sign-up when the guest flow is active. No personal data.
 - The anon counters can be inflated by a hostile client. That's acceptable for a trend chart. The RPC accepts only the two kinds.
+- **Hook points left by guest mode** (handover `docs/handoffs/2026-12-18-guest-mode-handover.md` §4.2):
+  - `continueAsGuest()` in `AppStore` calls `guest_metric('browsed')`. The client dedupes per device per day with a localStorage date key.
+  - The **Create account to book** tap in `CleanerDetail`, inside `requireAccount("book", …)`, calls `guest_metric('tapped_book')`.
+  - At sign-up, the `cameFromGuest` boolean from `AppStore` sets `users.from_guest`.
+  - Guest mode creates none of `guest_metrics`, `guest_metric()` or `from_guest`. This spec owns them.
+  - If guest mode isn't built yet when Phase 5 starts, ship the table, the RPC and the column, and leave the client calls to land with guest mode.
+- **Admin nav:** both chats edit `admin/src/App.tsx` and `admin-api`. This spec adds `/engagement` after Overview and the action `engagement`. Guest mode adds **Guest support** next to the support screens and the action `guest_support_list`. Pull before editing either file.
 
 ---
 
@@ -385,6 +392,9 @@ A new nav item after Overview in `admin/src/App.tsx`, route `/engagement`. Read-
 
 - **RLS:** users read only their own rows in `host_streaks`, `customer_credits`, `achievements` and `cleaner_stats`. All writes come from triggers, cron or service role.
 - **Exposed level:** `public_agents` and `guest_agents` get a `level` column so customers can see it.
+  - Use `create or replace view` and **append `level` as the last column**, because Postgres rejects reordering existing view columns.
+  - `guest_agents` is created by guest mode (`supabase/guest_mode.sql`). If it doesn't exist when the Phase 3 migration runs, add `level` to `public_agents` only. Then add it to `guest_agents` in a follow-up after `guest_mode.sql` has run (re-check before running).
+  - Before replacing either view, read its live definition with `pg_get_viewdef`, so the row filter and existing columns stay exactly as they are.
 - **Triggers on `bookings`:**
   - Before insert/update: extend `enforce_booking_price` with the step reward, credits and the floor (4.3), and the Royal commission cut.
   - After status → `completed`: host and cleaner streak +1 (once per week), cycle bookkeeping, free-clean issue at week 12, badges, levels, referral settlement.
