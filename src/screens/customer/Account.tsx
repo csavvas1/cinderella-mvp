@@ -1488,7 +1488,7 @@ export default function Account() {
                     <div className="setrow__sub">{t("Soft chime when a booking is confirmed or a cleaning is done")}</div>
                   </div>
                 </div>
-                <div className={"switch" + (feelPrefs.sound ? " on" : "")}><div className="switch__dot" /></div>
+                <div role="switch" aria-checked={feelPrefs.sound} aria-label={t("Sounds")} className={"switch" + (feelPrefs.sound ? " on" : "")}><div className="switch__dot" /></div>
               </div>
               {canVibrate && (
                 <div className="setrow setrow--tap" onClick={() => toggleFeel("vibrate")}>
@@ -1499,7 +1499,7 @@ export default function Account() {
                       <div className="setrow__sub">{t("Short buzz on important moments")}</div>
                     </div>
                   </div>
-                  <div className={"switch" + (feelPrefs.vibrate ? " on" : "")}><div className="switch__dot" /></div>
+                  <div role="switch" aria-checked={feelPrefs.vibrate} aria-label={t("Vibration")} className={"switch" + (feelPrefs.vibrate ? " on" : "")}><div className="switch__dot" /></div>
                 </div>
               )}
             </div>

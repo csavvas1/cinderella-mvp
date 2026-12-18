@@ -2,10 +2,17 @@ import { expect, test } from "@playwright/test";
 import { env } from "./db";
 import { acceptConsents, signIn } from "./helpers";
 
-// The fixture customer has no bookings, so the first-run app tour can open over the screen.
+// The app tour is first-run per device and every test starts in a fresh browser context.
 test.beforeEach(async ({ page }) => {
   await page.addLocatorHandler(page.getByRole("button", { name: "Skip tour" }), async (b) => { await b.click(); });
 });
+
+async function signInCustomer(page: import("@playwright/test").Page) {
+  await signIn(page, env.customer);
+  if (await page.locator("button.legalrow").first().isVisible({ timeout: 5_000 }).catch(() => false)) {
+    await acceptConsents(page);
+  }
+}
 
 async function openSettings(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Account", exact: true }).click();
@@ -14,10 +21,7 @@ async function openSettings(page: import("@playwright/test").Page) {
 }
 
 test("Settings Feel switches default on and persist on this device", async ({ page }) => {
-  await signIn(page, env.customer);
-  if (await page.locator("button.legalrow").first().isVisible({ timeout: 5_000 }).catch(() => false)) {
-    await acceptConsents(page);
-  }
+  await signInCustomer(page);
   await openSettings(page);
 
   const sounds = page.locator(".setrow", { hasText: "Sounds" });
@@ -38,7 +42,7 @@ test("Settings Feel switches default on and persist on this device", async ({ pa
 
 test("Vibration row is hidden where vibrate does not exist", async ({ page }) => {
   await page.addInitScript(() => { delete (Navigator.prototype as { vibrate?: unknown }).vibrate; });
-  await signIn(page, env.customer);
+  await signInCustomer(page);
   await openSettings(page);
   await expect(page.locator(".setrow", { hasText: "Sounds" })).toBeVisible();
   await expect(page.locator(".setrow", { hasText: "Vibration" })).toHaveCount(0);
