@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Clock, MapPin, MessageCircle, Pencil, Plus, Repeat, Star, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import { CLEANERS, isCleanerFree, estimateCleaningHours, isWeekend } from "../../data/cleaners";
 import TimeSelect from "../../components/TimeSelect";
@@ -57,7 +57,7 @@ export default function Bookings() {
   const { bookings, addresses, cancelBooking, addReview, updateBooking, updateSeries, cancelSeries,
     externalBookings, connectedListings, notify, openAccount, dismissBooking, addManualStay, removeExternalBooking,
     setBookingLate, assignDispatchCleaner, jobs, createThread, ensureThread, myUid, userName,
-    cleaners: realCleaners,
+    cleaners: realCleaners, accountOpen, supportOpen,
     } = useStore();
   const [manualOpen, setManualOpen] = useState(false);
   const [editManual, setEditManual] = useState<import("../../types").ExternalBooking | null>(null);
@@ -76,6 +76,32 @@ export default function Bookings() {
   const [seriesFor, setSeriesFor] = useState<string | null>(null);
   const [propFilter, setPropFilter] = useState("all");
   const [cancelTicket, setCancelTicket] = useState<Booking | null>(null);
+
+  // "Sparkling!" pop-up: once per booking, newest completed + unrated cleaning
+  // from the last 7 days, only on Book/Calendar and never over another sheet.
+  const { pathname } = useLocation();
+  const [sparkle, setSparkle] = useState<Booking | null>(null);
+  useEffect(() => {
+    if (sparkle || (pathname !== "/book" && pathname !== "/bookings")) return;
+    const cutoff = localISO(new Date(Date.now() - 7 * 864e5));
+    const eligible = bookings
+      .filter((x) => x.status === "completed" && !x.rating && !x.dismissedByCustomer && x.date >= cutoff)
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const latest = eligible[0];
+    if (!latest || localStorage.getItem("sparkle-seen:" + latest.id)) return;
+    const tryOpen = () => {
+      if (accountOpen || supportOpen || reviewFor || editFor || refundFor || tipFor || seriesFor
+        || cancelTicket || manualOpen || editManual || pickForBooking) return false;
+      if (document.querySelector(".modal__backdrop, .tour")) return false;
+      for (const x of eligible) localStorage.setItem("sparkle-seen:" + x.id, "1");
+      setSparkle(latest);
+      return true;
+    };
+    if (tryOpen()) return;
+    const id = setInterval(() => { if (tryOpen()) clearInterval(id); }, 800);
+    return () => clearInterval(id);
+  }, [pathname, bookings, sparkle, accountOpen, supportOpen, reviewFor, editFor, refundFor, tipFor, seriesFor,
+    cancelTicket, manualOpen, editManual, pickForBooking]);
 
   // Deep-link from a review-reminder email: ?review=<bookingId> jumps to that
   // booking's day AND opens the review sheet. Retries until bookings load, then
@@ -431,6 +457,16 @@ export default function Bookings() {
         </>
       )}
 
+      {sparkle && (
+        <SparklingPopup
+          booking={sparkle}
+          onRate={(n) => saveReview(sparkle, n, "")}
+          onLowRate={(n) => { const b = sparkle; setSparkle(null); setReviewFor({ ...b, rating: n }); }}
+          onRebook={() => { const b = sparkle; setSparkle(null); rebookCleaner(b, "none"); }}
+          onClose={() => setSparkle(null)}
+        />
+      )}
+
       {reviewFor && (
         <ReviewModal
           booking={reviewFor}
@@ -723,6 +759,64 @@ function ReviewModal({ booking, onClose, onSubmit, onRebook }: {
           )}
         </div>
       )}
+    </Modal>
+  );
+}
+
+/* ---------------- Sparkling pop-up ---------------- */
+function SparklingPopup({ booking, onRate, onLowRate, onRebook, onClose }: {
+  booking: Booking; onRate: (n: number) => void; onLowRate: (n: number) => void;
+  onRebook: () => void; onClose: () => void;
+}) {
+  const [hover, setHover] = useState(0);
+  const [rated, setRated] = useState(0);
+  useEffect(() => { feel("sparkling"); }, []);
+
+  function pick(n: number) {
+    feel("star");
+    if (n <= 3) { onLowRate(n); return; }
+    onRate(n);
+    setRated(n);
+  }
+
+  return (
+    <Modal onClose={onClose} title="">
+      <div className="revpane revthanks">
+        <Mascot mood="proud" size={96} />
+        <b className="revthanks__title">
+          {rated ? t("Thank you!") : t("{property} is sparkling!", { property: booking.addressNickname })}
+        </b>
+        {rated ? (
+          <>
+            <span className="revthanks__stars">
+              {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={20} fill={n <= rated ? "currentColor" : "none"} />)}
+            </span>
+            <div style={{ height: 14 }} />
+            <button className="btn" onClick={onRebook}
+              style={{ width: "100%", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <Repeat size={16} />{t("Book {name} again", { name: booking.cleanerName })}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="sub" style={{ textAlign: "center", margin: "6px 0 0" }}>
+              {t("How was your cleaning with {name}?", { name: booking.cleanerName })}
+            </p>
+            <div className="revstars" role="radiogroup" aria-label={t("Star rating")}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={false}
+                  aria-label={tn(n, "{n} star", "{n} stars")}
+                  className={"revstar" + (n <= hover ? " on" : "")}
+                  onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
+                  onClick={() => pick(n)}>
+                  <Star size={40} fill={n <= hover ? "currentColor" : "none"} />
+                </button>
+              ))}
+            </div>
+            <button type="button" className="linkbtn" onClick={onClose}>{t("Not now")}</button>
+          </>
+        )}
+      </div>
     </Modal>
   );
 }
