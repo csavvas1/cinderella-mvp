@@ -92,6 +92,7 @@ export default function Bookings() {
     const tryOpen = () => {
       if (accountOpen || supportOpen || reviewFor || editFor || refundFor || tipFor || seriesFor
         || cancelTicket || manualOpen || editManual || pickForBooking) return false;
+      if (new URLSearchParams(window.location.search).has("review")) return false;
       if (document.querySelector(".modal__backdrop, .tour")) return false;
       for (const x of eligible) localStorage.setItem("sparkle-seen:" + x.id, "1");
       setSparkle(latest);
@@ -247,6 +248,7 @@ export default function Bookings() {
   // Persist a review and tell the cleaner. Shared by the review modal and the
   // Sparkling pop-up so both write through the same path.
   function saveReview(b: Booking, rating: number, text: string) {
+    if (bookings.find((x) => x.id === b.id)?.rating) return;
     const r: Review = {
       // author = the reviewer's real account name (was hardcoded
       // "Savvas (you)" which mislabelled every review). id must be a real
@@ -802,12 +804,13 @@ function SparklingPopup({ booking, onRate, onLowRate, onRebook, onClose }: {
             <p className="sub" style={{ textAlign: "center", margin: "6px 0 0" }}>
               {t("How was your cleaning with {name}?", { name: booking.cleanerName })}
             </p>
-            <div className="revstars" role="radiogroup" aria-label={t("Star rating")}>
+            <div className="revstars" role="group" aria-label={t("Star rating")}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={false}
-                  aria-label={tn(n, "{n} star", "{n} stars")}
+                <button key={n} type="button"
+                  aria-label={tn(n, "Rate {n} star", "Rate {n} stars")}
                   className={"revstar" + (n <= hover ? " on" : "")}
                   onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)}
+                  onFocus={() => setHover(n)} onBlur={() => setHover(0)}
                   onClick={() => pick(n)}>
                   <Star size={40} fill={n <= hover ? "currentColor" : "none"} />
                 </button>

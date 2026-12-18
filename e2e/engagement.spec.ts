@@ -112,7 +112,7 @@ test("Sparkling pop-up shows once per booking", async ({ page }) => {
 test("Sparkling five stars saves the rating and offers Book again", async ({ page }) => {
   const { id, addressId } = await openWithUnrated(page);
   const pop = page.locator(".modal", { hasText: "E2E Flat is sparkling!" });
-  await pop.getByRole("radio", { name: "5 stars" }).click();
+  await pop.getByRole("button", { name: "Rate 5 stars" }).click();
   await expect(page.locator(".modal", { hasText: "Thank you!" })).toBeVisible();
   await expect.poll(async () => (await rest("GET", `bookings?id=eq.${id}&select=rating`))[0].rating).toBe(5);
 
@@ -125,9 +125,20 @@ test("Sparkling five stars saves the rating and offers Book again", async ({ pag
 
 test("Sparkling low stars hands over to the review flow", async ({ page }) => {
   await openWithUnrated(page);
-  await page.locator(".modal", { hasText: "E2E Flat is sparkling!" }).getByRole("radio", { name: "2 stars" }).click();
+  await page.locator(".modal", { hasText: "E2E Flat is sparkling!" }).getByRole("button", { name: "Rate 2 stars" }).click();
   const review = page.locator(".modal", { hasText: "Rate E2E Cleaner" });
   await expect(review).toBeVisible();
   await expect(review.getByRole("button", { name: "Continue" })).toBeEnabled();
   await expect(page.locator(".modal", { hasText: "is sparkling!" })).toHaveCount(0);
+});
+
+test("Placing a booking clears the rebook cleaner so the next search lists everyone", async ({ page }) => {
+  await signInCustomer(page);
+  await page.evaluate((id) => sessionStorage.setItem("rebook-cleaner", id), env.cleaner.id);
+  await go(page, `/confirmed/${crypto.randomUUID()}`);
+  await expect(page).toHaveURL(/#\/confirmed\//);
+  await expect.poll(() => session(page, "rebook-cleaner")).toBeNull();
+  await go(page, "/book");
+  await expect(page).toHaveURL(/#\/book$/);
+  expect(await session(page, "rebook-cleaner")).toBeNull();
 });

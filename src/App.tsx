@@ -395,6 +395,7 @@ function Shell() {
       || pathname.startsWith("/reviews")   // all-reviews page reached from a cleaner
       || pathname.startsWith("/confirmed"); // post-book confirmation
     if (!inBookFlow) { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
+    else if (pathname.startsWith("/confirmed")) sessionStorage.removeItem("rebook-cleaner"); // booking placed
   }, [pathname]);
   useEffect(() => {
     if (role !== "customer") { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
