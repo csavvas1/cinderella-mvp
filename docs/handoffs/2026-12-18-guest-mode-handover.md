@@ -15,10 +15,10 @@ The point of this note: show exactly what the guest-mode chat did, what it was g
 | Spec | Done, committed `b21204b`: `docs/superpowers/specs/2026-12-18-growth-guest-mode-design.md`. **This is the source of truth.** |
 | User review of spec | **Approved** 2026-12-18. |
 | Implementation plan | **Done**, committed `f0c2f87`: `docs/superpowers/plans/2026-12-18-guest-mode.md` (11 tasks, full code, self-reviewed). It supersedes §5 below where they differ (see §7). |
-| Execution mode | **Waiting on user:** subagent-driven (recommended) or inline. |
+| Execution mode | **Subagent-driven.** User decided 2026-12-18; don't ask again. |
 | Code / SQL | **None written.** No migration run, no src changes. |
 
-**Resume (guest-mode work):** `git pull` → read the plan → ask user subagent vs inline if not answered → start Task 1. Commit + push after each task.
+**Resume (guest-mode work):** `git pull` → read the plan → start Task 1 with `superpowers:subagent-driven-development` (fresh implementer subagent per task, full task text in the prompt, omit the model param, review each diff before the next task). Commit + push after each task.
 
 The user already settled the overlap in your chat ("Keep committed v6"). Your engagement spec (`b37e05b`, line 14) correctly says guest mode follows the guest spec, and that sections A–D of `phase5.html` are superseded.
 
