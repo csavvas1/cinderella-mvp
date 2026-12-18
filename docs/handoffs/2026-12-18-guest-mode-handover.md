@@ -13,9 +13,12 @@ The point of this note: show exactly what the guest-mode chat did, what it was g
 |---|---|
 | Brainstorm + mockups v1–v6 | Done. User approved **v6**: `.superpowers/brainstorm/1930-1797588774/content/phase5-inc1-guest-v6.html` (9 screens). Older versions deleted. |
 | Spec | Done, committed `b21204b`: `docs/superpowers/specs/2026-12-18-growth-guest-mode-design.md`. **This is the source of truth.** |
-| User review of spec | **Waiting.** The user hasn't approved it yet. |
-| Implementation plan | Not written. Next step after spec approval (superpowers:writing-plans → `docs/superpowers/plans/2026-12-18-guest-mode.md`). |
+| User review of spec | **Approved** 2026-12-18. |
+| Implementation plan | **Done**, committed `f0c2f87`: `docs/superpowers/plans/2026-12-18-guest-mode.md` (11 tasks, full code, self-reviewed). It supersedes §5 below where they differ (see §7). |
+| Execution mode | **Waiting on user:** subagent-driven (recommended) or inline. |
 | Code / SQL | **None written.** No migration run, no src changes. |
+
+**Resume (guest-mode work):** `git pull` → read the plan → ask user subagent vs inline if not answered → start Task 1. Commit + push after each task.
 
 The user already settled the overlap in your chat ("Keep committed v6"). Your engagement spec (`b37e05b`, line 14) correctly says guest mode follows the guest spec, and that sections A–D of `phase5.html` are superseded.
 
@@ -174,3 +177,49 @@ Check before skipping, then tell the user which tasks are already done:
 - `admin/src/App.tsx` for a Guest support item
 
 Anything not found stays with the guest-mode chat, per §3.
+
+---
+
+## 7. Plan vs this note (2026-12-18, plan `f0c2f87`)
+
+The plan is the build source. Where it differs from §5:
+
+- **Task order (plan):**
+  1. `src/lib/guest.ts` + `tests/guest.test.ts` (TDD; run with `node --test --experimental-strip-types tests/guest.test.ts`; tests sit outside `src` because tsconfig only includes `src`). Types `GuestPick`, `GuestData`, `GateReason`; helpers `emptyGuestData`, `shortName`, `mergeFavourites`, `sanitizeGuestData`, `pickToDraft`.
+  2. `supabase/guest_mode.sql` + anon verify script `~/.claude/scripts/cinderella_verify_guest_mode.mjs`.
+  3. AppStore guest state.
+  4. Guest fetch branch + splash `(!inApp || dataReady)`.
+  5. `main.tsx` + App gate (`<Shell key="guest"/>`).
+  6. Login: `initialMode`, `onBack`, `pick` props, Continue as guest, held-pick card.
+  7. `GuestGate` component.
+  8. Guest screens + new `src/screens/customer/GuestAccount.tsx` (Shell swaps it in for `Account` when `guest`).
+  9. Return-to-pick effect in Shell.
+  10. admin-api `guestSupport` action + `admin/src/screens/GuestSupport.tsx` + `/guest-support` route.
+  11. Greek strings, `e2e/guest.spec.ts` (5 tests), live PWA check.
+- **Security addition:** `revoke select on public.public_agents from anon;` (anon should never read it). The verify script checks this, the guest view key allow-lists, and that `users`/`reviews`/`guest_support` select is denied.
+- **`guest_agents` columns** (order fixed): `id, name, agent_profile, customer_rating, customer_reviews_count, company_name, company_logo`. Engagement appends `level` last.
+- **Guest favourites/pick persist** in the `cinderella-state-v11` blob as `guest` + `guestData`.
+- **Agent switch** for guests calls `requireAccount("agent")`; intent survives sign-up via `sessionStorage["guest-intent"]="agent"`, and AppBar opens BecomeCleaner after login.
+- **Return to pick:**
+  - The pick is written into `sessionStorage["booking-draft"]` and the app navigates to `/cleaner/:id`.
+  - If there's no home yet, `sessionStorage["pick-addhome"]` auto-opens the PropertySheet on CleanerDetail, and its existing `onSaved` selects the new home.
+  - If the cleaner is gone, or doesn't cover the first home's city, the app goes to `/cleaners` (which already filters by `draft.city`).
+  - **There is no existing "not in your area" banner** in CleanerDetail, so none is built now; the "See cleaners near you" string is added for increment 2.
+- **Engagement hook comments** left in code: `// engagement: guest_metric('browsed')` in `continueAsGuest`, `// engagement: guest_metric('tapped_book')` in `requireAccount("book")`, and `cameFromGuest` in `doSignup` with `// engagement: users.from_guest`.
+- **Admin-api action name** is `guestSupport` (not `guest_support_list`).
+- **Feel** settings stay visible for guests (agreed with the engagement chat).
+
+## 8. Phase 5 increments after this one
+
+The user approved all 9 ideas, delivered in increments. Increment 1 is guest mode. Increments 2–4 each get their own mockup → spec → plan:
+- smart defaults
+- guest home builder
+- setup checklist
+- quick-pick chips
+- price context
+- loss-aversion reminders
+- empty states
+- cleaner profile polish
+- gestures
+
+The per-screen rule still applies: real screenshot vs new mockup, approval before code.
