@@ -54,9 +54,25 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
 }
 
+// Customer "job done" text. Cleaners have no gender field: EN uses the first
+// name, EL avoids gendered articles.
+function doneCopy(lang: string, cleaner: string, property: string) {
+  const first = cleaner.split(" ")[0] || cleaner;
+  return lang === "el"
+    ? { title: `${property}: όλα λάμπουν!`, body: `${cleaner} · Ο καθαρισμός ολοκληρώθηκε. Πάτα για βαθμολογία, παίρνει ένα δευτερόλεπτο.` }
+    : { title: `${property} is sparkling!`, body: `${cleaner} just finished. Tap to rate ${first}, it takes one second.` };
+}
+
 serve("agent-job-update", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+
+  // dryRun returns the text for a sample only; it reads and writes nothing.
+  const peek = await req.clone().json().catch(() => ({})) as { dryRun?: boolean; sample?: { cleaner?: string; property?: string } };
+  if (peek.dryRun) {
+    const c = peek.sample?.cleaner ?? "Elena Demetriou", p = peek.sample?.property ?? "My Home";
+    return json({ dryRun: true, en: doneCopy("en", c, p), el: doneCopy("el", c, p) });
+  }
 
   const auth = req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return json({ error: "not authenticated" }, 401);
@@ -145,8 +161,16 @@ serve("agent-job-update", async (req) => {
   // 3. notify the customer (insert into THEIR notifications row) + push
   if (notification && job.customer_uid) {
     const n = notification as Record<string, unknown>;
-    const title = String(n.title ?? "Σιντερέλλα").slice(0, 120);
-    const text = String(n.body ?? "").slice(0, 500);
+    let title = String(n.title ?? "Σιντερέλλα").slice(0, 120);
+    let text = String(n.body ?? "").slice(0, 500);
+    // job done: rebuild in the customer's language (the bell shows server text as-is)
+    if (n.kind === "job_completed" && job.booking_id) {
+      const [{ data: bk }, { data: u }] = await Promise.all([
+        admin.from("bookings").select("cleaner_name, address_nickname").eq("id", job.booking_id).maybeSingle(),
+        admin.from("users").select("lang").eq("id", job.customer_uid).maybeSingle(),
+      ]);
+      if (bk?.cleaner_name && bk.address_nickname) ({ title, body: text } = doneCopy(u?.lang ?? "en", bk.cleaner_name, bk.address_nickname));
+    }
     await admin.from("notifications").insert({
       id: n.id,
       user_id: job.customer_uid,
