@@ -215,6 +215,10 @@ body {
 .msc--sleepy .msc__shadow, .msc--scrub .msc__shadow, .msc--worried .msc__shadow { animation: none; }
 .msc__arm { position: absolute; inset: 0; transform-origin: 79.6% 60%; transform: rotate(-28deg); }
 .msc--wave .msc__arm { animation: msc-wave 3.6s ease-in-out infinite; }
+.msc--proud .msc__body { animation: cel-squash 1.3s both, cel-sway 2.8s ease-in-out 1.3s infinite; }
+.msc--proud .msc__arm { transform: rotate(-150deg); }
+.msc__spark { position: absolute; inset: 0; animation: msc-twinkle 1.6s ease-in-out infinite; }
+@keyframes msc-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.92); } }
 .msc__eyes, .msc__look { position: absolute; inset: 0; }
 .msc__look { transition: transform .25s ease-out; }
 .msc__eyes--blink { transform-origin: 50% 56.7%; animation: msc-blink 4.2s linear infinite; }

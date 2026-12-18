@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t, LOCALE } from "../lib/i18n";
 
-export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave";
+export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave" | "proud";
 
 const BODY = "#ffc94d";
 const BODY_SHADE = "#f0b232";
@@ -35,7 +35,7 @@ function EyesSvg({ mood }: { mood: MascotMood }) {
       </g>
     );
   }
-  if (mood === "scrub" || mood === "happy") {
+  if (mood === "scrub" || mood === "happy" || mood === "proud") {
     return (
       <g stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path d="M43 70 L48 65 L53 70" />
@@ -57,6 +57,7 @@ function Mouth({ mood }: { mood: MascotMood }) {
   switch (mood) {
     case "happy":
     case "wave":
+    case "proud":
       return (
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
@@ -86,7 +87,7 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
   shadow?: boolean;
 }) {
   const blinks = mood === "idle" || mood === "wave" || mood === "worried";
-  const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "sleepy" || mood === "worried" ? 0 : 2;
+  const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "sleepy" || mood === "worried" || mood === "proud" ? 0 : 2;
   const u = size / 120;
 
   return (
@@ -98,7 +99,7 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
       {shadow && <span className="msc__shadow" />}
       <span className="msc__body">
         <svg {...LAYER}>
-          <rect x="20" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} transform="rotate(28 24.5 72)" />
+          <rect x="20" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} transform={mood === "proud" ? "rotate(150 24.5 72)" : "rotate(28 24.5 72)"} />
         </svg>
         <span className="msc__arm">
           <svg {...LAYER}><rect x="91" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} /></svg>
@@ -143,6 +144,18 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
             <g fill="none" stroke={SCRUB} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M98 22 h8 l-8 9 h8" />
               <path d="M110 10 h5 l-5 6 h5" />
+            </g>
+          </svg>
+        </span>
+      )}
+      {mood === "proud" && (
+        <span className="msc__spark">
+          <svg {...LAYER}>
+            <g fill="#f7c948">
+              <path transform="translate(2 14) scale(.6)" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" />
+              <path transform="translate(100 8) scale(.75)" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" />
+              <path transform="translate(104 84) scale(.5)" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" />
+              <path transform="translate(4 92) scale(.45)" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z" />
             </g>
           </svg>
         </span>
