@@ -449,6 +449,7 @@ interface AppState {
   continueAsGuest: () => void;
   guestPick: GuestPick | null;
   clearPick: () => void;
+  dataReady: boolean;
   gateReason: GateReason | null;
   requireAccount: (reason: GateReason, pick?: GuestPick) => void;
   closeGate: () => void;
@@ -1663,7 +1664,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return () => { active = false; clearTimeout(settleTimer); };
     }
     // drop the city-less guest list so it never shows to a signed-in user
-    if (lastLoadGuestRef.current) { setRealCleaners([]); lastLoadGuestRef.current = false; }
+    if (lastLoadGuestRef.current) { setRealCleaners([]); setDataReady(false); lastLoadGuestRef.current = false; }
     let active = true;
     // dataReady gates the splash lift: flip true once BOTH loads settle (ok or
     // error — an error shouldn't trap the user behind the curtain forever).
@@ -2953,6 +2954,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     guestPick: guestData.pick,
     clearPick: () => setGuestData((g) => ({ ...g, pick: null })),
+    // first signed-in render still holds the guest list: the reset effect runs after children's
+    dataReady: dataReady && !(loggedIn && lastLoadGuestRef.current),
     gateReason,
     requireAccount: (reason, pick) => {
       if (pick) setGuestData((g) => ({ ...g, pick }));

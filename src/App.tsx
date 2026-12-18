@@ -15,6 +15,8 @@ import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
+import { pickToDraft } from "./lib/guest";
+import { cityFromAddress } from "./data/addressPresets";
 import { quietBoot, quietReload } from "./lib/boot";
 import { t, useLang } from "./lib/i18n";
 
@@ -149,6 +151,7 @@ function VerifyBanner({ onResend }: { onResend: () => Promise<{ ok: boolean; err
 
 function Shell() {
   const { supportOpen, openSupport, closeSupport, openAccount, guest } = useStore();
+  const { loggedIn, guestPick, clearPick, cleaners, addresses, dataReady } = useStore();
   const { accountKind, agentProfile, userPhone, needsCleanerConsent, recordConsent } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
   const nav = useNavigate();
@@ -361,6 +364,22 @@ function Shell() {
   useEffect(() => {
     nav(role === "agent" ? "/agent/jobs" : role === "business" ? "/business/jobs" : "/book", { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A pick held through sign-up/sign-in: restore the slot and return to that cleaner.
+  useEffect(() => {
+    if (!loggedIn || !guestPick || !dataReady) return;
+    const base = JSON.parse(sessionStorage.getItem("booking-draft") || "{}");
+    const home = addresses[0] ?? null;
+    const city = home ? cityFromAddress(home.address) : "";
+    sessionStorage.setItem("booking-draft", JSON.stringify(pickToDraft(guestPick, base, home, city)));
+    const c = cleaners.find((x) => x.id === guestPick.cleanerId);
+    const covers = !c || !city || !c.serviceCities?.length || c.serviceCities.includes(city);
+    if (c && !home) sessionStorage.setItem("pick-addhome", "1");
+    clearPick();
+    // the cleaner profile lives on the customer side; other roles would bounce it
+    if (role !== "customer") setRole("customer");
+    nav(c && covers ? "/cleaner/" + guestPick.cleanerId : "/cleaners");
+  }, [loggedIn, guestPick, dataReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // agent and business views stay locked until the account is approved
   useEffect(() => {
