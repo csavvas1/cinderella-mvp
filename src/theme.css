@@ -993,9 +993,14 @@ body {
 .btn {
   width: 100%; border: none; border-radius: 16px; padding: 15px; font-size: 16px;
   font-weight: 800; cursor: pointer; background: var(--indigo); color: #fff;
-  transition: transform .3s var(--ease-spring), background .15s;
+  box-shadow: 0 6px 16px -10px rgba(7, 20, 24, .45);
+  transition: transform .18s var(--ease-spring), box-shadow .18s ease-out, background .15s;
 }
-.btn:active { transform: scale(.97); }
+.btn:active {
+  transform: translateY(1.5px) scale(.97);
+  box-shadow: 0 2px 6px -4px rgba(7, 20, 24, .35);
+  transition-duration: .06s;
+}
 .btn.agent { background: var(--agent); }
 .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .btn.danger { background: #fef2f2; color: var(--red); border: 1px solid #fecaca; }
