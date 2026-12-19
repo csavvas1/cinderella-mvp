@@ -795,7 +795,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
     if (!intro) return;
-    const t = setTimeout(() => setMood("scrub"), 2500);
+    const t = setTimeout(() => setMood("scrub"), 2900);
     return () => clearTimeout(t);
   }, [intro]);
   useEffect(() => {
@@ -839,16 +839,13 @@ function SplashCurtain({ show }: { show: boolean }) {
       }}>
         <span className="splash__hero"><Mascot mood={mood} size={97} shadow={false} /></span>
       </div>
-      <div style={{
+      <div role="status" aria-label={t("Loading")} style={{
         position: "absolute", left: 0, right: 0, top: "50%",
         transform: "translateY(76px)",
         textAlign: "center", display: "flex", flexDirection: "column",
-        alignItems: "center", gap: 18,
+        alignItems: "center",
       }}>
         <span className="splash__mark"><WordmarkGreek height={40} /></span>
-        <div className="splashdots" aria-label={t("Loading")}>
-          <span /><span /><span />
-        </div>
       </div>
     </div>
   );
