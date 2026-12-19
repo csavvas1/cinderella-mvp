@@ -14,10 +14,25 @@ const AGENT_PROFILE_KEYS = ["photoUrl", "rateWeekday", "rateWeekend", "bio", "la
 
 type GuestAgentRow = { name?: string | null; agent_profile?: { rateWeekday?: number; serviceCities?: string[] } | null };
 
-async function enterGuest(page: Page) {
+// mirrors agentRowToCleaner: rows without a weekday rate are not listed
+const listedRows = (rows: GuestAgentRow[]) => rows.filter((r) => (r.agent_profile?.rateWeekday ?? 0) > 0);
+const serves = (r: GuestAgentRow, town: string) => {
+  const cities = r.agent_profile?.serviceCities ?? [];
+  return cities.length === 0 || cities.includes(town);
+};
+const expectedFor = (rows: GuestAgentRow[], town: string) => rows.filter((r) => serves(r, town)).map((r) => r.name || "Cleaner").sort();
+// the town with the most live cleaners, so tests don't depend on where they work today
+const servedTown = (rows: GuestAgentRow[]) => [...TOWNS].sort((a, b) => expectedFor(rows, b).length - expectedFor(rows, a).length)[0];
+
+/** Enters guest mode and returns the listed cleaners from the live guest_agents response. */
+async function enterGuest(page: Page): Promise<GuestAgentRow[]> {
+  const agents = page.waitForResponse((r) => /\/rest\/v1\/guest_agents\b/.test(r.url()) && r.request().method() === "GET");
   await page.getByRole("button", { name: "Continue as guest" }).click();
   // allows for the ~1s hop-and-wave before the Book screen mounts
   await expect(page.locator(".bk-where--guest")).toBeVisible();
+  const rows = listedRows((await (await agents).json()) as GuestAgentRow[]);
+  expect(rows.length).toBeGreaterThan(0);
+  return rows;
 }
 
 async function pickTown(page: Page, town: string) {
@@ -27,7 +42,7 @@ async function pickTown(page: Page, town: string) {
   await expect(sheet).toHaveCount(0);
 }
 
-async function openCleanerList(page: Page, town = "Nicosia") {
+async function openCleanerList(page: Page, town: string) {
   await pickTown(page, town);
   await page.getByRole("button", { name: "Browse cleaners & rates" }).click();
   await expect(page.locator(".clcard").first()).toBeVisible();
@@ -52,31 +67,30 @@ test("Search with no town opens the town sheet; the pick survives reload", async
 });
 
 test("the cleaner list only shows cleaners serving the picked town", async ({ page }) => {
-  const agents = page.waitForResponse((r) => /\/rest\/v1\/guest_agents\b/.test(r.url()) && r.request().method() === "GET");
-  await enterGuest(page);
-  // mirrors agentRowToCleaner: rows without a weekday rate are not listed
-  const rows = ((await (await agents).json()) as GuestAgentRow[]).filter((r) => (r.agent_profile?.rateWeekday ?? 0) > 0);
-  expect(rows.length).toBeGreaterThan(0);
-  const serves = (r: GuestAgentRow, town: string) => {
-    const cities = r.agent_profile?.serviceCities ?? [];
-    return cities.length === 0 || cities.includes(town);
-  };
-  const expectedFor = (town: string) => rows.filter((r) => serves(r, town)).map((r) => r.name || "Cleaner").sort();
-
-  const served = [...TOWNS].sort((a, b) => expectedFor(b).length - expectedFor(a).length)[0];
-  expect(expectedFor(served).length).toBeGreaterThan(0);
+  const rows = await enterGuest(page);
+  const served = servedTown(rows);
+  const expected = expectedFor(rows, served);
+  expect(expected.length).toBeGreaterThan(0);
   await openCleanerList(page, served);
-  await expect(page.locator(".clcard")).toHaveCount(expectedFor(served).length);
+  await expect(page.locator(".clcard")).toHaveCount(expected.length);
   const shown = (await page.locator(".clcard__nm").allInnerTexts()).map((n) => n.trim()).sort();
-  expect(shown).toEqual(expectedFor(served));
+  expect(shown).toEqual(expected);
+});
 
-  const unserved = TOWNS.find((town) => expectedFor(town).length === 0);
-  expect(unserved, "every town has at least one cleaner").toBeTruthy();
-  await page.goBack();
+test("a town nobody serves shows the empty state", async ({ page }) => {
+  const rows = await enterGuest(page);
+  const unserved = TOWNS.find((town) => expectedFor(rows, town).length === 0);
+  test.skip(!unserved, "every town has at least one live cleaner");
   await pickTown(page, unserved!);
   await page.getByRole("button", { name: "Browse cleaners & rates" }).click();
   await expect(page.getByText("No cleaners here yet")).toBeVisible();
   await expect(page.locator(".clcard")).toHaveCount(0);
+});
+
+test("reduced motion skips the hop and enters guest mode at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await expect(page.locator(".bk-where--guest")).toBeVisible({ timeout: 500 });
 });
 
 test("guest mode survives reload", async ({ page }) => {
@@ -161,15 +175,15 @@ test("guest browsing never requests member-only tables", async ({ page }) => {
     const profile = (row.agent_profile ?? {}) as Record<string, unknown>;
     expect(Object.keys(profile).filter((k) => !AGENT_PROFILE_KEYS.includes(k))).toEqual([]);
   }
-  await openCleanerList(page);
+  await openCleanerList(page, servedTown(listedRows(rows as GuestAgentRow[])));
   await page.locator(".clcard:not(.clcard--busy)").first().click();
   await expect(page.getByRole("button", { name: "Create account to book" })).toBeVisible();
   expect(hits).toEqual([]);
 });
 
 test("guest favourite shows a toast and survives reload", async ({ page }) => {
-  await enterGuest(page);
-  await openCleanerList(page);
+  const rows = await enterGuest(page);
+  await openCleanerList(page, servedTown(rows));
   const card = page.locator(".clcard").first();
   const name = (await card.locator(".clcard__nm").innerText()).trim();
   const heart = card.locator(".clcard__heart");
