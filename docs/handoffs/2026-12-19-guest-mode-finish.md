@@ -1,5 +1,7 @@
 # Guest mode: finish-up handoff (2026-12-19)
 
+> **Update 2026-12-19 (later): guest polish shipped** (94f5743..7ac9bec, live). Town picker on Book, `guest_agents` exposes `serviceCities`, shared `SettingsSheet`, member-style GuestAccount, hop-and-wave guest entry. Guest e2e 13/13, member regression 14/14, live check 7/7. Spec/plan: `docs/superpowers/{specs,plans}/2026-12-19-guest-polish*`. Step 4 below still needs the user.
+
 > **Update 2026-12-19: steps 1–3 are DONE.** f0ce483 (Greek where-card, 4 Greek keys, €0 price + 0-hour booking gate) and b6b36d9 (final review: 4 Important fixed, `guest_support` rate-limit trigger live, e2e tightened). Guest/booking/engagement e2e 17/17. Only step 4 (needs the user) remains. Open minors: favourites merge uses cached `base.favourites`; the held-pick e2e seeds localStorage; no sign-up-path e2e.
 
 All 11 plan tasks are shipped, pushed to `main` and live. Phase 1 engagement is shipped too (f59e79f closed its review). What remains is the final whole-feature review, a few polish fixes, and checks the user must do.
