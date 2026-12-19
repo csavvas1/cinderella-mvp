@@ -214,12 +214,21 @@ body {
 .msc--happy .msc__shadow { animation: msc-shadow-hop 1.7s cubic-bezier(.3,.7,.4,1) infinite; }
 .msc--sleepy .msc__shadow, .msc--scrub .msc__shadow, .msc--worried .msc__shadow { animation: none; }
 .msc__arm { position: absolute; inset: 0; transform-origin: 79.6% 60%; transform: rotate(-28deg); }
+.msc__larm { position: absolute; inset: 0; transform-origin: 20.4% 60%; }
 .msc--wave .msc__arm { animation: msc-wave 3.6s ease-in-out infinite; }
 .msc--proud .msc__body { animation: cel-squash 1.3s both, cel-sway 2.8s ease-in-out 1.3s infinite; }
 .msc--proud .msc__arm { transform: rotate(-150deg); }
-.msc--excited .msc__arm { transform: rotate(-125deg); }
-.msc--excited .msc__body { animation: none; }
-.msc--excited .msc__eyes--blink { animation-duration: 6s; }
+/* hands over the eyes: the side arms swing in front of the face; peek drops the right one */
+.msc--cover .msc__arm, .msc--peek .msc__arm, .msc--cover .msc__larm, .msc--peek .msc__larm { opacity: 0; }
+.msc__paw { position: absolute; inset: 0; transition: transform .3s cubic-bezier(.3,.7,.4,1); }
+.msc__paw--l { transform-origin: 16.7% 56.7%; }
+.msc__paw--r { transform-origin: 83.3% 56.7%; }
+.msc__paw--l .msc__layer { transform-origin: 16.7% 56.7%; animation: msc-paw-l .32s cubic-bezier(.3,.8,.4,1) both; }
+.msc__paw--r .msc__layer { transform-origin: 83.3% 56.7%; animation: msc-paw-r .32s cubic-bezier(.3,.8,.4,1) both; }
+.msc--peek .msc__paw--r { transform: translateY(10%) rotate(-24deg); }
+@keyframes msc-paw-l { from { transform: translateY(14%) rotate(70deg); } to { transform: none; } }
+@keyframes msc-paw-r { from { transform: translateY(14%) rotate(-70deg); } to { transform: none; } }
+.msc__steam { position: absolute; inset: 0; animation: msc-zz 1.6s ease-out infinite; }
 .msc__spark { position: absolute; inset: 0; animation: msc-twinkle 1.6s ease-in-out infinite; }
 @keyframes msc-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.92); } }
 .msc__eyes, .msc__look { position: absolute; inset: 0; }
@@ -5039,7 +5048,41 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
 .sx--leaving .sx__buddy { z-index: 3; }
+.sx__buddy:not(.sx__buddy--hop) .msc { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sx__buddy:not(.sx__buddy--hop) .msc__bubtrack { display: none; }
 @keyframes sxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* one-shot acts; a cheer lands on the sheet and the sheet gives a little */
+.sx__buddy--wave .msc__arm { animation: sxWave 1.8s both; }
+.sx__buddy.sx__buddy--cheer .msc__body { animation: sxCheer 1s both; }
+.sx__buddy--cheer .msc__arm { animation: sxArmsUp 1s both; }
+.sx__buddy--cheer .msc__larm { animation: sxArmsUpL 1s both; }
+.sx__buddy--cheer ~ .sx__swap { animation: sxBump 1s both; }
+.sx__buddy.sx__buddy--shake .msc__body { animation: sxNo .8s ease-in-out both; }
+.sx__buddy.sx__buddy--huff .msc__body { animation: sxHuff .7s ease-in-out both; }
+@keyframes sxCheer {
+  0%   { transform: none; animation-timing-function: ease-out; }
+  14%  { transform: translateY(2%) scale(1.08, .92); animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
+  40%  { transform: translateY(-15%) scale(.96, 1.05); animation-timing-function: cubic-bezier(.6, 0, .9, .45); }
+  62%  { transform: translateY(1.5%) scale(1.07, .93); animation-timing-function: ease-out; }
+  80%, 100% { transform: none; }
+}
+@keyframes sxArmsUp { 0%, 100% { transform: rotate(-28deg); } 22%, 66% { transform: rotate(-150deg); } }
+@keyframes sxArmsUpL { 0%, 100% { transform: none; } 22%, 66% { transform: rotate(122deg); } }
+@keyframes sxBump { 0%, 56% { transform: none; } 66% { transform: translateY(3px); } 84%, 100% { transform: none; } }
+@keyframes sxNo {
+  0%, 100% { transform: none; }
+  15% { transform: translateX(-4%) rotate(-5deg); }
+  35% { transform: translateX(4%) rotate(5deg); }
+  55% { transform: translateX(-3%) rotate(-3deg); }
+  75% { transform: translateX(2%) rotate(2deg); }
+}
+@keyframes sxHuff {
+  0%, 100% { transform: none; }
+  30% { transform: scale(1.06, .94); }
+  45% { transform: scale(1.06, .94) translateX(-1.5%); }
+  60% { transform: scale(1.06, .94) translateX(1.5%); }
+  75% { transform: scale(1.04, .96) translateX(-1%); }
+}
 .sx__sheet {
   position: relative; display: flex; flex-direction: column; gap: 10px;
   background: var(--card); color: var(--text); border-radius: 30px 30px 0 0;

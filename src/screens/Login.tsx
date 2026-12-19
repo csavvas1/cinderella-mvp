@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
-import Mascot from "../components/Mascot";
+import Mascot, { type MascotMood } from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
 import { ArrowLeft, Briefcase, Check, Eye, EyeOff, Globe, Home } from "lucide-react";
 import { fmtDate, lang, setLang, t, useLang, type Lang } from "../lib/i18n";
@@ -78,6 +78,128 @@ function captureReferral(): string {
     if (code) sessionStorage.setItem("pendingRef", code);
   } catch { /* ignore */ }
   return sessionStorage.getItem("pendingRef") || "";
+}
+
+type BuddyAct = "wave" | "cheer" | "shake" | "huff";
+const BUDDY_STAGES: MascotMood[] = ["glad", "idle", "bored", "grumpy", "angry"];
+const BUDDY_STAGE_MS = 15000;
+const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1800, cheer: 1000, shake: 800, huff: 700 };
+const PW_FOCUS = "#li-pw, #su-pw2, .sx__peek, .sx__eye";
+const between = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+
+// Glad on arrival with a wave now and then; left alone it cools to bored, then grumpy,
+// then angry. Any typing, tap or pointer move cheers it back up. Eyes follow the caret
+// and the pointer, and both hands cover the eyes while a password is typed.
+function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
+  spanRef: RefObject<HTMLSpanElement>; leaving: boolean; fixed: boolean; showPw: boolean; err: string; ready: boolean;
+}) {
+  const [stage, setStage] = useState(0);
+  const [act, setAct] = useState<BuddyAct | null>(null);
+  const [blip, setBlip] = useState<MascotMood | null>(null);
+  const [look, setLook] = useState({ x: 0, y: 0 });
+  const [pw, setPw] = useState(false);
+  const s = useRef({ idleAt: 0, next: 0, stage: 0, greeted: false, typing: false, pw: false, act: null as BuddyAct | null, actT: 0, blipT: 0 }).current;
+  const still = useRef(window.matchMedia("(prefers-reduced-motion: reduce)").matches).current;
+
+  const play = (a: BuddyAct) => {
+    if (still || s.act) return;
+    s.act = a; setAct(a);
+    s.actT = window.setTimeout(() => { s.act = null; setAct(null); }, BUDDY_ACT_MS[a]);
+  };
+  const flash = (m: MascotMood, ms: number) => {
+    clearTimeout(s.blipT); setBlip(m);
+    s.blipT = window.setTimeout(() => setBlip(null), ms);
+  };
+
+  useEffect(() => {
+    const span = spanRef.current;
+    const root = span?.closest<HTMLElement>(".sx");
+    if (leaving || fixed || !span || !root) return;
+    const now0 = Date.now();
+    s.idleAt = now0; s.next = now0 + 3000; s.greeted = false;
+    const center = () => { const m = span.getBoundingClientRect(); return { x: m.left + m.width / 2, y: m.top + m.height * 0.45 }; };
+    const poke = () => {
+      const now = Date.now();
+      s.idleAt = now;
+      s.next = Math.max(s.next, now + between(5000, 8000));
+      if (s.stage >= 2) play("cheer");
+      if (s.stage) { s.stage = 0; setStage(0); }
+    };
+    const follow = (el: HTMLInputElement) => {
+      const r = el.getBoundingClientRect(), c = center();
+      const caret = r.left + 14 + Math.min(el.value.length * 8, r.width - 28);
+      s.typing = true;
+      setLook({ x: clamp1((caret - c.x) / 90), y: clamp1((r.top + r.height / 2 - c.y) / 140) });
+    };
+    const sync = () => {
+      const a = document.activeElement;
+      s.pw = !!a && root.contains(a) && a.matches(PW_FOCUS);
+      setPw(s.pw);
+      if (a instanceof HTMLInputElement && root.contains(a) && a.type !== "checkbox" && a.type !== "radio") follow(a);
+      else if (s.typing) { s.typing = false; setLook({ x: 0, y: 0 }); }
+    };
+    let raf = 0;
+    const onFocus = () => { poke(); setTimeout(sync, 0); };
+    const onBlur = () => setTimeout(sync, 0);
+    const onInput = (e: Event) => { poke(); if (e.target instanceof HTMLInputElement) follow(e.target); };
+    const onPointer = (e: PointerEvent) => {
+      poke();
+      if (s.typing || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const c = center();
+        setLook({ x: clamp1((e.clientX - c.x) / 150), y: clamp1((e.clientY - c.y) / 150) });
+      });
+    };
+    root.addEventListener("focusin", onFocus);
+    root.addEventListener("focusout", onBlur);
+    root.addEventListener("input", onInput);
+    root.addEventListener("keydown", poke);
+    root.addEventListener("pointerdown", onPointer);
+    root.addEventListener("pointermove", onPointer);
+    const tick = window.setInterval(() => {
+      const now = Date.now();
+      const st = Math.min(BUDDY_STAGES.length - 1, Math.floor((now - s.idleAt) / BUDDY_STAGE_MS));
+      if (st !== s.stage) { s.stage = st; setStage(st); if (!s.typing) setLook({ x: 0, y: 0 }); }
+      if (now < s.next || s.pw) return;
+      if (!s.greeted) { s.greeted = true; play("wave"); s.next = now + between(6000, 9000); }
+      else if (st <= 1) {
+        if (Math.random() < 0.65) play("wave"); else flash("wink", 900);
+        s.next = now + (st ? between(9000, 13000) : between(6000, 9000));
+      } else if (st === 2) {
+        if (!s.typing) setLook({ x: Math.random() < 0.5 ? -1 : 1, y: -0.2 });
+        s.next = now + between(3500, 5500);
+      } else if (st === 3) {
+        if (!s.typing) setLook({ x: 0, y: 0.3 });
+        s.next = now + between(5000, 7000);
+      } else {
+        play("huff");
+        s.next = now + between(3500, 5000);
+      }
+    }, 500);
+    return () => {
+      root.removeEventListener("focusin", onFocus);
+      root.removeEventListener("focusout", onBlur);
+      root.removeEventListener("input", onInput);
+      root.removeEventListener("keydown", poke);
+      root.removeEventListener("pointerdown", onPointer);
+      root.removeEventListener("pointermove", onPointer);
+      clearInterval(tick); cancelAnimationFrame(raf);
+    };
+  }, [leaving, fixed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => { clearTimeout(s.actT); clearTimeout(s.blipT); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (err && !leaving) { play("shake"); flash("worried", 1600); } }, [err]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) play("cheer"); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mood: MascotMood = leaving ? "happy" : fixed ? "worried" : blip ?? (pw ? (showPw ? "peek" : "cover") : BUDDY_STAGES[stage]);
+  return (
+    <span ref={spanRef} aria-hidden="true" onPointerDown={() => play("cheer")}
+      className={"sx__buddy" + (leaving ? " sx__buddy--hop" : act ? " sx__buddy--" + act : "")}>
+      <Mascot mood={mood} size={140} shadow={false} look={leaving || fixed ? undefined : look} />
+    </span>
+  );
 }
 
 type LoginProps = { demoSignup?: boolean; initialMode?: "in" | "up"; onBack?: () => void; pick?: GuestPick | null };
@@ -259,6 +381,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   const bioLabel = detectPlatform() === "android" ? t("Log in with fingerprint") : t("Log in with Face ID");
   const view: "quick" | "reset" | "up" | "in" = showQuick ? "quick" : resetMode ? "reset" : mode === "up" ? "up" : "in";
   const firstName = (lastAccount?.name || "").trim().split(/\s+/)[0];
+  const ready = view === "in" ? /^\S+@\S+\.\S+$/.test(email.trim()) && password.length >= 6 : view === "up" && !Object.keys(fieldErr).length;
 
   const toSignUp = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setName(""); setSurname(""); setIsBiz(false); setBizName(""); setPhone(""); setCountry("CY"); setTried(false); setMode("up"); };
   const toSignIn = () => { setErr(""); setPassword(""); setConfirm(""); setEmail(""); setMode("in"); };
@@ -447,7 +570,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
         {langSwitch}
       </div>
       <div className="sx__wrap">
-        <span ref={buddyRef} className={"sx__buddy" + (leaving ? " sx__buddy--hop" : "")} aria-hidden="true"><Mascot mood={leaving ? "happy" : view === "reset" ? "worried" : "excited"} size={140} shadow={false} /></span>
+        <SignInBuddy spanRef={buddyRef} leaving={leaving} fixed={view === "reset"} showPw={showPw} err={err} ready={ready} />
         <div className="sx__swap" key={view}>{sheet}</div>
       </div>
     </div>
