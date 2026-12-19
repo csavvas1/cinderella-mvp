@@ -1,5 +1,7 @@
 # Guest mode: finish-up handoff (2026-12-19)
 
+> **Update 2026-12-19: steps 1–3 are DONE.** f0ce483 (Greek where-card, 4 Greek keys, €0 price + 0-hour booking gate) and b6b36d9 (final review: 4 Important fixed, `guest_support` rate-limit trigger live, e2e tightened). Guest/booking/engagement e2e 17/17. Only step 4 (needs the user) remains. Open minors: favourites merge uses cached `base.favourites`; the held-pick e2e seeds localStorage; no sign-up-path e2e.
+
 All 11 plan tasks are shipped, pushed to `main` and live. Phase 1 engagement is shipped too (f59e79f closed its review). What remains is the final whole-feature review, a few polish fixes, and checks the user must do.
 
 ## State at pause (2026-12-18 evening)
