@@ -42,8 +42,9 @@ test("pickToDraft: restores slot and selects home", () => {
     date: "2026-12-20", time: "10:00", duration: 3,
     addrId: "h1", addressNickname: "Flat", address: "1 Main St, Limassol", city: "Limassol",
   });
-  const noHome = pickToDraft(pick, {}, null, "");
+  const noHome = pickToDraft(pick, { city: "Nicosia" }, null, "");
   assert.equal(noHome.addrId, undefined);
+  assert.equal(noHome.city, "", "the guest town is dropped");
   assert.equal(noHome.scope, "whole");
   assert.equal(noHome.recurrence, "none");
   assert.equal(noHome.time, "10:00");

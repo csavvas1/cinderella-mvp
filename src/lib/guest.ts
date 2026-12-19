@@ -40,7 +40,9 @@ export function pickToDraft(
   const out: Record<string, unknown> = {
     scope: "whole", recurrence: "none", ...base,
     date: pick.date, time: pick.time, duration: pick.duration,
+    // the guest's town never carries into the member draft; only a saved home sets it
+    city: home ? homeCity : "",
   };
-  if (home) Object.assign(out, { addrId: home.id, addressNickname: home.nickname ?? "", address: home.address ?? "", city: homeCity });
+  if (home) Object.assign(out, { addrId: home.id, addressNickname: home.nickname ?? "", address: home.address ?? "" });
   return out;
 }

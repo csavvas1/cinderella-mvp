@@ -312,7 +312,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
     );
   } else if (view === "reset") {
     sheet = (
-      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent) sendReset(); }}>
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !resetSent && !leaving) sendReset(); }}>
         <button type="button" className="sx__back" onClick={() => { setResetMode(false); setResetSent(false); setErr(""); }}>
           <ArrowLeft size={16} strokeWidth={2.4} />{t("Back to sign in")}
         </button>
@@ -330,7 +330,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
     );
   } else if (view === "in") {
     sheet = (
-      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked && !leaving) submit(); }}>
         {pickCard}
         <h2>{t("Welcome back")}</h2>
         <p className="sx__sub">{t("Sign in to book and manage your cleans.")}</p>
@@ -356,7 +356,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
     );
   } else {
     sheet = (
-      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) submit(); }}>
+      <form className="sx__sheet" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !locked && !leaving) submit(); }}>
         {pickCard}
         <h2>{t("Create your account")}</h2>
 
