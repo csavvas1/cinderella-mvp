@@ -5030,19 +5030,13 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 }
 .sx__hero p { margin: 0; color: rgba(255,255,255,.72); font-size: 14.5px; font-weight: 600; letter-spacing: .1px; }
 .sx__wrap { position: relative; flex: none; animation: sxUp .6s var(--ease-spring) both; }
-/* the buddy leans on the sheet: body tucked behind its top edge, its own arms (same
-   shape and shade as the Mascot's) reaching over the edge in front */
-.sx__buddy { position: absolute; z-index: 0; top: -108px; left: 50%; margin-left: -70px; pointer-events: none; animation: sxRise .7s .3s var(--ease-spring) both; }
-.sx__buddy:not(.sx__buddy--hop) .msc__arm, .sx__buddy:not(.sx__buddy--hop) .msc__body > svg:first-child { opacity: 0; }
+/* the buddy peeks over the sheet: the stock Mascot, still (no bob), its lower body tucked
+   behind the top edge so its resting arms end right at the edge */
+.sx__buddy { position: absolute; z-index: 0; top: -107px; left: 50%; margin-left: -70px; pointer-events: none; animation: sxRise .5s .3s ease-out both; }
+.sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
-.sx__paws { position: absolute; z-index: 2; top: -14px; left: 50%; width: 140px; margin-left: -70px; height: 25px; pointer-events: none; animation: sxGrip .35s .75s ease-out both; }
-.sx__paws i { position: absolute; top: 0; width: 10.5px; height: 25px; border-radius: 5.25px; background: #f0b232; }
-.sx__paws i:first-child { left: 26px; }
-.sx__paws i:last-child { right: 26px; }
 .sx--leaving .sx__buddy { z-index: 3; }
-.sx--leaving .sx__paws { opacity: 0; transition: opacity .15s ease; animation: none; }
-@keyframes sxRise { from { transform: translateY(72px); } to { transform: none; } }
-@keyframes sxGrip { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes sxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .sx__sheet {
   position: relative; display: flex; flex-direction: column; gap: 10px;
   background: var(--card); color: var(--text); border-radius: 30px 30px 0 0;

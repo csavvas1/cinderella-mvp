@@ -448,7 +448,6 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
       </div>
       <div className="sx__wrap">
         <span ref={buddyRef} className={"sx__buddy" + (leaving ? " sx__buddy--hop" : "")} aria-hidden="true"><Mascot mood={leaving ? "happy" : view === "reset" ? "worried" : "idle"} size={140} shadow={false} /></span>
-        <span className="sx__paws" aria-hidden="true"><i /><i /></span>
         <div className="sx__swap" key={view}>{sheet}</div>
       </div>
     </div>
