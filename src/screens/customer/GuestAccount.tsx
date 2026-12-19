@@ -1,19 +1,19 @@
-import { useState } from "react";
-import { ChevronRight, CreditCard, Globe, Heart, Home, Mail, MessageCircle, Palette, Scale, Vibrate, Volume2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Bell, ChevronRight, ClipboardList, CreditCard, Home, Mail, MessageCircle, Scale, Settings, ShieldCheck, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
-import { lang, t } from "../../lib/i18n";
-import { canVibrate, getFeelPrefs, setFeelPrefs, type FeelPrefs } from "../../lib/feel";
+import { t } from "../../lib/i18n";
 import { supabase } from "../../lib/supabase";
 import { monetisationEnabled } from "../../data/platform";
 import Mascot from "../../components/Mascot";
+import SettingsSheet from "../../components/SettingsSheet";
 import LegalDocModal from "../../components/LegalDocModal";
 import { LEGAL_DOCS } from "../../data/legal";
-import { LANG_OPTS, THEME_OPTS } from "../../components/SettingsSheet";
 
 export default function GuestAccount() {
-  const { requireAccount, favourites, themePref, setThemePref, setLanguage } = useStore();
-  const [feel, setFeel] = useState<FeelPrefs>(getFeelPrefs);
+  const { requireAccount } = useStore();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -21,12 +21,6 @@ export default function GuestAccount() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
-
-  function toggleFeel(k: keyof FeelPrefs) {
-    const next = { ...feel, [k]: !feel[k] };
-    setFeelPrefs(next);
-    setFeel(next);
-  }
 
   async function send() {
     setErr("");
@@ -39,7 +33,27 @@ export default function GuestAccount() {
     setBody("");
   }
 
-  const chev = <span className="dayrow__chev"><ChevronRight size={16} /></span>;
+  const row = (Icon: typeof Home, label: string, onClick: () => void) => (
+    <div className="setrow setrow--tap" onClick={onClick}>
+      <div className="setrow__main">
+        <span className="setrow__ic"><Icon size={17} /></span>
+        <span className="setrow__label">{label}</span>
+      </div>
+      <span className="dayrow__chev"><ChevronRight size={16} /></span>
+    </div>
+  );
+
+  const sheet = (title: string, onClose: () => void, children: ReactNode) => (
+    <div className="modal__backdrop" onClick={onClose}>
+      <div className="modal tall" onClick={(e) => e.stopPropagation()}>
+        <div className="between" style={{ marginBottom: 14 }}>
+          <b style={{ fontSize: 16 }}>{title}</b>
+          <button className="iconbtn" onClick={onClose} aria-label={t("Close")}><X size={16} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
 
   return (
     <div className="pad gacc">
@@ -53,84 +67,51 @@ export default function GuestAccount() {
         </div>
       </div>
 
-      <div className="label">{t("Your stuff")}</div>
-      <div className="card setgroup" data-tour="account-menu">
-        <div className="setrow setrow--tap" onClick={() => requireAccount("properties")}>
-          <div className="setrow__main"><span className="setrow__ic"><Home size={17} /></span><span className="setrow__label">{t("My properties")}</span></div>
-          {chev}
-        </div>
-        {monetisationEnabled() && (
-          <div className="setrow setrow--tap" onClick={() => requireAccount("cards")}>
-            <div className="setrow__main"><span className="setrow__ic"><CreditCard size={17} /></span><span className="setrow__label">{t("Cards")}</span></div>
-            {chev}
-          </div>
-        )}
-        <div className="setrow">
-          <div className="setrow__main"><span className="setrow__ic"><Heart size={17} /></span><span className="setrow__label">{t("Saved cleaners")}</span></div>
-          <span className="tiny muted">{favourites.length}</span>
-        </div>
+      <div className="card setgroup acct-grp" data-tour="account-menu">
+        {row(Home, t("My properties"), () => requireAccount("properties"))}
+        {monetisationEnabled() && row(CreditCard, t("Cards"), () => requireAccount("cards"))}
+        {row(ClipboardList, t("Booking history"), () => requireAccount("properties"))}
+        {row(Bell, t("Notifications"), () => requireAccount("properties"))}
+        {row(Settings, t("Settings"), () => setSettingsOpen(true))}
+        {row(MessageCircle, t("Chat with support"), () => setSupportOpen(true))}
+        {row(ShieldCheck, t("Privacy"), () => setPrivacyOpen(true))}
       </div>
 
-      <div className="label">{t("Settings")}</div>
-      <div className="card setgroup">
-        <div className="setrow">
-          <div className="setrow__main"><span className="setrow__ic"><Palette size={17} /></span><span className="setrow__label">{t("Appearance")}</span></div>
-          <div className="segmini">
-            {THEME_OPTS.map((o) => <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>)}
-          </div>
-        </div>
-        <div className="setrow">
-          <div className="setrow__main"><span className="setrow__ic"><Globe size={17} /></span><span className="setrow__label">{t("Language")}</span></div>
-          <div className="segmini">
-            {LANG_OPTS.map((o) => <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => { if (o.v !== lang) setLanguage(o.v); }}>{o.t}</button>)}
-          </div>
-        </div>
-      </div>
+      {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
 
-      <div className="label">{t("Feel")}</div>
-      <div className="card setgroup">
-        <div className="setrow setrow--tap" onClick={() => toggleFeel("sound")}>
-          <div className="setrow__main"><span className="setrow__ic"><Volume2 size={17} /></span><span className="setrow__label">{t("Sounds")}</span></div>
-          <div role="switch" aria-checked={feel.sound} aria-label={t("Sounds")} className={"switch" + (feel.sound ? " on" : "")}><div className="switch__dot" /></div>
+      {supportOpen && sheet(t("Chat with support"), () => setSupportOpen(false), (
+        <div className="gacc__support">
+          {sent ? (
+            <div className="gacc__sent"><Mail size={16} />{t("We'll reply by email")}</div>
+          ) : (
+            <>
+              <input className="input" type="email" inputMode="email" autoComplete="email" placeholder={t("Your email")} value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
+              <textarea className="input" rows={3} maxLength={2000} placeholder={t("Message")} value={body} onChange={(e) => setBody(e.target.value)} />
+              {err && <div className="loginerr">{err}</div>}
+              <button className="btn" disabled={sending} onClick={send}>{t("Send")}</button>
+            </>
+          )}
         </div>
-        {canVibrate && (
-          <div className="setrow setrow--tap" onClick={() => toggleFeel("vibrate")}>
-            <div className="setrow__main"><span className="setrow__ic"><Vibrate size={17} /></span><span className="setrow__label">{t("Vibration")}</span></div>
-            <div role="switch" aria-checked={feel.vibrate} aria-label={t("Vibration")} className={"switch" + (feel.vibrate ? " on" : "")}><div className="switch__dot" /></div>
-          </div>
-        )}
-      </div>
+      ))}
 
-      <div className="label">{t("Help")}</div>
-      <div className="card setgroup">
-        <div className="setrow setrow--tap" onClick={() => setSupportOpen((v) => !v)}>
-          <div className="setrow__main"><span className="setrow__ic"><MessageCircle size={17} /></span><span className="setrow__label">{t("Chat with support")}</span></div>
-          {chev}
+      {privacyOpen && sheet(t("Privacy"), () => setPrivacyOpen(false), (
+        <div className="card setgroup">
+          {row(Scale, t("Legal & policies"), () => setLegalOpen(true))}
         </div>
-        {supportOpen && (
-          <div className="gacc__support">
-            {sent ? (
-              <div className="gacc__sent"><Mail size={16} />{t("We'll reply by email")}</div>
-            ) : (
-              <>
-                <input className="input" type="email" inputMode="email" autoComplete="email" placeholder={t("Your email")} value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
-                <textarea className="input" rows={3} maxLength={2000} placeholder={t("Message")} value={body} onChange={(e) => setBody(e.target.value)} />
-                {err && <div className="loginerr">{err}</div>}
-                <button className="btn" disabled={sending} onClick={send}>{t("Send")}</button>
-              </>
-            )}
-          </div>
-        )}
-        <div className="setrow setrow--tap" onClick={() => setLegalOpen((v) => !v)}>
-          <div className="setrow__main"><span className="setrow__ic"><Scale size={17} /></span><span className="setrow__label">{t("Legal & policies")}</span></div>
-          {chev}
+      ))}
+
+      {legalOpen && sheet(t("Legal & policies"), () => setLegalOpen(false), (
+        <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+          {LEGAL_DOCS.map((d, i) => (
+            <button key={d.id} className="legalrow" onClick={() => setDoc(d.id)}
+              style={{ borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
+              <span className="legalrow__txt"><b>{t(d.title)}</b></span>
+              <span className="tiny muted">{t("View")} <ChevronRight size={12} style={{ verticalAlign: "-2px" }} /></span>
+            </button>
+          ))}
         </div>
-        {legalOpen && LEGAL_DOCS.map((d) => (
-          <div key={d.id} className="setrow setrow--tap setrow--sub" onClick={() => setDoc(d.id)}>
-            <span className="setrow__label">{t(d.title)}</span>{chev}
-          </div>
-        ))}
-      </div>
+      ))}
+
       {doc && <LegalDocModal docId={doc} onClose={() => setDoc(null)} />}
     </div>
   );

@@ -5147,6 +5147,5 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 }
 .savedtoast svg { color: #ff8a70; }
 .gacc__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 14px; }
-.gacc__support { display: grid; gap: 8px; padding: 2px 0 14px; }
+.gacc__support { display: grid; gap: 8px; }
 .gacc__sent { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 6px 0; }
-.setrow--sub { min-height: 46px; padding-left: 44px; }
