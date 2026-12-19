@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Palette, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Vibrate, Volume2, Wallet, X } from "lucide-react";
+import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf, cardAsCompanyPayout, companyPayoutCard } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
+import SettingsSheet from "../../components/SettingsSheet";
 import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
@@ -22,8 +23,7 @@ import { cardExpiryStatus, monetisationEnabled } from "../../data/platform";
 import { isBiometricAvailable } from "../../lib/webauthn";
 import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import { supabase, uploadUserFile } from "../../lib/supabase";
-import { lang, t, tn, LOCALE, fmtDate, type Lang, localized } from "../../lib/i18n";
-import { canVibrate, getFeelPrefs, setFeelPrefs, type FeelPrefs } from "../../lib/feel";
+import { t, tn, LOCALE, fmtDate, localized } from "../../lib/i18n";
 import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import { cityCoords, nearestCity, newPlacesSession, placeDetails, reverseGeocode, searchAddresses, type GeoHit } from "../../lib/geocode";
 import LegalDocModal from "../../components/LegalDocModal";
@@ -76,18 +76,6 @@ function biometricLabel(): string {
   if (/iPhone|iPad|iPod|Mac/i.test(ua)) return "Face ID";
   return "Face ID";
 }
-// Each option names itself in its own language so it is findable from either side.
-export const LANG_OPTS: { v: Lang; t: string }[] = [
-  { v: "el", t: "Ελληνικά" },
-  { v: "en", t: "English" },
-];
-
-export const THEME_OPTS = localized(() => [
-  { v: "system", t: t("System") },
-  { v: "light", t: t("Light") },
-  { v: "dark", t: t("Dark") },
-] as const);
-
 // Temporary admin layout diagnostics; remove together with public.screen_info.
 const SCREEN_LOG_KEY = "cind-screen-log";
 const SCREEN_LOG_CAP = 150;
@@ -186,14 +174,14 @@ export default function Account() {
   const {
     userName, userEmail, userPhone, setUserPhone, businessCustomer, setBusinessCustomer, accountNo,
     addresses, addAddress, updateAddress, deleteAddress, revokePropertyMember, joinProperty,
-    cards, deleteCard, logout, themePref, setThemePref,
+    cards, deleteCard, logout,
     agentActivated, deactivateAgent, bookings, updateBooking, notify,
     launchSide, setLaunchSide, changePassword,
     biometricEnabled, biometricEmail, enableBiometric, disableBiometric, lastAccount,
     connectedListings, disconnectPropertyFromBeds24,
     consents,
     agentProfile, setAgentProfile,
-    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, setLanguage,
+    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
     supportUnread, todoPhone, openSupport, company, companyUnlocked, accountKind, saveCompany,
@@ -242,12 +230,6 @@ export default function Account() {
   const [showAddCard, setShowAddCard] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [feelPrefs, setFeelPrefsState] = useState<FeelPrefs>(getFeelPrefs);
-  function toggleFeel(k: keyof FeelPrefs) {
-    const next = { ...feelPrefs, [k]: !feelPrefs[k] };
-    setFeelPrefs(next);
-    setFeelPrefsState(next);
-  }
   const [showProps, setShowProps] = useState(false);
   const [companyOpen, setCompanyOpen] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -1413,99 +1395,47 @@ export default function Account() {
         </div>
       )}
       {showSettings && (
-        <div className="modal__backdrop" onClick={() => setShowSettings(false)}>
-          <div className="modal tall" onClick={(e) => e.stopPropagation()}>
-            <div className="between" style={{ marginBottom: 14 }}>
-              <b style={{ fontSize: 16 }}>{t("Settings")}</b>
-              <button className="iconbtn" onClick={() => setShowSettings(false)} aria-label={t("Close")}><X size={16} /></button>
-            </div>
-            <div className="card setgroup">
-              {(agentActivated || companyUnlocked) && (
-                <div className="setrow">
-                  <div className="setrow__main">
-                    <span className="setrow__ic"><Smartphone size={17} /></span>
-                    <span className="setrow__label">{t("Open on launch")}</span>
-                  </div>
-                  <div className="segmini">
-                    {([
-                      { v: "customer", t: t("Customer") },
-                      agentActivated ? { v: "agent" as const, t: t("Cleaner") } : { v: "business" as const, t: t("Business") },
-                    ] as const).map((o) => (
-                      <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {agentActivated && (
-                <div className="setrow setrow--tap" onClick={() => setShowOff(true)}>
-                  <div className="setrow__main">
-                    <span className="setrow__ic"><Sparkles size={17} /></span>
-                    <span className="setrow__label">{t("Deactivate cleaner mode")}</span>
-                  </div>
-                  <span className="dayrow__chev"><ChevronRight size={16} /></span>
-                </div>
-              )}
-              {bioAvail && (
-                <div className="setrow setrow--tap" style={{ cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
-                  onClick={() => { if (!bioBusy) toggleBio(); }}>
-                  <div className="setrow__main">
-                    <span className="setrow__ic"><ScanFace size={17} /></span>
-                    <span className="setrow__label">{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</span>
-                  </div>
-                  <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
-                </div>
-              )}
+        <SettingsSheet
+          onClose={() => setShowSettings(false)}
+          extraRows={<>
+            {(agentActivated || companyUnlocked) && (
               <div className="setrow">
                 <div className="setrow__main">
-                  <span className="setrow__ic"><Palette size={17} /></span>
-                  <span className="setrow__label">{t("Appearance")}</span>
+                  <span className="setrow__ic"><Smartphone size={17} /></span>
+                  <span className="setrow__label">{t("Open on launch")}</span>
                 </div>
                 <div className="segmini">
-                  {THEME_OPTS.map((o) => (
-                    <button key={o.v} className={themePref === o.v ? "active" : ""} onClick={() => setThemePref(o.v)}>{o.t}</button>
+                  {([
+                    { v: "customer", t: t("Customer") },
+                    agentActivated ? { v: "agent" as const, t: t("Cleaner") } : { v: "business" as const, t: t("Business") },
+                  ] as const).map((o) => (
+                    <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
                   ))}
                 </div>
               </div>
-              <div className="setrow">
+            )}
+            {agentActivated && (
+              <div className="setrow setrow--tap" onClick={() => setShowOff(true)}>
                 <div className="setrow__main">
-                  <span className="setrow__ic"><Globe size={17} /></span>
-                  <span className="setrow__label">{t("Language")}</span>
+                  <span className="setrow__ic"><Sparkles size={17} /></span>
+                  <span className="setrow__label">{t("Deactivate cleaner mode")}</span>
                 </div>
-                <div className="segmini">
-                  {LANG_OPTS.map((o) => (
-                    <button key={o.v} className={lang === o.v ? "active" : ""} onClick={() => { if (o.v !== lang) setLanguage(o.v); }}>{o.t}</button>
-                  ))}
-                </div>
+                <span className="dayrow__chev"><ChevronRight size={16} /></span>
               </div>
-            </div>
-            <div className="label">{t("Feel")}</div>
-            <div className="card setgroup">
-              <div className="setrow setrow--tap" onClick={() => toggleFeel("sound")}>
+            )}
+            {bioAvail && (
+              <div className="setrow setrow--tap" style={{ cursor: bioBusy ? "default" : "pointer", opacity: bioBusy ? 0.6 : 1 }}
+                onClick={() => { if (!bioBusy) toggleBio(); }}>
                 <div className="setrow__main">
-                  <span className="setrow__ic"><Volume2 size={17} /></span>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="setrow__label">{t("Sounds")}</div>
-                    <div className="setrow__sub">{t("Soft chime when a booking is confirmed or a cleaning is done")}</div>
-                  </div>
+                  <span className="setrow__ic"><ScanFace size={17} /></span>
+                  <span className="setrow__label">{bioBusy ? t("Waiting for Face ID…") : biometricLabel()}</span>
                 </div>
-                <div role="switch" aria-checked={feelPrefs.sound} aria-label={t("Sounds")} className={"switch" + (feelPrefs.sound ? " on" : "")}><div className="switch__dot" /></div>
+                <div className={"switch" + (bioOn ? " on" : "")}><div className="switch__dot" /></div>
               </div>
-              {canVibrate && (
-                <div className="setrow setrow--tap" onClick={() => toggleFeel("vibrate")}>
-                  <div className="setrow__main">
-                    <span className="setrow__ic"><Vibrate size={17} /></span>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="setrow__label">{t("Vibration")}</div>
-                      <div className="setrow__sub">{t("Short buzz on important moments")}</div>
-                    </div>
-                  </div>
-                  <div role="switch" aria-checked={feelPrefs.vibrate} aria-label={t("Vibration")} className={"switch" + (feelPrefs.vibrate ? " on" : "")}><div className="switch__dot" /></div>
-                </div>
-              )}
-            </div>
-            {bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
-          </div>
-        </div>
+            )}
+          </>}
+          footer={bioErr && <div className="loginerr" style={{ marginTop: 8 }}>{bioErr}</div>}
+        />
       )}
       {showPrivacy && (
         <div className="modal__backdrop" onClick={() => setShowPrivacy(false)}>

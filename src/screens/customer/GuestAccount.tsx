@@ -8,7 +8,7 @@ import { monetisationEnabled } from "../../data/platform";
 import Mascot from "../../components/Mascot";
 import LegalDocModal from "../../components/LegalDocModal";
 import { LEGAL_DOCS } from "../../data/legal";
-import { LANG_OPTS, THEME_OPTS } from "./Account";
+import { LANG_OPTS, THEME_OPTS } from "../../components/SettingsSheet";
 
 export default function GuestAccount() {
   const { requireAccount, favourites, themePref, setThemePref, setLanguage } = useStore();
