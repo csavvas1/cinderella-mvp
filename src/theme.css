@@ -217,6 +217,9 @@ body {
 .msc--wave .msc__arm { animation: msc-wave 3.6s ease-in-out infinite; }
 .msc--proud .msc__body { animation: cel-squash 1.3s both, cel-sway 2.8s ease-in-out 1.3s infinite; }
 .msc--proud .msc__arm { transform: rotate(-150deg); }
+.msc--excited .msc__arm { transform: rotate(-125deg); }
+.msc--excited .msc__body { animation: none; }
+.msc--excited .msc__eyes--blink { animation-duration: 6s; }
 .msc__spark { position: absolute; inset: 0; animation: msc-twinkle 1.6s ease-in-out infinite; }
 @keyframes msc-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.92); } }
 .msc__eyes, .msc__look { position: absolute; inset: 0; }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t, LOCALE } from "../lib/i18n";
 
-export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave" | "proud";
+export type MascotMood = "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave" | "proud" | "excited";
 
 const BODY = "#ffc94d";
 const BODY_SHADE = "#f0b232";
+const BODY_EDGE = "#f5b93a"; // BODY under the .7 shade strip on the right edge, so the right arm blends in
 const PORE = "#e3a21f";
 const SCRUB = "#0e7c7b";
 const SCRUB_LIGHT = "#2bb3a8";
@@ -43,6 +44,18 @@ function EyesSvg({ mood }: { mood: MascotMood }) {
       </g>
     );
   }
+  if (mood === "excited") {
+    return (
+      <g>
+        <ellipse cx="48" cy="67.5" rx="5.2" ry="6.6" fill={INK} />
+        <ellipse cx="72" cy="67.5" rx="5.2" ry="6.6" fill={INK} />
+        <circle cx="50" cy="65" r="2" fill="#fff" />
+        <circle cx="74" cy="65" r="2" fill="#fff" />
+        <circle cx="46.6" cy="70" r="1" fill="#fff" />
+        <circle cx="70.6" cy="70" r="1" fill="#fff" />
+      </g>
+    );
+  }
   return (
     <g>
       <ellipse cx="48" cy="68" rx="4.4" ry="5.6" fill={INK} />
@@ -62,6 +75,13 @@ function Mouth({ mood }: { mood: MascotMood }) {
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
           <path d="M56 82.6 Q60 86.4 64 82.6 Q60 80.8 56 82.6 Z" fill={CHEEK} />
+        </g>
+      );
+    case "excited":
+      return (
+        <g>
+          <path d="M51 77 Q60 93 69 77 Z" fill={INK} />
+          <path d="M55 84.5 Q60 89.5 65 84.5 Q60 82.2 55 84.5 Z" fill={CHEEK} />
         </g>
       );
     case "worried":
@@ -86,8 +106,8 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
   style?: CSSProperties;
   shadow?: boolean;
 }) {
-  const blinks = mood === "idle" || mood === "wave" || mood === "worried";
-  const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "sleepy" || mood === "worried" || mood === "proud" ? 0 : 2;
+  const blinks = mood === "idle" || mood === "wave" || mood === "worried" || mood === "excited";
+  const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "sleepy" || mood === "worried" || mood === "proud" || mood === "excited" ? 0 : 2;
   const u = size / 120;
 
   return (
@@ -99,10 +119,10 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
       {shadow && <span className="msc__shadow" />}
       <span className="msc__body">
         <svg {...LAYER}>
-          <rect x="20" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} transform={mood === "proud" ? "rotate(150 24.5 72)" : "rotate(28 24.5 72)"} />
+          <rect x="19.5" y="68" width="10" height="21" rx="5" fill={BODY} transform={mood === "proud" ? "rotate(150 24.5 72)" : mood === "excited" ? "rotate(125 24.5 72)" : "rotate(28 24.5 72)"} />
         </svg>
         <span className="msc__arm">
-          <svg {...LAYER}><rect x="91" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} /></svg>
+          <svg {...LAYER}><rect x="90.5" y="68" width="10" height="21" rx="5" fill={BODY_EDGE} /></svg>
         </span>
         <svg {...LAYER}>
           <path d="M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z" fill={BODY} />
@@ -113,8 +133,8 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
             <circle cx="61" cy="97" r="1.8" /><circle cx="91" cy="77" r="1.7" />
             <circle cx="28.5" cy="77" r="1.6" /><circle cx="44" cy="96" r="1.4" />
           </g>
-          <path d="M24 46 C24 34 32 27 44 27 L76 27 C88 27 96 34 96 46 L96 52 C78 57 42 57 24 52 Z" fill={SCRUB} />
-          <path d="M30 34 C34 30 39 29.5 45 29.5 L75 29.5 C81 29.5 86 30 90 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          <path d="M21 46 C21 33 30 27 43 27 L77 27 C90 27 99 33 99 46 L99 53 C80 58 40 58 21 53 Z" fill={SCRUB} />
+          <path d="M28 34 C32 30 38 29.5 44 29.5 L76 29.5 C82 29.5 88 30 92 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
           <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
             <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" />
             <path d="M70 45 l3 -3" /><path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
@@ -785,19 +805,19 @@ export function TitlePeek() {
     <span className="tpeek" aria-hidden="true">
       <span className="tpeek__rise"><span className="tpeek__squash"><span className="tpeek__breath"><span className="tpeek__lean">
         <span className="tpeek__lay tpeek__rarm">
-          <PeekSvg><rect x="91" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} /></PeekSvg>
+          <PeekSvg><rect x="90.5" y="68" width="10" height="21" rx="5" fill={BODY_EDGE} /></PeekSvg>
         </span>
         <span className="tpeek__lay">
           <PeekSvg>
-            <rect x="20" y="70" width="9" height="19" rx="4.5" fill={BODY_SHADE} transform="rotate(28 24.5 72)" />
+            <rect x="19.5" y="68" width="10" height="21" rx="5" fill={BODY} transform="rotate(28 24.5 72)" />
             <path d="M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z" fill={BODY} />
             <path d="M98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C31 104 24.5 100 22.5 93 C30 97 40 98 52 98 L78 98 C88 98 93 93 93 84 L93 48 Z" fill={BODY_SHADE} opacity="0.7" />
             <g fill={PORE} opacity="0.6">
               <circle cx="32" cy="62" r="3" /><circle cx="88" cy="60" r="2.5" /><circle cx="34" cy="90" r="2.4" />
               <circle cx="84" cy="92" r="3" /><circle cx="91" cy="77" r="1.7" /><circle cx="28.5" cy="77" r="1.6" />
             </g>
-            <path d="M24 46 C24 34 32 27 44 27 L76 27 C88 27 96 34 96 46 L96 52 C78 57 42 57 24 52 Z" fill={SCRUB} />
-            <path d="M30 34 C34 30 39 29.5 45 29.5 L75 29.5 C81 29.5 86 30 90 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M21 46 C21 33 30 27 43 27 L77 27 C90 27 99 33 99 46 L99 53 C80 58 40 58 21 53 Z" fill={SCRUB} />
+            <path d="M28 34 C32 30 38 29.5 44 29.5 L76 29.5 C82 29.5 88 30 92 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
             <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
               <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" /><path d="M70 45 l3 -3" />
               <path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
