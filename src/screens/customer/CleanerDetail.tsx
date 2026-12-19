@@ -350,7 +350,9 @@ export default function CleanerDetail() {
   // must own a property AND have a valid draft address (not a stale one) to book
   const hasProperty = addresses.length > 0;
   const draftAddrValid = !!draft.address && addresses.some((a) => a.id === draft.addrId);
-  const canBook = hasProperty && draftAddrValid;
+  const hasAddr = hasProperty && draftAddrValid;
+  const needsSlot = !draft.date || hours <= 0;
+  const canBook = hasAddr && !needsSlot;
   const ctaLabel = decision.decision === "auto" ? t("Confirm booking") : t("Request booking");
   // Card holds expire after ~7 days, so a clean further out is reserved
   // HOLD_DAYS before instead of at booking (card is verified now).
@@ -412,6 +414,7 @@ export default function CleanerDetail() {
         </div>
       </div>
 
+      {(slot || draft.addressNickname || hours > 0) && <>
       <div className="h2" style={{ marginTop: 18 }}>{t("Your booking")}</div>
       <div className="clsum">
         {slot && (
@@ -427,7 +430,7 @@ export default function CleanerDetail() {
             <span className="cdprop__txt"><b>{draft.addressNickname}</b>{draft.address && <span>{draft.address}</span>}</span>
           </div>
         )}
-        <div className="cdprice">
+        {hours > 0 && <div className="cdprice">
           {groups.map((g) => (
             <div key={String(g.wk)} className="between">
               <span className="muted tiny">{t(recurring ? (g.wk ? "Weekend clean ({rate} × {h}h)" : "Weekday clean ({rate} × {h}h)") : "Cleaning ({rate} × {h}h)", { rate: g.r, h: hours })}</span>
@@ -469,8 +472,9 @@ export default function CleanerDetail() {
                 : <>{tn(occDates.length, "{n} cleaning", "{n} cleanings")} · {t("until {date}", { date: fmtD(occDates[occDates.length - 1], { day: "numeric", month: "short", year: "numeric" }) })}</>}
             </div>
           )}
-        </div>
+        </div>}
       </div>
+      </>}
 
       {!guest && isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
         <div style={{ marginTop: 12 }}>
@@ -490,7 +494,7 @@ export default function CleanerDetail() {
         </>
       ) : null}
 
-      {!guest && !canBook && (
+      {!guest && !hasAddr && (
         <div className="note amber" style={{ marginTop: 12 }}>
           {t("Add a property to book, your cleaner needs to know where to go.")}
         </div>
@@ -518,6 +522,8 @@ export default function CleanerDetail() {
               <span className="cdcta__arrow"><ArrowRight size={17} strokeWidth={2.6} /></span>
             </button>
           </>
+        ) : hasAddr ? (
+          <button className="btn" onClick={() => nav("/book")}>{t("Pick a date")}</button>
         ) : (
           <button className="btn" onClick={() => setPropOpen(true)}>{t("Add a property")}</button>
         )}
