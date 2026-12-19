@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useStore } from "../../context/AppStore";
 import { estimateCleaningHours } from "../../data/cleaners";
-import { cityFromAddress } from "../../data/addressPresets";
+import { CY_CITIES, cityFromAddress } from "../../data/addressPresets";
 import DatePicker from "../../components/DatePicker";
 import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
@@ -44,7 +44,7 @@ const TIME_GROUPS = localized(() => [
 const groupOf = (t: string) => Math.max(0, TIME_GROUPS.findIndex((g) => t >= g.from && t <= g.to));
 
 export default function Book() {
-  const { addresses, userPhone, setUserPhone, userEmail, guest } = useStore();
+  const { addresses, userPhone, setUserPhone, userEmail, guest, guestCity, setGuestCity } = useStore();
   const [propOpen, setPropOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -175,6 +175,7 @@ export default function Book() {
   const orderedDays = WEEKDAYS.filter((d) => days.includes(d));
 
   function findCleaners() {
+    if (guest && !guestCity) { setTownOpen(true); return; }
     // phone is mandatory before an actual BOOKING (a cleaner must be able to
     // reach the customer). But a no-property user is only browsing cleaners +
     // rates, so don't gate the browse path on phone — otherwise "Browse
@@ -184,7 +185,7 @@ export default function Book() {
       addrId,
       addressNickname: addr?.nickname ?? "",
       address: addr?.address ?? "",
-      city: cityFromAddress(addr?.address ?? ""),
+      city: guest ? guestCity : cityFromAddress(addr?.address ?? ""),
       scope: "whole",
       date,
       time,
@@ -217,6 +218,7 @@ export default function Book() {
     : t("Pick how long");
 
   const [locOpen, setLocOpen] = useState(false);
+  const [townOpen, setTownOpen] = useState(false);
   const [freqOpen, setFreqOpen] = useState(false);
   const whenRef = useRef<HTMLElement>(null);
   const durRef = useRef<HTMLElement>(null);
@@ -321,14 +323,18 @@ export default function Book() {
 
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
         {guest ? (
-          <div data-tour="add-property" className="bk-where bk-where--empty bk-where--guest">
+          <button type="button" data-tour="add-property"
+            className={"bk-where bk-where--guest" + (guestCity ? "" : " bk-where--empty")}
+            onClick={() => setTownOpen(true)}>
             <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
             <span className="bk-loc__txt">
               <small>{t("Cleaning at")}</small>
-              <b><span>{t("Your home")}</span></b>
+              <b><span>{guestCity ? t(guestCity) : t("Choose your town")}</span></b>
             </span>
-            <span className="bk-where__chg">{t("Added at booking")}</span>
-          </div>
+            <span className="bk-where__chg">
+              {guestCity ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <ChevronDown size={16} strokeWidth={2.6} />}
+            </span>
+          </button>
         ) : (
           <button type="button" data-tour="add-property"
             className={"bk-where" + (addr ? "" : " bk-where--empty") + (hasProperty ? "" : " bk-where--todo")}
@@ -488,6 +494,26 @@ export default function Book() {
                 <span className="bk-prop__ic"><Plus size={15} strokeWidth={2} /></span>
                 <span className="bk-prow__txt"><b>{t("Add property")}</b></span>
               </button>
+            </div>
+          </div>
+        </div>,
+        sheetHost,
+      )}
+
+      {townOpen && createPortal(
+        <div className="modal__backdrop" onClick={() => setTownOpen(false)}>
+          <div className="modal bk-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="between" style={{ marginBottom: 10 }}>
+              <b style={{ fontSize: 16 }}>{t("Where do you need cleaning?")}</b>
+              <button className="iconbtn" onClick={() => setTownOpen(false)} aria-label={t("Close")}><X size={16} /></button>
+            </div>
+            <div className="citychips">
+              {CY_CITIES.map((c) => (
+                <button key={c} type="button" className={"citychip" + (guestCity === c ? " active" : "")} aria-pressed={guestCity === c}
+                  onClick={() => { setGuestCity(c); setTownOpen(false); }}>
+                  {t(c)}
+                </button>
+              ))}
             </div>
           </div>
         </div>,

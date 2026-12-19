@@ -415,6 +415,8 @@ const EL: Record<string, string> = {
   "How often": "Πόσο συχνά",
   "Cleaning at": "Καθαρισμός σε",
   "Where should we clean?": "Πού να καθαρίσουμε;",
+  "Choose your town": "Διάλεξε την πόλη σου",
+  "Where do you need cleaning?": "Πού χρειάζεσαι καθαρισμό;",
   "pick days": "διάλεξε μέρες",
   "How Refer & earn works": "Πώς λειτουργεί το Σύστησε και κέρδισε",
   "How was your cleaning with {name}?": "Πώς ήταν ο καθαρισμός με τον/την {name};",
