@@ -9,7 +9,7 @@ import Mascot, { type MascotMood } from "../../components/Mascot";
 import { PropertySheet } from "./Account";
 import PhoneInput, { phoneError } from "../../components/PhoneInput";
 import { validatePhone, type CountryCode } from "../../lib/phone";
-import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, HousePlus, MapPin, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, House, HousePlus, MapPin, MapPinPlus, Moon, Plus, Repeat, Sun, Sunrise, X } from "lucide-react";
 import type { Recurrence } from "../../types";
 import { t, LOCALE, localized } from "../../lib/i18n";
 
@@ -324,7 +324,7 @@ export default function Book() {
       <section ref={whenRef} className={"bcard" + (flash === 2 ? " bcard--flash" : "")}>
         {guest ? (
           <button type="button" data-tour="add-property"
-            className={"bk-where bk-where--guest" + (guestCity ? "" : " bk-where--empty")}
+            className={"bk-where bk-where--guest" + (guestCity ? "" : " bk-where--empty bk-where--todo")}
             onClick={() => setTownOpen(true)}>
             <span className="bk-loc__ic"><LocIcon size={17} strokeWidth={2} /></span>
             <span className="bk-loc__txt">
@@ -332,7 +332,7 @@ export default function Book() {
               <b><span>{guestCity ? t(guestCity) : t("Choose your town")}</span></b>
             </span>
             <span className="bk-where__chg">
-              {guestCity ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <ChevronDown size={16} strokeWidth={2.6} />}
+              {guestCity ? <>{t("Change")} <ChevronDown size={14} strokeWidth={2.6} /></> : <MapPinPlus size={18} strokeWidth={2.2} />}
             </span>
           </button>
         ) : (

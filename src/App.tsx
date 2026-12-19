@@ -795,7 +795,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
     if (!intro) return;
-    const t = setTimeout(() => setMood("scrub"), 1100);
+    const t = setTimeout(() => setMood("scrub"), 2500);
     return () => clearTimeout(t);
   }, [intro]);
   useEffect(() => {

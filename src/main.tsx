@@ -17,8 +17,10 @@ function signedOut(): boolean {
 
 if ("serviceWorker" in navigator) {
   let pending = false;
+  // first install claims the page with the build it is already running; reloading then cut the intro
+  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (pending) return;
+    if (pending || !hadController) return;
     pending = true;
     // signed out: nothing to lose, swap now so a broken login screen can't stick around
     if (document.visibilityState === "hidden" || signedOut()) return quietReload();

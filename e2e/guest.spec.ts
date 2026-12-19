@@ -28,7 +28,7 @@ const servedTown = (rows: GuestAgentRow[]) => [...TOWNS].sort((a, b) => expected
 async function enterGuest(page: Page): Promise<GuestAgentRow[]> {
   const agents = page.waitForResponse((r) => /\/rest\/v1\/guest_agents\b/.test(r.url()) && r.request().method() === "GET");
   await page.getByRole("button", { name: "Continue as guest" }).click();
-  // allows for the ~1s hop-and-wave before the Book screen mounts
+  // allows for the 2.5s hop-and-wave before the Book screen mounts
   await expect(page.locator(".bk-where--guest")).toBeVisible();
   const rows = listedRows((await (await agents).json()) as GuestAgentRow[]);
   expect(rows.length).toBeGreaterThan(0);

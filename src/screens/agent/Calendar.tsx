@@ -188,10 +188,12 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
           <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
           {upcoming.length === 0 ? (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
-              <b style={{ fontSize: 14 }}>{t("No upcoming jobs")}</b>
-              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("New requests show up on the Jobs tab.")}</p>
-              <button className="btn sm" style={{ marginTop: 12 }} onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>
+              <Mascot mood="sleepy" size={48} />
+              <div className="emptyday__txt">
+                <b style={{ fontSize: 14 }}>{t("No upcoming jobs")}</b>
+                <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("New requests show up on the Jobs tab.")}</p>
+                <button className="btn sm" onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>
+              </div>
             </div>
           ) : upcoming.map((j) => {
             const d = new Date(j.date + "T00:00:00");
@@ -247,8 +249,10 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
 
           {selJobs.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
-              <b style={{ fontSize: 14 }}>{t("No jobs this day.")}</b>
+              <Mascot mood="sleepy" size={48} />
+              <div className="emptyday__txt">
+                <b style={{ fontSize: 14 }}>{t("No jobs this day.")}</b>
+              </div>
             </div>
           )}
           {selJobs.map((j, idx) => {

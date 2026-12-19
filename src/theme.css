@@ -3207,10 +3207,13 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* empty selected-day state */
 .emptyday {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
+  display: flex; align-items: center; gap: 14px; text-align: left;
   background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-  padding: 24px 20px; box-shadow: var(--shadow); color: var(--muted);
+  padding: 10px 14px; box-shadow: var(--shadow); color: var(--muted);
 }
+.emptyday > .msc { flex: none; }
+.emptyday__txt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.emptyday__txt .btn { margin-top: 8px; }
 .emptyday b { color: var(--text); }
 
 /* platform badge */
@@ -4019,9 +4022,9 @@ input[type="range"]::-webkit-slider-thumb {
 /* ===== Customer calendar card ===== */
 .ccal {
   background: var(--card); border: 1px solid var(--border); border-radius: 22px;
-  padding: 14px 10px 12px; box-shadow: var(--shadow);
+  padding: 12px 10px 10px; box-shadow: var(--shadow);
 }
-.ccal__nav { display: flex; align-items: center; gap: 6px; padding: 0 6px 10px; }
+.ccal__nav { display: flex; align-items: center; gap: 6px; padding: 0 6px 6px; }
 .ccal__month { flex: 1; font-size: 17px; font-weight: 800; color: var(--text); text-transform: capitalize; }
 .ccal__arrow {
   width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
@@ -4036,19 +4039,21 @@ input[type="range"]::-webkit-slider-thumb {
 .ccal .calgrid { gap: 2px; }
 .ccal .calhead { margin-bottom: 2px; }
 .ccal .calcell, .ccal .calcell.sel { border: none; background: transparent; }
-.ccal .dotcal.calgrid .calcell { aspect-ratio: auto; height: 50px; padding: 5px 2px 4px; gap: 4px; }
-.ccal .dotcal .calnum { flex: none; }
+.ccal .dotcal .caldow { padding: 2px 0; }
+.ccal .dotcal.calgrid .calcell { aspect-ratio: auto; height: 40px; padding: 2px 2px 1px; gap: 2px; }
+.ccal .dotcal .calnum { flex: none; min-width: 28px; height: 28px; }
+.ccal .dotcal .caldots { height: 7px; }
 .ccal .calcell.past { opacity: .5; }
 .ccal__legend {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 11px;
-  margin: 8px 4px 0; padding-top: 10px; border-top: 1px solid var(--border);
-  font-size: 12px; font-weight: 700; color: var(--muted);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 9px;
+  margin: 6px 2px 0; padding-top: 8px; border-top: 1px solid var(--border);
+  font-size: 11px; font-weight: 700; color: var(--muted);
 }
 .ccal__legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ccal__legend i { display: block; width: 7px; height: 7px; border-radius: 999px; }
 
 /* selected-day panel */
-.dayp { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; scroll-margin-bottom: 110px; }
+.dayp { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; scroll-margin-bottom: 110px; }
 .dayp__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 4px; }
 .dayp__date { font-size: 17px; font-weight: 800; color: var(--text); }
 .dayp__date::first-letter { text-transform: uppercase; }
@@ -4318,19 +4323,20 @@ input[type="range"]::-webkit-slider-thumb {
 /* Cold-open intro: the sponge pops in big and waves, crouches, hops back to
    its resting size, then the wordmark and dots fade in beneath it. */
 .splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
-.splash--intro .splash__hero { animation: splashHero 1.1s linear both; }
-.splash--intro .splash__hero .msc__arm { animation: splashWave .55s ease-in-out .12s 1 both; }
-.splash--intro .splash__mark { animation-delay: .85s; }
-.splash--intro .splashdots { animation-delay: 1.15s; }
+/* 2.5s total: keep in step with the "scrub" timer in SplashCurtain and COLD_SPLASH_MS */
+.splash--intro .splash__hero { animation: splashHero 2.5s linear both; }
+.splash--intro .splash__hero .msc__arm { animation: splashWave 1.2s ease-in-out .3s 1 both; }
+.splash--intro .splash__mark { animation-delay: 2s; }
+.splash--intro .splashdots { animation-delay: 2.3s; }
 @keyframes splashHero {
   0%   { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3,.8,.4,1.15); }
-  10%  { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }
-  15%  { transform: translateY(24px) scale(1.55); }
-  58%  { transform: translateY(24px) scale(1.55); animation-timing-function: ease-in-out; }
-  64%  { transform: translateY(24px) scale(1.72, 1.36); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
-  79%  { transform: translateY(-46px) scale(.92, 1.05); animation-timing-function: cubic-bezier(.6,0,.8,.4); }
-  90%  { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; }
-  95%  { transform: translateY(0) scale(.97, 1.03); animation-timing-function: ease-in-out; }
+  8%   { opacity: 1; transform: translateY(24px) scale(1.7); animation-timing-function: ease-out; }
+  12%  { transform: translateY(24px) scale(1.55); }
+  64%  { transform: translateY(24px) scale(1.55); animation-timing-function: ease-in-out; }
+  71%  { transform: translateY(24px) scale(1.72, 1.36); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  84%  { transform: translateY(-46px) scale(.92, 1.05); animation-timing-function: cubic-bezier(.6,0,.8,.4); }
+  93%  { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; }
+  97%  { transform: translateY(0) scale(.97, 1.03); animation-timing-function: ease-in-out; }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes splashWave {
@@ -5128,13 +5134,14 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxPeek { from { opacity: 0; transform: translateY(40px) rotate(-8deg); } to { opacity: 1; transform: none; } }
 @keyframes sxSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes sxReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-/* guest entry: the sheet fades, the buddy hops to the centre, waves twice and shrinks away */
-.sx--leaving .sx__swap, .sx--leaving .sx__hero { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
-.sx--leaving .sx__hero { animation: sxGone .35s ease both; } /* sxFade's fill pins opacity at 1, so fade by animation */
+/* guest entry: the sheet fades, the buddy hops to the centre, waves three times and shrinks away.
+   Duration must match the continueAsGuest timeout in Login.tsx. */
+.sx--leaving .sx__swap, .sx--leaving .sx__hero { opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+.sx--leaving .sx__hero { animation: sxGone .5s ease both; } /* sxFade's fill pins opacity at 1, so fade by animation */
 @keyframes sxGone { from { opacity: 1; } to { opacity: 0; } }
-.sx__buddy--hop { transform-origin: 50% 100%; animation: sxHop 1s linear both; }
-/* two quick waves (.42s-.90s), done before the shrink at 88% */
-.sx__buddy--hop .msc__arm { animation: sxWave .24s ease-in-out .42s 2 both; }
+.sx__buddy--hop { transform-origin: 50% 100%; animation: sxHop 2.5s linear both; }
+/* three waves (.95s-2.03s), done before the shrink at 84% (2.1s) */
+.sx__buddy--hop .msc__arm { animation: sxWave .36s ease-in-out .95s 3 both; }
 @keyframes sxWave {
   0%, 100% { transform: rotate(-28deg); }
   25%, 75% { transform: rotate(-150deg); }
@@ -5142,11 +5149,11 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 }
 @keyframes sxHop {
   0%   { transform: none; opacity: 1; animation-timing-function: ease-out; }
-  8%   { transform: scale(1.14, .84); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
-  26%  { transform: translate(calc(var(--hop-x, 0px) * .6), calc(var(--hop-y, 0px) * .6 - 60px)) scale(.9, 1.12); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
-  40%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.5, 1.05); animation-timing-function: var(--ease-spring); }
-  48%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.35); }
-  88%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.35); opacity: 1; animation-timing-function: ease-in; }
+  6%   { transform: scale(1.14, .84); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  22%  { transform: translate(calc(var(--hop-x, 0px) * .6), calc(var(--hop-y, 0px) * .6 - 60px)) scale(.9, 1.12); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  34%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.5, 1.05); animation-timing-function: var(--ease-spring); }
+  42%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.35); }
+  84%  { transform: translate(var(--hop-x, 0px), var(--hop-y, 0px)) scale(1.35); opacity: 1; animation-timing-function: ease-in; }
   100% { transform: translate(var(--hop-x, 0px), calc(var(--hop-y, 0px) + 36px)) scale(.6); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm { animation: none; } .sx__lang-track i { transition: none; } }

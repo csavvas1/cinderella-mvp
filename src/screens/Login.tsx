@@ -106,7 +106,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   const buddyRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!leaving) return;
-    const id = setTimeout(continueAsGuest, 1000);
+    const id = setTimeout(continueAsGuest, 2500);
     return () => clearTimeout(id);
   }, [leaving]); // eslint-disable-line react-hooks/exhaustive-deps
 

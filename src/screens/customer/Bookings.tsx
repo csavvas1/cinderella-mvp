@@ -1348,9 +1348,11 @@ function CalendarView({
           <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
           {upcoming.length === 0 ? (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
-              <b style={{ fontSize: 14 }}>{guest ? t("No cleanings yet") : t("No upcoming cleanings")}</b>
-              <button className="btn sm" style={{ marginTop: 12 }} onClick={onBook}>{t("Book a cleaner")}</button>
+              <Mascot mood="sleepy" size={48} />
+              <div className="emptyday__txt">
+                <b style={{ fontSize: 14 }}>{guest ? t("No cleanings yet") : t("No upcoming cleanings")}</b>
+                <button className="btn sm" onClick={onBook}>{t("Book a cleaner")}</button>
+              </div>
             </div>
           ) : upcoming.map((b) => {
             const d = new Date(b.date + "T00:00:00");
@@ -1395,12 +1397,14 @@ function CalendarView({
 
           {selBookings.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={56} style={{ marginBottom: 10 }} />
-              <b style={{ fontSize: 14 }}>{t("Nothing booked")}</b>
-              <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("This day is free. Book a cleaner whenever you're ready.")}</p>
-              {selected >= today && (
-                <button className="btn sm" style={{ marginTop: 12 }} onClick={() => onAddForDay(selected!)}>{t("Book a cleaner")}</button>
-              )}
+              <Mascot mood="sleepy" size={48} />
+              <div className="emptyday__txt">
+                <b style={{ fontSize: 14 }}>{t("Nothing booked")}</b>
+                <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("This day is free. Book a cleaner whenever you're ready.")}</p>
+                {selected >= today && (
+                  <button className="btn sm" onClick={() => onAddForDay(selected!)}>{t("Book a cleaner")}</button>
+                )}
+              </div>
             </div>
           )}
 
