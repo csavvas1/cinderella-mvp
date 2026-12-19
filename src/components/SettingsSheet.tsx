@@ -35,7 +35,7 @@ export default function SettingsSheet({ onClose, extraRows, footer }: { onClose:
         </div>
         <div className="card setgroup">
           {extraRows}
-          <div className="setrow">
+          <div className="setrow setrow--seg">
             <div className="setrow__main">
               <span className="setrow__ic"><Palette size={17} /></span>
               <span className="setrow__label">{t("Appearance")}</span>
@@ -46,7 +46,7 @@ export default function SettingsSheet({ onClose, extraRows, footer }: { onClose:
               ))}
             </div>
           </div>
-          <div className="setrow">
+          <div className="setrow setrow--seg">
             <div className="setrow__main">
               <span className="setrow__ic"><Globe size={17} /></span>
               <span className="setrow__label">{t("Language")}</span>

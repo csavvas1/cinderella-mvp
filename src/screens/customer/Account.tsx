@@ -1399,7 +1399,7 @@ export default function Account() {
           onClose={() => setShowSettings(false)}
           extraRows={<>
             {(agentActivated || companyUnlocked) && (
-              <div className="setrow">
+              <div className="setrow setrow--seg">
                 <div className="setrow__main">
                   <span className="setrow__ic"><Smartphone size={17} /></span>
                   <span className="setrow__label">{t("Open on launch")}</span>
