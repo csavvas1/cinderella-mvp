@@ -5025,22 +5025,20 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx { position: relative; display: flex; flex-direction: column; background: var(--splash-bg); overflow-x: hidden; }
 .sx__hero {
   flex: 1 0 auto; min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 10px; padding: calc(52px + var(--safe-t)) 24px 84px; text-align: center;
+  gap: 10px; padding: calc(44px + var(--safe-t)) 24px 112px; text-align: center;
   animation: sxFade .5s ease both;
 }
 .sx__hero p { margin: 0; color: rgba(255,255,255,.72); font-size: 14.5px; font-weight: 600; letter-spacing: .1px; }
 .sx__wrap { position: relative; flex: none; animation: sxUp .6s var(--ease-spring) both; }
-/* the buddy leans on the sheet: body tucked behind its top edge, paws gripping it in front */
-.sx__buddy { position: absolute; z-index: 0; top: -84px; left: 50%; margin-left: -55px; pointer-events: none; animation: sxRise .7s .3s var(--ease-spring) both; }
+/* the buddy leans on the sheet: body tucked behind its top edge, its own arms (same
+   shape and shade as the Mascot's) reaching over the edge in front */
+.sx__buddy { position: absolute; z-index: 0; top: -108px; left: 50%; margin-left: -70px; pointer-events: none; animation: sxRise .7s .3s var(--ease-spring) both; }
 .sx__buddy:not(.sx__buddy--hop) .msc__arm, .sx__buddy:not(.sx__buddy--hop) .msc__body > svg:first-child { opacity: 0; }
 .sx__swap { position: relative; z-index: 1; }
-.sx__paws { position: absolute; z-index: 2; top: -6px; left: 50%; width: 110px; margin-left: -55px; height: 12px; pointer-events: none; animation: sxGrip .35s .75s ease-out both; }
-.sx__paws i {
-  position: absolute; top: 0; width: 20px; height: 12px; border-radius: 7px;
-  background: #ffc94d; box-shadow: inset 0 -3px 0 #f0b232, 0 2px 4px rgba(7,20,24,.12);
-}
-.sx__paws i:first-child { left: 17px; }
-.sx__paws i:last-child { right: 17px; }
+.sx__paws { position: absolute; z-index: 2; top: -14px; left: 50%; width: 140px; margin-left: -70px; height: 25px; pointer-events: none; animation: sxGrip .35s .75s ease-out both; }
+.sx__paws i { position: absolute; top: 0; width: 10.5px; height: 25px; border-radius: 5.25px; background: #f0b232; }
+.sx__paws i:first-child { left: 26px; }
+.sx__paws i:last-child { right: 26px; }
 .sx--leaving .sx__buddy { z-index: 3; }
 .sx--leaving .sx__paws { opacity: 0; transition: opacity .15s ease; animation: none; }
 @keyframes sxRise { from { transform: translateY(72px); } to { transform: none; } }
@@ -5146,8 +5144,8 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 }
 @keyframes sxGrow {
   0%   { scale: 1; opacity: 1; animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
-  38%  { scale: 1.35; }
-  80%  { scale: 1.35; opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .75, 0); }
+  38%  { scale: 1.06; }
+  80%  { scale: 1.06; opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .75, 0); }
   100% { scale: .75; opacity: 0; }
 }
 /* shared smooth wave: each swing eases in and out, so the arm never snaps */
