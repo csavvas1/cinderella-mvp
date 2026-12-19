@@ -49,7 +49,7 @@ export default function GuestAccount() {
         <div className="acct-hero__email">{t("You're looking around as a guest")}</div>
         <div className="gacc__btns">
           <button className="btn" onClick={() => requireAccount("properties")}>{t("Create account")}</button>
-          <button className="btn secondary" onClick={() => requireAccount("properties")}>{t("Sign in")}</button>
+          <button className="btn secondary" onClick={() => requireAccount("signin")}>{t("Sign in")}</button>
         </div>
       </div>
 

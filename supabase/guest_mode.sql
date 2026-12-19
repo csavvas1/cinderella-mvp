@@ -82,6 +82,24 @@ grant insert (email, body) on public.guest_support to anon;
 drop policy if exists guest_support_anon_insert on public.guest_support;
 create policy guest_support_anon_insert on public.guest_support for insert to anon with check (true);
 
+-- Abuse limit for the anon insert: 20/min overall, 3/hour per email.
+create index if not exists guest_support_created_idx on public.guest_support (created_at);
+create index if not exists guest_support_email_idx on public.guest_support (lower(email), created_at);
+create or replace function public.guest_support_rate_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.guest_support where created_at > now() - interval '1 minute') >= 20
+     or (select count(*) from public.guest_support
+         where lower(email) = lower(new.email) and created_at > now() - interval '1 hour') >= 3 then
+    raise exception 'Too many messages, try again later' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function public.guest_support_rate_limit() from public, anon, authenticated;
+drop trigger if exists guest_support_rate_limit on public.guest_support;
+create trigger guest_support_rate_limit before insert on public.guest_support
+  for each row execute function public.guest_support_rate_limit();
+
 -- public_agents exposes full names + account_no; signed-in users only.
 -- Prior grants (2026-12-18): anon SELECT, authenticated SELECT. Rollback:
 --   grant select on public.public_agents to anon;

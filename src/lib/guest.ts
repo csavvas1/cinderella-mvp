@@ -1,6 +1,6 @@
 export type GuestPick = { cleanerId: string; date: string; time: string; duration: number };
 export type GuestData = { favourites: string[]; pick: GuestPick | null };
-export type GateReason = "book" | "properties" | "cards" | "addHome" | "agent";
+export type GateReason = "book" | "properties" | "cards" | "addHome" | "agent" | "signin";
 
 export const emptyGuestData = (): GuestData => ({ favourites: [], pick: null });
 

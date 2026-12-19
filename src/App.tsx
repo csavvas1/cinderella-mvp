@@ -162,7 +162,7 @@ function Shell() {
   // doesn't retry. joinProperty re-hydrates so the shared property appears.
   const joinTried = useRef(false);
   useEffect(() => {
-    if (joinTried.current) return;
+    if (joinTried.current || !loggedIn) return;
     const code = sessionStorage.getItem("pendingJoin");
     if (!code) return;
     joinTried.current = true;
@@ -178,7 +178,7 @@ function Shell() {
           : "You now have access to a property a partner shared. Find it under My properties.",
       });
     })();
-  }, [joinProperty, notify]);
+  }, [joinProperty, notify, loggedIn]);
 
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
@@ -367,7 +367,8 @@ function Shell() {
 
   // A pick held through sign-up/sign-in: restore the slot and return to that cleaner.
   useEffect(() => {
-    if (!loggedIn || !guestPick || !dataReady) return;
+    // dataReady can come from the splash safety timer before the cleaner list lands
+    if (!loggedIn || !guestPick || !dataReady || !cleaners.length) return;
     const base = JSON.parse(sessionStorage.getItem("booking-draft") || "{}");
     const home = addresses[0] ?? null;
     const city = home ? cityFromAddress(home.address) : "";
@@ -379,7 +380,7 @@ function Shell() {
     // the cleaner profile lives on the customer side; other roles would bounce it
     if (role !== "customer") setRole("customer");
     nav(c && covers ? "/cleaner/" + guestPick.cleanerId : "/cleaners");
-  }, [loggedIn, guestPick, dataReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loggedIn, guestPick, dataReady, cleaners.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // agent and business views stay locked until the account is approved
   useEffect(() => {
@@ -741,7 +742,7 @@ export default function App() {
   // slides down to reveal it once the app is ready (splashUp false). Keeping the
   // content mounted under the curtain avoids the unmount/remount flash that used
   // to flicker between the login glide and the app appearing.
-  const content = !loggedIn && !guest
+  const content = !loggedIn && (invite || !guest)
     ? invite ? <InviteAccept token={invite} onDone={doneInvite} /> : <Login key={demoSignup ? "demo" : "real"} demoSignup={demoSignup} />
     : !loggedIn
       ? <Shell key="guest" />

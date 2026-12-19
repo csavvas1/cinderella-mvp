@@ -7,7 +7,7 @@ export default function GuestGate() {
   return (
     <div className="modal__backdrop guestgate" role="dialog" aria-modal="true">
       <div className="modal guestgate__sheet">
-        <Login initialMode="up" onBack={closeGate} pick={gateReason === "book" ? guestPick : null} />
+        <Login initialMode={gateReason === "signin" ? "in" : "up"} onBack={closeGate} pick={gateReason === "book" ? guestPick : null} />
       </div>
     </div>
   );

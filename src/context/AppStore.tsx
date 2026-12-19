@@ -2963,10 +2963,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         // engagement: guest_metric('tapped_book')
       }
       if (reason === "agent") sessionStorage.setItem("guest-intent", "agent");
+      else sessionStorage.removeItem("guest-intent");
       setAccountOpen(false);
       setGateReason(reason);
     },
-    closeGate: () => setGateReason(null),
+    closeGate: () => { sessionStorage.removeItem("guest-intent"); setGateReason(null); },
 
     // Real agents only — mock CLEANERS are hidden from the browsable list for
     // live testing. (The CLEANERS array still backs isRealAgent detection +

@@ -57,6 +57,13 @@ test("guest browsing never requests member-only tables", async ({ page }) => {
   const hits: string[] = [];
   page.on("request", (r) => { if (/\/rest\/v1\/(public_agents|reviews|users)\b/.test(r.url())) hits.push(r.url()); });
   await enterGuest(page);
+  // reopening the app as a guest is its own load path
+  const agents = page.waitForResponse((r) => /\/rest\/v1\/guest_agents\b/.test(r.url()) && r.request().method() === "GET");
+  await page.reload();
+  const rows = (await (await agents).json()) as Record<string, unknown>[];
+  expect(rows.length).toBeGreaterThan(0);
+  const allowed = ["id", "name", "agent_profile", "customer_rating", "customer_reviews_count", "company_name", "company_logo"];
+  for (const row of rows) expect(Object.keys(row).filter((k) => !allowed.includes(k))).toEqual([]);
   await openCleanerList(page);
   await page.locator(".clcard:not(.clcard--busy)").first().click();
   await expect(page.getByRole("button", { name: "Create account to book" })).toBeVisible();
@@ -97,7 +104,6 @@ test("signing in from a held pick returns to that cleaner", async ({ page }) => 
   await page.locator(".gacc__btns").getByRole("button", { name: "Sign in" }).click();
 
   const gate = page.locator(".guestgate");
-  await gate.getByRole("button", { name: "Log in" }).click();
   await gate.locator("#li-email").fill(env.customer.email);
   await gate.locator("#li-pw").fill(env.customer.password);
   await gate.getByRole("button", { name: "Sign in", exact: true }).click();

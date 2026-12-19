@@ -11,7 +11,7 @@ import { t } from "../lib/i18n";
 
 export default function AppBar() {
   const { role, setRole, agentActivated, agentUnlocked, agentProfile, accountOpen, openAccount, agentBadge, customerBadge, accountTodo,
-    company, companyUnlocked, accountKind, businessCustomer, guest, requireAccount, loggedIn } = useStore();
+    company, companyUnlocked, accountKind, businessCustomer, guest, requireAccount, loggedIn, dataReady } = useStore();
   const staff = accountKind === "staff";
   const { data: mine } = useMyCompany(staff);
   const [becoming, setBecoming] = useState(false);
@@ -19,11 +19,11 @@ export default function AppBar() {
   const [companySetupOpen, setCompanySetupOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   useEffect(() => {
-    if (loggedIn && sessionStorage.getItem("guest-intent") === "agent") {
+    if (loggedIn && dataReady && sessionStorage.getItem("guest-intent") === "agent") {
       sessionStorage.removeItem("guest-intent");
-      setBecoming(true);
+      if (!agentActivated) setBecoming(true);
     }
-  }, [loggedIn]);
+  }, [loggedIn, dataReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const agent = role === "agent";
   const biz = role === "business";
   // Business accounts start as customers; the Business tab enrols the company.
