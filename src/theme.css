@@ -5121,7 +5121,22 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxPeek { from { opacity: 0; transform: translateY(40px) rotate(-8deg); } to { opacity: 1; transform: none; } }
 @keyframes sxSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes sxReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > * { animation: none; } .sx__lang-track i { transition: none; } }
+/* guest entry: the sheet fades, the buddy hops to the centre, waves twice and shrinks away */
+.sx--leaving .sx__swap, .sx--leaving .sx__hero { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+.sx--leaving .sx__hero { animation: sxGone .35s ease both; } /* sxFade's fill pins opacity at 1, so fade by animation */
+@keyframes sxGone { from { opacity: 1; } to { opacity: 0; } }
+.sx__buddy--hop { transform-origin: 50% 100%; animation: sxHop 1s linear both; }
+.sx__buddy--hop .msc__arm { animation: splashWave .4s ease-in-out .44s 2 both; }
+@keyframes sxHop {
+  0%   { transform: none; opacity: 1; animation-timing-function: ease-out; }
+  8%   { transform: scale(1.14, .84); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  26%  { transform: translate(calc(var(--hop-x) * .6), calc(var(--hop-y) * .6 - 60px)) scale(.9, 1.12); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  40%  { transform: translate(var(--hop-x), var(--hop-y)) scale(1.5, 1.05); animation-timing-function: var(--ease-spring); }
+  48%  { transform: translate(var(--hop-x), var(--hop-y)) scale(1.35); }
+  84%  { transform: translate(var(--hop-x), var(--hop-y)) scale(1.35); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(var(--hop-x), calc(var(--hop-y) + 36px)) scale(.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm { animation: none; } .sx__lang-track i { transition: none; } }
 
 /* ---- guest mode ---- */
 .sx__guest { width: 100%; margin-top: 10px; }

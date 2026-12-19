@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
 import Mascot from "../components/Mascot";
@@ -102,6 +102,27 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   const [busy, setBusy] = useState(false);
   const [resetMode, setResetMode] = useState(false);   // "Forgot password?" panel
   const [resetSent, setResetSent] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const buddyRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!leaving) return;
+    const id = setTimeout(continueAsGuest, 1000);
+    return () => clearTimeout(id);
+  }, [leaving]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function enterAsGuest() {
+    if (leaving) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { continueAsGuest(); return; }
+    const el = buddyRef.current;
+    if (el) {
+      const b = el.getBoundingClientRect();
+      const phone = document.querySelector(".phone")?.getBoundingClientRect();
+      const box = phone ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      el.style.setProperty("--hop-x", `${box.left + box.width / 2 - (b.left + b.width / 2)}px`);
+      el.style.setProperty("--hop-y", `${box.top + box.height / 2 - (b.top + b.height / 2)}px`);
+    }
+    setLeaving(true);
+  }
 
   // ---- client-side attempt throttle ----
   // After MAX_ATTEMPTS failed sign-in/up attempts, lock the button for a cooldown.
@@ -325,7 +346,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
           {locked ? t("Locked · {n}s", { n: cooldown }) : busy ? t("Please wait…") : t("Sign in")}
         </button>
         {!onBack && (
-          <button type="button" className="btn secondary sx__guest" onClick={continueAsGuest}>{t("Continue as guest")}</button>
+          <button type="button" className="btn secondary sx__guest" disabled={leaving} onClick={enterAsGuest}>{t("Continue as guest")}</button>
         )}
         <p className="sx__alt">
           {t("New to Cinderella?")}{" "}
@@ -414,7 +435,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   }
 
   return (
-    <div className={"screen sx sx--" + view + (authing ? " sx--out" : "")}>
+    <div className={"screen sx sx--" + view + (authing ? " sx--out" : "") + (leaving ? " sx--leaving" : "")}>
       {onBack && (
         <button type="button" className="sx__back sx__back--overlay" onClick={onBack}>
           <ArrowLeft size={16} strokeWidth={2.4} />{t("Back")}
@@ -426,7 +447,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
         {langSwitch}
       </div>
       <div className="sx__wrap">
-        <span className="sx__buddy" aria-hidden="true"><Mascot mood={view === "reset" ? "worried" : "wave"} size={78} shadow={false} /></span>
+        <span ref={buddyRef} className={"sx__buddy" + (leaving ? " sx__buddy--hop" : "")} aria-hidden="true"><Mascot mood={leaving ? "happy" : view === "reset" ? "worried" : "wave"} size={78} shadow={false} /></span>
         <div className="sx__swap" key={view}>{sheet}</div>
       </div>
     </div>
