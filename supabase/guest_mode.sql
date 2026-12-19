@@ -1,7 +1,8 @@
 -- Phase 5 inc 1 — guest mode. Anon can read two narrow views and insert guest support.
 -- guest_agents row filter copied verbatim from the live public_agents definition
 -- (pg_get_viewdef, 2026-12-18). Column list is the security boundary: first name +
--- surname initial, photo, rates, bio, availability, rating, company badge only.
+-- surname initial, photo, rates, bio, availability, service towns (public town names),
+-- rating, company badge only. Home city stays hidden.
 
 create or replace view public.guest_agents as
 select
@@ -21,7 +22,8 @@ select
     'workStart',   u.agent_profile->'workStart',
     'workEnd',     u.agent_profile->'workEnd',
     'timeOff',     u.agent_profile->'timeOff',
-    'instantBook', u.agent_profile->'instantBook'
+    'instantBook', u.agent_profile->'instantBook',
+    'serviceCities', u.agent_profile->'serviceCities'
   ))                                                      as agent_profile,
   u.customer_rating,
   u.customer_reviews_count,
