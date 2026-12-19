@@ -18,11 +18,19 @@ test("mergeFavourites: union, de-duped, account order first", () => {
 });
 
 test("sanitizeGuestData: resets corrupt input", () => {
-  assert.deepEqual(sanitizeGuestData(null), { favourites: [], pick: null });
-  assert.deepEqual(sanitizeGuestData("junk"), { favourites: [], pick: null });
-  assert.deepEqual(sanitizeGuestData({ favourites: ["a", 3, null], pick: { cleanerId: 1 } }), { favourites: ["a"], pick: null });
+  assert.deepEqual(sanitizeGuestData(null), { favourites: [], pick: null, city: "" });
+  assert.deepEqual(sanitizeGuestData("junk"), { favourites: [], pick: null, city: "" });
+  assert.deepEqual(sanitizeGuestData({ favourites: ["a", 3, null], pick: { cleanerId: 1 } }), { favourites: ["a"], pick: null, city: "" });
   const pick = { cleanerId: "c1", date: "2026-12-20", time: "10:00", duration: 3 };
-  assert.deepEqual(sanitizeGuestData({ favourites: [], pick }), { favourites: [], pick });
+  assert.deepEqual(sanitizeGuestData({ favourites: [], pick }), { favourites: [], pick, city: "" });
+});
+
+test("sanitizeGuestData: keeps a known town, drops anything else", () => {
+  assert.equal(sanitizeGuestData({ city: "Limassol" }).city, "Limassol");
+  assert.equal(sanitizeGuestData({ city: "Ayia Napa" }).city, "Ayia Napa");
+  assert.equal(sanitizeGuestData({ city: "Athens" }).city, "");
+  assert.equal(sanitizeGuestData({ city: 5 }).city, "");
+  assert.equal(sanitizeGuestData({}).city, "");
 });
 
 test("pickToDraft: restores slot and selects home", () => {

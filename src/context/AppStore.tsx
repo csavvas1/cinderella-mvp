@@ -448,6 +448,8 @@ interface AppState {
   inApp: boolean;
   continueAsGuest: () => void;
   guestPick: GuestPick | null;
+  guestCity: string;
+  setGuestCity: (city: string) => void;
   clearPick: () => void;
   dataReady: boolean;
   gateReason: GateReason | null;
@@ -1464,7 +1466,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // keep the held pick until the Shell consumes it; drop everything else
     setGuest(false);
     setGateReason(null);
-    setGuestData((g) => ({ favourites: [], pick: g.pick }));
+    setGuestData((g) => ({ ...emptyGuestData(), pick: g.pick }));
     // clear any stale optimistic reviews from localStorage — real users get truth from DB
     setAccounts((p) => p[uid] ? { ...p, [uid]: { ...p[uid], reviews: {} } } : p);
     // remember this account across sign-out so the login screen can offer a
@@ -1519,7 +1521,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setRole("customer");
     setLoggedIn(true);
     setGuest(false);
-    setGuestData((g) => ({ favourites: [], pick: g.pick }));
+    setGuestData((g) => ({ ...emptyGuestData(), pick: g.pick }));
     setGateReason(null);
     if (data.session) void isBiometricAvailable().then((ok) => { if (ok) setOfferBiometric(true); });
     // new account starts unverified — show the banner + send the welcome/verify email
@@ -1646,7 +1648,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const list = ((data ?? []) as Omit<PublicAgentRow, "account_no">[])
           .map((r) => agentRowToCleaner({ ...r, account_no: null }))
           .filter((c): c is Cleaner => c !== null)
-          .map((c) => ({ ...c, city: "", serviceCities: [] }));
+          .map((c) => ({ ...c, city: "" }));
         setRealCleaners(list);
         markSettled();
       });
@@ -2953,6 +2955,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       // engagement: guest_metric('browsed')
     },
     guestPick: guestData.pick,
+    guestCity: guestData.city,
+    setGuestCity: (city) => setGuestData((g) => ({ ...g, city })),
     clearPick: () => setGuestData((g) => ({ ...g, pick: null })),
     // first signed-in render still holds the guest list: the reset effect runs after children's
     dataReady: dataReady && !(loggedIn && lastLoadGuestRef.current),
