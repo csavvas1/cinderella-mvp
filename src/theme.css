@@ -4302,11 +4302,11 @@ input[type="range"]::-webkit-slider-thumb {
 
 
 .splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
-/* Cold-open intro, 2.2s, one continuous motion: grows and settles low, waves while drifting,
+/* Cold-open intro, 1.8s, one continuous motion: grows and settles low, waves while drifting,
    then glides back to rest as the name fades in. Keep in step with COLD_SPLASH_MS. */
-.splash--intro .splash__hero { animation: splashGrow 2.2s both, splashLift 2.2s both; }
-.splash--intro .splash__hero .msc__arm { animation: sxWave 1.1s .35s both; }
-.splash--intro .splash__mark { animation-delay: 1.6s; }
+.splash--intro .splash__hero { animation: splashGrow 1.8s both, splashLift 1.8s both; }
+.splash--intro .splash__hero .msc__arm { animation: sxWave .9s .3s both; }
+.splash--intro .splash__mark { animation-delay: 1.25s; }
 @keyframes splashGrow {
   0%   { scale: 1; animation-timing-function: cubic-bezier(.33, .8, .5, 1); }
   22%  { scale: 1.55; animation-timing-function: linear; }
@@ -5025,18 +5025,31 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx { position: relative; display: flex; flex-direction: column; background: var(--splash-bg); overflow-x: hidden; }
 .sx__hero {
   flex: 1 0 auto; min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 10px; padding: calc(52px + var(--safe-t)) 24px 64px; text-align: center;
+  gap: 10px; padding: calc(52px + var(--safe-t)) 24px 84px; text-align: center;
   animation: sxFade .5s ease both;
 }
 .sx__hero p { margin: 0; color: rgba(255,255,255,.72); font-size: 14.5px; font-weight: 600; letter-spacing: .1px; }
 .sx__wrap { position: relative; flex: none; animation: sxUp .6s var(--ease-spring) both; }
-.sx__buddy { position: absolute; z-index: 2; top: -60px; right: 30px; pointer-events: none; animation: sxPeek .7s .25s var(--ease-spring) both; }
+/* the buddy leans on the sheet: body tucked behind its top edge, paws gripping it in front */
+.sx__buddy { position: absolute; z-index: 0; top: -84px; left: 50%; margin-left: -55px; pointer-events: none; animation: sxRise .7s .3s var(--ease-spring) both; }
+.sx__buddy:not(.sx__buddy--hop) .msc__arm, .sx__buddy:not(.sx__buddy--hop) .msc__body > svg:first-child { opacity: 0; }
+.sx__swap { position: relative; z-index: 1; }
+.sx__paws { position: absolute; z-index: 2; top: -6px; left: 50%; width: 110px; margin-left: -55px; height: 12px; pointer-events: none; animation: sxGrip .35s .75s ease-out both; }
+.sx__paws i {
+  position: absolute; top: 0; width: 20px; height: 12px; border-radius: 7px;
+  background: #ffc94d; box-shadow: inset 0 -3px 0 #f0b232, 0 2px 4px rgba(7,20,24,.12);
+}
+.sx__paws i:first-child { left: 17px; }
+.sx__paws i:last-child { right: 17px; }
+.sx--leaving .sx__buddy { z-index: 3; }
+.sx--leaving .sx__paws { opacity: 0; transition: opacity .15s ease; animation: none; }
+@keyframes sxRise { from { transform: translateY(72px); } to { transform: none; } }
+@keyframes sxGrip { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .sx__sheet {
   position: relative; display: flex; flex-direction: column; gap: 10px;
   background: var(--card); color: var(--text); border-radius: 30px 30px 0 0;
   padding: 26px 22px calc(22px + var(--safe-b)); box-shadow: 0 -18px 50px rgba(0,0,0,.28);
 }
-.sx__sheet::before { content: ""; position: absolute; top: 9px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: var(--border); }
 .sx__sheet h2 { margin: 2px 0 4px; font-size: 22px; font-weight: 900; letter-spacing: -.5px; }
 .sx--out .sx__wrap, .sx--out .sx__hero { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 
@@ -5117,10 +5130,10 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxGone { from { opacity: 1; } to { opacity: 0; } }
 .sx__buddy--hop {
   transform-origin: 50% 100%;
-  animation: sxMove 2.2s both, sxLift 2.2s both, sxGrow 2.2s both;
+  animation: sxMove 1.8s both, sxLift 1.8s both, sxGrow 1.8s both;
 }
 .sx__buddy--hop .msc__body { animation: none; }
-.sx__buddy--hop .msc__arm { animation: sxWave 1.1s .6s both; }
+.sx__buddy--hop .msc__arm { animation: sxWave .9s .45s both; }
 @keyframes sxMove {
   0%   { translate: 0 0; animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
   38%, 100% { translate: var(--hop-x, 0px) var(--hop-y, 0px); }

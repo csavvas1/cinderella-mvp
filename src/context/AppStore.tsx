@@ -804,8 +804,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   //   - a minimum on-screen time has elapsed so it never flashes.
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
   // cold open holds the curtain until the intro (see SplashCurtain) has landed and
-  // the name has been readable for a beat (it is fully in at ~2.3 s)
-  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1100 : 2900;
+  // the name has been readable for a beat (it is fully in at ~1.95 s)
+  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1100 : 2500;
   const coldOpen = useRef(!quietBoot);
   const MAX_SPLASH_MS = 5000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open
