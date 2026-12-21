@@ -490,11 +490,18 @@ export default function CleanerDetail() {
           </div>
           {(() => {
             const EX_HOURS = 4;
-            const ex = priceJob(+(cleaner.rateWeekday * EX_HOURS).toFixed(2), undefined, customerMonthHours(myBookings, `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`));
+            const now = new Date();
+            const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const exDate = draft.date || todayISO;
+            const wk = isWeekend(exDate);
+            const ex = priceJob(+((wk ? cleaner.rateWeekend : cleaner.rateWeekday) * EX_HOURS).toFixed(2), undefined, customerMonthHours(myBookings, exDate));
+            const rateNote = wk ? t("weekend rate") : t("weekday rate");
             return <>
               <div className="divider" />
               <div className="between">
-                <span className="muted tiny">{t("Example: {h}-hour weekday clean", { h: EX_HOURS })}</span>
+                <span className="muted tiny">{exDate === todayISO
+                  ? t("Example: {h}-hour clean today ({rate})", { h: EX_HOURS, rate: rateNote })
+                  : t("Example: {h}-hour clean on {day} ({rate})", { h: EX_HOURS, day: fmtD(exDate, { weekday: "long" }), rate: rateNote })}</span>
                 <span className="price">€{ex.customerTotal.toFixed(2)}</span>
               </div>
               {monetisationEnabled() && <div className="tiny muted cdprice__series">{t("Includes service fee · final price shown before you book")}</div>}
