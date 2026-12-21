@@ -220,10 +220,14 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
   const posed = mood === "jump" || mood === "sad" || mood === "love" || mood === "sleepy" || mood === "peekLedge";
   const ledge = mood === "peekLedge";
   const grin = mood === "glad";
-  const u = size / 120;
+  const lean: CSSProperties | undefined = blinks && (look.x || look.y) ? {
+    translate: `${look.x * 2.5}% ${look.y * 1.5}%`,
+    rotate: `${look.x * 4}deg`,
+    scale: `${1 + look.y * 0.018} ${1 - look.y * 0.03}`,
+  } : undefined;
 
   const body = (
-      <span className="msc__body">
+      <span className="msc__body" style={lean}>
         {!posed && (
           <>
             <span className="msc__larm">
@@ -300,9 +304,7 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
         </svg>
         {grin && <span className="msc__grin"><svg {...LAYER}><Mouth mood={mood} /></svg></span>}
         <span className={"msc__eyes" + (blinks ? " msc__eyes--blink" : "")}>
-          <span className="msc__look" style={blinks ? { transform: `translate(${look.x * 2.8 * u}px, ${look.y * 2.2 * u}px)` } : undefined}>
-            <svg {...LAYER}><EyesSvg mood={mood} /></svg>
-          </span>
+          <svg {...LAYER}><EyesSvg mood={mood} /></svg>
         </span>
         {covering && (
           <>

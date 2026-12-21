@@ -202,7 +202,10 @@ body {
   border-radius: 50%; background: rgba(7, 20, 24, .16);
   animation: msc-shadow 2.6s ease-in-out infinite;
 }
-.msc__body { position: absolute; inset: 0; transform-origin: 50% 87%; animation: msc-bob 2.6s ease-in-out infinite; }
+.msc__body {
+  position: absolute; inset: 0; transform-origin: 50% 87%; animation: msc-bob 2.6s ease-in-out infinite;
+  transition: translate .5s cubic-bezier(.77,0,.175,1), rotate .5s cubic-bezier(.77,0,.175,1), scale .5s cubic-bezier(.77,0,.175,1);
+}
 /* posed moods: one move on mount, then a calm rest; the base transform is the rest pose (reduced motion) */
 .msc--sleepy .msc__body { transform: rotate(-5deg) scale(1.1, .88); animation: msc-sleep-in 1s cubic-bezier(.45,0,.55,1) both, msc-sleep 3.6s ease-in-out 1s infinite; }
 .msc--jump .msc__body { transform: translateY(-6.7%) rotate(-6deg); animation: msc-jump 1.1s cubic-bezier(.45,0,.55,1) both, msc-hover 2.4s ease-in-out 1.1s infinite; }
@@ -282,8 +285,7 @@ body {
 .msc__steam { position: absolute; inset: 0; animation: msc-zz 1.6s ease-out infinite; }
 .msc__spark { position: absolute; inset: 0; animation: msc-twinkle 1.6s ease-in-out infinite; }
 @keyframes msc-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.92); } }
-.msc__eyes, .msc__look { position: absolute; inset: 0; }
-.msc__look { transition: transform .25s ease-out; }
+.msc__eyes { position: absolute; inset: 0; }
 .msc__eyes--blink { transform-origin: 50% 56.7%; animation: msc-blink 4.2s linear infinite; }
 .msc__zz { position: absolute; inset: 0; animation: msc-zz 3s ease-in-out infinite; }
 .msc__grin { position: absolute; inset: 0; transform-origin: 50% 64.2%; animation: msc-smile 3.4s ease-in-out infinite; }
@@ -603,6 +605,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .msc *, .scene * { animation: none !important; }
+  .msc__body { transition: none; }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -0.2px; }
 .brand .spark { font-size: 22px; }
