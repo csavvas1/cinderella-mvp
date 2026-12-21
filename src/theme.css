@@ -4414,7 +4414,8 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 10px 30px rgba(15,27,36,.22); animation: verifytoastin .25s ease;
 }
 .verifytoast--ok { background: #ecfdf3; color: #157347; border: 1px solid #a7f3d0; }
-.verifytoast--fail { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.verifytoast--fail { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; display: flex; align-items: center; gap: 10px; padding-left: 10px; }
+.verifytoast__msc { margin: -4px 0; }
 @keyframes verifytoastin { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------- launch splash: branded loading screen ---------- */

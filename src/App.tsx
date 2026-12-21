@@ -14,7 +14,7 @@ import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
 import { reducedMotion } from "./lib/feel";
-import { preloadRive } from "./components/RiveMascot";
+import RiveMascot, { preloadRive } from "./components/RiveMascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
 import { pickToDraft } from "./lib/guest";
@@ -467,11 +467,12 @@ function Shell() {
       {verifyToast && (
         <div className={"verifytoast" + (verifyToast === "ok" ? " verifytoast--ok" : " verifytoast--fail")}
           role={verifyToast === "ok" ? "status" : "alert"}>
+          {verifyToast !== "ok" && <FailMascot />}
           {verifyToast === "ok" ? t("Email verified. You're all set.") : t("That verification link is invalid or expired. Tap Resend.")}
         </div>
       )}
       {errorToast && !verifyToast && (
-        <div className="verifytoast verifytoast--fail" role="alert" onClick={dismissErrorToast}>{errorToast}</div>
+        <div key={errorToast} className="verifytoast verifytoast--fail" role="alert" onClick={dismissErrorToast}><FailMascot />{errorToast}</div>
       )}
       <div className="screen" ref={screenRef}>
         <PullToRefresh onRefresh={refresh} scrollRef={screenRef}>
@@ -779,9 +780,14 @@ function UnsubToast() {
   if (v == null) return null;
   return (
     <div className={"verifytoast" + (v === "1" ? " verifytoast--ok" : " verifytoast--fail")} onClick={() => setV(null)}>
+      {v !== "1" && <FailMascot />}
       {v === "1" ? t("You're unsubscribed from offers and promotions.") : t("That unsubscribe link is invalid.")}
     </div>
   );
+}
+
+function FailMascot() {
+  return <RiveMascot act="wrongShake" size={34} late={1500} className="verifytoast__msc" fallback={<Mascot mood="sad" size={34} shadow={false} />} />;
 }
 
 // The cold-open intro (wave, hop back, name fades in) plays once per page load;
