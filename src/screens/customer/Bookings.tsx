@@ -13,6 +13,7 @@ import CameraCapture, { type CapturedPhoto } from "../../components/CameraCaptur
 import LinkedCalendar from "../../components/LinkedCalendar";
 import DispatchCleanerPicker from "../../components/DispatchCleanerPicker";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import RiveMascot from "../../components/RiveMascot";
 import { priceJob, monetisationEnabled, customerMonthHours } from "../../data/platform";
 import type { Booking, Review, ListingPlatform, ExternalBooking, PropertyAddress, Recurrence } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
@@ -1348,7 +1349,7 @@ function CalendarView({
           <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
           {upcoming.length === 0 ? (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={48} />
+              <RiveMascot mood="Sleepy" size={48} fallback={<Mascot mood="sleepy" size={48} />} />
               <div className="emptyday__txt">
                 <b style={{ fontSize: 14 }}>{guest ? t("No cleanings yet") : t("No upcoming cleanings")}</b>
                 <button className="btn sm" onClick={onBook}>{t("Book a cleaner")}</button>
@@ -1397,7 +1398,7 @@ function CalendarView({
 
           {selBookings.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={48} />
+              <RiveMascot mood="Sleepy" size={48} fallback={<Mascot mood="sleepy" size={48} />} />
               <div className="emptyday__txt">
                 <b style={{ fontSize: 14 }}>{t("Nothing booked")}</b>
                 <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("This day is free. Book a cleaner whenever you're ready.")}</p>

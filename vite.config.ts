@@ -18,6 +18,8 @@ export default defineConfig({
       injectRegister: "auto",
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest}"],
+        // Rive runtime loads on demand; the SVG mascot covers offline.
+        globIgnores: ["mascot/**"],
       },
       // enable the SW in `vite dev` so push can be tested on the desktop dev
       // server (default is prod-build only).

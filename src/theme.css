@@ -196,6 +196,10 @@ body {
 .appbar__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* ---------- sponge mascot (transform/opacity only: runs on the compositor) ---------- */
 .msc { position: relative; display: inline-block; line-height: 0; vertical-align: middle; }
+/* Rive sponge: 400x420 artboard, body (svg 21..99 x 27..104) lined up with the 120-unit .msc box */
+.rmsc { position: relative; display: inline-block; flex: none; line-height: 0; vertical-align: middle; }
+.rmsc__cv { position: absolute; left: -19.444%; top: -41.806%; width: 138.889%; height: 145.833%; pointer-events: none; }
+.rmsc__cv--off { visibility: hidden; }
 .msc__layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .msc__shadow {
   position: absolute; left: 25%; top: 88.75%; width: 50%; height: 7.5%;

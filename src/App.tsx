@@ -13,6 +13,8 @@ import GuestGate from "./components/GuestGate";
 import PullToRefresh from "./components/PullToRefresh";
 import SwipePager from "./components/SwipePager";
 import Mascot from "./components/Mascot";
+import { reducedMotion } from "./lib/feel";
+import { preloadRive } from "./components/RiveMascot";
 import WordmarkGreek from "./components/WordmarkGreek";
 import { useStore } from "./context/AppStore";
 import { pickToDraft } from "./lib/guest";
@@ -113,6 +115,7 @@ const CleanerDetail = lazy(loadCleanerDetail);
 const AllReviews = lazy(loadAllReviews);
 const Confirmed = lazy(loadConfirmed);
 const JobDetail = lazy(loadJobDetail);
+const MascotLab = lazy(() => import("./screens/MascotLab"));
 function prefetchScreens() {
   for (const load of [loadCleanerList, loadCleanerDetail, loadAllReviews, loadConfirmed, loadJobDetail]) load().catch(() => {});
 }
@@ -419,6 +422,8 @@ function Shell() {
     if (!inBookFlow) { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
     else if (pathname.startsWith("/confirmed")) sessionStorage.removeItem("rebook-cleaner"); // booking placed
   }, [pathname]);
+  // Warm the Rive runtime on a cleaner's page so the booked celebration plays in Rive.
+  useEffect(() => { if (pathname.startsWith("/cleaner/") && !reducedMotion()) preloadRive().catch(() => {}); }, [pathname]);
   useEffect(() => {
     if (role !== "customer") { sessionStorage.removeItem("book-form"); sessionStorage.removeItem("rebook-cleaner"); }
   }, [role]);
@@ -725,7 +730,8 @@ export default function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loggedIn && demoSignup) { sessionStorage.removeItem("demo-variant"); setDemoSignup(false); } }, [loggedIn, demoSignup]);
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };
-  const branded = (splashUp || !inApp) && !recovering;
+  const lab = window.location.pathname === "/mascot-lab";
+  const branded = (splashUp || !inApp) && !recovering && !lab;
   useEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute("data-splash", branded);
@@ -737,6 +743,7 @@ export default function App() {
   useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.
   if (recovering) return <PhoneFrame><RecoveryScreen /></PhoneFrame>;
+  if (lab) return <PhoneFrame><Suspense fallback={null}><MascotLab /></Suspense></PhoneFrame>;
 
   // The real content tree is ALWAYS mounted; the branded curtain sits on top and
   // slides down to reveal it once the app is ready (splashUp false). Keeping the

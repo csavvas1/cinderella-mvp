@@ -6,6 +6,7 @@ import BackButton from "../../components/BackButton";
 import { ArrowRight, MapPin, MessageCircle, Phone, X } from "lucide-react";
 import { t, tn, fmtDate, localized } from "../../lib/i18n";
 import Mascot from "../../components/Mascot";
+import RiveMascot from "../../components/RiveMascot";
 import { AGENT_PUSH_GATE } from "../../lib/push";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { PushHelp, PUSH_PAUSE_MSG, STAFF_PAUSE_MSG } from "../../components/PushGate";
@@ -50,7 +51,7 @@ export default function JobDetail() {
     <div className="pad">
       <BackButton to="/agent/jobs" label={t("Back to jobs")} />
       <div className="emptyjobs">
-        <Mascot mood="sad" size={88} style={{ marginBottom: 12 }} />
+        <RiveMascot mood="SadCry" size={88} style={{ marginBottom: 12 }} fallback={<Mascot mood="sad" size={88} />} />
         <b style={{ fontSize: 16 }}>{t("Job not available")}</b>
         <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or reassigned.")}</p>
         <button className="btn sm agent" style={{ marginTop: 14 }} onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>

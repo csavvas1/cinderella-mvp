@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../context/AppStore";
 import Mascot from "../components/Mascot";
+import RiveMascot from "../components/RiveMascot";
 import { lookupInvite, acceptInvite, DEMO_INVITE_TOKEN, type InvitePreview } from "../lib/team";
 import { t } from "../lib/i18n";
 
@@ -43,7 +44,7 @@ export default function InviteAccept({ token, onDone }: { token: string; onDone:
     <div className="screen login-hero" style={{ position: "relative", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "56px 26px 36px", background: "var(--splash-bg)" }}>
       {(bad || !info) && (
         <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: "18%", display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-          <Mascot mood={bad ? "sleepy" : "hello"} size={88} />
+          {bad ? <RiveMascot mood="Sleepy" size={88} fallback={<Mascot mood="sleepy" size={88} />} /> : <Mascot mood="hello" size={88} />}
         </div>
       )}
       <div style={{ position: "relative", zIndex: 1 }}>

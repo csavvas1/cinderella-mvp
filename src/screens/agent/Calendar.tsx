@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Clock, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../context/AppStore";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import RiveMascot from "../../components/RiveMascot";
 import type { Job } from "../../types";
 import { t, tn, LOCALE, localized } from "../../lib/i18n";
 
@@ -188,7 +189,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
           <div className="dayp__head"><div className="dayp__date">{t("Upcoming")}</div></div>
           {upcoming.length === 0 ? (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={48} />
+              <RiveMascot mood="Sleepy" size={48} fallback={<Mascot mood="sleepy" size={48} />} />
               <div className="emptyday__txt">
                 <b style={{ fontSize: 14 }}>{t("No upcoming jobs")}</b>
                 <p className="sub" style={{ margin: "3px 0 0", fontSize: 12 }}>{t("New requests show up on the Jobs tab.")}</p>
@@ -249,7 +250,7 @@ function JobCalendar({ jobs, daySchedule }: { jobs: Job[]; daySchedule: Record<s
 
           {selJobs.length === 0 && (
             <div className="emptyday">
-              <Mascot mood="sleepy" size={48} />
+              <RiveMascot mood="Sleepy" size={48} fallback={<Mascot mood="sleepy" size={48} />} />
               <div className="emptyday__txt">
                 <b style={{ fontSize: 14 }}>{t("No jobs this day.")}</b>
               </div>

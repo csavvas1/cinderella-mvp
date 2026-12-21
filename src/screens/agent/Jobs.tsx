@@ -4,6 +4,7 @@ import { Check, Zap } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import RiveMascot from "../../components/RiveMascot";
 import { PushSoftPrompt, STAFF_PAUSE_MSG } from "../../components/PushGate";
 import { useMyCompany } from "../business/shared";
 import { usePushHealth } from "../../lib/usePushHealth";
@@ -136,7 +137,7 @@ export default function Jobs() {
 
       {days.length === 0 && (
         <div className="emptyjobs">
-          <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
+          <RiveMascot mood="Sleepy" size={96} style={{ marginBottom: 14 }} fallback={<Mascot mood="sleepy" size={96} />} />
           <b style={{ fontSize: 16 }}>{t("No jobs yet")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>{t("New booking requests near you will appear here. Keep your schedule and rate up to date to get matched.")}</p>
         </div>

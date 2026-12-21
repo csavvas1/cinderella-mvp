@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, User, ChevronDown } from "lucide-react";
 import Mascot, { PageHeader } from "../../components/Mascot";
+import RiveMascot from "../../components/RiveMascot";
 import { PushSoftPrompt } from "../../components/PushGate";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { useStore } from "../../context/AppStore";
@@ -101,7 +102,7 @@ export default function BusinessJobs() {
 
       {days.length === 0 && (
         <div className="emptyjobs">
-          <Mascot mood="sleepy" size={96} style={{ marginBottom: 14 }} />
+          <RiveMascot mood="Sleepy" size={96} style={{ marginBottom: 14 }} fallback={<Mascot mood="sleepy" size={96} />} />
           <b style={{ fontSize: 16 }}>{stOn ? t("Nothing here right now") : who ? t("No upcoming jobs for them") : t("No team jobs yet")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>{who ? t("Pick someone else or see everyone.") : t("Once your staff join, every booking for your team shows up here.")}</p>
         </div>

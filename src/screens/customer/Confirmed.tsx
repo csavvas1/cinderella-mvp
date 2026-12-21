@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useStore } from "../../context/AppStore";
 import { priceJob, monetisationEnabled } from "../../data/platform";
 import Mascot from "../../components/Mascot";
+import RiveMascot, { preloadRive } from "../../components/RiveMascot";
 import { t, fmtDate } from "../../lib/i18n";
 import { feel, reducedMotion } from "../../lib/feel";
 
@@ -41,14 +42,23 @@ export default function Confirmed() {
     const tm = setTimeout(() => setParty(false), 2600);
     return () => clearTimeout(tm);
   }, [booked, seen, id]);
+  useEffect(() => { if (awaiting && !still) preloadRive().catch(() => {}); }, [awaiting, still]);
   const calm = still || seen || !booked;
   const host = document.querySelector(".phone") ?? document.body;
+  const jump = (
+    <>
+      <span className="celebrate__shadow" />
+      <span className="celebrate__fly">
+        <Mascot mood="jump" size={110} shadow={false} className="celebrate__msc" />
+      </span>
+    </>
+  );
 
   if (!b) {
     return (
       <div className="pad fadein">
         <div className="emptyjobs" style={{ paddingTop: 48 }}>
-          <Mascot mood="sad" size={88} style={{ marginBottom: 12 }} />
+          <RiveMascot mood="SadCry" size={88} style={{ marginBottom: 12 }} fallback={<Mascot mood="sad" size={88} />} />
           <b style={{ fontSize: 16 }}>{t("Booking not found")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or removed.")}</p>
         </div>
@@ -66,10 +76,7 @@ export default function Confirmed() {
       ) : (
         <div className={"celebrate" + (calm ? " celebrate--still" : "")}>
           {!calm && <><span className="celebrate__ring" /><span className="celebrate__ring celebrate__ring--2" /></>}
-          <span className="celebrate__shadow" />
-          <span className="celebrate__fly">
-            <Mascot mood="jump" size={110} shadow={false} className="celebrate__msc" />
-          </span>
+          {calm ? jump : <RiveMascot act="celebrate" size={110} fallback={jump} />}
         </div>
       )}
       {party && !still && createPortal(
