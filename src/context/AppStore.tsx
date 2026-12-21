@@ -545,7 +545,6 @@ interface AppState {
   setMarketingOptIn: (on: boolean) => void;
   promoPush: boolean;
   setPromoPush: (on: boolean) => void;
-  needsPrefs: boolean;
   confirmPrefs: (promos: boolean) => void;
 
   dark: boolean;              // resolved theme (system pref applied)
@@ -3411,7 +3410,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       patchAcct({ promoPush: on });
       writeProfile({ promoPush: on });
     },
-    needsPrefs: isRealUser && acct.prefsConfirmed === false,
     confirmPrefs: (promos: boolean) => {
       patchAcct({ marketingOptIn: promos, promoPush: promos, prefsConfirmed: true });
       writeProfile({ marketingOptIn: promos, promoPush: promos, prefsConfirmed: true });

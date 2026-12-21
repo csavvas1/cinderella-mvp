@@ -89,7 +89,7 @@ const TAB_PAGE: Record<string, () => JSX.Element> = {
 
 import Login from "./screens/Login";
 import InviteAccept from "./screens/InviteAccept";
-import ConsentScreen, { PrefsModal } from "./screens/ConsentScreen";
+import ConsentScreen from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
 import Bookings from "./screens/customer/Bookings";
 import Account from "./screens/customer/Account";
@@ -717,7 +717,7 @@ function useModalBehaviour() {
 
 export default function App() {
   useLang();
-  const { loggedIn, guest, inApp, recovering, needsCustomerConsent, needsPrefs, splashUp, dark, loginDemo, logout, myUid } = useStore();
+  const { loggedIn, guest, inApp, recovering, needsCustomerConsent, splashUp, dark, loginDemo, logout, myUid } = useStore();
   const [invite, setInvite] = useState(() => sessionStorage.getItem("invite-token") || "");
   const [demoSignup, setDemoSignup] = useState(() => sessionStorage.getItem("demo-variant") === "signup");
   useEffect(() => {
@@ -756,7 +756,7 @@ export default function App() {
       ? <Shell key="guest" />
       : needsCustomerConsent
         ? <ConsentScreen />
-        : <><Shell key={myUid ?? ""} />{needsPrefs ? <PrefsModal /> : <BiometricOffer />}</>;
+        : <><Shell key={myUid ?? ""} /><BiometricOffer /></>;
   return (
     <PhoneFrame>
       {content}
