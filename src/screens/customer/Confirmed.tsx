@@ -48,7 +48,7 @@ export default function Confirmed() {
     return (
       <div className="pad fadein">
         <div className="emptyjobs" style={{ paddingTop: 48 }}>
-          <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+          <Mascot mood="sad" size={88} style={{ marginBottom: 12 }} />
           <b style={{ fontSize: 16 }}>{t("Booking not found")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or removed.")}</p>
         </div>
@@ -68,7 +68,7 @@ export default function Confirmed() {
           {!calm && <><span className="celebrate__ring" /><span className="celebrate__ring celebrate__ring--2" /></>}
           <span className="celebrate__shadow" />
           <span className="celebrate__fly">
-            <Mascot mood="happy" size={110} shadow={false} className="celebrate__msc" />
+            <Mascot mood="jump" size={110} shadow={false} className="celebrate__msc" />
           </span>
         </div>
       )}

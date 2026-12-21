@@ -3,7 +3,8 @@ import { t, LOCALE } from "../lib/i18n";
 
 export type MascotMood =
   | "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave" | "proud"
-  | "glad" | "bored" | "grumpy" | "angry" | "wink" | "cover" | "peek";
+  | "glad" | "bored" | "grumpy" | "angry" | "wink" | "cover" | "peek"
+  | "jump" | "sad" | "peekLedge" | "love";
 
 const BODY = "#ffc94d";
 const BODY_SHADE = "#f0b232";
@@ -14,6 +15,11 @@ const SCRUB_LIGHT = "#2bb3a8";
 const SCRUB_DARK = "#0a5e5d";
 const INK = "#0f1b24";
 const CHEEK = "#f28c6b";
+const HEART_PINK = "#f2708a";
+const SPARK = "#f7c21b";
+const ZZ = "#4aa8d8";
+const HEART = "M0 4 C-7 -1 -5.5 -8 0 -4.5 C5.5 -8 7 -1 0 4 Z";
+const MIRROR = "translate(120 0) scale(-1 1)";
 
 type Look = { x: number; y: number };
 const CENTER: Look = { x: 0, y: 0 };
@@ -33,8 +39,8 @@ function EyesSvg({ mood }: { mood: MascotMood }) {
   if (mood === "sleepy") {
     return (
       <g stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none">
-        <path d="M43 69 Q48 73 53 69" />
-        <path d="M67 69 Q72 73 77 69" />
+        <path d="M43.5 67.5 Q48 71.4 52.5 67.5" />
+        <path d="M67.5 67.5 Q72 71.4 76.5 67.5" />
       </g>
     );
   }
@@ -52,6 +58,16 @@ function EyesSvg({ mood }: { mood: MascotMood }) {
         <path d="M43.6 66 A4.4 4.6 0 0 0 52.4 66 Z" fill={INK} />
         <path d="M67.6 66 A4.4 4.6 0 0 0 76.4 66 Z" fill={INK} />
         <g stroke={INK} strokeWidth="2.2" strokeLinecap="round"><path d="M42.5 66 L53.5 66" /><path d="M66.5 66 L77.5 66" /></g>
+      </g>
+    );
+  }
+  if (mood === "sad") {
+    return (
+      <g>
+        <ellipse cx="48" cy="69" rx="4.8" ry="5.6" fill={INK} />
+        <ellipse cx="72" cy="69" rx="4.8" ry="5.6" fill={INK} />
+        <circle cx="49.8" cy="66.8" r="1.9" fill="#fff" /><circle cx="73.8" cy="66.8" r="1.9" fill="#fff" />
+        <circle cx="46.4" cy="71.4" r="0.9" fill="#fff" /><circle cx="70.4" cy="71.4" r="0.9" fill="#fff" />
       </g>
     );
   }
@@ -83,6 +99,7 @@ function Mouth({ mood }: { mood: MascotMood }) {
     case "wink":
     case "cover":
     case "peek":
+    case "peekLedge":
       return (
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
@@ -97,8 +114,23 @@ function Mouth({ mood }: { mood: MascotMood }) {
       return <path d="M53 85 Q60 77.5 67 85" stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none" />;
     case "worried":
       return <path d="M54 83 Q60 78 66 83" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />;
+    case "jump":
+      return (
+        <g>
+          <path d="M51.5 76.5 Q60 91 68.5 76.5 Z" fill={INK} />
+          <path d="M55.4 84.2 Q60 88.6 64.6 84.2 Q60 81.8 55.4 84.2 Z" fill={CHEEK} />
+        </g>
+      );
+    case "sad":
+      return <path d="M55.8 83 Q60 79.4 64.2 83" stroke={INK} strokeWidth="2.4" strokeLinecap="round" fill="none" />;
     case "sleepy":
-      return <ellipse cx="60" cy="81" rx="2.6" ry="3" fill={INK} />;
+    case "love":
+      return (
+        <g>
+          <path d="M55.5 78 Q60 85 64.5 78 Z" fill={INK} />
+          <path d="M57.6 81.8 Q60 83.8 62.4 81.8 Q60 80.8 57.6 81.8 Z" fill={CHEEK} />
+        </g>
+      );
     default:
       return <path d="M54 78 Q60 84.5 66 78" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />;
   }
@@ -116,6 +148,59 @@ function Palm() {
   );
 }
 
+const HAND = { fill: BODY, stroke: PORE, strokeWidth: 0.8, strokeLinejoin: "round" } as const;
+const CREASE = { stroke: BODY_SHADE, strokeWidth: 1.4, fill: "none", strokeLinecap: "round" } as const;
+const LINE = { stroke: PORE, strokeWidth: 0.8, fill: "none", strokeLinecap: "round" } as const;
+
+function SideHand() {
+  return (
+    <>
+      <path d="M-5.4 .3 C-5.4 -3.2 -3 -5.1 0 -5.1 C3 -5.1 5.4 -3.2 5.4 .3 C5.4 3.5 3 5.3 0 5.3 C-3 5.3 -5.4 3.5 -5.4 .3 Z" {...HAND} />
+      <path d="M-4.6 2.8 C-3.6 4.6 -1.9 5.3 0 5.3 C1.9 5.3 3.6 4.6 4.6 2.8" {...CREASE} />
+    </>
+  );
+}
+
+function Fist({ arm = false }: { arm?: boolean }) {
+  return (
+    <>
+      <path d="M-7.6 .4 C-7.6 -3.6 -5.6 -5.8 -3.4 -6 C-3 -8.4 -.2 -9.2 1.4 -7.6 C2 -7 2.2 -6.4 2 -5.8 C5.2 -5.8 7.6 -3.4 7.6 .4 C7.6 4.4 4.4 6.8 0 6.8 C-4.4 6.8 -7.6 4.4 -7.6 .4 Z" {...HAND} />
+      <path d="M2 -5.8 C1.8 -4.4 .8 -3.6 -.6 -3.5" {...LINE} />
+      <path d="M-6.9 3.4 C-5.6 5.9 -2.9 6.8 0 6.8 C2.9 6.8 5.6 5.9 6.9 3.4" {...CREASE} />
+      {arm && <path d="M-7.2 3.4 Q-8.4 6 -10.8 6.6" {...LINE} strokeWidth="1" />}
+    </>
+  );
+}
+
+function Grip() {
+  const tips = "C8 4.2 5.8 5.4 4 4.4 C3 5.8 1 6 0 4.8 C-1 6 -3 5.8 -4 4.4 C-5.8 5.4 -8 4.2 -8 1.6";
+  return (
+    <>
+      <path d={"M-8 1.6 C-8.4 -3.6 -4.6 -6.6 0 -6.6 C4.6 -6.6 8.4 -3.6 8 1.6 " + tips + " Z"} {...HAND} />
+      <path d={"M8 1.6 " + tips} {...CREASE} strokeLinejoin="round" />
+    </>
+  );
+}
+
+function Pair({ at, children }: { at: string; children: ReactNode }) {
+  return (
+    <>
+      <g transform={at}>{children}</g>
+      <g transform={MIRROR}><g transform={at}>{children}</g></g>
+    </>
+  );
+}
+
+// Extras outside the body: hidden at rest, they pop in once around the peak of the pose's move.
+function Fx({ x, y, up, delay, children }: { x: number; y: number; up?: boolean; delay?: number; children: ReactNode }) {
+  return (
+    <span className={"msc__fx" + (up ? " msc__fx--up" : "")}
+      style={{ transformOrigin: `${pct(x)} ${pct(y)}`, animationDelay: delay ? `${delay}s` : undefined }}>
+      <svg {...LAYER}>{children}</svg>
+    </span>
+  );
+}
+
 // Every moving part is an HTML layer animated by CSS transform/opacity only, so
 // the browser runs the loops on the compositor with no per-frame main-thread work.
 export default function Mascot({ mood = "idle", size = 96, look = CENTER, label, className, style, shadow = true }: {
@@ -128,27 +213,34 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
   shadow?: boolean;
 }) {
   const blinks = mood === "idle" || mood === "wave" || mood === "worried" || mood === "glad" || mood === "bored"
-    || mood === "grumpy" || mood === "angry" || mood === "peek";
+    || mood === "grumpy" || mood === "angry" || mood === "peek" || mood === "jump" || mood === "sad"
+    || mood === "love" || mood === "peekLedge";
   const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "idle" || mood === "wave" ? 2 : 0;
   const covering = mood === "cover" || mood === "peek";
+  const posed = mood === "jump" || mood === "sad" || mood === "love" || mood === "sleepy" || mood === "peekLedge";
+  const ledge = mood === "peekLedge";
   const u = size / 120;
 
-  return (
-    <span
-      className={`msc msc--${mood}${className ? " " + className : ""}`}
-      style={{ width: size, height: size, ...style }}
-      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
-    >
-      {shadow && <span className="msc__shadow" />}
+  const body = (
       <span className="msc__body">
-        <span className="msc__larm">
+        {!posed && (
+          <>
+            <span className="msc__larm">
+              <svg {...LAYER}>
+                <rect x="19.5" y="68" width="10" height="21" rx="5" fill={BODY} transform={mood === "proud" ? "rotate(150 24.5 72)" : "rotate(28 24.5 72)"} />
+              </svg>
+            </span>
+            <span className="msc__arm">
+              <svg {...LAYER}><rect x="90.5" y="68" width="10" height="21" rx="5" fill={BODY_EDGE} /></svg>
+            </span>
+          </>
+        )}
+        {mood === "jump" && (
           <svg {...LAYER}>
-            <rect x="19.5" y="68" width="10" height="21" rx="5" fill={BODY} transform={mood === "proud" ? "rotate(150 24.5 72)" : "rotate(28 24.5 72)"} />
+            <ellipse rx="5.2" ry="3.4" {...HAND} transform="translate(45 104) rotate(8)" />
+            <ellipse rx="5.2" ry="3.4" {...HAND} transform="translate(77 104) rotate(-8)" />
           </svg>
-        </span>
-        <span className="msc__arm">
-          <svg {...LAYER}><rect x="90.5" y="68" width="10" height="21" rx="5" fill={BODY_EDGE} /></svg>
-        </span>
+        )}
         <svg {...LAYER}>
           <path d="M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z" fill={BODY} />
           <path d="M98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C31 104 24.5 100 22.5 93 C30 97 40 98 52 98 L78 98 C88 98 93 93 93 84 L93 48 Z" fill={BODY_SHADE} opacity="0.7" />
@@ -188,6 +280,23 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
               <path d="M92 56 C92 56 88 61.5 88 64 C88 66.2 89.8 68 92 68 C94.2 68 96 66.2 96 64 C96 61.5 92 56 92 56 Z" fill={SCRUB_LIGHT} opacity="0.9" />
             </>
           )}
+          {mood === "jump" && <Pair at="translate(20.5 60) rotate(-24) scale(.92)"><Palm /></Pair>}
+          {mood === "sad" && (
+            <>
+              <path d="M42.4 61.6 Q46.6 59.2 51.2 57.8 M77.6 61.6 Q73.4 59.2 68.8 57.8" stroke={INK} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+              <Pair at="translate(54 95) rotate(-8)"><Fist arm /></Pair>
+            </>
+          )}
+          {mood === "love" && (
+            <>
+              <path d={HEART} fill={HEART_PINK} transform="translate(60 96.5) scale(2.8)" />
+              <path d="M49.4 86.6 q1.6 -3 5 -2.6" stroke="#fff" strokeOpacity="0.75" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+              <Pair at="">
+                <g transform="translate(45.6 95) rotate(62)"><Fist /></g>
+                <path d="M38.9 99.4 Q35.5 101.6 31.6 101" {...LINE} strokeWidth="1" />
+              </Pair>
+            </>
+          )}
         </svg>
         <span className={"msc__eyes" + (blinks ? " msc__eyes--blink" : "")}>
           <span className="msc__look" style={blinks ? { transform: `translate(${look.x * 2.8 * u}px, ${look.y * 2.2 * u}px)` } : undefined}>
@@ -205,6 +314,52 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
           </>
         )}
       </span>
+  );
+
+  return (
+    <span
+      className={`msc msc--${mood}${className ? " " + className : ""}`}
+      style={{ width: size, height: size, ...style }}
+      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
+    >
+      {shadow && !ledge && <span className="msc__shadow" />}
+      {ledge ? <span className="msc__clip">{body}</span> : body}
+      {ledge && (
+        <>
+          <svg {...LAYER}><path d="M2 98.8 L118 98.8" stroke="#d9c6a5" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          <span className="msc__grips">
+            <span className="msc__grip">
+              <svg {...LAYER}><Pair at="translate(27.5 95)"><Grip /></Pair></svg>
+            </span>
+          </span>
+        </>
+      )}
+      {mood === "sleepy" && (
+        <svg {...LAYER}>
+          <g transform="translate(30 100)"><SideHand /></g>
+          <g transform={MIRROR}><g transform="translate(27 97)"><SideHand /></g></g>
+        </svg>
+      )}
+      {mood === "jump" && (
+        <Fx x={18} y={101}>
+          <g stroke={SPARK} strokeWidth="2.2" strokeLinecap="round" fill="none"><path d="M18 100 q2 5 6 7" /><path d="M13 96 q2 7 8 10" /></g>
+        </Fx>
+      )}
+      {mood === "sad" && (
+        <Fx x={112} y={54}>
+          <g transform="translate(112 54) scale(1.3)">
+            <path d={HEART} fill={HEART_PINK} />
+            <path d="M0 -4.6 L-1.4 -1.6 L1 .6 L-.6 4.2" stroke="#fbfaf6" strokeWidth="1.1" fill="none" strokeLinejoin="round" />
+          </g>
+        </Fx>
+      )}
+      {mood === "love" && (
+        <>
+          <Fx x={6} y={68} up><path d={HEART} fill={HEART_PINK} transform="translate(6 68) scale(.95)" /></Fx>
+          <Fx x={112} y={52} up delay={0.12}><path d={HEART} fill={HEART_PINK} transform="translate(112 52) scale(1.15)" /></Fx>
+          <Fx x={114} y={70} up delay={0.24}><path d={HEART} fill={HEART_PINK} transform="translate(114 70) scale(.8)" /></Fx>
+        </>
+      )}
       {mood === "angry" && (
         <span className="msc__steam">
           <svg {...LAYER}>
@@ -215,16 +370,11 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
           </svg>
         </span>
       )}
-      {mood === "sleepy" && (
-        <span className="msc__zz">
-          <svg {...LAYER}>
-            <g fill="none" stroke={SCRUB} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M98 22 h8 l-8 9 h8" />
-              <path d="M110 10 h5 l-5 6 h5" />
-            </g>
-          </svg>
+      {mood === "sleepy" && ["M100 42 h6 l-6 7 h6", "M109 32 h5 l-5 6 h5", "M115 23 h4 l-4 5 h4"].map((d, i) => (
+        <span key={i} className="msc__zz" style={{ animationDelay: `${-i * 0.6}s` }}>
+          <svg {...LAYER}><path d={d} fill="none" stroke={ZZ} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </span>
-      )}
+      ))}
       {mood === "proud" && (
         <span className="msc__spark">
           <svg {...LAYER}>

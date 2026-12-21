@@ -270,7 +270,7 @@ export default function CleanerList() {
 
       {ranked.length === 0 ? (
         <div className="emptyjobs" style={{ padding: "32px 16px 40px" }}>
-          <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+          <Mascot mood={activeFilters > 0 ? "peekLedge" : "worried"} size={88} style={{ marginBottom: 12 }} />
           {activeFilters > 0 ? (
             <>
               <b style={{ fontSize: 16 }}>{t("No matches")}</b>
@@ -454,7 +454,7 @@ function FavouritesView({
   if (total === 0) {
     return (
       <div className="emptyjobs">
-        <Mascot mood="wave" size={88} style={{ marginBottom: 12 }} />
+        <Mascot mood="love" size={88} style={{ marginBottom: 12 }} />
         <b style={{ fontSize: 16 }}>{t("No favourites yet")}</b>
         <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Tap the heart on any cleaner to save them here.")}</p>
       </div>

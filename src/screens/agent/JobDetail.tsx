@@ -50,7 +50,7 @@ export default function JobDetail() {
     <div className="pad">
       <BackButton to="/agent/jobs" label={t("Back to jobs")} />
       <div className="emptyjobs">
-        <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+        <Mascot mood="sad" size={88} style={{ marginBottom: 12 }} />
         <b style={{ fontSize: 16 }}>{t("Job not available")}</b>
         <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("It may have been cancelled or reassigned.")}</p>
         <button className="btn sm agent" style={{ marginTop: 14 }} onClick={() => nav("/agent/jobs")}>{t("See jobs")}</button>
