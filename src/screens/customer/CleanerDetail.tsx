@@ -476,7 +476,7 @@ export default function CleanerDetail() {
       </div>
       </>}
 
-      {!guest && isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
+      {!guest && canBook && isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
         <div style={{ marginTop: 12 }}>
           <PushSoftPrompt
             health={pushHealth}
@@ -493,12 +493,6 @@ export default function CleanerDetail() {
           <PaymentPicker cards={cards} value={cardId} onChange={setCardId} allowAdd />
         </>
       ) : null}
-
-      {!guest && !hasAddr && (
-        <div className="note amber" style={{ marginTop: 12 }}>
-          {t("Add a property to book, your cleaner needs to know where to go.")}
-        </div>
-      )}
 
       <div className={"cdcta" + (guest ? " cdcta--guest" : "")}>
         {guest ? (
