@@ -5058,10 +5058,10 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxMittWave {
   0%   { opacity: 0; transform: translateY(14px) rotate(20deg) scale(.7); animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
   12%  { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  28%  { transform: rotate(-22deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  44%  { transform: rotate(14deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  60%  { transform: rotate(-22deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  76%  { transform: rotate(6deg); animation-timing-function: ease-in; }
+  28%  { transform: rotate(-16deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  44%  { transform: rotate(10deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  60%  { transform: rotate(-16deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  76%  { transform: rotate(4deg); animation-timing-function: ease-in; }
   88%  { opacity: 1; transform: translateY(6px) rotate(10deg) scale(.85); }
   100% { opacity: 0; transform: translateY(14px) rotate(20deg) scale(.7); }
 }
