@@ -180,11 +180,14 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
               <path clipRule="evenodd" d={"M-40 -40 H160 V160 H-40 Z " + BODY_PATH} />
             </clipPath>
           </defs>
-          <g clipPath="url(#sx-arms)">
+          <g className="sx__limb" clipPath="url(#sx-arms)">
             <g className="sx__arm"><rect x="90.5" y="68" width="10" height="21" rx="5" fill="#ffc94d" /></g>
           </g>
           <g transform="translate(27.5 88.5)"><GripHand /></g>
-          <g className="sx__grip-r"><g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g></g>
+          {/* the right hand rides the arm: at the arm's 14deg rest it sits exactly on the sheet edge at (92.5, 88.5) */}
+          <g className="sx__arm">
+            <g transform="translate(96.58 88.73) rotate(-14)"><g className="sx__hand"><g transform="scale(-1 1)"><GripHand /></g></g></g>
+          </g>
         </svg>
       </span>
     </>
