@@ -5160,7 +5160,10 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__wrap { position: relative; flex: none; animation: sxUp .6s var(--ease-spring) both; }
 /* the buddy peeks over the sheet, still (no bob), its lower body tucked behind the top
    edge; its own arms are hidden and two hands drawn above the sheet grip the edge */
-.sx__buddy { position: absolute; z-index: 0; top: -120px; left: 50%; margin-left: -78px; pointer-events: none; animation: sxRise .5s .3s ease-out both; }
+.sx__buddy { position: absolute; z-index: 0; top: -120px; left: 50%; margin-left: -78px; pointer-events: none; }
+.sx__buddy > .msc { animation: sxRise .5s .3s ease-out both; }
+/* above the sheet so its shadow never shades the body; clipped at the sheet's top edge (120px down) instead */
+.sx__buddy:not(.sx__buddy--hop) { z-index: 2; clip-path: polygon(-200px -200px, calc(100% + 200px) -200px, calc(100% + 200px) 120px, -200px 120px); }
 .sx__buddy:not(.sx__buddy--hop) .msc__arm, .sx__buddy:not(.sx__buddy--hop) .msc__larm { opacity: 0; }
 .sx__grip { position: absolute; z-index: 2; top: -120px; left: 50%; width: 156px; height: 156px; margin-left: -78px; pointer-events: none; animation: sxRise .5s .3s ease-out both; }
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
@@ -5203,7 +5206,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 /* one-shot acts; a cheer lands on the sheet and the sheet gives a little */
 .sx__buddy.sx__buddy--cheer .msc__body { animation: sxCheer 1s both; }
-.sx__buddy--cheer ~ .sx__swap { animation: sxBump 1s both; }
+.sx__buddy--cheer ~ .sx__swap, .sx__buddy.sx__buddy--cheer { animation: sxBump 1s both; }
 .sx__buddy.sx__buddy--shake .msc__body { animation: sxNo .8s ease-in-out both; }
 .sx__buddy.sx__buddy--huff .msc__body { animation: sxHuff .7s ease-in-out both; }
 /* the arms move with the body so they stay attached */
@@ -5348,7 +5351,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
   82%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
   100% { transform: rotate(-28deg); }
 }
-@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__grip--wave .sx__arm, .sx__grip--wave .sx__limb, .sx__grip--wave .sx__hand, .sx__grip svg { animation: none; } .sx__lang-track i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__buddy > .msc, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__grip--wave .sx__arm, .sx__grip--wave .sx__limb, .sx__grip--wave .sx__hand, .sx__grip svg { animation: none; } .sx__lang-track i { transition: none; } }
 
 /* ---- guest mode ---- */
 .sx__guest { width: 100%; margin-top: 10px; }
