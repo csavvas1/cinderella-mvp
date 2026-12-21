@@ -5050,31 +5050,29 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
-/* both hands grip the sheet edge; now and then the right hand lifts off on its arm, waves twice and grabs back on.
-   Every key is a turnaround, so per-segment easing never stops the arm mid-swing. */
-.sx__arm { transform-origin: 95.5px 72px; transform: rotate(10deg); }
-.sx__wrist { transform-origin: 95.5px 84px; }
-.sx__limb { opacity: 0; }
-.sx__grip--wave .sx__arm { animation: sxArmWave 1.3s both; }
-.sx__grip--wave .sx__wrist { animation: sxWrist 1.3s both; }
-.sx__grip--wave .sx__limb { animation: sxLimb 1.3s both; }
+/* both hands grip the sheet edge; now and then the right hand lets go and the plain splash arm swings out
+   from behind the body, waves like the loading screen and tucks back as the hand grabs on again */
+.sx__arm { transform-origin: 95.5px 72px; transform: rotate(14deg); opacity: 0; }
+.sx__grip-r { transform-origin: 92.5px 88.5px; }
+.sx__grip--wave .sx__arm { animation: sxArmWave 1.1s both; }
+.sx__grip--wave .sx__grip-r { animation: sxLetGo 1.1s both; }
 @keyframes sxArmWave {
-  0%   { transform: rotate(10deg); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
-  32%  { transform: rotate(-148deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  46%  { transform: rotate(-116deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  60%  { transform: rotate(-148deg); animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
-  100% { transform: rotate(10deg); }
+  0%   { transform: rotate(14deg); opacity: 0; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  6%   { opacity: 1; }
+  20%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  33%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  46%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  59%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  72%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  94%  { opacity: 1; }
+  100% { transform: rotate(14deg); opacity: 0; }
 }
-/* the hand trails the arm a beat, then catches up */
-@keyframes sxWrist {
-  0%, 100% { transform: none; }
-  20%  { transform: rotate(14deg); }
-  38%  { transform: rotate(-8deg); }
-  52%  { transform: rotate(9deg); }
-  68%  { transform: rotate(-7deg); }
-  86%  { transform: rotate(4deg); }
+/* the hand lifts toward the arm as it lets go, and settles back down as it re-grips */
+@keyframes sxLetGo {
+  0%, 100% { opacity: 1; transform: none; }
+  10%  { opacity: 0; transform: translate(1px, -4px) scale(.85); animation-timing-function: linear; }
+  86%  { opacity: 0; transform: translate(1px, -4px) scale(.85); animation-timing-function: cubic-bezier(.23, 1, .32, 1); }
 }
-@keyframes sxLimb { 0%, 100% { opacity: 0; } 10%, 88% { opacity: 1; } }
 .sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
 .sx--leaving .sx__buddy { z-index: 3; }
@@ -5228,7 +5226,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
   82%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
   100% { transform: rotate(-28deg); }
 }
-@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__grip--wave .sx__arm, .sx__grip--wave .sx__wrist, .sx__grip--wave .sx__limb, .sx__grip svg { animation: none; } .sx__lang-track i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__grip--wave .sx__arm, .sx__grip--wave .sx__grip-r, .sx__grip svg { animation: none; } .sx__lang-track i { transition: none; } }
 
 /* ---- guest mode ---- */
 .sx__guest { width: 100%; margin-top: 10px; }

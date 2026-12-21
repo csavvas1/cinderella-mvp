@@ -83,7 +83,7 @@ function captureReferral(): string {
 type BuddyAct = "wave" | "cheer" | "shake" | "huff";
 const BUDDY_STAGES: MascotMood[] = ["glad", "idle", "bored", "grumpy", "angry"];
 const BUDDY_STAGE_MS = 15000;
-const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1300, cheer: 1000, shake: 800, huff: 700 };
+const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1100, cheer: 1000, shake: 800, huff: 700 };
 const PW_FOCUS = "#li-pw, #su-pw2, .sx__peek, .sx__eye";
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -178,17 +178,13 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
           <defs>
             <clipPath id="sx-arms">
               <path clipRule="evenodd" d={"M-40 -40 H160 V160 H-40 Z " + BODY_PATH} />
-              <rect x="-40" y={SHEET_Y} width="200" height="80" />
             </clipPath>
           </defs>
-          <g className="sx__limb" clipPath="url(#sx-arms)">
-            <g className="sx__arm"><rect x="90.5" y="68" width="10" height="22" rx="5" fill="#ffc94d" /></g>
+          <g clipPath="url(#sx-arms)">
+            <g className="sx__arm"><rect x="90.5" y="68" width="10" height="21" rx="5" fill="#ffc94d" /></g>
           </g>
           <g transform="translate(27.5 88.5)"><GripHand /></g>
-          {/* the right hand rides on the arm's tip; at rest the arm's 10deg tilt puts it on the sheet edge */}
-          <g className="sx__arm">
-            <g className="sx__wrist"><g transform="translate(95.5 88.8) rotate(-10) scale(-1 1)"><GripHand /></g></g>
-          </g>
+          <g className="sx__grip-r"><g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g></g>
         </svg>
       </span>
     </>
@@ -196,10 +192,8 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
 }
 
 const BUDDY_SIZE = 156;
-// the arms sit above the sheet but must stay behind the body, so they are clipped to
-// everything outside the sponge, plus the strip below the sheet edge where the hands rest
+// the waving arm sits above the sheet but must stay behind the body, so it is clipped to everything outside the sponge
 const BODY_PATH = "M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z";
-const SHEET_Y = 92.3;
 
 // fingertips curled over the sheet edge
 function GripHand() {
