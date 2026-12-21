@@ -5111,27 +5111,27 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__arm { transform-origin: 95.5px 72px; transform: rotate(14deg); }
 .sx__limb { opacity: 0; }
 .sx__hand { transform-origin: 0 0; }
-.sx__grip--wave .sx__arm { animation: sxArmWave 1.3s both; }
-.sx__grip--wave .sx__limb { animation: sxLimb 1.3s both; }
-.sx__grip--wave .sx__hand { animation: sxHand 1.3s both; }
+.sx__grip--wave .sx__arm { animation: sxArmWave 1.8s both; }
+.sx__grip--wave .sx__limb { animation: sxLimb 1.8s both; }
+.sx__grip--wave .sx__hand { animation: sxHand 1.8s both; }
 @keyframes sxArmWave {
   0%   { transform: rotate(14deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  17%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  28%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  39%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  50%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  61%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  88%, 100% { transform: rotate(14deg); }
+  24%  { transform: rotate(-146deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  34%  { transform: rotate(-112deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  44%  { transform: rotate(-146deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  54%  { transform: rotate(-114deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  62%  { transform: rotate(-138deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  90%, 100% { transform: rotate(14deg); }
 }
 /* the bare arm only shows while the hand is up; its shoulder would peek past the body at rest */
-@keyframes sxLimb { 0%, 100% { opacity: 0; } 4%, 86% { opacity: 1; } }
+@keyframes sxLimb { 0%, 100% { opacity: 0; } 4%, 88% { opacity: 1; } }
 /* at .6 the hand is the size of the arm's tip and the same yellow, so it melts into it */
 @keyframes sxHand {
   0%, 3% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  10%  { transform: scale(.6); opacity: 1; }
-  12%, 66% { transform: scale(.6); opacity: 0; }
-  69%  { transform: scale(.6); opacity: 1; animation-timing-function: cubic-bezier(.23, 1, .32, 1); }
-  84%, 100% { transform: none; opacity: 1; }
+  13%  { transform: scale(.6); opacity: 1; }
+  15%, 70% { transform: scale(.6); opacity: 0; }
+  73%  { transform: scale(.6); opacity: 1; animation-timing-function: cubic-bezier(.23, 1, .32, 1); }
+  88%, 100% { transform: none; opacity: 1; }
 }
 .sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
