@@ -115,7 +115,7 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     const root = span?.closest<HTMLElement>(".sx");
     if (leaving || fixed || !span || !root) return;
     const now0 = Date.now();
-    s.idleAt = now0; s.next = now0 + 3000; s.greeted = false;
+    s.idleAt = now0; s.next = now0 + 12000; s.greeted = false;
     const poke = () => {
       const now = Date.now();
       s.idleAt = now;
@@ -141,10 +141,10 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
       const st = Math.min(BUDDY_STAGES.length - 1, Math.floor((now - s.idleAt) / BUDDY_STAGE_MS));
       if (st !== s.stage) { s.stage = st; setStage(st); }
       if (now < s.next || s.pw) return;
-      if (!s.greeted) { s.greeted = true; play("wave"); s.next = now + between(6000, 9000); }
+      if (!s.greeted) { s.greeted = true; play("wave"); s.next = now + between(15000, 20000); }
       else if (st <= 1) {
         if (Math.random() < 0.65) play("wave"); else flash("wink", 900);
-        s.next = now + (st ? between(9000, 13000) : between(6000, 9000));
+        s.next = now + (st ? between(20000, 26000) : between(15000, 20000));
       } else if (st >= 4) {
         play("huff");
         s.next = now + between(3500, 5000);
