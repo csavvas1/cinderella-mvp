@@ -488,7 +488,18 @@ export default function CleanerDetail() {
             <span className="muted tiny">{t("Weekend rate")}</span>
             <b>{t("{rate} / hour", { rate: `€${cleaner.rateWeekend.toFixed(2)}` })}</b>
           </div>
-          {monetisationEnabled() && <div className="tiny muted cdprice__series">{t("Plus a small service fee, shown before you book")}</div>}
+          {(() => {
+            const EX_HOURS = 4;
+            const ex = priceJob(+(cleaner.rateWeekday * EX_HOURS).toFixed(2), undefined, customerMonthHours(myBookings, `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`));
+            return <>
+              <div className="divider" />
+              <div className="between">
+                <span className="muted tiny">{t("Example: {h}-hour weekday clean", { h: EX_HOURS })}</span>
+                <span className="price">€{ex.customerTotal.toFixed(2)}</span>
+              </div>
+              {monetisationEnabled() && <div className="tiny muted cdprice__series">{t("Includes service fee · final price shown before you book")}</div>}
+            </>;
+          })()}
         </div>
       </div>
       </>}
