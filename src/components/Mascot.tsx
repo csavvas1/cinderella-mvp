@@ -103,7 +103,7 @@ function Mouth({ mood }: { mood: MascotMood }) {
       return (
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
-          <path d="M56 82.6 Q60 86.4 64 82.6 Q60 80.8 56 82.6 Z" fill={CHEEK} />
+          <path d="M56.8 81.6 Q60 80 63.2 81.6 Q60 83.5 56.8 81.6 Z" fill="#b8566a" />
         </g>
       );
     case "bored":

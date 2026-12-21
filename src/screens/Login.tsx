@@ -82,7 +82,7 @@ function captureReferral(): string {
 
 type BuddyAct = "wave" | "cheer" | "shake" | "huff";
 const BUDDY_STAGES: MascotMood[] = ["glad", "idle", "bored", "grumpy", "angry"];
-const BUDDY_STAGE_MS = 10000;
+const BUDDY_STAGE_MS = 7000;
 const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1300, cheer: 1000, shake: 800, huff: 700 };
 const PW_FOCUS = "#li-pw, #su-pw2, .sx__peek, .sx__eye";
 const between = (a: number, b: number) => a + Math.random() * (b - a);
