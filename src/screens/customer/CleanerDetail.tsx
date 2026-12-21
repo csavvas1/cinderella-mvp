@@ -476,6 +476,23 @@ export default function CleanerDetail() {
       </div>
       </>}
 
+      {hours <= 0 && <>
+      <div className="h2" style={{ marginTop: 18 }}>{t("Rates")}</div>
+      <div className="clsum">
+        <div className="cdprice">
+          <div className="between">
+            <span className="muted tiny">{t("Weekday rate")}</span>
+            <b>{t("{rate} / hour", { rate: `€${cleaner.rateWeekday.toFixed(2)}` })}</b>
+          </div>
+          <div className="between">
+            <span className="muted tiny">{t("Weekend rate")}</span>
+            <b>{t("{rate} / hour", { rate: `€${cleaner.rateWeekend.toFixed(2)}` })}</b>
+          </div>
+          {monetisationEnabled() && <div className="tiny muted cdprice__series">{t("Plus a small service fee, shown before you book")}</div>}
+        </div>
+      </div>
+      </>}
+
       {!guest && canBook && isRealAgent && !pushPromptOff && (pushHealth === "denied" || pushHealth === "needs_install"
         || (pushHealth === "off" && !(typeof Notification !== "undefined" && Notification.permission === "granted"))) && (
         <div style={{ marginTop: 12 }}>
@@ -488,7 +505,7 @@ export default function CleanerDetail() {
         </div>
       )}
 
-      {!guest && monetisationEnabled() ? (
+      {!guest && hasProperty && monetisationEnabled() ? (
         <>
           <div className="label">{t("Pay with")}</div>
           <PaymentPicker cards={cards} value={cardId} onChange={setCardId} allowAdd />

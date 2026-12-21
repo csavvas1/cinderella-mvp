@@ -934,6 +934,8 @@ const EL: Record<string, string> = {
   "Weekend": "Σαββατοκύριακο",
   "Weekend clean ({rate} × {h}h)": "Καθαρισμός Σαββατοκύριακου ({rate} × {h} ώρ.)",
   "Weekend rate": "Τιμή Σαββατοκύριακου",
+  "{rate} / hour": "{rate} / ώρα",
+  "Plus a small service fee, shown before you book": "Συν μια μικρή χρέωση υπηρεσίας, που φαίνεται πριν κλείσεις",
   "Weekly": "Κάθε εβδομάδα",
   "Welcome": "Καλώς ήρθες",
   "Welcome, {name}": "Καλώς ήρθες, {name}",
