@@ -287,7 +287,7 @@ body {
 .msc__eyes--blink { transform-origin: 50% 56.7%; animation: msc-blink 4.2s linear infinite; }
 .msc__zz { position: absolute; inset: 0; animation: msc-zz 3s ease-in-out infinite; }
 .msc__grin { position: absolute; inset: 0; transform-origin: 50% 64.2%; animation: msc-smile 3.4s ease-in-out infinite; }
-@keyframes msc-smile { 0%, 100% { transform: none; } 50% { transform: scale(1.04, 1.12); } }
+@keyframes msc-smile { 0%, 100% { transform: none; } 45%, 55% { transform: scale(1.08, 1.25); } }
 
 .msc__bubtrack { position: absolute; inset: 0; opacity: 0; animation: msc-rise 2.8s ease-out infinite; }
 .msc__bubtrack--fast { animation-duration: 1.4s; }
