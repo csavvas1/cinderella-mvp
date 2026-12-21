@@ -476,7 +476,8 @@ export default function CleanerDetail() {
       </div>
       </>}
 
-      {!guest && canBook && isRealAgent && !pushPromptOff && (pushHealth === "off" || pushHealth === "denied" || pushHealth === "needs_install") && (
+      {!guest && canBook && isRealAgent && !pushPromptOff && (pushHealth === "denied" || pushHealth === "needs_install"
+        || (pushHealth === "off" && !(typeof Notification !== "undefined" && Notification.permission === "granted"))) && (
         <div style={{ marginTop: 12 }}>
           <PushSoftPrompt
             health={pushHealth}

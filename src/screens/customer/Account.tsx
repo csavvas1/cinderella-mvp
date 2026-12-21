@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, Lock, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf, cardAsCompanyPayout, companyPayoutCard } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
@@ -1313,24 +1313,6 @@ export default function Account() {
               <b style={{ fontSize: 16 }}>{t("Notifications")}</b>
               <button className="iconbtn" onClick={() => setShowNotifs(false)} aria-label={t("Close")}><X size={16} /></button>
             </div>
-            {role !== "agent" && (() => {
-              // Service alerts can't be switched off. Agents' job alerts are enforced by the push gate.
-              const lockedLabel = company ? t("Business alerts — always on") : t("Booking alerts — always on");
-              const lockedSub = t("Booking updates come by push and/or email while you have an active booking.");
-              return (
-                <div className="card setgroup" style={{ marginBottom: 12 }}>
-                  <div className="setrow">
-                    <div className="setrow__main">
-                      <span className="setrow__ic"><Lock size={17} /></span>
-                      <span className="setrow__label">{lockedLabel}<span className="sub" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>{lockedSub}</span></span>
-                    </div>
-                    {pushEnabled
-                      ? <span className="badge green" style={{ whiteSpace: "nowrap" }}>{t("On")}</span>
-                      : <button className="btn sm" style={{ whiteSpace: "nowrap" }} disabled={pushBusy} onClick={() => togglePush()}>{pushBusy ? t("Turning on…") : t("Turn on")}</button>}
-                  </div>
-                </div>
-              );
-            })()}
             <div className="card setgroup">
               {role !== "agent" && (
               <div className="setrow setrow--tap" style={{ cursor: pushBusy ? "default" : "pointer", opacity: pushBusy ? 0.6 : 1 }}
