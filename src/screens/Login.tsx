@@ -194,11 +194,50 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
   useEffect(() => { if (ready) play("cheer"); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mood: MascotMood = leaving ? "happy" : fixed ? "worried" : blip ?? (pw ? (showPw ? "peek" : "cover") : BUDDY_STAGES[stage]);
+  const handsOff = leaving || mood === "cover" || mood === "peek";
   return (
-    <span ref={spanRef} aria-hidden="true" onPointerDown={() => play("cheer")}
-      className={"sx__buddy" + (leaving ? " sx__buddy--hop" : act ? " sx__buddy--" + act : "")}>
-      <Mascot mood={mood} size={140} shadow={false} look={leaving || fixed ? undefined : look} />
-    </span>
+    <>
+      <span ref={spanRef} aria-hidden="true" onPointerDown={() => play("cheer")}
+        className={"sx__buddy" + (leaving ? " sx__buddy--hop" : act ? " sx__buddy--" + act : "")}>
+        <Mascot mood={mood} size={BUDDY_SIZE} shadow={false} look={leaving || fixed ? undefined : look} />
+      </span>
+      <span aria-hidden="true" className={"sx__grip" + (act === "wave" ? " sx__grip--wave" : "") + (handsOff ? " sx__grip--off" : "")}>
+        <svg viewBox="0 0 120 120">
+          <defs>
+            <radialGradient id="sx-hand" cx=".4" cy=".35" r=".8">
+              <stop offset="0" stopColor="#ffcf5a" /><stop offset=".7" stopColor="#ffc94d" /><stop offset="1" stopColor="#f4b93c" />
+            </radialGradient>
+          </defs>
+          <g className="sx__grip-l"><g transform="translate(27.5 88.5)"><GripHand /></g></g>
+          <g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g>
+          <g className="sx__mitt"><g transform="translate(16 72) rotate(-10) scale(1.15)"><MittHand /></g></g>
+        </svg>
+      </span>
+    </>
+  );
+}
+
+const BUDDY_SIZE = 156;
+const HAND = { fill: "url(#sx-hand)", stroke: "#c98d17", strokeWidth: 1.05, strokeLinejoin: "round" } as const;
+const HAND_EDGE = { stroke: "#c98d17", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+// fingertips curled over the sheet edge
+function GripHand() {
+  const tips = "C8 4.2 5.8 5.4 4 4.4 C3 5.8 1 6 0 4.8 C-1 6 -3 5.8 -4 4.4 C-5.8 5.4 -8 4.2 -8 1.6";
+  return (
+    <>
+      <path d={"M-8 1.6 C-8.4 -3.6 -4.6 -6.6 0 -6.6 C4.6 -6.6 8.4 -3.6 8 1.6 " + tips + " Z"} {...HAND} />
+      <path d={"M8 1.6 " + tips} {...HAND_EDGE} strokeWidth={1.6} />
+    </>
+  );
+}
+
+function MittHand() {
+  return (
+    <>
+      <path d="M-1 7.6 C-5.4 7.6 -7.6 4.2 -7.4 0 C-7.2 -4.6 -4.2 -7.4 -.4 -7.2 C1.4 -7.1 2.7 -6.2 3.3 -4.6 C3.5 -8.4 8.6 -9.8 9.5 -6.2 C10.1 -3.8 8.7 -1.6 6.6 -.6 C7.4 1.8 6.8 5.4 4.2 6.9 C2.8 7.6 1 7.7 -1 7.6 Z" {...HAND} />
+      <path d="M-6.9 3.8 C-5.8 6.6 -3.6 7.6 -1 7.6 C1 7.7 2.8 7.6 4.2 6.9" {...HAND_EDGE} strokeWidth={1.75} />
+    </>
   );
 }
 
