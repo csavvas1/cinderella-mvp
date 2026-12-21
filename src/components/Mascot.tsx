@@ -95,7 +95,6 @@ function Mouth({ mood }: { mood: MascotMood }) {
     case "happy":
     case "wave":
     case "proud":
-    case "glad":
     case "wink":
     case "cover":
     case "peek":
@@ -104,6 +103,14 @@ function Mouth({ mood }: { mood: MascotMood }) {
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
           <path d="M56 82.6 Q60 86.4 64 82.6 Q60 80.8 56 82.6 Z" fill={CHEEK} />
+        </g>
+      );
+    case "glad":
+      return (
+        <g>
+          <path d="M50 76.5 Q60 79 70 76.5 Q68 89 60 89 Q52 89 50 76.5 Z" fill={INK} />
+          <path d="M51.2 77.4 Q60 79.6 68.8 77.4 L68.3 80 Q60 81.8 51.7 80 Z" fill="#fff" />
+          <path d="M55 85.4 Q60 83 65 85.4 Q63.3 88.6 60 88.6 Q56.7 88.6 55 85.4 Z" fill={HEART_PINK} />
         </g>
       );
     case "bored":
@@ -219,6 +226,7 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
   const covering = mood === "cover" || mood === "peek";
   const posed = mood === "jump" || mood === "sad" || mood === "love" || mood === "sleepy" || mood === "peekLedge";
   const ledge = mood === "peekLedge";
+  const grin = mood === "glad";
   const u = size / 120;
 
   const body = (
@@ -251,14 +259,17 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
             <circle cx="28.5" cy="77" r="1.6" /><circle cx="44" cy="96" r="1.4" />
           </g>
           <path d="M21 46 C21 33 30 27 43 27 L77 27 C90 27 99 33 99 46 L99 53 C80 58 40 58 21 53 Z" fill={SCRUB} />
-          <path d="M28 34 C32 30 38 29.5 44 29.5 L76 29.5 C82 29.5 88 30 92 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
           <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
             <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" />
             <path d="M70 45 l3 -3" /><path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
           </g>
-          <ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity={mood === "angry" ? 0.85 : 0.45} />
-          <ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity={mood === "angry" ? 0.85 : 0.45} />
-          <Mouth mood={mood} />
+          {!grin && (
+            <>
+              <ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity={mood === "angry" ? 0.85 : 0.45} />
+              <ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity={mood === "angry" ? 0.85 : 0.45} />
+              <Mouth mood={mood} />
+            </>
+          )}
           {mood === "grumpy" && (
             <g stroke={INK} strokeWidth="2.2" strokeLinecap="round">
               <path d="M42.5 59.5 L53 61.5" />
@@ -298,6 +309,13 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
             </>
           )}
         </svg>
+        {grin && (
+          <>
+            <span className="msc__cheek msc__cheek--l"><svg {...LAYER}><ellipse cx="39" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" /></svg></span>
+            <span className="msc__cheek msc__cheek--r"><svg {...LAYER}><ellipse cx="81" cy="78" rx="4.6" ry="2.7" fill={CHEEK} opacity="0.45" /></svg></span>
+            <span className="msc__grin"><svg {...LAYER}><Mouth mood={mood} /></svg></span>
+          </>
+        )}
         <span className={"msc__eyes" + (blinks ? " msc__eyes--blink" : "")}>
           <span className="msc__look" style={blinks ? { transform: `translate(${look.x * 2.8 * u}px, ${look.y * 2.2 * u}px)` } : undefined}>
             <svg {...LAYER}><EyesSvg mood={mood} /></svg>
@@ -1024,8 +1042,7 @@ export function TitlePeek() {
               <circle cx="84" cy="92" r="3" /><circle cx="91" cy="77" r="1.7" /><circle cx="28.5" cy="77" r="1.6" />
             </g>
             <path d="M21 46 C21 33 30 27 43 27 L77 27 C90 27 99 33 99 46 L99 53 C80 58 40 58 21 53 Z" fill={SCRUB} />
-            <path d="M28 34 C32 30 38 29.5 44 29.5 L76 29.5 C82 29.5 88 30 92 34" stroke={SCRUB_LIGHT} strokeWidth="2.4" strokeLinecap="round" fill="none" />
-            <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
+              <g stroke={SCRUB_DARK} strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
               <path d="M34 42 l3 -3" /><path d="M46 45 l3 -3" /><path d="M58 41 l3 -3" /><path d="M70 45 l3 -3" />
               <path d="M82 41 l3 -3" /><path d="M40 50 l3 -3" /><path d="M76 50 l3 -3" />
             </g>
