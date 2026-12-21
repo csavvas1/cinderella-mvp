@@ -58,7 +58,7 @@ export default function GuestAccount() {
   return (
     <div className="pad gacc">
       <div className="acct-hero">
-        <Mascot mood="wave" size={72} />
+        <Mascot mood="hi" size={72} />
         <div className="acct-hero__name">{t("Hi there")}</div>
         <div className="acct-hero__email">{t("You're looking around as a guest")}</div>
         <div className="gacc__btns">

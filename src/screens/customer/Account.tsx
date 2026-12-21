@@ -711,7 +711,7 @@ export default function Account() {
               </div>
               {count === 0 && (
                 <div className="emptyjobs">
-                  <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                  <Mascot mood="hehe" size={72} style={{ marginBottom: 10 }} />
                   <b style={{ fontSize: 15 }}>{t("No reviews yet")}</b>
                   <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Complete cleanings and your customer ratings will appear here.")}</p>
                 </div>
@@ -894,7 +894,7 @@ export default function Account() {
               );
             })() : history.length === 0 ? (
               <div className="emptyjobs" style={{ paddingTop: 24 }}>
-                <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                <Mascot mood="letsgo" size={72} style={{ marginBottom: 10 }} />
                 <b style={{ fontSize: 15 }}>{t("No bookings yet")}</b>
               </div>
             ) : (
@@ -1856,7 +1856,7 @@ export default function Account() {
             </div>
             {disputes.length === 0 ? (
               <div className="emptyjobs">
-                <Mascot mood="happy" size={72} style={{ marginBottom: 10 }} />
+                <Mascot mood="cool" size={72} style={{ marginBottom: 10 }} />
                 <b style={{ fontSize: 15 }}>{t("No refund requests right now.")}</b>
                 <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("If a customer asks for a refund, it shows up here for your response.")}</p>
               </div>

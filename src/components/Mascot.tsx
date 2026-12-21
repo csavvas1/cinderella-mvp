@@ -4,7 +4,8 @@ import { t, LOCALE } from "../lib/i18n";
 export type MascotMood =
   | "idle" | "happy" | "scrub" | "sleepy" | "worried" | "wave" | "proud"
   | "glad" | "bored" | "grumpy" | "angry" | "wink" | "cover" | "peek"
-  | "jump" | "sad" | "peekLedge" | "love";
+  | "jump" | "sad" | "peekLedge" | "love"
+  | "hi" | "yay" | "hello" | "nice" | "hehe" | "sign" | "cool" | "oh" | "letsgo" | "sparkle";
 
 const BODY = "#ffc94d";
 const BODY_SHADE = "#f0b232";
@@ -19,6 +20,7 @@ const HEART_PINK = "#f2708a";
 const SPARK = "#f7c21b";
 const ZZ = "#4aa8d8";
 const HEART = "M0 4 C-7 -1 -5.5 -8 0 -4.5 C5.5 -8 7 -1 0 4 Z";
+const STAR = "M0 -5 C.6 -1 1 -.6 5 0 C1 .6 .6 1 0 5 C-.6 1 -1 .6 -5 0 C-1 -.6 -.6 -1 0 -5 Z";
 const MIRROR = "translate(120 0) scale(-1 1)";
 
 type Look = { x: number; y: number };
@@ -36,6 +38,36 @@ const BUBBLES = [
 const pct = (u: number) => `${(u / 120) * 100}%`;
 
 function EyesSvg({ mood }: { mood: MascotMood }) {
+  if (mood === "cool") return null;
+  if (mood === "yay" || mood === "hehe") {
+    return (
+      <g stroke={INK} strokeWidth="2.5" strokeLinecap="round" fill="none">
+        <path d="M43.5 69.5 Q48 63.8 52.5 69.5" />
+        <path d="M67.5 69.5 Q72 63.8 76.5 69.5" />
+      </g>
+    );
+  }
+  if (mood === "nice") {
+    return (
+      <g>
+        <path d="M43.5 69 Q47.2 64.6 52 67.4" stroke={INK} strokeWidth="2.5" strokeLinecap="round" fill="none" />
+        <ellipse cx="72" cy="68" rx="4.4" ry="5.6" fill={INK} />
+        <circle cx="73.6" cy="65.9" r="1.5" fill="#fff" />
+      </g>
+    );
+  }
+  if (mood === "letsgo") {
+    return (
+      <g>
+        <ellipse cx="48" cy="68.4" rx="4.2" ry="4.8" fill={INK} />
+        <ellipse cx="72" cy="68.4" rx="4.2" ry="4.8" fill={INK} />
+        <path d="M42 56 L55 56 L55 66.2 L42 62.6 Z M78 56 L65 56 L65 66.2 L78 62.6 Z" fill={BODY} />
+        <path d="M42.6 62 L54.4 65.6 M77.4 62 L65.6 65.6" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="49.2" cy="68" r="1.3" fill="#fff" />
+        <circle cx="73.2" cy="68" r="1.3" fill="#fff" />
+      </g>
+    );
+  }
   if (mood === "sleepy") {
     return (
       <g stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none">
@@ -100,6 +132,11 @@ function Mouth({ mood }: { mood: MascotMood }) {
     case "cover":
     case "peek":
     case "peekLedge":
+    case "hi":
+    case "nice":
+    case "hehe":
+    case "sign":
+    case "letsgo":
       return (
         <g>
           <path d="M52.5 77 Q60 89 67.5 77 Z" fill={INK} />
@@ -115,6 +152,8 @@ function Mouth({ mood }: { mood: MascotMood }) {
     case "worried":
       return <path d="M54 83 Q60 78 66 83" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />;
     case "jump":
+    case "yay":
+    case "hello":
       return (
         <g>
           <path d="M51.5 76.5 Q60 91 68.5 76.5 Z" fill={INK} />
@@ -123,8 +162,17 @@ function Mouth({ mood }: { mood: MascotMood }) {
       );
     case "sad":
       return <path d="M55.8 83 Q60 79.4 64.2 83" stroke={INK} strokeWidth="2.4" strokeLinecap="round" fill="none" />;
+    case "oh":
+      return (
+        <g>
+          <ellipse cx="60" cy="81" rx="2.9" ry="3.7" fill={INK} />
+          <ellipse cx="60" cy="83" rx="1.7" ry="1.2" fill={CHEEK} />
+        </g>
+      );
     case "sleepy":
     case "love":
+    case "cool":
+    case "sparkle":
       return (
         <g>
           <path d="M55.5 78 Q60 85 64.5 78 Z" fill={INK} />
@@ -172,6 +220,37 @@ function Fist({ arm = false }: { arm?: boolean }) {
   );
 }
 
+function Mitt() {
+  return (
+    <>
+      <path d="M-1 7.6 C-5.4 7.6 -7.6 4.2 -7.4 0 C-7.2 -4.6 -4.2 -7.4 -.4 -7.2 C1.4 -7.1 2.7 -6.2 3.3 -4.6 C3.5 -8.4 8.6 -9.8 9.5 -6.2 C10.1 -3.8 8.7 -1.6 6.6 -.6 C7.4 1.8 6.8 5.4 4.2 6.9 C2.8 7.6 1 7.7 -1 7.6 Z" {...HAND} />
+      <path d="M-6.9 3.8 C-5.8 6.6 -3.6 7.6 -1 7.6 C1 7.7 2.8 7.6 4.2 6.9" {...CREASE} />
+    </>
+  );
+}
+
+function KnuckleFist() {
+  return (
+    <g transform="scale(.95)">
+      <path d="M0 7 C-4.5 7 -7 4 -7 0 C-7 -4 -4.5 -6.8 -1 -6.8 C1.5 -7.6 4.4 -7 5.2 -4.8 C7.4 -4.4 7.6 -1.4 5.6 -1 C7.8 -.8 7.8 2.8 5.4 2.8 C7.2 3.4 6.4 6.6 3.4 6.2 C2.4 6.9 1.2 7 0 7 Z" {...HAND} />
+      <path d="M5.2 -4.8 C4.6 -3.6 3.4 -3 2 -3.2" {...LINE} />
+      <path d="M-6.4 3.6 C-5 6 -2.6 7 0 7 C1.4 7 2.6 6.8 3.4 6.2" {...CREASE} />
+    </g>
+  );
+}
+
+function FarHand({ at }: { at: string }) {
+  return <g transform={MIRROR}><g transform={at}><SideHand /></g></g>;
+}
+
+function Dashes({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} stroke={SPARK} strokeWidth="2.6" strokeLinecap="round">
+      <path d="M0 0 l-5 -6" /><path d="M-4 4 l-8 -2" /><path d="M5 -2 l-1 -8" />
+    </g>
+  );
+}
+
 function Grip() {
   const tips = "C8 4.2 5.8 5.4 4 4.4 C3 5.8 1 6 0 4.8 C-1 6 -3 5.8 -4 4.4 C-5.8 5.4 -8 4.2 -8 1.6";
   return (
@@ -214,10 +293,13 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
 }) {
   const blinks = mood === "idle" || mood === "wave" || mood === "worried" || mood === "glad" || mood === "bored"
     || mood === "grumpy" || mood === "angry" || mood === "peek" || mood === "jump" || mood === "sad"
-    || mood === "love" || mood === "peekLedge";
+    || mood === "love" || mood === "peekLedge" || mood === "hi" || mood === "hello" || mood === "sign"
+    || mood === "oh" || mood === "sparkle";
   const bubbleCount = mood === "scrub" ? 6 : mood === "happy" ? 5 : mood === "idle" || mood === "wave" ? 2 : 0;
   const covering = mood === "cover" || mood === "peek";
-  const posed = mood === "jump" || mood === "sad" || mood === "love" || mood === "sleepy" || mood === "peekLedge";
+  const posed = mood === "jump" || mood === "sad" || mood === "love" || mood === "sleepy" || mood === "peekLedge"
+    || mood === "hi" || mood === "yay" || mood === "hello" || mood === "nice" || mood === "hehe" || mood === "sign"
+    || mood === "cool" || mood === "oh" || mood === "letsgo" || mood === "sparkle";
   const ledge = mood === "peekLedge";
   const grin = mood === "glad";
   const lean: CSSProperties | undefined = blinks && (look.x || look.y) ? {
@@ -301,11 +383,67 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
               </Pair>
             </>
           )}
+          {mood === "hi" && <Pair at="translate(22.5 88)"><SideHand /></Pair>}
+          {mood === "yay" && (
+            <>
+              <g transform="translate(25 82)"><KnuckleFist /></g>
+              <g transform={MIRROR}><g transform="translate(25 84)"><KnuckleFist /></g></g>
+            </>
+          )}
+          {mood === "hello" && <FarHand at="translate(22.5 88)" />}
+          {(mood === "nice" || mood === "letsgo") && (
+            <>
+              <g transform="translate(17 66) rotate(-6) scale(1.2)"><Mitt /></g>
+              <FarHand at="translate(22.5 91)" />
+            </>
+          )}
+          {mood === "hehe" && <Pair at="translate(52.4 93)"><Fist arm /></Pair>}
+          {(mood === "sign" || mood === "sparkle") && <FarHand at="translate(22.5 91)" />}
+          {mood === "cool" && (
+            <>
+              <g fill="#1b2229">
+                <path d="M39 61 L56 61 Q57 61 56.6 62.6 L55 69 Q54 72 50.6 72 L44.6 72 Q41 72 40 69 L38.4 62.6 Q38 61 39 61 Z" />
+                <path d="M81 61 L64 61 Q63 61 63.4 62.6 L65 69 Q66 72 69.4 72 L75.4 72 Q79 72 80 69 L81.6 62.6 Q82 61 81 61 Z" />
+              </g>
+              <path d="M56 63 Q60 61.4 64 63 M38.6 62.2 L33 61 M81.4 62.2 L87 61" stroke="#1b2229" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+              <path d="M43 64 L45.6 69.4 M67 64 L69.6 69.4" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
+              <g transform="translate(28 61) rotate(-38) scale(1.1)"><Mitt /></g>
+              <FarHand at="translate(25 94) scale(1.3)" />
+            </>
+          )}
+          {mood === "oh" && <Pair at="translate(38 91) rotate(-6)"><Fist arm /></Pair>}
         </svg>
         {grin && <span className="msc__grin"><svg {...LAYER}><Mouth mood={mood} /></svg></span>}
         <span className={"msc__eyes" + (blinks ? " msc__eyes--blink" : "")}>
           <svg {...LAYER}><EyesSvg mood={mood} /></svg>
         </span>
+        {mood === "hello" && (
+          <span className="msc__hand" style={{ transformOrigin: `${pct(18)} ${pct(81)}` }}>
+            <svg {...LAYER}><g transform="translate(16 72) rotate(-10) scale(1.15)"><Mitt /></g></svg>
+          </span>
+        )}
+        {mood === "sign" && (
+          <span className="msc__hand" style={{ transformOrigin: `${pct(24)} ${pct(78)}` }}>
+            <svg {...LAYER}>
+              <g transform="translate(19 46) rotate(-12)">
+                <rect x="-1.2" y="6" width="2.4" height="26" rx="1" fill="#c9a27a" />
+                <rect x="-13" y="-9" width="26" height="18" rx="2.2" fill="#fdf6ea" stroke="#c9a27a" strokeWidth="1.6" />
+                <path d={HEART} fill={HEART_PINK} transform="translate(0 1) scale(1.35)" />
+              </g>
+              <g transform="translate(24 78) rotate(-20) scale(1.05)"><Fist /></g>
+            </svg>
+          </span>
+        )}
+        {mood === "sparkle" && (
+          <span className="msc__hand" style={{ transformOrigin: `${pct(22.5)} ${pct(65)}` }}>
+            <svg {...LAYER}>
+              <path d="M20.5 66 C13 69 8.6 78 9.6 89.6 C12.6 91.6 15.4 90 17.6 91.6 C20.6 93.4 24 91 26.6 92.6 C30 94 34 91.4 37.4 90.4 C38.6 82 32 71 25 66.4 Z" fill="#f7fcff" stroke="#a9d2ec" strokeWidth="1.2" strokeLinejoin="round" />
+              <path d="M27.4 70.4 C32.6 75.4 36.4 83 36.6 89.8 C33.4 91 30 93 26.6 92.6 C29.4 85 29.6 77 27.4 70.4 Z" fill="#e4f1fa" />
+              <path d="M17.6 72.4 C14.8 78 14.4 84 15.4 89.6" stroke="#cfe5f3" strokeWidth="1" fill="none" strokeLinecap="round" />
+              <g transform="translate(22.5 65) scale(1.2)"><SideHand /></g>
+            </svg>
+          </span>
+        )}
         {covering && (
           <>
             <span className="msc__paw msc__paw--l">
@@ -361,6 +499,28 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
           <Fx x={6} y={68} up><path d={HEART} fill={HEART_PINK} transform="translate(6 68) scale(.95)" /></Fx>
           <Fx x={112} y={52} up delay={0.12}><path d={HEART} fill={HEART_PINK} transform="translate(112 52) scale(1.15)" /></Fx>
           <Fx x={114} y={70} up delay={0.24}><path d={HEART} fill={HEART_PINK} transform="translate(114 70) scale(.8)" /></Fx>
+        </>
+      )}
+      {mood === "yay" && <Fx x={8} y={38}><Dashes x={12} y={40} /></Fx>}
+      {mood === "letsgo" && <Fx x={6} y={44}><Dashes x={10} y={46} /></Fx>}
+      {mood === "hello" && (
+        <Fx x={2} y={68}>
+          <g stroke={SPARK} strokeWidth="2.2" strokeLinecap="round" fill="none"><path d="M4 62 q-3.6 6 0 12" /><path d="M-1 58 q-5 10 0 20" /></g>
+        </Fx>
+      )}
+      {mood === "nice" && (
+        <>
+          <Fx x={4} y={60}><path d={STAR} fill={SPARK} transform="translate(4 60) scale(1.2)" /></Fx>
+          <Fx x={12} y={49} delay={0.12}><path d={STAR} fill={SPARK} transform="translate(12 49) scale(.8)" /></Fx>
+        </>
+      )}
+      {mood === "hehe" && <Fx x={6} y={52} up><path d={HEART} fill={HEART_PINK} transform="translate(6 52) scale(1.25)" /></Fx>}
+      {mood === "cool" && <Fx x={8} y={52}><path d={STAR} fill={SPARK} transform="translate(8 52) scale(1.3)" /></Fx>}
+      {mood === "sparkle" && (
+        <>
+          <Fx x={6} y={52}><path d={STAR} fill={SPARK} transform="translate(6 52) scale(1.3)" /></Fx>
+          <Fx x={14} y={60} delay={0.12}><path d={STAR} fill={SPARK} transform="translate(14 60) scale(.8)" /></Fx>
+          <Fx x={112} y={82} delay={0.24}><path d={STAR} fill={SPARK} transform="translate(112 82) scale(1.1)" /></Fx>
         </>
       )}
       {mood === "angry" && (

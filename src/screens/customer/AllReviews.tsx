@@ -40,7 +40,7 @@ export default function AllReviews() {
       <div className="h2">{t("All reviews")}</div>
       {count === 0 && (
         <div className="emptyjobs" style={{ padding: "32px 16px 40px" }}>
-          <Mascot mood="wave" size={88} style={{ marginBottom: 12 }} />
+          <Mascot mood="hehe" size={88} style={{ marginBottom: 12 }} />
           <b style={{ fontSize: 16 }}>{t("No reviews yet.")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Reviews appear here after completed cleanings.")}</p>
         </div>

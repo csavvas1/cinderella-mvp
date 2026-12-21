@@ -10,13 +10,13 @@ type Screen = "/book" | "/bookings" | "/messages";
 type Stop = { target?: () => Element | null; title: string; body: string; mood: MascotMood; round?: boolean; screen: Screen; account?: boolean };
 
 const STOPS: Stop[] = [
-  { screen: "/book", title: "Welcome to Cinderella", body: "A quick look around so you know where everything lives. It takes 20 seconds.", mood: "wave" },
+  { screen: "/book", title: "Welcome to Cinderella", body: "A quick look around so you know where everything lives. It takes 20 seconds.", mood: "hi" },
   { screen: "/book", target: () => document.querySelector(".wolt__pill"), title: "Book a clean", body: "Start here. Pick a date, a time and how long, then choose your cleaner.", mood: "happy" },
   { screen: "/bookings", target: () => document.querySelectorAll(".wolt .wolt__round")[0] ?? null, title: "Your bookings", body: "Upcoming and past cleans live here. Reschedule or cancel from the booking.", mood: "idle", round: true },
   { screen: "/messages", target: () => document.querySelectorAll(".wolt .wolt__round")[1] ?? null, title: "Messages", body: "Chat with your cleaner before and on the day of the clean.", mood: "idle", round: true },
   { screen: "/messages", target: () => document.querySelector(".notifbell__btn"), title: "Notifications", body: "We'll let you know when a cleaner accepts, is on the way or has finished.", mood: "idle", round: true },
   { screen: "/messages", account: true, target: () => document.querySelector('.acctsheet [data-tour="account-menu"]'), title: "Your account", body: "Your homes, language and settings live here. A red number means a new message from support.", mood: "happy" },
-  { screen: "/book", title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "happy" },
+  { screen: "/book", title: "You're ready", body: "That's the tour. Book your first clean whenever you like.", mood: "yay" },
 ];
 const HANDOFF: Stop = { screen: "/book", target: () => document.querySelector('[data-tour="add-property"]'), title: "Last step: add your home", body: "So cleaners know where to come and how big the job is.", mood: "wave" };
 

@@ -182,7 +182,7 @@ export default function Referrals() {
       <div className="subhead" style={{ marginTop: 18 }}>{t("Your referrals")}</div>
       {rows.length === 0 && (
         <div className="emptyjobs">
-          <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+          <Mascot mood="sign" size={72} style={{ marginBottom: 10 }} />
           <b style={{ fontSize: 15 }}>{t("No referrals yet")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Invite a cleaner to start earning.")}</p>
         </div>

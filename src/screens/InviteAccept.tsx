@@ -43,7 +43,7 @@ export default function InviteAccept({ token, onDone }: { token: string; onDone:
     <div className="screen login-hero" style={{ position: "relative", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "56px 26px 36px", background: "var(--splash-bg)" }}>
       {(bad || !info) && (
         <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: "18%", display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-          <Mascot mood={bad ? "sleepy" : "wave"} size={88} />
+          <Mascot mood={bad ? "sleepy" : "hello"} size={88} />
         </div>
       )}
       <div style={{ position: "relative", zIndex: 1 }}>

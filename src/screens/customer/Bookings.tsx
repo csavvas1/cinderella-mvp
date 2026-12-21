@@ -752,7 +752,7 @@ function ReviewModal({ booking, onClose, onSubmit, onRebook }: {
           </p>
           {onRebook && rating >= 4 ? (
             <div style={{ width: "100%", marginTop: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-              <Mascot mood="proud" size={64} />
+              <Mascot mood="nice" size={64} />
               <b>{t("Book {name} again", { name: booking.cleanerName })}</b>
               <div className="row" style={{ gap: 8, width: "100%" }}>
                 {([["weekly", t("Every week")], ["biweekly", t("Every 2 weeks")], ["none", t("Just once")]] as const).map(([rec, label]) => (
@@ -792,7 +792,7 @@ function SparklingPopup({ booking, onRate, onLowRate, onRebook, onClose }: {
   return (
     <Modal onClose={onClose} title="">
       <div className="revpane revthanks">
-        <Mascot mood="proud" size={96} />
+        <Mascot mood="sparkle" size={96} />
         <b className="revthanks__title">
           {rated ? t("Thank you!") : t("{property} is sparkling!", { property: booking.addressNickname })}
         </b>

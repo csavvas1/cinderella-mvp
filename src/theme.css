@@ -218,6 +218,60 @@ body {
 .msc__grip { position: absolute; inset: 0; animation: msc-grip-in .4s cubic-bezier(.23,1,.32,1) both; }
 .msc__fx { position: absolute; inset: 0; opacity: 0; animation: msc-fx 1.4s ease-out both; }
 .msc__fx--up { animation-name: msc-fxup; }
+/* the rest tilt lives in --r so the intro, the rest loop and the reduced-motion frame share it */
+.msc--yay { --r: 0deg; } .msc--hello, .msc--letsgo { --r: 4deg; } .msc--hehe { --r: 3deg; } .msc--sign { --r: 6deg; }
+.msc--nice, .msc--oh, .msc--sparkle { --r: -4deg; } .msc--cool { --r: -5deg; }
+.msc--hi .msc__body { animation: msc-greet 1s cubic-bezier(.45,0,.55,1) both, msc-bob 2.6s ease-in-out 1s infinite; }
+.msc--yay .msc__body, .msc--letsgo .msc__body { transform: rotate(var(--r)); animation: msc-hopin 1s cubic-bezier(.45,0,.55,1) both, msc-rest 3s ease-in-out 1s infinite; }
+.msc--hello .msc__body, .msc--nice .msc__body, .msc--sign .msc__body, .msc--cool .msc__body, .msc--sparkle .msc__body {
+  transform: rotate(var(--r)); animation: msc-tiltin .9s cubic-bezier(.45,0,.55,1) both, msc-rest 3s ease-in-out .9s infinite;
+}
+.msc--hehe .msc__body { transform: rotate(var(--r)); animation: msc-wiggle 1s ease-in-out both, msc-rest 3s ease-in-out 1s infinite; }
+.msc--oh .msc__body { transform: rotate(var(--r)); animation: msc-jolt .8s cubic-bezier(.23,1,.32,1) both, msc-rest 3s ease-in-out .8s infinite; }
+.msc--yay .msc__shadow, .msc--letsgo .msc__shadow { animation: msc-shadow-jump 1s cubic-bezier(.45,0,.55,1) both; }
+.msc--hello .msc__shadow, .msc--nice .msc__shadow, .msc--sign .msc__shadow, .msc--cool .msc__shadow,
+.msc--sparkle .msc__shadow, .msc--hehe .msc__shadow, .msc--oh .msc__shadow { animation: none; }
+.msc__hand { position: absolute; inset: 0; }
+.msc--hello .msc__hand { animation: msc-handwave 1.5s ease-in-out .3s both; }
+.msc--sign .msc__hand { animation: msc-signsway 1.3s ease-in-out .2s both; }
+.msc--sparkle .msc__hand { animation: msc-wipe 1.5s ease-in-out .2s both; }
+@keyframes msc-greet {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(0) scale(1.05, .95); }
+  48% { transform: translateY(-4%) scale(.98, 1.03); }
+  74% { transform: translateY(0) scale(1.02, .98); }
+}
+@keyframes msc-hopin {
+  0%   { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  16%  { transform: translateY(1.5%) rotate(var(--r)) scale(1.06, .94); }
+  46%  { transform: translateY(-8%) rotate(var(--r)) scale(.97, 1.04); }
+  74%  { transform: translateY(0) rotate(var(--r)) scale(1.04, .96); }
+  100% { transform: translateY(0) rotate(var(--r)) scale(1, 1); }
+}
+@keyframes msc-tiltin {
+  0%   { transform: rotate(0deg) scale(1, 1); }
+  38%  { transform: rotate(calc(var(--r) * 1.6)) scale(1.04, .96); }
+  70%  { transform: rotate(calc(var(--r) * .85)) scale(.99, 1.01); }
+  100% { transform: rotate(var(--r)) scale(1, 1); }
+}
+@keyframes msc-wiggle {
+  0%   { transform: rotate(0deg); }
+  25%  { transform: rotate(calc(var(--r) - 3deg)); }
+  50%  { transform: rotate(calc(var(--r) + 3deg)); }
+  75%  { transform: rotate(calc(var(--r) - 1.5deg)); }
+  100% { transform: rotate(var(--r)); }
+}
+@keyframes msc-jolt {
+  0%   { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  35%  { transform: translateY(-3.5%) rotate(var(--r)) scale(1.03, 1.03); }
+  60%  { transform: translateY(-.8%) rotate(var(--r)) scale(1, 1); }
+  100% { transform: translateY(0) rotate(var(--r)) scale(1, 1); }
+}
+@keyframes msc-rest { 0%, 100% { transform: rotate(var(--r)) scale(1, 1); } 50% { transform: rotate(var(--r)) scale(1.025, .975); } }
+@keyframes msc-shadow-jump { 0%, 16%, 80%, 100% { transform: scaleX(1); opacity: 1; } 46% { transform: scaleX(.75); opacity: .6; } }
+@keyframes msc-handwave { 0%, 100% { transform: rotate(0deg); } 25%, 75% { transform: rotate(-14deg); } 50% { transform: rotate(8deg); } }
+@keyframes msc-signsway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-9deg); } }
+@keyframes msc-wipe { 0%, 100% { transform: rotate(0deg); } 25%, 75% { transform: rotate(-12deg); } 50% { transform: rotate(9deg); } }
 @keyframes msc-sleep-in { from { transform: rotate(0deg) scale(1, 1); } to { transform: rotate(-5deg) scale(1.1, .88); } }
 @keyframes msc-sleep { 0%, 100% { transform: rotate(-5deg) scale(1.1, .88); } 50% { transform: rotate(-5deg) scale(1.13, .86); } }
 @keyframes msc-jump {

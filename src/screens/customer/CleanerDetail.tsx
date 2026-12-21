@@ -67,7 +67,7 @@ export default function CleanerDetail() {
     <div className="pad">
       <BackButton />
       <div className="emptyjobs">
-        <Mascot mood="worried" size={88} style={{ marginBottom: 12 }} />
+        <Mascot mood="oh" size={88} style={{ marginBottom: 12 }} />
         <b style={{ fontSize: 16 }}>{t("Cleaner not available")}</b>
         <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("This profile may have been removed or is no longer taking bookings.")}</p>
         <button className="btn sm" style={{ marginTop: 14 }} onClick={() => nav("/cleaners")}>{t("See cleaners")}</button>
@@ -667,7 +667,7 @@ export default function CleanerDetail() {
               ))}
               {allReviews.length === 0 && (
                 <div className="emptyjobs">
-                  <Mascot mood="wave" size={72} style={{ marginBottom: 10 }} />
+                  <Mascot mood="hehe" size={72} style={{ marginBottom: 10 }} />
                   <b style={{ fontSize: 15 }}>{t("No reviews yet.")}</b>
                   <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>{t("Reviews appear here after completed cleanings.")}</p>
                 </div>

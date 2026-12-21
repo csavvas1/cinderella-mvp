@@ -250,7 +250,7 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
       )}
       {messageThreads.length === 0 ? (
         <div className="emptyjobs">
-          <Mascot mood="wave" size={96} style={{ marginBottom: 14 }} />
+          <Mascot mood="hello" size={96} style={{ marginBottom: 14 }} />
           <b style={{ fontSize: 16 }}>{t("No messages yet")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 260 }}>
             {role === "agent"

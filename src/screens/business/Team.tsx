@@ -384,7 +384,7 @@ export default function BusinessTeam() {
 
       {data && current.length === 0 && data.invites.length === 0 && (
         <div className="emptyjobs">
-          <Mascot mood="happy" size={96} style={{ marginBottom: 14 }} />
+          <Mascot mood="letsgo" size={96} style={{ marginBottom: 14 }} />
           <b style={{ fontSize: 16 }}>{t("Add your first cleaner")}</b>
           <p className="sub" style={{ marginTop: 4, maxWidth: 240 }}>{t("Invite them by email. They get a work-only app and their jobs show up here.")}</p>
         </div>
