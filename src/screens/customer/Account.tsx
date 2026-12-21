@@ -76,8 +76,7 @@ function biometricLabel(): string {
   if (/iPhone|iPad|iPod|Mac/i.test(ua)) return "Face ID";
   return "Face ID";
 }
-// Temporary admin layout diagnostics; remove together with public.screen_info.
-const SCREEN_LOG_KEY = "cind-screen-log";
+// Temporary admin layout diagnostics, always on for admins; remove together with public.screen_info.
 const SCREEN_LOG_CAP = 150;
 let screenLogSent = 0;
 let screenLogStop: (() => void) | null = null;
@@ -125,9 +124,8 @@ function screenSnapshot(event: string) {
   };
 }
 
-function startScreenLog() {
+export function startScreenLog() {
   if (screenLogStop) return;
-  localStorage.setItem(SCREEN_LOG_KEY, "1");
   const events = new Set<string>();
   let timer = 0;
   const queue = (event: string) => {
@@ -162,13 +160,10 @@ function startScreenLog() {
   };
 }
 
-function stopScreenLog() {
-  localStorage.removeItem(SCREEN_LOG_KEY);
+export function stopScreenLog() {
   screenLogStop?.();
   screenLogStop = null;
 }
-
-if (localStorage.getItem(SCREEN_LOG_KEY) === "1") startScreenLog();
 
 export default function Account() {
   const {
@@ -273,11 +268,6 @@ export default function Account() {
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [showLegal, setShowLegal] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
-  const [screenLive, setScreenLive] = useState(() => !!screenLogStop);
-  function toggleScreenLog() {
-    if (screenLogStop) stopScreenLog(); else startScreenLog();
-    setScreenLive(!!screenLogStop);
-  }
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
 
@@ -1284,15 +1274,6 @@ export default function Account() {
           {supportUnread > 0 && <span className="setrow__badge">{supportUnread > 9 ? "9+" : supportUnread}</span>}
           <span className="dayrow__chev"><ChevronRight size={16} /></span>
         </div>
-        {isAdmin && myUid && (
-          <div className="setrow setrow--tap" onClick={toggleScreenLog}>
-            <div className="setrow__main">
-              <span className="setrow__ic"><Smartphone size={17} /></span>
-              <span className="setrow__label">{t("Screen info")}</span>
-            </div>
-            <div className={"switch" + (screenLive ? " on" : "")}><div className="switch__dot" /></div>
-          </div>
-        )}
         <div className="setrow setrow--tap" onClick={() => setShowPrivacy(true)}>
           <div className="setrow__main">
             <span className="setrow__ic"><ShieldCheck size={17} /></span>

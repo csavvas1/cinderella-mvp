@@ -92,7 +92,7 @@ import InviteAccept from "./screens/InviteAccept";
 import ConsentScreen from "./screens/ConsentScreen";
 import Book from "./screens/customer/Book";
 import Bookings from "./screens/customer/Bookings";
-import Account from "./screens/customer/Account";
+import Account, { startScreenLog, stopScreenLog } from "./screens/customer/Account";
 import GuestAccount from "./screens/customer/GuestAccount";
 import Messages from "./screens/customer/Messages";
 
@@ -157,8 +157,15 @@ function Shell() {
   const { loggedIn, guestPick, clearPick, cleaners, addresses, dataReady } = useStore();
   const { accountKind, agentProfile, userPhone, needsCleanerConsent, recordConsent } = useStore();
   const { role, setRole, agentUnlocked, companyUnlocked, agentLivePending, markAgentLiveSeen, accountOpen, closeAccount, refresh, joinProperty, notify, emailVerified, resendVerifyEmail, refreshEmailVerified, errorToast, dismissErrorToast, dark } = useStore();
+  const { isAdmin, isRealUser } = useStore();
   const nav = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!isAdmin || !isRealUser) return;
+    startScreenLog();
+    return stopScreenLog;
+  }, [isAdmin, isRealUser]);
 
   // Consume a pending property-share invite (?join=CODE). Runs once now that the
   // user is authenticated: joins the property, then clears the code so a refresh

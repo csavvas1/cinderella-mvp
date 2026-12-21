@@ -1225,7 +1225,6 @@ const EL: Record<string, string> = {
   "You keep more of every job": "Κρατάς περισσότερα από κάθε εργασία",
   "Only the platform commission is reduced. Your rates stay the same.": "Μειώνεται μόνο η προμήθεια της πλατφόρμας. Οι τιμές σου μένουν ίδιες.",
   "{n}d": "{n}η",
-  "Screen info": "Πληροφορίες οθόνης",
   // ---------- business accounts ----------
   "All your team's earnings go to the company account.": "Όλα τα κέρδη της ομάδας σου πηγαίνουν στον λογαριασμό της εταιρείας.",
   "Approved": "Εγκρίθηκε",

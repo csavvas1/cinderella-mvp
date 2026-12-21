@@ -1,4 +1,4 @@
--- Temporary layout diagnostics: admins tap "Screen info" in Profile and the
+-- Temporary layout diagnostics: signed-in admins log automatically and the
 -- device's real viewport / safe-area numbers land here. Insert-only for admins;
 -- read via the service role. Drop the table + function once layout debugging is done.
 create table if not exists public.screen_info (
