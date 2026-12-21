@@ -205,7 +205,7 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
         <svg viewBox="0 0 120 120">
           <g className="sx__grip-l"><g transform="translate(27.5 88.5)"><GripHand /></g></g>
           <g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g>
-          <g className="sx__mitt"><g transform="translate(16 72) rotate(-10) scale(1.15)"><MittHand /></g></g>
+          <g className="sx__mitt"><g transform="translate(16 76) scale(1.5)"><MittHand /></g></g>
         </svg>
       </span>
     </>
@@ -230,8 +230,8 @@ function GripHand() {
 function MittHand() {
   return (
     <>
-      <path d="M0 -8.6 C4.6 -8.6 7.2 -5 7 -.4 C6.8 4.4 4 7.6 0 7.6 C-4 7.6 -6.8 4.4 -7 -.4 C-7.2 -5 -4.6 -8.6 0 -8.6 Z" {...HAND} />
-      <path d="M-6 3.6 C-4.6 6.2 -2.4 7.6 0 7.6 C2.4 7.6 4.6 6.2 6 3.6" {...HAND_EDGE} strokeWidth={1.4} />
+      <path d="M-5.4 .3 C-5.4 -3.2 -3 -5.1 0 -5.1 C3 -5.1 5.4 -3.2 5.4 .3 C5.4 3.5 3 5.3 0 5.3 C-3 5.3 -5.4 3.5 -5.4 .3 Z" {...HAND} />
+      <path d="M-4.6 2.8 C-3.6 4.6 -1.9 5.3 0 5.3 C1.9 5.3 3.6 4.6 4.6 2.8" {...HAND_EDGE} strokeWidth={1} />
     </>
   );
 }

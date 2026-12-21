@@ -5050,7 +5050,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
-.sx__mitt { opacity: 0; transform-origin: 18px 81px; }
+.sx__mitt { opacity: 0; transform-origin: 20px 84px; }
 /* now and then the left hand lets go of the sheet and waves */
 .sx__grip--wave .sx__grip-l { animation: sxLetGo 1.8s ease-in-out both; }
 .sx__grip--wave .sx__mitt { animation: sxMittWave 1.8s both; }
