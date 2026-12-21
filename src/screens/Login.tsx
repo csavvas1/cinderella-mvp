@@ -83,7 +83,7 @@ function captureReferral(): string {
 type BuddyAct = "wave" | "cheer" | "shake" | "huff";
 const BUDDY_STAGES: MascotMood[] = ["glad", "idle", "bored", "grumpy", "angry"];
 const BUDDY_STAGE_MS = 15000;
-const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1200, cheer: 1000, shake: 800, huff: 700 };
+const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1300, cheer: 1000, shake: 800, huff: 700 };
 const PW_FOCUS = "#li-pw, #su-pw2, .sx__peek, .sx__eye";
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -181,11 +181,14 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
               <rect x="-40" y={SHEET_Y} width="200" height="80" />
             </clipPath>
           </defs>
-          <g clipPath="url(#sx-arms)">
-            <g className="sx__arm"><rect x="90.5" y="68" width="10" height="25" rx="5" fill="#ffc94d" /></g>
+          <g className="sx__limb" clipPath="url(#sx-arms)">
+            <g className="sx__arm"><rect x="90.5" y="68" width="10" height="22" rx="5" fill="#ffc94d" /></g>
           </g>
           <g transform="translate(27.5 88.5)"><GripHand /></g>
-          <g className="sx__grip-r"><g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g></g>
+          {/* the right hand rides on the arm's tip; at rest the arm's 10deg tilt puts it on the sheet edge */}
+          <g className="sx__arm">
+            <g className="sx__wrist"><g transform="translate(95.5 88.8) rotate(-10) scale(-1 1)"><GripHand /></g></g>
+          </g>
         </svg>
       </span>
     </>
