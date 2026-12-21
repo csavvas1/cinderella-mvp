@@ -105,6 +105,17 @@ function Mouth({ mood }: { mood: MascotMood }) {
 }
 
 const LAYER = { className: "msc__layer", viewBox: "0 0 120 120", "aria-hidden": true } as const;
+const HAND_LINE = "#c98d17";
+
+function Palm() {
+  return (
+    <>
+      <path d="M-6.6 1 C-6.6 -5 -3.8 -8.4 0 -8.4 C3.8 -8.4 6.6 -5 6.6 1 C6.6 5.2 3.8 7.4 0 7.4 C-3.8 7.4 -6.6 5.2 -6.6 1 Z"
+        fill={BODY} stroke={HAND_LINE} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M-5.9 4 C-4.6 6.5 -2.4 7.4 0 7.4 C2.4 7.4 4.6 6.5 5.9 4" stroke={HAND_LINE} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </>
+  );
+}
 
 // Every moving part is an HTML layer animated by CSS transform/opacity only, so
 // the browser runs the loops on the compositor with no per-frame main-thread work.
@@ -187,10 +198,10 @@ export default function Mascot({ mood = "idle", size = 96, look = CENTER, label,
         {covering && (
           <>
             <span className="msc__paw msc__paw--l">
-              <svg {...LAYER}><rect x="18" y="61" width="38" height="13" rx="6.5" fill={BODY_SHADE} stroke={PORE} strokeWidth="1.2" transform="rotate(-3 20 68)" /></svg>
+              <svg {...LAYER}><g transform="translate(48 68.5) rotate(-12) scale(1.3)"><Palm /></g></svg>
             </span>
             <span className="msc__paw msc__paw--r">
-              <svg {...LAYER}><rect x="64" y="61" width="38" height="13" rx="6.5" fill={BODY_SHADE} stroke={PORE} strokeWidth="1.2" transform="rotate(3 100 68)" /></svg>
+              <svg {...LAYER}><g transform="translate(72 68.5) rotate(12) scale(1.3)"><Palm /></g></svg>
             </span>
           </>
         )}
