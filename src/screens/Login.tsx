@@ -83,23 +83,21 @@ function captureReferral(): string {
 type BuddyAct = "wave" | "cheer" | "shake" | "huff";
 const BUDDY_STAGES: MascotMood[] = ["glad", "idle", "bored", "grumpy", "angry"];
 const BUDDY_STAGE_MS = 15000;
-const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 1800, cheer: 1000, shake: 800, huff: 700 };
+const BUDDY_ACT_MS: Record<BuddyAct, number> = { wave: 900, cheer: 1000, shake: 800, huff: 700 };
 const PW_FOCUS = "#li-pw, #su-pw2, .sx__peek, .sx__eye";
 const between = (a: number, b: number) => a + Math.random() * (b - a);
-const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 // Glad on arrival with a wave now and then; left alone it cools to bored, then grumpy,
-// then angry. Any typing, tap or pointer move cheers it back up. Eyes follow the caret
-// and the pointer, and both hands cover the eyes while a password is typed.
+// then angry. Any typing, tap or pointer move cheers it back up, and both hands cover
+// the eyes while a password is typed.
 function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
   spanRef: RefObject<HTMLSpanElement>; leaving: boolean; fixed: boolean; showPw: boolean; err: string; ready: boolean;
 }) {
   const [stage, setStage] = useState(0);
   const [act, setAct] = useState<BuddyAct | null>(null);
   const [blip, setBlip] = useState<MascotMood | null>(null);
-  const [look, setLook] = useState({ x: 0, y: 0 });
   const [pw, setPw] = useState(false);
-  const s = useRef({ idleAt: 0, next: 0, stage: 0, greeted: false, typing: false, pw: false, act: null as BuddyAct | null, actT: 0, blipT: 0 }).current;
+  const s = useRef({ idleAt: 0, next: 0, stage: 0, greeted: false, pw: false, act: null as BuddyAct | null, actT: 0, blipT: 0 }).current;
   const still = useRef(window.matchMedia("(prefers-reduced-motion: reduce)").matches).current;
 
   const play = (a: BuddyAct) => {
@@ -118,7 +116,6 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     if (leaving || fixed || !span || !root) return;
     const now0 = Date.now();
     s.idleAt = now0; s.next = now0 + 3000; s.greeted = false;
-    const center = () => { const m = span.getBoundingClientRect(); return { x: m.left + m.width / 2, y: m.top + m.height * 0.45 }; };
     const poke = () => {
       const now = Date.now();
       s.idleAt = now;
@@ -126,54 +123,29 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
       if (s.stage >= 2) play("cheer");
       if (s.stage) { s.stage = 0; setStage(0); }
     };
-    const follow = (el: HTMLInputElement) => {
-      const r = el.getBoundingClientRect(), c = center();
-      const caret = r.left + 14 + Math.min(el.value.length * 8, r.width - 28);
-      s.typing = true;
-      setLook({ x: clamp1((caret - c.x) / 90), y: clamp1((r.top + r.height / 2 - c.y) / 140) });
-    };
     const sync = () => {
       const a = document.activeElement;
       s.pw = !!a && root.contains(a) && a.matches(PW_FOCUS);
       setPw(s.pw);
-      if (a instanceof HTMLInputElement && root.contains(a) && a.type !== "checkbox" && a.type !== "radio") follow(a);
-      else if (s.typing) { s.typing = false; setLook({ x: 0, y: 0 }); }
     };
-    let raf = 0;
     const onFocus = () => { poke(); setTimeout(sync, 0); };
     const onBlur = () => setTimeout(sync, 0);
-    const onInput = (e: Event) => { poke(); if (e.target instanceof HTMLInputElement) follow(e.target); };
-    const onPointer = (e: PointerEvent) => {
-      poke();
-      if (s.typing || raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const c = center();
-        setLook({ x: clamp1((e.clientX - c.x) / 150), y: clamp1((e.clientY - c.y) / 150) });
-      });
-    };
     root.addEventListener("focusin", onFocus);
     root.addEventListener("focusout", onBlur);
-    root.addEventListener("input", onInput);
+    root.addEventListener("input", poke);
     root.addEventListener("keydown", poke);
-    root.addEventListener("pointerdown", onPointer);
-    root.addEventListener("pointermove", onPointer);
+    root.addEventListener("pointerdown", poke);
+    root.addEventListener("pointermove", poke);
     const tick = window.setInterval(() => {
       const now = Date.now();
       const st = Math.min(BUDDY_STAGES.length - 1, Math.floor((now - s.idleAt) / BUDDY_STAGE_MS));
-      if (st !== s.stage) { s.stage = st; setStage(st); if (!s.typing) setLook({ x: 0, y: 0 }); }
+      if (st !== s.stage) { s.stage = st; setStage(st); }
       if (now < s.next || s.pw) return;
       if (!s.greeted) { s.greeted = true; play("wave"); s.next = now + between(6000, 9000); }
       else if (st <= 1) {
         if (Math.random() < 0.65) play("wave"); else flash("wink", 900);
         s.next = now + (st ? between(9000, 13000) : between(6000, 9000));
-      } else if (st === 2) {
-        if (!s.typing) setLook({ x: Math.random() < 0.5 ? -1 : 1, y: -0.2 });
-        s.next = now + between(3500, 5500);
-      } else if (st === 3) {
-        if (!s.typing) setLook({ x: 0, y: 0.3 });
-        s.next = now + between(5000, 7000);
-      } else {
+      } else if (st >= 4) {
         play("huff");
         s.next = now + between(3500, 5000);
       }
@@ -181,11 +153,11 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     return () => {
       root.removeEventListener("focusin", onFocus);
       root.removeEventListener("focusout", onBlur);
-      root.removeEventListener("input", onInput);
+      root.removeEventListener("input", poke);
       root.removeEventListener("keydown", poke);
-      root.removeEventListener("pointerdown", onPointer);
-      root.removeEventListener("pointermove", onPointer);
-      clearInterval(tick); cancelAnimationFrame(raf);
+      root.removeEventListener("pointerdown", poke);
+      root.removeEventListener("pointermove", poke);
+      clearInterval(tick);
     };
   }, [leaving, fixed]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -199,13 +171,12 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     <>
       <span ref={spanRef} aria-hidden="true" onPointerDown={() => play("cheer")}
         className={"sx__buddy" + (leaving ? " sx__buddy--hop" : act ? " sx__buddy--" + act : "")}>
-        <Mascot mood={mood} size={BUDDY_SIZE} shadow={false} look={leaving || fixed ? undefined : look} />
+        <Mascot mood={mood} size={BUDDY_SIZE} shadow={false} />
       </span>
       <span aria-hidden="true" className={"sx__grip" + (act === "wave" ? " sx__grip--wave" : "") + (handsOff ? " sx__grip--off" : "")}>
         <svg viewBox="0 0 120 120">
-          <g className="sx__grip-l"><g transform="translate(27.5 88.5)"><GripHand /></g></g>
-          <g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g>
-          <g className="sx__mitt"><g transform="translate(16 76) scale(1.5)"><MittHand /></g></g>
+          <g transform="translate(27.5 88.5)"><GripHand /></g>
+          <g className="sx__grip-r"><g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g></g>
         </svg>
       </span>
     </>
@@ -223,15 +194,6 @@ function GripHand() {
     <>
       <path d={"M-8 1.6 C-8.4 -3.6 -4.6 -6.6 0 -6.6 C4.6 -6.6 8.4 -3.6 8 1.6 " + tips + " Z"} {...HAND} />
       <path d={"M8 1.6 " + tips} {...HAND_EDGE} strokeWidth={1.6} />
-    </>
-  );
-}
-
-function MittHand() {
-  return (
-    <>
-      <path d="M-5.4 .3 C-5.4 -3.2 -3 -5.1 0 -5.1 C3 -5.1 5.4 -3.2 5.4 .3 C5.4 3.5 3 5.3 0 5.3 C-3 5.3 -5.4 3.5 -5.4 .3 Z" {...HAND} />
-      <path d="M-4.6 2.8 C-3.6 4.6 -1.9 5.3 0 5.3 C1.9 5.3 3.6 4.6 4.6 2.8" {...HAND_EDGE} strokeWidth={1} />
     </>
   );
 }

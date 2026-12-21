@@ -5050,21 +5050,11 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
-.sx__mitt { opacity: 0; transform-origin: 20px 84px; }
-/* now and then the left hand lets go of the sheet and waves */
-.sx__grip--wave .sx__grip-l { animation: sxLetGo 1.8s ease-in-out both; }
-.sx__grip--wave .sx__mitt { animation: sxMittWave 1.8s both; }
-@keyframes sxLetGo { 0%, 100% { opacity: 1; transform: none; } 10%, 88% { opacity: 0; transform: translateY(-5px); } }
-@keyframes sxMittWave {
-  0%   { opacity: 0; transform: translateY(14px) rotate(20deg) scale(.7); animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
-  12%  { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  28%  { transform: rotate(-16deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  44%  { transform: rotate(10deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  60%  { transform: rotate(-16deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-  76%  { transform: rotate(4deg); animation-timing-function: ease-in; }
-  88%  { opacity: 1; transform: translateY(6px) rotate(10deg) scale(.85); }
-  100% { opacity: 0; transform: translateY(14px) rotate(20deg) scale(.7); }
-}
+/* now and then the right hand lets go of the sheet and the arm does the splash wave */
+.sx__grip--wave .sx__grip-r { animation: sxLetGo .9s ease-in-out both; }
+.sx__buddy.sx__buddy--wave .msc__arm { animation: sxWave .9s both, sxArmShow .9s both; }
+@keyframes sxLetGo { 0%, 100% { opacity: 1; } 8%, 92% { opacity: 0; } }
+@keyframes sxArmShow { 0%, 100% { opacity: 0; } 8%, 92% { opacity: 1; } }
 .sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
 .sx--leaving .sx__buddy { z-index: 3; }
@@ -5213,7 +5203,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
   82%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
   100% { transform: rotate(-28deg); }
 }
-@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm { animation: none; } .sx__lang-track i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__buddy--wave .msc__arm { animation: none; } .sx__lang-track i { transition: none; } }
 
 /* ---- guest mode ---- */
 .sx__guest { width: 100%; margin-top: 10px; }
