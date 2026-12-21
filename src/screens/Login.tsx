@@ -175,8 +175,16 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
       </span>
       <span aria-hidden="true" className={"sx__grip" + (act === "wave" ? " sx__grip--wave" : "") + (handsOff ? " sx__grip--off" : "")}>
         <svg viewBox="0 0 120 120">
-          <g transform="translate(27.5 88.5)"><GripHand /></g>
-          <g className="sx__grip-r"><g transform="translate(92.5 88.5) scale(-1 1)"><GripHand /></g></g>
+          <defs>
+            <clipPath id="sx-arms">
+              <path clipRule="evenodd" d={"M-40 -40 H160 V160 H-40 Z " + BODY_PATH} />
+              <rect x="-40" y={SHEET_Y} width="200" height="80" />
+            </clipPath>
+          </defs>
+          <g clipPath="url(#sx-arms)">
+            <g className="sx__larm"><rect x="19.5" y="68" width="10" height="25" rx="5" fill="#ffc94d" /></g>
+            <g className="sx__arm"><rect x="90.5" y="68" width="10" height="25" rx="5" fill="#f5b93a" /></g>
+          </g>
         </svg>
       </span>
     </>
@@ -184,19 +192,10 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
 }
 
 const BUDDY_SIZE = 156;
-const HAND = { fill: "#ffc94d", stroke: "#e3a21f", strokeWidth: 0.8, strokeLinejoin: "round" } as const;
-const HAND_EDGE = { stroke: "#f0b232", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-// fingertips curled over the sheet edge
-function GripHand() {
-  const tips = "C8 4.2 5.8 5.4 4 4.4 C3 5.8 1 6 0 4.8 C-1 6 -3 5.8 -4 4.4 C-5.8 5.4 -8 4.2 -8 1.6";
-  return (
-    <>
-      <path d={"M-8 1.6 C-8.4 -3.6 -4.6 -6.6 0 -6.6 C4.6 -6.6 8.4 -3.6 8 1.6 " + tips + " Z"} {...HAND} />
-      <path d={"M8 1.6 " + tips} {...HAND_EDGE} strokeWidth={1.6} />
-    </>
-  );
-}
+// the arms sit above the sheet but must stay behind the body, so they are clipped to
+// everything outside the sponge, plus the strip below the sheet edge where the hands rest
+const BODY_PATH = "M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z";
+const SHEET_Y = 92.3;
 
 type LoginProps = { demoSignup?: boolean; initialMode?: "in" | "up"; onBack?: () => void; pick?: GuestPick | null };
 export default function Login({ demoSignup = false, initialMode, onBack, pick = null }: LoginProps = {}) {

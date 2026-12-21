@@ -5050,11 +5050,19 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
-/* now and then the right hand lets go of the sheet and the arm does the splash wave */
-.sx__grip--wave .sx__grip-r { animation: sxLetGo .9s ease-in-out both; }
-.sx__buddy.sx__buddy--wave .msc__arm { animation: sxWave .9s both, sxArmShow .9s both; }
-@keyframes sxLetGo { 0%, 100% { opacity: 1; } 8%, 92% { opacity: 0; } }
-@keyframes sxArmShow { 0%, 100% { opacity: 0; } 8%, 92% { opacity: 1; } }
+/* both arms rest on the sheet edge; now and then the right one lifts off and does the splash wave */
+.sx__arm { transform-origin: 95.5px 72px; transform: rotate(-8deg); }
+.sx__larm { transform-origin: 24.5px 72px; transform: rotate(8deg); }
+.sx__grip--wave .sx__arm { animation: sxArmWave .9s both; }
+@keyframes sxArmWave {
+  0%   { transform: rotate(-8deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  18%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  34%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  50%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  66%  { transform: rotate(-110deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  82%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  100% { transform: rotate(-8deg); }
+}
 .sx__buddy:not(.sx__buddy--hop) .msc__body { animation: none; }
 .sx__swap { position: relative; z-index: 1; }
 .sx--leaving .sx__buddy { z-index: 3; }
@@ -5063,9 +5071,14 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 @keyframes sxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 /* one-shot acts; a cheer lands on the sheet and the sheet gives a little */
 .sx__buddy.sx__buddy--cheer .msc__body { animation: sxCheer 1s both; }
-.sx__buddy--cheer ~ .sx__swap, .sx__buddy--cheer ~ .sx__grip svg { animation: sxBump 1s both; }
+.sx__buddy--cheer ~ .sx__swap { animation: sxBump 1s both; }
 .sx__buddy.sx__buddy--shake .msc__body { animation: sxNo .8s ease-in-out both; }
 .sx__buddy.sx__buddy--huff .msc__body { animation: sxHuff .7s ease-in-out both; }
+/* the arms move with the body so they stay attached */
+.sx__grip svg { transform-origin: 50% 87%; }
+.sx__buddy--cheer ~ .sx__grip svg { animation: sxCheer 1s both; }
+.sx__buddy--shake ~ .sx__grip svg { animation: sxNo .8s ease-in-out both; }
+.sx__buddy--huff ~ .sx__grip svg { animation: sxHuff .7s ease-in-out both; }
 @keyframes sxCheer {
   0%   { transform: none; animation-timing-function: ease-out; }
   14%  { transform: translateY(2%) scale(1.08, .92); animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
@@ -5203,7 +5216,7 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
   82%  { transform: rotate(-150deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
   100% { transform: rotate(-28deg); }
 }
-@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__buddy--wave .msc__arm { animation: none; } .sx__lang-track i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sx__wrap, .sx__buddy, .sx__grip, .sx__hero, .sx__reveal, .sx__swap > .sx__sheet > *, .sx__buddy--hop, .sx__buddy--hop .msc__arm, .sx__grip--wave .sx__arm, .sx__grip svg { animation: none; } .sx__lang-track i { transition: none; } }
 
 /* ---- guest mode ---- */
 .sx__guest { width: 100%; margin-top: 10px; }
