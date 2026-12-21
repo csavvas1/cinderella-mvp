@@ -183,10 +183,10 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
           <g className="sx__limb" clipPath="url(#sx-arms)">
             <g className="sx__arm"><rect x="90.5" y="68" width="10" height="21" rx="5" fill="#ffc94d" /></g>
           </g>
-          <g transform="translate(27.5 88.5)"><GripHand /></g>
+          <g transform="translate(27.5 88.5)"><Paw /></g>
           {/* the right hand rides the arm: at the arm's 14deg rest it sits exactly on the sheet edge at (92.5, 88.5) */}
           <g className="sx__arm">
-            <g transform="translate(96.58 88.73) rotate(-14)"><g className="sx__hand"><g transform="scale(-1 1)"><GripHand /></g></g></g>
+            <g transform="translate(96.58 88.73) rotate(-14)"><g className="sx__hand"><g transform="scale(-1 1)"><Paw /></g></g></g>
           </g>
         </svg>
       </span>
@@ -198,13 +198,12 @@ const BUDDY_SIZE = 156;
 // the waving arm sits above the sheet but must stay behind the body, so it is clipped to everything outside the sponge
 const BODY_PATH = "M22 50 C22 39 30 34 41 34 L80 34 C91 34 98 39 98 50 L98.5 88 C98.5 98 91 104 80 104 L40 104 C29 104 21.5 98 21.5 88 Z";
 
-// fingertips curled over the sheet edge
-function GripHand() {
-  const tips = "C8 4.2 5.8 5.4 4 4.4 C3 5.8 1 6 0 4.8 C-1 6 -3 5.8 -4 4.4 C-5.8 5.4 -8 4.2 -8 1.6";
+// round paw resting on the sheet edge
+function Paw() {
   return (
     <>
-      <path d={"M-8 1.6 C-8.4 -3.6 -4.6 -6.6 0 -6.6 C4.6 -6.6 8.4 -3.6 8 1.6 " + tips + " Z"} fill="#ffc94d" stroke="#e3a21f" strokeWidth={0.8} strokeLinejoin="round" />
-      <path d={"M8 1.6 " + tips} fill="none" stroke="#f0b232" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cy="-1" rx="6.6" ry="5.4" fill="#ffc94d" stroke="#e3a21f" strokeWidth={0.8} />
+      <path d="M-5.6 1.4 Q0 6 5.6 1.4" fill="none" stroke="#f0b232" strokeWidth={1.4} strokeLinecap="round" />
     </>
   );
 }
