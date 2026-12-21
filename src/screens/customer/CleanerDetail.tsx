@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, ArrowRight, BadgePercent, Check, ChevronRight, Clock, Euro, Heart, Languages, MapPin, Package, Pencil, Repeat, Star, Undo2, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges } from "../../data/cleaners";
-import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours, activeFeePromo } from "../../data/platform";
+import { CLEANERS, autoAcceptDecision, isWeekend, occurrenceDates, cleanerBadges, estimateCleaningHours, isCleanerFree } from "../../data/cleaners";
+import { priceJob, cleanerCancelRate, monetisationEnabled, customerMonthHours, activeFeePromo, getConfig } from "../../data/platform";
 import { useStore } from "../../context/AppStore";
 import { notifyUser, sendEmailToUser } from "../../lib/notify";
 import BackButton from "../../components/BackButton";
@@ -30,6 +30,7 @@ function addMinutesToTime(hhmm: string, addMins: number): string {
 }
 
 const WD_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const EX_HOUR_OPTIONS = [2, 3, 4, 6];
 
 const starRow = (rating: number, size: number) =>
   [1, 2, 3, 4, 5].map((n) => (
@@ -60,6 +61,7 @@ export default function CleanerDetail() {
   const [phoneCc, setPhoneCc] = useState<CountryCode>("CY");
   const [phoneErr, setPhoneErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exHours, setExHours] = useState(4);
   const submitting = useRef(false);
   const pushHealth = usePushHealth(isRealAgent);
   const [pushPromptOff, setPushPromptOff] = useState(() => localStorage.getItem("push-prompt-checkout") === "email");
@@ -489,22 +491,60 @@ export default function CleanerDetail() {
             <b>{t("{rate} / hour", { rate: `€${cleaner.rateWeekend.toFixed(2)}` })}</b>
           </div>
           {(() => {
-            const EX_HOURS = 4;
             const now = new Date();
-            const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            const todayISO = iso(now);
+            const tomorrowISO = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
             const exDate = draft.date || todayISO;
             const wk = isWeekend(exDate);
-            const ex = priceJob(+((wk ? cleaner.rateWeekend : cleaner.rateWeekday) * EX_HOURS).toFixed(2), undefined, customerMonthHours(myBookings, exDate));
+            const ex = priceJob(+((wk ? cleaner.rateWeekend : cleaner.rateWeekday) * exHours).toFixed(2), undefined, customerMonthHours(myBookings, exDate));
             const rateNote = wk ? t("weekend rate") : t("weekday rate");
+            const num = (h: number) => h.toLocaleString(LOCALE);
+            const sizes = [
+              { label: t("1-bed apartment"), bedrooms: 1, bathrooms: 1 },
+              { label: t("2-bed apartment"), bedrooms: 2, bathrooms: 1 },
+              { label: t("3-bed apartment"), bedrooms: 3, bathrooms: 2 },
+            ].map((s) => ({ ...s, est: estimateCleaningHours({ propertyType: "apartment", bedrooms: s.bedrooms, bathrooms: s.bathrooms, kitchens: 1, commonRooms: 1 }) }));
+            const next = (() => {
+              const earliest = now.getTime() + getConfig().booking.noticeHours * 3600_000;
+              for (let i = 0; i < 14; i++) {
+                const date = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+                for (let m = 6 * 60; m + exHours * 60 <= 22 * 60; m += 30) {
+                  const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+                  if (new Date(`${date}T${time}:00`).getTime() < earliest) continue;
+                  if (isCleanerFree(cleaner.id, [date], time, exHours, bookings, undefined, cleaner)) return { date, time };
+                }
+              }
+              return null;
+            })();
+            const nextDay = next && (next.date === todayISO ? t("Today") : next.date === tomorrowISO ? t("Tomorrow") : fmtD(next.date, { weekday: "short", day: "numeric", month: "short" }));
             return <>
               <div className="divider" />
+              <div className="chips" style={{ marginBottom: 8 }}>
+                {EX_HOUR_OPTIONS.map((h) => (
+                  <button key={h} type="button" className={`chip${h === exHours ? " active" : ""}`} onClick={() => setExHours(h)}>{t("{n}h", { n: h })}</button>
+                ))}
+              </div>
               <div className="between">
                 <span className="muted tiny">{exDate === todayISO
-                  ? t("Example: {h}-hour clean today ({rate})", { h: EX_HOURS, rate: rateNote })
-                  : t("Example: {h}-hour clean on {day} ({rate})", { h: EX_HOURS, day: fmtD(exDate, { weekday: "long" }), rate: rateNote })}</span>
+                  ? t("Example: {h}-hour clean today ({rate})", { h: exHours, rate: rateNote })
+                  : t("Example: {h}-hour clean on {day} ({rate})", { h: exHours, day: fmtD(exDate, { weekday: "long" }), rate: rateNote })}</span>
                 <span className="price">€{ex.customerTotal.toFixed(2)}</span>
               </div>
               {monetisationEnabled() && <div className="tiny muted cdprice__series">{t("Includes service fee · final price shown before you book")}</div>}
+              <div className="divider" />
+              <div className="tiny" style={{ fontWeight: 700, marginBottom: 4 }}>{t("How many hours do I need?")}</div>
+              {sizes.map((s) => (
+                <div key={s.label} className="between">
+                  <span className="muted tiny">{s.label}</span>
+                  <span className="tiny">{t("≈ {min}–{max} h", { min: num(s.est.min), max: num(s.est.max) })}</span>
+                </div>
+              ))}
+              <div className="divider" />
+              <div className="between">
+                <span className="muted tiny" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Clock size={13} />{t("Next free for {h}h", { h: exHours })}</span>
+                <b className="tiny">{next ? `${nextDay}, ${next.time}` : t("Nothing in the next 2 weeks")}</b>
+              </div>
             </>;
           })()}
         </div>
