@@ -115,7 +115,7 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     const root = span?.closest<HTMLElement>(".sx");
     if (leaving || fixed || !span || !root) return;
     const now0 = Date.now();
-    s.idleAt = now0; s.next = now0 + 12000; s.greeted = false;
+    s.idleAt = now0; s.next = now0 + 3500; s.greeted = false;
     const poke = () => {
       const now = Date.now();
       s.idleAt = now;
