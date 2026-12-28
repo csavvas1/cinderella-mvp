@@ -740,14 +740,23 @@ export default function App() {
   const doneInvite = () => { sessionStorage.removeItem("invite-token"); setInvite(""); };
   const lab = window.location.pathname === "/mascot-lab";
   const branded = (splashUp || !inApp) && !recovering && !lab;
+  // Status bar follows the pour: it goes green at once, but only clears once the
+  // green layer has drained past the top edge.
+  const [barBranded, setBarBranded] = useState(branded);
   useEffect(() => {
-    const root = document.documentElement;
-    root.toggleAttribute("data-splash", branded);
+    if (branded) { setBarBranded(true); return; }
+    const t = setTimeout(() => setBarBranded(false), 620);
+    return () => clearTimeout(t);
+  }, [branded]);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-splash", branded);
+  }, [branded]);
+  useEffect(() => {
     // iOS paints its solid status bar from the colour it reads at launch, so never brand it green there.
     const ios = "standalone" in navigator;
-    const color = branded && !ios ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef";
+    const color = barBranded && !ios ? "#073a3b" : dark ? "#0c1619" : "#f6f4ef";
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", color));
-  }, [branded, dark]);
+  }, [barBranded, dark]);
   useModalBehaviour();
   // Password-reset link landing: show the set-new-password screen above everything.
   if (recovering) return <PhoneFrame><RecoveryScreen /></PhoneFrame>;
@@ -769,6 +778,8 @@ export default function App() {
       {content}
       <UnsubToast />
       <SplashCurtain show={splashUp} />
+      {/* iOS only re-reads the status-bar colour when a fixed element is added or removed. */}
+      {!barBranded && <div key={dark ? "d" : "l"} className="acctsheet__tint" />}
     </PhoneFrame>
   );
 }
@@ -819,10 +830,11 @@ function SplashCurtain({ show }: { show: boolean }) {
   useEffect(() => {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
-    if (!intro) return;
-    const t = setTimeout(() => setMood("scrub"), 2000);
+    if (!intro || down) return;
+    // Settle into scrub only if the app is still loading; never swap pose mid-exit.
+    const t = setTimeout(() => setMood("scrub"), 1700);
     return () => clearTimeout(t);
-  }, [intro]);
+  }, [intro, down]);
   useEffect(() => {
     if (show) {
       // appear instantly, fully covering — no slide-in transition
@@ -834,7 +846,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     // Unmount once the wave pour has finished. Cleanup must clear it, and
     // re-running must re-arm it: a ref latch here used to skip re-arming under
     // StrictMode and left the curtain mounted.
-    const t = setTimeout(() => setRender(false), 1150);
+    const t = setTimeout(() => setRender(false), 1000);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
