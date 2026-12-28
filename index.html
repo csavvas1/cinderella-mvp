@@ -38,6 +38,17 @@
         <circle cx="49.6" cy="65.9" r="1.5" fill="#fff"/><circle cx="73.6" cy="65.9" r="1.5" fill="#fff"/>
       </svg>
     </div>
+    <!-- Signed-out cold opens play a bubbles intro with no mascot, so drop the sponge there. -->
+    <script>
+      try {
+        var s = JSON.parse(localStorage.getItem("cinderella-state-v11") || "{}");
+        var u = location.search + location.hash;
+        if (!s.loggedIn && !s.guest && !/[?&](invite|demo)=/.test(u)
+          && !sessionStorage.getItem("invite-token") && sessionStorage.getItem("cind-quiet-reload") !== "1") {
+          document.querySelector("#boot-splash svg").remove();
+        }
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

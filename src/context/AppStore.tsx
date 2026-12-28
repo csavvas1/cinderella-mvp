@@ -811,7 +811,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const MIN_SPLASH_MS = 500; // Android's native launch splash already covers the first beat
   // cold open holds the curtain until the intro (see SplashCurtain) has landed and
   // the wave has finished, with a short beat (wave ends ~1.4 s, sparkle lands ~1.55 s)
-  const COLD_SPLASH_MS = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1100 : 1650;
+  // signed-out opens play the bubbles intro instead (name lands ~1.35 s, sparkle ~1.6 s)
+  const reducedMotion = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const COLD_OUT_MS = 1750;
+  const COLD_SPLASH_MS = reducedMotion ? 1100 : (!init.current.loggedIn && !init.current.guest ? COLD_OUT_MS : 1650);
   const coldOpen = useRef(!quietBoot);
   const MAX_SPLASH_MS = 5000; // hard cap — curtain always lifts by now, even if data hangs
   const [splashUp, setSplashUp] = useState<boolean>(true); // covering from cold open

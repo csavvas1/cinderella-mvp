@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
@@ -826,19 +826,28 @@ const SplashWave = ({ color }: { color: string }) => (
 // dissolves into the identical login backdrop while the sponge and the name
 // glide into the spots they hold there, so a signed-out open doesn't show the
 // same pour that follows signing in.
-function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null) {
+function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: HTMLElement | null) {
   const root = document.querySelector<HTMLElement>(".sx");
   const buddy = root?.querySelector<HTMLElement>(".sx__buddy > .msc");
   const word = root?.querySelector<SVGElement>(".sx__hero > svg");
   const sheet = root?.querySelector<HTMLElement>(".sx__wrap");
   const srcM = hero?.querySelector<HTMLElement>(".msc");
   const srcW = mark?.querySelector<SVGElement>("svg");
-  if (!root || !buddy || !word || !sheet || !hero || !mark || !srcM || !srcW) return false;
+  if (!root || !word || !sheet || !mark || !srcW) return false;
+  if (hero && (!buddy || !srcM)) return false;
   // measure the login layout at rest, not mid-entrance
   root.classList.add("sx--still");
-  const tM = buddy.getBoundingClientRect(), tW = word.getBoundingClientRect(), sheetTop = sheet.getBoundingClientRect().top;
+  const tW = word.getBoundingClientRect(), sr = sheet.getBoundingClientRect(), sheetTop = sr.top;
+  const tM = buddy?.getBoundingClientRect();
   root.classList.remove("sx--still");
   root.classList.add("sx--enter");
+  if (!hero) root.classList.add("sx--calm");
+  // bubbles stay behind the rising sheet: clip their layer at its top edge
+  if (bub) {
+    const bottom = bub.getBoundingClientRect().bottom;
+    bub.style.setProperty("--b0", Math.max(0, bottom - sheetTop - sr.height) + "px");
+    bub.style.setProperty("--b1", Math.max(0, bottom - sheetTop) + "px");
+  }
   const place = (fly: HTMLElement, src: DOMRect, dst: DOMRect) => {
     const box = fly.getBoundingClientRect();
     const ox = box.left + box.width / 2, oy = box.top + box.height / 2;
@@ -850,32 +859,64 @@ function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null) {
     fly.style.setProperty("--fs", String(s));
     return { box, oy, fy, s };
   };
-  const h = place(hero, srcM.getBoundingClientRect(), tM);
   place(mark, srcW.getBoundingClientRect(), tW);
-  // tuck the sponge's lower body behind the sheet edge as it lands, like the buddy
-  const cut = h.oy + (sheetTop - h.oy - h.fy) / h.s;
-  hero.style.setProperty("--fc", Math.max(0, h.box.bottom - cut) + "px");
+  if (hero && srcM && tM) {
+    const h = place(hero, srcM.getBoundingClientRect(), tM);
+    // tuck the sponge's lower body behind the sheet edge as it lands, like the buddy
+    const cut = h.oy + (sheetTop - h.oy - h.fy) / h.s;
+    hero.style.setProperty("--fc", Math.max(0, h.box.bottom - cut) + "px");
+  }
   return true;
 }
+
+// Signed-out cold open: soap bubbles drift up behind the name instead of the
+// mascot waving, so the wave is saved for after signing in.
+const bubRnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+const SPLASH_BUBBLES = Array.from({ length: 26 }, (_, i) => {
+  const n = 26, s = 12 + bubRnd(i, 11) * 30;
+  const l = (((i * 7) % n) + 0.2 + bubRnd(i, 12) * 0.6) / n * 100;
+  // the first few start part-way up so the screen fills at once
+  const y = i < n * 0.45 ? bubRnd(i, 18) * 46 : -1;
+  const du = (2.9 - ((s - 12) / 30) * 0.5 + bubRnd(i, 14) * 0.3) * (y < 0 ? 1 : 0.945 - (y / 100) * 0.89);
+  const sd = 0.9 + bubRnd(i, 16) * 0.6;
+  return (
+    <i key={i} className="splash__bw" style={{
+      left: `calc(${l.toFixed(1)}% - ${(s / 2).toFixed(0)}px)`,
+      bottom: y < 0 ? "-56px" : `${y.toFixed(1)}%`,
+      "--h": y < 0 ? "calc(100cqh + 112px)" : `calc(${(100 - y).toFixed(1)}cqh + 56px)`,
+      "--d": `${(i / n + bubRnd(i, 13) * 0.08).toFixed(2)}s`,
+      "--du": `${du.toFixed(2)}s`,
+    } as CSSProperties}>
+      <i className="splash__bq" style={{
+        width: s, height: s,
+        "--sw": `${(6 + bubRnd(i, 15) * 12).toFixed(1)}px`,
+        "--sd": `${sd.toFixed(2)}s`,
+        "--sp": `${(-bubRnd(i, 17) * sd).toFixed(2)}s`,
+      } as CSSProperties} />
+    </i>
+  );
+});
 
 function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
   const [morph, setMorph] = useState(false);
   const [intro] = useState(() => !splashIntroPlayed);
+  const [calm] = useState(() => intro && toLogin);
   const [mood, setMood] = useState<"wave" | "scrub" | "glad">(intro ? "wave" : "scrub");
   const toLoginRef = useRef(toLogin);
   toLoginRef.current = toLogin;
   const heroFly = useRef<HTMLSpanElement>(null);
   const markFly = useRef<HTMLSpanElement>(null);
+  const bubFly = useRef<HTMLDivElement>(null);
   useEffect(() => {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
-    if (!intro || down) return;
+    if (!intro || calm || down) return;
     // Settle into scrub only if the app is still loading; never swap pose mid-exit.
     const t = setTimeout(() => setMood("scrub"), 1700);
     return () => clearTimeout(t);
-  }, [intro, down]);
+  }, [intro, calm, down]);
   useEffect(() => {
     if (show) {
       // appear instantly, fully covering — no slide-in transition
@@ -885,10 +926,10 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
       return;
     }
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current)) {
+    if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current, bubFly.current)) {
       setMorph(true);
       setMood("glad");
-      window.dispatchEvent(new Event("splash-morph"));
+      window.dispatchEvent(new CustomEvent("splash-morph", { detail: { calm } }));
     }
     setDown(true);
     // Unmount once the wave pour has finished. Cleanup must clear it, and
@@ -901,7 +942,7 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   return (
     <div
       aria-hidden={down}
-      className={"splash" + (intro ? " splash--intro" : "") + (down ? (morph ? " splash--morph" : " splash--out") : "")}
+      className={"splash" + (intro ? " splash--intro" : "") + (calm ? " splash--calm" : "") + (down ? (morph ? " splash--morph" : " splash--out") : "")}
       style={{ pointerEvents: down ? "none" : "auto" }}
     >
       <div className="splash__layer splash__layer--sun"><SplashWave color="#ffc94d" /></div>
@@ -910,6 +951,17 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
           so the OS splash → curtain handoff is invisible */}
       <div className="splash__layer splash__layer--main"><SplashWave color="#073a3b" />
       <div className="splash__content">
+      {calm ? (
+        <>
+          <div ref={bubFly} className="splash__bubbles" aria-hidden="true">{SPLASH_BUBBLES}</div>
+          <div role="status" aria-label={t("Loading")} style={{
+            position: "absolute", left: 0, right: 0, top: "50%", transform: "translateY(-50%)",
+            display: "flex", justifyContent: "center",
+          }}>
+            <span ref={markFly} className="splash__fly splash__fly--mark"><span className="splash__mark"><WordmarkGreek height={40} /></span></span>
+          </div>
+        </>
+      ) : <>
       <div aria-hidden="true" style={{
         position: "absolute", left: 0, right: 0, top: "50%",
         // sponge sized/offset to sit exactly where it is inside the 112px launch icon
@@ -926,6 +978,7 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
       }}>
         <span ref={markFly} className="splash__fly splash__fly--mark"><span className="splash__mark"><WordmarkGreek height={40} /></span></span>
       </div>
+      </>}
       </div>
       </div>
     </div>
