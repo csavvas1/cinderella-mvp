@@ -90,16 +90,20 @@ serve("cleaner-recap", async (req) => {
     .select("cleaner_uid, date, status, duration_hours, rate_per_hour, cleaner_pay")
     .not("cleaner_uid", "is", null)
     .in("status", ["completed", "approved", "modified"])
-    .gte("date", monday).lte("date", nextSunday);
+    .gte("date", monday).lte("date", nextSunday)
+    .range(0, 9999);
   if (jErr) return json({ error: jErr.message }, 500);
 
+  // Same as supabase/functions/statements: cleaner_pay, else rate * hours.
+  const num = (v: unknown) => Number(v ?? 0) || 0;
   const done = new Map<string, { jobs: number; earned: number }>();
   const booked = new Map<string, number>();
   for (const j of (jobRows ?? []) as { cleaner_uid: string; date: string; status: string; duration_hours: number | null; rate_per_hour: number | null; cleaner_pay: number | null }[]) {
-    if (j.status === "completed" && j.date <= sunday) {
+    // This week: completed, or approved/modified up to Sunday (auto-complete runs after the recap).
+    if (j.date <= sunday) {
       const d = done.get(j.cleaner_uid) ?? { jobs: 0, earned: 0 };
       d.jobs += 1;
-      d.earned += Number(j.cleaner_pay ?? (Number(j.rate_per_hour) || 0) * (Number(j.duration_hours) || 0)) || 0;
+      d.earned += j.cleaner_pay == null ? num(j.rate_per_hour) * num(j.duration_hours) : num(j.cleaner_pay);
       done.set(j.cleaner_uid, d);
     } else if (j.status !== "completed" && j.date >= nextMonday) {
       booked.set(j.cleaner_uid, (booked.get(j.cleaner_uid) ?? 0) + 1);
@@ -110,11 +114,13 @@ serve("cleaner-recap", async (req) => {
 
   const [y, m, d] = monday.split("-").map(Number);
   const weekStartUtc = new Date(nicosiaLocalToUtc(y, m, d, 0, 0)).toISOString();
-  const [{ data: users }, { data: stats }, { data: reviews }] = await Promise.all([
+  const [{ data: users, error: uErr }, { data: stats, error: sErr }, { data: reviews, error: rErr }] = await Promise.all([
     admin.from("users").select("id, lang, recap_push").in("id", uids),
     admin.from("cleaner_stats").select("user_id, jobs, level, streak").in("user_id", uids),
-    admin.from("reviews").select("cleaner_id, rating").in("cleaner_id", uids).gte("created_at", weekStartUtc),
+    admin.from("reviews").select("cleaner_id, rating").in("cleaner_id", uids).gte("created_at", weekStartUtc).range(0, 9999),
   ]);
+  const qErr = uErr ?? sErr ?? rErr;
+  if (qErr) return json({ error: qErr.message }, 500);
   const userOf = new Map(((users ?? []) as { id: string; lang: string | null; recap_push: boolean | null }[]).map((u) => [u.id, u]));
   const statOf = new Map(((stats ?? []) as { user_id: string; jobs: number; level: number; streak: number }[]).map((s) => [s.user_id, s]));
   const ratings = new Map<string, number[]>();
