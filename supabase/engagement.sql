@@ -56,17 +56,39 @@ language sql stable as $$ select date_trunc('week', ts at time zone 'Europe/Nico
 
 -- Completed jobs and cleaner cancels are server-only: end users (PostgREST role
 -- 'authenticated') can never set them. Cron, postgres and service role pass.
+-- Also closes level forgery: no past-dated inserts/moves (cron would complete
+-- them), completed jobs are frozen on status/cleaner/date, and the cleaner can
+-- only be swapped while the job is still pending.
 create or replace function jobs_engagement_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  today date := (now() at time zone 'Europe/Nicosia')::date;
 begin
   if auth.role() = 'authenticated' then
     if tg_op = 'INSERT' then
       if new.status = 'completed' or new.cleaner_cancelled_at is not null then
         raise exception 'jobs: status completed and cleaner cancel are server-only';
       end if;
-    elsif (new.status = 'completed' and old.status is distinct from 'completed')
-       or new.cleaner_cancelled_at is distinct from old.cleaner_cancelled_at then
-      raise exception 'jobs: status completed and cleaner cancel are server-only';
+      if new.status is null or new.status not in ('pending', 'approved')
+         or new.date is null or new.date < today then
+        raise exception 'jobs: change not allowed';
+      end if;
+    else
+      if (new.status = 'completed' and old.status is distinct from 'completed')
+         or new.cleaner_cancelled_at is distinct from old.cleaner_cancelled_at then
+        raise exception 'jobs: status completed and cleaner cancel are server-only';
+      end if;
+      if old.status = 'completed' and (new.status is distinct from old.status
+           or new.cleaner_uid is distinct from old.cleaner_uid
+           or new.date is distinct from old.date) then
+        raise exception 'jobs: change not allowed';
+      end if;
+      if new.cleaner_uid is distinct from old.cleaner_uid and old.status is distinct from 'pending' then
+        raise exception 'jobs: change not allowed';
+      end if;
+      if new.date is distinct from old.date and (new.date is null or new.date < today) then
+        raise exception 'jobs: change not allowed';
+      end if;
     end if;
   end if;
   return new;
