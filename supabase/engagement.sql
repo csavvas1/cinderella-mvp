@@ -344,3 +344,213 @@ begin
     update achievements set seen_at = now() where user_id = u and side = 'cleaner' and seen_at is null;
   end loop;
 end $$;
+
+-- ===== Engagement Phase 3, Task 2: level on public views + Royal commission cut =====
+
+-- Customers see only the level. Appended as the LAST column (Postgres rejects reordering).
+create or replace view public_agents as
+SELECT u.id,
+    u.name,
+    u.agent_profile - 'payoutName'::text - 'payoutNumber'::text - 'payoutExpiry'::text - 'payoutIban'::text AS agent_profile,
+    u.customer_rating,
+    u.customer_reviews_count,
+    u.account_no,
+    co.id AS company_id,
+    co.display_name AS company_name,
+    co.logo_url AS company_logo,
+    coalesce((select cs.level from cleaner_stats cs where cs.user_id = u.id), 1)::smallint as level
+   FROM users u
+     LEFT JOIN LATERAL ( SELECT c.id,
+            c.display_name,
+            c.logo_url
+           FROM company_members m
+             JOIN companies c ON c.id = m.company_id
+          WHERE m.user_id = u.id AND m.status = 'active'::text AND c.status = 'approved'::text
+         LIMIT 1) co ON true
+  WHERE u.is_agent = true AND u.agent_status = 'approved'::text AND COALESCE((u.agent_profile ->> 'rateWeekday'::text)::numeric, 0::numeric) > 0::numeric AND COALESCE((u.agent_profile ->> 'rateWeekend'::text)::numeric, 0::numeric) > 0::numeric AND jsonb_typeof(u.agent_profile -> 'serviceCities'::text) = 'array'::text AND jsonb_array_length(u.agent_profile -> 'serviceCities'::text) > 0 AND (EXISTS ( SELECT 1
+           FROM jsonb_each(COALESCE(u.agent_profile -> 'daySchedule'::text, '{}'::jsonb)) d(key, value)
+          WHERE jsonb_typeof(d.value) = 'array'::text AND jsonb_array_length(d.value) > 0)) AND
+        CASE
+            WHEN COALESCE(u.account_kind, 'customer'::text) = 'staff'::text THEN co.id IS NOT NULL AND NOT (EXISTS ( SELECT 1
+               FROM identity_verifications iv
+              WHERE iv.user_id = u.id AND iv.status = 'rejected'::text))
+            ELSE COALESCE(u.agent_profile ->> 'payoutType'::text, ''::text) <> ''::text AND (EXISTS ( SELECT 1
+               FROM identity_verifications iv
+              WHERE iv.user_id = u.id AND iv.status = 'verified'::text))
+        END AND (NOT u.is_test OR (EXISTS ( SELECT 1
+           FROM users me
+          WHERE me.id = auth.uid() AND me.is_test))) AND (EXISTS ( SELECT 1
+           FROM push_subscriptions s
+          WHERE s.user_id = u.id));
+
+-- Guest mode: same level column, LAST column.
+create or replace view guest_agents as
+SELECT u.id,
+    (regexp_split_to_array(btrim(u.name), '\s+'::text))[1] ||
+        CASE
+            WHEN cardinality(regexp_split_to_array(btrim(u.name), '\s+'::text)) > 1 THEN (' '::text || "left"((regexp_split_to_array(btrim(u.name), '\s+'::text))[cardinality(regexp_split_to_array(btrim(u.name), '\s+'::text))], 1)) || '.'::text
+            ELSE ''::text
+        END AS name,
+    jsonb_strip_nulls(jsonb_build_object('photoUrl', u.agent_profile -> 'photoUrl'::text, 'rateWeekday', u.agent_profile -> 'rateWeekday'::text, 'rateWeekend', u.agent_profile -> 'rateWeekend'::text, 'bio', u.agent_profile -> 'bio'::text, 'languages', u.agent_profile -> 'languages'::text, 'daySchedule', u.agent_profile -> 'daySchedule'::text, 'workDays', u.agent_profile -> 'workDays'::text, 'workStart', u.agent_profile -> 'workStart'::text, 'workEnd', u.agent_profile -> 'workEnd'::text, 'timeOff', u.agent_profile -> 'timeOff'::text, 'instantBook', u.agent_profile -> 'instantBook'::text, 'serviceCities', u.agent_profile -> 'serviceCities'::text)) AS agent_profile,
+    u.customer_rating,
+    u.customer_reviews_count,
+    co.display_name AS company_name,
+    co.logo_url AS company_logo,
+    coalesce((select cs.level from cleaner_stats cs where cs.user_id = u.id), 1)::smallint as level
+   FROM users u
+     LEFT JOIN LATERAL ( SELECT c.id,
+            c.display_name,
+            c.logo_url
+           FROM company_members m
+             JOIN companies c ON c.id = m.company_id
+          WHERE m.user_id = u.id AND m.status = 'active'::text AND c.status = 'approved'::text
+         LIMIT 1) co ON true
+  WHERE u.is_agent = true AND u.agent_status = 'approved'::text AND COALESCE((u.agent_profile ->> 'rateWeekday'::text)::numeric, 0::numeric) > 0::numeric AND COALESCE((u.agent_profile ->> 'rateWeekend'::text)::numeric, 0::numeric) > 0::numeric AND jsonb_typeof(u.agent_profile -> 'serviceCities'::text) = 'array'::text AND jsonb_array_length(u.agent_profile -> 'serviceCities'::text) > 0 AND (EXISTS ( SELECT 1
+           FROM jsonb_each(COALESCE(u.agent_profile -> 'daySchedule'::text, '{}'::jsonb)) d(key, value)
+          WHERE jsonb_typeof(d.value) = 'array'::text AND jsonb_array_length(d.value) > 0)) AND
+        CASE
+            WHEN COALESCE(u.account_kind, 'customer'::text) = 'staff'::text THEN co.id IS NOT NULL AND NOT (EXISTS ( SELECT 1
+               FROM identity_verifications iv
+              WHERE iv.user_id = u.id AND iv.status = 'rejected'::text))
+            ELSE COALESCE(u.agent_profile ->> 'payoutType'::text, ''::text) <> ''::text AND (EXISTS ( SELECT 1
+               FROM identity_verifications iv
+              WHERE iv.user_id = u.id AND iv.status = 'verified'::text))
+        END AND (NOT u.is_test OR (EXISTS ( SELECT 1
+           FROM users me
+          WHERE me.id = auth.uid() AND me.is_test))) AND (EXISTS ( SELECT 1
+           FROM push_subscriptions s
+          WHERE s.user_id = u.id));
+
+grant select on public_agents to authenticated;
+grant select on guest_agents to anon;
+
+-- Royal (level 5) commission cut on bookings.
+CREATE OR REPLACE FUNCTION public.enforce_booking_price()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  r numeric; s platform_settings; hrs numeric; fee numeric := 0; crate numeric := 0;
+  is_pro boolean; made date; p fee_promos; kind text := 'residential'; co_override numeric;
+begin
+  if tg_op = 'UPDATE' then
+    if new.promo_id is not null then new.promo_id := old.promo_id; end if;
+    new.promo_rate := old.promo_rate;
+    if new.cleaner_promo_id is not null then new.cleaner_promo_id := old.cleaner_promo_id; end if;
+    new.cleaner_promo_rate := old.cleaner_promo_rate;
+    -- company follows the cleaner; reassign (service role) changes cleaner_id
+    if new.cleaner_id is distinct from old.cleaner_id and new.cleaner_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      new.company_id := active_company_of(new.cleaner_id::uuid);
+    else
+      new.company_id := old.company_id;
+    end if;
+  else
+    new.promo_id := null; new.promo_rate := null; new.cleaner_promo_id := null; new.cleaner_promo_rate := null;
+    new.company_id := null;
+    if new.cleaner_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      new.company_id := active_company_of(new.cleaner_id::uuid);
+    end if;
+  end if;
+  if new.cleaner_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or new.date is null then return new; end if;
+  r := agent_rate_for(new.cleaner_id::uuid, new.date);
+  if r is null then return new; end if;
+  new.rate_per_hour := r;
+  new.cleaner_pay := round(r * coalesce(new.duration_hours, 0), 2);
+  new.cleaner_commission := 0;
+  select * into s from platform_settings where id = 1;
+  if found and s.monetisation_enabled then
+    select coalesce(sum(duration_hours), 0) into hrs from bookings b
+     where b.user_id = new.user_id
+       and date_trunc('month', b.date::date) = date_trunc('month', new.date::date)
+       and b.status not in ('cancelled', 'declined')
+       and b.id is distinct from new.id;
+    select case when coalesce(trim(business_customer->>'company_name'), '') <> '' then 'business' else 'residential' end, coalesce(pro, false)
+      into kind, is_pro from users where id = new.user_id;
+    kind := coalesce(kind, 'residential');
+    select coalesce((t->>'rate')::numeric, 0) into fee
+      from jsonb_array_elements(coalesce(s.commission_tiers->kind, s.commission_tiers->'residential')) t
+     where coalesce((t->>'minMonthlyHours')::numeric, 0) <= hrs
+     order by (t->>'minMonthlyHours')::numeric desc
+     limit 1;
+    fee := coalesce(fee, 0);
+    if is_pro then fee := least(fee, s.pro_service_fee_rate); end if;
+    crate := s.cleaner_commission_rate;
+    if new.company_id is not null then
+      select commission_override into co_override from companies where id = new.company_id;
+      crate := coalesce(co_override, crate);
+    end if;
+    if tg_op = 'INSERT' then
+      made := (coalesce(new.created_at, now()) at time zone 'Europe/Nicosia')::date;
+      select f.* into p from fee_promos f
+       where f.audience = 'customers' and made between f.starts_on and f.ends_on
+       order by f.rate asc, f.created_at asc limit 1;
+      if found and p.rate < fee then new.promo_id := p.id; new.promo_rate := p.rate; end if;
+      select f.* into p from fee_promos f
+       where (f.audience = 'cleaners'
+              or (new.company_id is not null and f.audience in ('business', 'company:' || new.company_id::text)))
+         and made between f.starts_on and f.ends_on
+       order by f.rate asc, f.created_at asc limit 1;
+      if found and p.rate < crate then new.cleaner_promo_id := p.id; new.cleaner_promo_rate := p.rate; end if;
+    end if;
+    if new.promo_rate is not null then fee := least(fee, new.promo_rate); end if;
+    if new.cleaner_promo_rate is not null then crate := least(crate, new.cleaner_promo_rate); end if;
+    -- Royal (level 5): Cinderella fee cut, platform_settings.rewards.cleanerPerks.royalCommissionCut.
+    if (select level from cleaner_stats where user_id = new.cleaner_id::uuid) = 5 then
+      crate := greatest(crate - coalesce((s.rewards->'cleanerPerks'->>'royalCommissionCut')::numeric, 0.01), 0);
+    end if;
+    new.cleaner_commission := round(new.cleaner_pay * crate, 2);
+  end if;
+  new.commission := round(new.cleaner_pay * fee, 2);
+  new.total := new.cleaner_pay + new.commission;
+  return new;
+end $function$;
+
+-- Royal (level 5) commission cut on jobs.
+CREATE OR REPLACE FUNCTION public.enforce_job_price()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  r numeric; s platform_settings; gross numeric; crate numeric; promo numeric; co_override numeric;
+begin
+  if tg_op = 'INSERT' or new.cleaner_uid is distinct from old.cleaner_uid then
+    new.company_id := case when new.cleaner_uid is null then null else active_company_of(new.cleaner_uid) end;
+  else
+    new.company_id := old.company_id;
+  end if;
+  if new.cleaner_uid is null or new.date is null then return new; end if;
+  r := agent_rate_for(new.cleaner_uid, new.date);
+  if r is null then return new; end if;
+  new.rate_per_hour := r;
+  gross := round(r * coalesce(new.duration_hours, 0), 2);
+  new.cleaner_commission := 0;
+  select * into s from platform_settings where id = 1;
+  if found and s.monetisation_enabled then
+    crate := s.cleaner_commission_rate;
+    if new.company_id is not null then
+      select commission_override into co_override from companies where id = new.company_id;
+      crate := coalesce(co_override, crate);
+    end if;
+    if new.booking_id is not null and exists (select 1 from bookings where id = new.booking_id) then
+      select cleaner_promo_rate into promo from bookings where id = new.booking_id;
+    else
+      select f.rate into promo from fee_promos f
+       where (f.audience = 'cleaners'
+              or (new.company_id is not null and f.audience in ('business', 'company:' || new.company_id::text)))
+         and (coalesce(new.created_at, now()) at time zone 'Europe/Nicosia')::date between f.starts_on and f.ends_on
+       order by f.rate asc limit 1;
+    end if;
+    if promo is not null then crate := least(crate, promo); end if;
+    -- Royal (level 5): Cinderella fee cut, platform_settings.rewards.cleanerPerks.royalCommissionCut.
+    if (select level from cleaner_stats where user_id = new.cleaner_uid) = 5 then
+      crate := greatest(crate - coalesce((s.rewards->'cleanerPerks'->>'royalCommissionCut')::numeric, 0.01), 0);
+    end if;
+    new.cleaner_commission := round(gross * crate, 2);
+  end if;
+  new.cleaner_pay := gross - new.cleaner_commission;
+  return new;
+end $function$;
