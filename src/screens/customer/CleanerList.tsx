@@ -160,7 +160,9 @@ export default function CleanerList() {
     return (c: Cleaner) => {
       const n = c.reviewsCount || 0;
       const bayes = (n * c.rating + M * C) / (n + M);
-      const r = clamp01((bayes - 3) / 2);
+      // Level boost: 0.1 star per level above Starter (r spans 2 stars, 3 to 5).
+      const lvl = (c as Cleaner & { level?: number }).level ?? 1;
+      const r = clamp01((bayes - 3) / 2) + (0.1 * (lvl - 1)) / 2;
       const p = clamp01(0.5 + (avg - rateOf(c)) / avg);
       return 0.7 * r + 0.3 * p;
     };
@@ -218,17 +220,9 @@ export default function CleanerList() {
           )}
           {!noneAvail && (
             <div className="clsum__stats">
-              {mixed ? (
-                <>
-                  <Stat label={t("Weekday avg")} value={<>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
-                  <Stat label={t("Weekend avg")} value={<>€{fmt(wkendStats.avg)}<small>{t("/hr")}</small></>} />
-                </>
-              ) : (
-                <>
-                  <Stat label={t("Avg rate")} value={<>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
-                  {slot && <Stat label={tn(duration, "Avg for {n} hour", "Avg for {n} hours")} value={<>€{fmt(stats.avg * duration)}</>} />}
-                </>
-              )}
+              <Stat label={t("Avg rate")} value={mixed
+                ? <>€{fmt(stats.avg)}–{fmt(wkendStats.avg)}<small>{t("/hr")}</small></>
+                : <>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
               <Stat label={t("Avg rating")} value={<><span className="clsum__star">{star}</span>{stats.avgRating.toFixed(1)}</>} />
             </div>
           )}

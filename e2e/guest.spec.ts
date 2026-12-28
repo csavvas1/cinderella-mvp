@@ -169,7 +169,7 @@ test("guest browsing never requests member-only tables", async ({ page }) => {
   await page.reload();
   const rows = (await (await agents).json()) as Record<string, unknown>[];
   expect(rows.length).toBeGreaterThan(0);
-  const allowed = ["id", "name", "agent_profile", "customer_rating", "customer_reviews_count", "company_name", "company_logo"];
+  const allowed = ["id", "name", "agent_profile", "customer_rating", "customer_reviews_count", "company_name", "company_logo", "level"];
   for (const row of rows) expect(Object.keys(row).filter((k) => !allowed.includes(k))).toEqual([]);
   for (const row of rows) {
     const profile = (row.agent_profile ?? {}) as Record<string, unknown>;

@@ -5704,3 +5704,4 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
   .lvup, .lvup__rays, .lvup__mark, .lvup > * { animation: none !important; }
   .btoast { animation: none; }
 }
+.minibadge.lvtag { border: 0; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }

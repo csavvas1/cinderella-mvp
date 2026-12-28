@@ -14,6 +14,7 @@ import { PropertySheet } from "./Account";
 import { cityFromAddress } from "../../data/addressPresets";
 import type { Booking, Job, Recurrence } from "../../types";
 import { t, tn, LOCALE, fmtDate } from "../../lib/i18n";
+import { LevelExplainer } from "../../components/LevelsSheet";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { PushSoftPrompt } from "../../components/PushGate";
 import PhoneInput, { phoneError } from "../../components/PhoneInput";
@@ -49,6 +50,7 @@ export default function CleanerDetail() {
   const linkedCardId = addresses.find((a) => a.id === draft.addrId)?.linkedCardId;
   const [cardId, setCardId] = useState<string>(normalizePayId(linkedCardId) ?? cards[0]?.id ?? walletId());
   const [showReviews, setShowReviews] = useState(false);
+  const [showLevels, setShowLevels] = useState(false);
   const [openReview, setOpenReview] = useState<ReturnType<typeof reviewsFor>[number] | null>(null);
   const [propOpen, setPropOpen] = useState(() => {
     if (sessionStorage.getItem("pick-addhome") !== "1") return false;
@@ -401,6 +403,9 @@ export default function CleanerDetail() {
             {cleaner.jobsDone > 0 && (
               <span className="tiny muted">· {tn(cleaner.jobsDone, "{n} cleaning", "{n} cleanings", { n: cleaner.jobsDone.toLocaleString(LOCALE) })}</span>
             )}
+            {cleanerBadges(cleaner).slice(0, 1).map((b) => (
+              <button key={b.label} type="button" className={"minibadge lvtag " + b.cls} onClick={() => setShowLevels(true)}>{t(b.label)}</button>
+            ))}
           </div>
           {(() => {
             const cr = cleanerCancelRate(cleaner.jobsDone, cleaner.cancellations ?? 0);
@@ -410,9 +415,6 @@ export default function CleanerDetail() {
               <div className="reliability" style={{ marginTop: 5 }}>{t("{pct}% cancellation rate", { pct })}</div>
             );
           })()}
-          <div className="badgerow" style={{ marginTop: 6 }}>
-            {cleanerBadges(cleaner).map((b) => <span key={b.label} className={"minibadge " + b.cls}>{t(b.label)}</span>)}
-          </div>
         </div>
       </div>
 
@@ -746,6 +748,11 @@ export default function CleanerDetail() {
           </div>
         </div>,
         document.querySelector(".phone") ?? document.body
+      )}
+
+      {showLevels && createPortal(
+        <LevelExplainer level={(cleaner as { level?: number }).level ?? 1} name={cleaner.name.split(" ")[0]} onClose={() => setShowLevels(false)} />,
+        document.querySelector(".phone") ?? document.body,
       )}
 
       {openReview && createPortal(

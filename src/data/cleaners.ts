@@ -3,6 +3,7 @@ import type { AgentProfile } from "../context/AppStore";
 import { getConfig } from "./platform";
 import { CY_CITIES } from "./addressPresets";
 import { t } from "../lib/i18n";
+import { LEVELS } from "./levels";
 
 // A row from the public_agents view (safe, browseable agent fields).
 export interface PublicAgentRow {
@@ -15,6 +16,7 @@ export interface PublicAgentRow {
   company_id?: string | null;
   company_name?: string | null;
   company_logo?: string | null;
+  level?: number | null;
 }
 
 // Adapt a real agent account into a Cleaner so it flows through the same browse
@@ -42,7 +44,7 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     workEnd = ends.sort()[ends.length - 1];     // latest end across the week
   }
 
-  const cleaner: Cleaner & { instantBook?: boolean } = {
+  const cleaner: Cleaner & { instantBook?: boolean; level?: number } = {
     id: r.id,
     name: p.displayName || r.name || fallbackName || "Cleaner",
     photo: "",
@@ -70,6 +72,7 @@ export function agentRowToCleaner(r: PublicAgentRow, fallbackName?: string): Cle
     companyName: r.company_name || undefined,
     companyLogo: r.company_logo || undefined,
     instantBook: p.instantBook !== false,
+    level: Math.min(5, Math.max(1, Number(r.level) || 1)),
   };
   return cleaner;
 }
@@ -537,16 +540,12 @@ export function isWeekend(dateISO: string): boolean {
 
 export const ALL_EXTRAS = ["Ironing", "Laundry", "Deep clean", "Pet-friendly", "Airbnb turnaround", "Post-renovation"];
 
-// derived trust badges from cleaner stats
-export function cleanerBadges(c: Cleaner): { label: string; cls: string }[] {
-  const out: { label: string; cls: string }[] = [];
-  // Verified is a hard requirement to work on the platform, so it carries no
-  // signal in the list — omitted. Reliability lives on the detail page as a
-  // plain cancellation-rate figure, not a badge.
-  if (c.rating >= 4.8 && c.reviewsCount >= 5) out.push({ label: "Top rated", cls: "amber" });
-  if (c.reviewsCount >= 100) out.push({ label: "100+ jobs", cls: "sky" });
-  if (c.jobsDone === 0 && c.reviewsCount < 5) out.push({ label: "New", cls: "new" });
-  return out;
+// One customer-facing tag per cleaner: the level (2-5), or "New" for a Starter with no track record.
+export function cleanerBadges(c: Cleaner & { level?: number }): { label: string; cls: string }[] {
+  const lvl = Math.min(5, Math.max(1, c.level ?? 1));
+  if (lvl >= 2) return [{ label: LEVELS[lvl - 1].name, cls: "l" + lvl }];
+  if (c.jobsDone === 0 && c.reviewsCount < 5) return [{ label: "New", cls: "new" }];
+  return [];
 }
 
 export const LANGUAGES = ["Greek", "English", "Russian", "Ukrainian", "Bulgarian", "Romanian", "Georgian", "Tagalog", "Arabic", "Hindi", "Polish", "French", "German", "Italian", "Spanish"];
