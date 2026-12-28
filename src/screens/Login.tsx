@@ -115,7 +115,10 @@ function SignInBuddy({ spanRef, leaving, fixed, showPw, err, ready }: {
     const root = span?.closest<HTMLElement>(".sx");
     if (leaving || fixed || !span || !root) return;
     const now0 = Date.now();
-    s.idleAt = now0; s.next = now0 + 3100; s.greeted = false;
+    // The opening splash already waved hello; don't wave again the moment it lifts.
+    const afterSplash = !!document.querySelector(".splash--intro");
+    s.idleAt = now0; s.greeted = afterSplash;
+    s.next = now0 + (afterSplash ? between(15000, 20000) : 3100);
     const poke = () => {
       const now = Date.now();
       s.idleAt = now;
