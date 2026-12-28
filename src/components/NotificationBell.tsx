@@ -4,6 +4,7 @@ import { useStore } from "../context/AppStore";
 import { useClickOutside } from "../hooks/useClickOutside";
 import type { AppNotification } from "../types";
 import { t } from "../lib/i18n";
+import Mascot from "./Mascot";
 
 // Relative "2m ago" / "3h ago" / "Yesterday" label from an epoch timestamp.
 function timeAgo(ms: number): string {
@@ -112,6 +113,7 @@ export default function NotificationBell() {
           </div>
           {notifications.length === 0 ? (
             <div className="notifpop__empty">
+              <Mascot mood="cool" size={60} style={{ marginBottom: 8 }} />
               <b style={{ fontSize: 14 }}>{t("You're all caught up")}</b>
               <div className="tiny muted" style={{ marginTop: 2 }}>{t("New activity will show up here.")}</div>
             </div>

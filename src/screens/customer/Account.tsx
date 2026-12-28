@@ -899,7 +899,10 @@ export default function Account() {
                   {histDay && <button className="btn secondary sm" style={{ width: "auto" }} onClick={() => setHistDay("")}>{t("Any day")}</button>}
                 </div>
                 {historyShown.length === 0 ? (
-                  <p className="sub" style={{ textAlign: "center", padding: "18px 0" }}>{t("No bookings match these filters")}</p>
+                  <div className="emptyjobs" style={{ padding: "18px 0" }}>
+                    <Mascot mood="peekLedge" size={60} style={{ marginBottom: 8 }} />
+                    <p className="sub">{t("No bookings match these filters")}</p>
+                  </div>
                 ) : historyShown.map((b) => (
                   <button key={b.id} className="bhrow" onClick={() => setHistorySel(b)}>
                     <div className="bhrow__main">

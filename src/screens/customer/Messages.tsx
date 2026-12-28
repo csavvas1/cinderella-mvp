@@ -264,7 +264,10 @@ function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </div>
       ) : list.length === 0 && (
-        <div className="note">{unreadOnly && !q ? t("No unread messages") : t("No chats match your search.")}</div>
+        <div className="emptyjobs" style={{ padding: "28px 16px" }}>
+          <Mascot mood={unreadOnly && !q ? "cool" : "peekLedge"} size={64} style={{ marginBottom: 10 }} />
+          <b style={{ fontSize: 15 }}>{unreadOnly && !q ? t("No unread messages") : t("No chats match your search.")}</b>
+        </div>
       )}
       <div className="threadlist">
         {grouped

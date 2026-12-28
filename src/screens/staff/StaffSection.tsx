@@ -4,6 +4,7 @@ import { useStore } from "../../context/AppStore";
 import { requestChange, cancelRequest, type DaySchedule, type TeamRequest } from "../../lib/team";
 import { DAYS, Sheet, shortDate, teamChanged, useMyCompany, type Day } from "../business/shared";
 import { t, localized } from "../../lib/i18n";
+import Mascot from "../../components/Mascot";
 
 const DAY_NAME: Record<Day, string> = localized(() => ({
   Mon: t("Monday"), Tue: t("Tuesday"), Wed: t("Wednesday"), Thu: t("Thursday"),
@@ -255,7 +256,10 @@ function RequestsSheet({ requests, isDemo, onClose }: { requests: TeamRequest[];
         <button className={tab === "past" ? "active" : ""} onClick={() => setTab("past")}>{t("Past")}</button>
       </div>
       {list.length === 0
-        ? <div className="tiny muted" style={{ textAlign: "center", padding: "24px 0" }}>{tab === "waiting" ? t("No requests waiting.") : t("No past requests yet.")}</div>
+        ? <div className="emptyjobs" style={{ padding: "24px 0" }}>
+            <Mascot mood={tab === "waiting" ? "cool" : "idle"} size={64} style={{ marginBottom: 10 }} />
+            <div className="tiny muted">{tab === "waiting" ? t("No requests waiting.") : t("No past requests yet.")}</div>
+          </div>
         : <div className="card setgroup">{list.map((r) => <RequestRow key={r.id} r={r} isDemo={isDemo} />)}</div>}
     </Sheet>
   );
