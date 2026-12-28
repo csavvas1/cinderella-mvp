@@ -4493,8 +4493,8 @@ input[type="range"]::-webkit-slider-thumb {
   100% { transform: scale(1) rotate(0); }
 }
 /* Signed-out cold open (no mascot): soap bubbles drift up while the name fades in
-   from a soft blur, then the name glides to the login hero and the bubbles sink
-   behind the rising sheet. Keep in step with COLD_OUT_MS. */
+   from a soft blur, then the name glides to the login hero and the bubbles carry
+   on behind the mascot and sheet. Keep in step with COLD_OUT_MS. */
 .splash--intro.splash--calm .splash__mark { animation: splashMarkSoft .9s .45s cubic-bezier(.22, 1, .36, 1) both; }
 .splash--intro.splash--calm .wm__spark { animation-delay: 1.05s; }
 @keyframes splashMarkSoft { from { opacity: 0; transform: scale(.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
@@ -4514,8 +4514,10 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes splashBubUp { from { transform: translateY(0); } to { transform: translateY(calc(-100cqh - 120px)); } }
 @keyframes splashBubDrift { 0% { translate: 0 0; } 33% { translate: var(--x1) 0; } 66% { translate: var(--x2) 0; } 100% { translate: var(--x3) 0; } }
 @keyframes splashBubSway { from { transform: translateX(calc(var(--sw) * -1)); } to { transform: translateX(var(--sw)); } }
-.splash--morph .splash__bubbles { animation: splashBubTuck .7s .06s var(--ease-spring) both; }
-@keyframes splashBubTuck { from { clip-path: inset(0 0 var(--b0) 0); } to { clip-path: inset(0 0 var(--b1) 0); } }
+/* on lift the login screen re-renders the same bubbles, in step, behind its mascot
+   and sheet; these fade with the green so the two sets read as one */
+.splash--morph .splash__bubbles { animation: splashFade .45s ease both; }
+.sx__hero { position: relative; }
 @media (prefers-reduced-motion: reduce) {
   .splash__bubbles { display: none; }
   .splash--intro.splash--calm .splash__mark { animation: none; }

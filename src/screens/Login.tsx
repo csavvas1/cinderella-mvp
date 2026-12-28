@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useStore } from "../context/AppStore";
 import WordmarkGreek from "../components/WordmarkGreek";
+import { SplashBubbles, SPLASH_BUB_END_MS } from "../components/SplashBubbles";
 import Mascot, { type MascotMood } from "../components/Mascot";
 import { prefetchBiometricOptions } from "../lib/webauthn";
 import { ArrowLeft, Briefcase, Check, Eye, EyeOff, Globe, Home } from "lucide-react";
@@ -237,11 +238,21 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   const buddyRef = useRef<HTMLSpanElement>(null);
   // the splash adds sx--enter itself when it morphs into this screen; keep it across re-renders
   const [enter, setEnter] = useState<"" | " sx--enter" | " sx--enter sx--calm">("");
+  const [bubSince, setBubSince] = useState<number | null>(null);
   useEffect(() => {
-    const on = (e: Event) => setEnter((e as CustomEvent<{ calm?: boolean }>).detail?.calm ? " sx--enter sx--calm" : " sx--enter");
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ calm?: boolean; since?: number }>).detail;
+      setEnter(d?.calm ? " sx--enter sx--calm" : " sx--enter");
+      if (d?.calm && d.since != null) setBubSince(d.since);
+    };
     window.addEventListener("splash-morph", on);
     return () => window.removeEventListener("splash-morph", on);
   }, []);
+  useEffect(() => {
+    if (bubSince == null) return;
+    const id = setTimeout(() => setBubSince(null), Math.max(0, SPLASH_BUB_END_MS - (performance.now() - bubSince)) + 200);
+    return () => clearTimeout(id);
+  }, [bubSince]);
   useEffect(() => {
     if (!leaving) return;
     const id = setTimeout(continueAsGuest, 1800);
@@ -580,6 +591,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
           <ArrowLeft size={16} strokeWidth={2.4} />{t("Back")}
         </button>
       )}
+      {bubSince != null && <SplashBubbles since={bubSince} follow=".splash .splash__bubbles" className="sx__bubs" />}
       <div className="sx__hero">
         <WordmarkGreek height={view === "up" ? 56 : 64} />
         <p>{t("Spotless homes, booked in a tap.")}</p>

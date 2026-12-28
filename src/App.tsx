@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import PhoneFrame from "./components/PhoneFrame";
 import AppBar from "./components/AppBar";
@@ -16,6 +16,7 @@ import Mascot from "./components/Mascot";
 import { reducedMotion } from "./lib/feel";
 import RiveMascot, { preloadRive } from "./components/RiveMascot";
 import WordmarkGreek from "./components/WordmarkGreek";
+import { SplashBubbles } from "./components/SplashBubbles";
 import { useStore } from "./context/AppStore";
 import { pickToDraft } from "./lib/guest";
 import { cityFromAddress } from "./data/addressPresets";
@@ -829,7 +830,7 @@ const SplashWave = ({ color }: { color: string }) => (
 // dissolves into the identical login backdrop while the sponge and the name
 // glide into the spots they hold there, so a signed-out open doesn't show the
 // same pour that follows signing in.
-function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: HTMLElement | null) {
+function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null) {
   const root = document.querySelector<HTMLElement>(".sx");
   const buddy = root?.querySelector<HTMLElement>(".sx__buddy > .msc");
   const word = root?.querySelector<SVGElement>(".sx__hero > svg");
@@ -840,17 +841,11 @@ function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: H
   if (hero && (!buddy || !srcM)) return false;
   // measure the login layout at rest, not mid-entrance
   root.classList.add("sx--still");
-  const tW = word.getBoundingClientRect(), sr = sheet.getBoundingClientRect(), sheetTop = sr.top;
+  const tW = word.getBoundingClientRect(), sheetTop = sheet.getBoundingClientRect().top;
   const tM = buddy?.getBoundingClientRect();
   root.classList.remove("sx--still");
   root.classList.add("sx--enter");
   if (!hero) root.classList.add("sx--calm");
-  // bubbles stay behind the rising sheet: clip their layer at its top edge
-  if (bub) {
-    const bottom = bub.getBoundingClientRect().bottom;
-    bub.style.setProperty("--b0", Math.max(0, bottom - sheetTop - sr.height) + "px");
-    bub.style.setProperty("--b1", Math.max(0, bottom - sheetTop) + "px");
-  }
   const place = (fly: HTMLElement, src: DOMRect, dst: DOMRect) => {
     const box = fly.getBoundingClientRect();
     const ox = box.left + box.width / 2, oy = box.top + box.height / 2;
@@ -872,35 +867,6 @@ function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: H
   return true;
 }
 
-// Signed-out cold open: soap bubbles drift up behind the name instead of the
-// mascot waving, so the wave is saved for after signing in.
-const bubRnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-const BUB_N = 16, BUB_PRE = 7;
-const BUB = Array.from({ length: BUB_N }, (_, i) => {
-  const s = 12 + bubRnd(i, 11) * 30;
-  const l = (((i * 7) % BUB_N) + 0.2 + bubRnd(i, 12) * 0.6) / BUB_N * 100;
-  const du = 3.4 - ((s - 12) / 30) * 0.7 + bubRnd(i, 14) * 0.5; // bigger bubbles rise a little faster
-  // the first few are already on their way up when the curtain appears
-  const d = i < BUB_PRE ? -du * (0.15 + bubRnd(i, 18) * 0.55) : ((i - BUB_PRE) / (BUB_N - BUB_PRE)) * 1.3 + bubRnd(i, 13) * 0.1;
-  const span = 14 + s * 0.6;
-  const x = (k: number) => `${((bubRnd(i, k) - 0.5) * 2 * span).toFixed(0)}px`;
-  const sd = 1.1 + bubRnd(i, 16) * 0.8;
-  return { s, l, du, d, x1: x(21), x2: x(22), x3: x(23), sw: 3 + bubRnd(i, 15) * 4, sd, sp: -bubRnd(i, 17) * sd };
-});
-const SPLASH_BUB_END_MS = Math.max(...BUB.map((b) => b.d + b.du)) * 1000;
-const SPLASH_BUBBLES = BUB.map((b, i) => (
-  <i key={i} className="splash__bw" style={{
-    left: `calc(${b.l.toFixed(1)}% - ${(b.s / 2).toFixed(0)}px)`,
-    "--d": `${b.d.toFixed(2)}s`, "--du": `${b.du.toFixed(2)}s`,
-    "--x1": b.x1, "--x2": b.x2, "--x3": b.x3,
-  } as CSSProperties}>
-    <i className="splash__bq" style={{
-      width: b.s, height: b.s,
-      "--sw": `${b.sw.toFixed(1)}px`, "--sd": `${b.sd.toFixed(2)}s`, "--sp": `${b.sp.toFixed(2)}s`,
-    } as CSSProperties} />
-  </i>
-));
-
 function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
@@ -914,7 +880,6 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   toLoginRef.current = toLogin;
   const heroFly = useRef<HTMLSpanElement>(null);
   const markFly = useRef<HTMLSpanElement>(null);
-  const bubFly = useRef<HTMLDivElement>(null);
   useEffect(() => {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
@@ -935,18 +900,20 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
     }
     hidOnce.current = true;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current, bubFly.current)) {
+    if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current)) {
       setMorph(true);
       setMood("glad");
-      window.dispatchEvent(new CustomEvent("splash-morph", { detail: { calm } }));
+      // login takes over the bubbles behind its mascot and sheet
+      // the bubbles' clock starts at first paint, not at mount, so read it off a live animation
+      const ran = document.querySelector(".splash .splash__bw")?.getAnimations()[0]?.currentTime;
+      const since = typeof ran === "number" ? performance.now() - ran : mountAt.current;
+      window.dispatchEvent(new CustomEvent("splash-morph", { detail: { calm, since } }));
     }
     setDown(true);
     // Unmount once the wave pour has finished. Cleanup must clear it, and
     // re-running must re-arm it: a ref latch here used to skip re-arming under
     // StrictMode and left the curtain mounted.
-    // calm open: stay mounted (click-through) until the last bubble has risen off screen
-    const hold = calm && !still ? Math.max(1000, SPLASH_BUB_END_MS - (performance.now() - mountAt.current) + 100) : 1000;
-    const t = setTimeout(() => setRender(false), hold);
+    const t = setTimeout(() => setRender(false), 1000);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
@@ -964,7 +931,7 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
       <div className="splash__content">
       {calm ? (
         <>
-          <div ref={bubFly} className="splash__bubbles" aria-hidden="true">{SPLASH_BUBBLES}</div>
+          <SplashBubbles since={mountAt.current} />
           <div role="status" aria-label={t("Loading")} style={{
             position: "absolute", left: 0, right: 0, top: "50%", transform: "translateY(-50%)",
             display: "flex", justifyContent: "center",
