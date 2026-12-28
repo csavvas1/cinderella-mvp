@@ -98,7 +98,7 @@ test("Sparkling pop-up shows once per booking", async ({ page }) => {
   const { id } = await openWithUnrated(page);
   const pop = page.locator(".modal", { hasText: "E2E Flat is sparkling!" });
   await expect(pop).toBeVisible();
-  await expect(pop.locator(".msc--proud")).toBeVisible();
+  await expect(pop.locator(".msc--sparkle")).toBeVisible();
   expect(await page.evaluate((k) => localStorage.getItem(k), "sparkle-seen:" + id)).toBe("1");
 
   await pop.getByRole("button", { name: "Not now" }).click();
