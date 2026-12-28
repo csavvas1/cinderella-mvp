@@ -1872,10 +1872,24 @@ async function saveSettings(p: Row, uid: string) {
   if (cleanerRate > 0) anyPaid = true;
   const price = p.propertyPriceEur === undefined ? Number(cur.property_price_eur ?? 14.99) : Number(p.propertyPriceEur);
   if (!Number.isFinite(price) || price < 0 || price > 999) throw new Error("Property price must be €0–999");
+  const perks: Row = cur.rewards?.cleanerPerks ?? {};
+  const perkPct = (v: unknown, fallback: number, max: number, label: string) => {
+    const n = v === undefined ? fallback : Number(v);
+    if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`${label} must be 0–${max * 100}%`);
+    return Math.round(n * 10000) / 10000;
+  };
+  const rewards = {
+    ...(cur.rewards ?? {}),
+    cleanerPerks: {
+      ...perks,
+      expertReferrerShare: perkPct(p.cleanerPerks?.expertReferrerShare, Number(perks.expertReferrerShare ?? 0.035), 0.2, "Expert invite bonus"),
+      royalCommissionCut: perkPct(p.cleanerPerks?.royalCommissionCut, Number(perks.royalCommissionCut ?? 0.01), 0.1, "Royal fee cut"),
+    },
+  };
   return await q(admin.from("platform_settings")
     .update({
       commission_tiers: tiers, cleaner_commission_rate: cleanerRate, pro_service_fee_rate: proRate,
-      property_price_eur: Math.round(price * 100) / 100,
+      property_price_eur: Math.round(price * 100) / 100, rewards,
       monetisation_enabled: anyPaid, updated_at: new Date().toISOString(), updated_by: uid,
     })
     .eq("id", 1).select("*").single());
@@ -2130,11 +2144,15 @@ async function supportList(p: Row) {
   const threads: Row[] = ids.length ? await q(admin.from("support_threads").select("*").in("user_id", ids)) : [];
   const resolved = new Map(threads.filter((t) => t.resolved_at).map((t) => [t.user_id, t.resolved_at]));
   const users = await userMap(ids);
+  const priority = new Set<string>(ids.length
+    ? ((await q(admin.from("cleaner_stats").select("user_id").in("user_id", ids).gte("level", 4))) as Row[]).map((s) => s.user_id)
+    : []);
   let list = Object.values(convs).map((c) => ({
     ...c,
     user: users[c.user_id] ?? null,
     resolved_at: resolved.get(c.user_id) ?? null,
     awaiting: !c.last.from_admin && !resolved.has(c.user_id),
+    priority: priority.has(c.user_id),
   }));
   const awaiting = list.filter((c) => c.awaiting).length;
   if (p.status === "awaiting") list = list.filter((c) => c.awaiting);
@@ -2492,7 +2510,7 @@ serve("admin-api", async (req) => {
         const pick = (s: Row) => ({
           commission_tiers: s.commission_tiers, monetisation_enabled: s.monetisation_enabled,
           cleaner_commission_rate: s.cleaner_commission_rate, pro_service_fee_rate: s.pro_service_fee_rate,
-          property_price_eur: s.property_price_eur,
+          property_price_eur: s.property_price_eur, rewards: s.rewards,
         });
         await logAction(uid, "save_settings", "platform_settings", "1", { before: pick(before), after: pick(after) });
         return json(after);

@@ -48,7 +48,10 @@ export default function Support() {
               <tbody>
                 {rows.map((r: Row) => (
                   <tr key={r.user_id} className="click" onClick={() => setOpen(r.user_id)}>
-                    <td onClick={(e) => e.stopPropagation()}><UserLink u={r.user} id={r.user_id} /></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <UserLink u={r.user} id={r.user_id} />
+                      {r.priority && <span className="pill amber" style={{ marginLeft: 6 }}>priority</span>}
+                    </td>
                     <td className="small" style={{ maxWidth: 380 }}>
                       {r.last?.from_admin && <span className="muted">You: </span>}{snip(r.last?.body ?? "")}
                     </td>

@@ -263,6 +263,8 @@ function CommissionSettings() {
   const [cleanerPct, setCleanerPct] = useState("0");
   const [proPct, setProPct] = useState("0");
   const [propPrice, setPropPrice] = useState("14.99");
+  const [expertPct, setExpertPct] = useState("3.5");
+  const [royalPct, setRoyalPct] = useState("1");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [tab, setTab] = useState<"standard" | "promos">("standard");
@@ -270,6 +272,8 @@ function CommissionSettings() {
   const tiers: Tier[] = cur ? [...cur.commission_tiers.residential, ...cur.commission_tiers.business] : [];
   const asPct = (r: unknown) => +(Number(r ?? 0) * 100).toFixed(2);
   const priceWas = Number(cur?.property_price_eur ?? 14.99);
+  const expertWas = asPct(cur?.rewards?.cleanerPerks?.expertReferrerShare ?? 0.035);
+  const royalWas = asPct(cur?.rewards?.cleanerPerks?.royalCommissionCut ?? 0.01);
 
   useEffect(() => {
     if (!cur) return;
@@ -281,6 +285,8 @@ function CommissionSettings() {
     setCleanerPct(String(asPct(cur.cleaner_commission_rate)));
     setProPct(String(asPct(cur.pro_service_fee_rate)));
     setPropPrice(Number(cur.property_price_eur ?? 14.99).toFixed(2));
+    setExpertPct(String(asPct(cur.rewards?.cleanerPerks?.expertReferrerShare ?? 0.035)));
+    setRoyalPct(String(asPct(cur.rewards?.cleanerPerks?.royalCommissionCut ?? 0.01)));
   }, [cur]);
 
   if (!cur) return <Card title="Fees"><Loading error={error} loading={loading} /></Card>;
@@ -289,7 +295,7 @@ function CommissionSettings() {
   const willBePaid = pcts.some((p) => p > 0) || Number(cleanerPct) > 0;
   const dirty = tiers.some((t) => Number(form[t.id]?.pct) !== +(t.rate * 100).toFixed(2) || Number(form[t.id]?.hours) !== t.minMonthlyHours)
     || Number(cleanerPct) !== asPct(cur.cleaner_commission_rate) || Number(proPct) !== asPct(cur.pro_service_fee_rate)
-    || Number(propPrice) !== priceWas;
+    || Number(propPrice) !== priceWas || Number(expertPct) !== expertWas || Number(royalPct) !== royalWas;
   const set = (id: string, k: "pct" | "hours", v: string) => setForm((f) => ({ ...f, [id]: { ...f[id], [k]: v } }));
   const res = [...(cur.commission_tiers.residential as Tier[])].sort((a, b) => a.minMonthlyHours - b.minMonthlyHours);
   const biz = cur.commission_tiers.business as Tier[];
@@ -318,6 +324,7 @@ function CommissionSettings() {
       const r = await call<Row>("saveSettings", {
         tiers: body, cleanerCommissionRate: Number(cleanerPct) / 100, proServiceFeeRate: Number(proPct) / 100,
         propertyPriceEur: Number(propPrice),
+        cleanerPerks: { expertReferrerShare: Number(expertPct) / 100, royalCommissionCut: Number(royalPct) / 100 },
       });
       setSaved(r);
       setMsg({ ok: true, text: "Saved — applies to new bookings from now on." });
@@ -349,6 +356,12 @@ function CommissionSettings() {
         <FeeRow title="Commission" hint="companies too, unless overridden"
           pct={cleanerPct} was={asPct(cur.cleaner_commission_rate)} changed={Number(cleanerPct) !== asPct(cur.cleaner_commission_rate)}
           onPct={setCleanerPct} />
+        <FeeRow title="Expert invite bonus" hint="Expert and Royal inviters"
+          pct={expertPct} was={expertWas} changed={Number(expertPct) !== expertWas}
+          onPct={setExpertPct} />
+        <FeeRow title="Royal fee cut" hint="off the commission"
+          pct={royalPct} was={royalWas} changed={Number(royalPct) !== royalWas}
+          onPct={setRoyalPct} />
       </FeeGroup>
       <FeeGroup view="business">
         {biz.map((t) => tierRow(t, "business"))}
