@@ -4499,24 +4499,20 @@ input[type="range"]::-webkit-slider-thumb {
 .splash--intro.splash--calm .wm__spark { animation-delay: 1.05s; }
 @keyframes splashMarkSoft { from { opacity: 0; transform: scale(.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .splash__bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; }
-.splash__bw { position: absolute; opacity: 0; will-change: transform, opacity; animation: splashBubUp var(--du) var(--d) cubic-bezier(.4, .05, .7, .95) both; }
+/* rise is one linear move (no mid-way keyframe, so no ease-out/ease-in stall);
+   the fade runs as its own animation */
+.splash__bw {
+  position: absolute; opacity: 0; will-change: transform, opacity;
+  animation: splashBubUp var(--du) var(--d) linear both, splashBubFade var(--du) var(--d) linear both;
+}
 .splash__bq {
-  display: block; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .62); will-change: transform;
-  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .9) 0 9%, rgba(255, 255, 255, .12) 22%, rgba(127, 220, 212, .10) 62%, rgba(190, 240, 255, .28) 88%, rgba(255, 220, 250, .25));
-  box-shadow: inset 0 0 8px rgba(255, 255, 255, .25), 0 0 10px rgba(127, 220, 212, .15);
+  display: block; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .55); will-change: transform;
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .85) 0 9%, rgba(255, 255, 255, .1) 22%, rgba(127, 220, 212, .08) 62%, rgba(190, 240, 255, .22) 88%, rgba(255, 220, 250, .2));
   animation: splashBubSway var(--sd) var(--sp) ease-in-out infinite alternate;
 }
-@keyframes splashBubUp {
-  0%   { opacity: 0; transform: translateY(0) scale(.35); }
-  12%  { opacity: 1; }
-  20%  { transform: translateY(calc(var(--h) * -.16)) scale(1); }
-  78%  { opacity: .95; }
-  100% { opacity: 0; transform: translateY(calc(var(--h) * -1)) scale(1.08); }
-}
-@keyframes splashBubSway {
-  from { transform: translateX(calc(var(--sw) * -1)) scale(1.03, .97); }
-  to   { transform: translateX(var(--sw)) scale(.97, 1.03); }
-}
+@keyframes splashBubUp { from { transform: translateY(0); } to { transform: translateY(calc(var(--h) * -1)); } }
+@keyframes splashBubFade { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes splashBubSway { from { transform: translateX(calc(var(--sw) * -1)); } to { transform: translateX(var(--sw)); } }
 .splash--morph .splash__bubbles { animation: splashBubTuck .7s .06s var(--ease-spring) both, splashFade .45s .5s ease both; }
 @keyframes splashBubTuck { from { clip-path: inset(0 0 var(--b0) 0); } to { clip-path: inset(0 0 var(--b1) 0); } }
 @media (prefers-reduced-motion: reduce) {
@@ -5613,3 +5609,26 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 }
 @keyframes ibtip-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ibtip { animation: none; } .lvc__bar i { transition: none; } }
+
+/* ---------- engagement (cleaners): Earnings level card ---------- */
+.lvcard { margin-top: 12px; padding: 14px; cursor: pointer; transition: transform .15s var(--ease-out); }
+.lvcard:active { transform: scale(.99); }
+.lvcard__top { display: flex; align-items: center; gap: 12px; }
+.lvring { position: relative; display: grid; place-items: center; width: 58px; height: 58px; flex-shrink: 0; }
+.lvring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.lvring__track, .lvring__bar { fill: none; stroke-width: 5; }
+.lvring__track { stroke: var(--surface); }
+.lvring__bar { stroke: #f0a92a; stroke-linecap: round; }
+.lvcard__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lvcard__lbl { font-size: 12px; font-weight: 700; color: var(--muted); }
+.lvcard__name { font-size: 18px; line-height: 1.15; }
+.lvcard__line { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+.lvcard__line.ok svg { color: var(--green); }
+.lvcard__line em { font-style: normal; font-weight: 600; color: var(--muted); }
+.lvcard__chev { flex-shrink: 0; color: var(--muted); }
+.lvcard__perks { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: var(--surface); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.lvcard__ach { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13px; font-weight: 800; }
+.lvcard__all { padding: 4px 0 4px 10px; border: 0; background: none; color: var(--agent); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.lvcard__badges { display: flex; gap: 8px; margin-top: 8px; }
+.bmed.sm { width: 34px; height: 34px; box-shadow: 0 3px 8px rgba(240, 169, 42, .24); }
+.bmed.sm.off { width: 34px; height: 34px; box-shadow: none; }

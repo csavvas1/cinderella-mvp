@@ -872,13 +872,13 @@ function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: H
 // Signed-out cold open: soap bubbles drift up behind the name instead of the
 // mascot waving, so the wave is saved for after signing in.
 const bubRnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-const SPLASH_BUBBLES = Array.from({ length: 26 }, (_, i) => {
-  const n = 26, s = 12 + bubRnd(i, 11) * 30;
+const SPLASH_BUBBLES = Array.from({ length: 16 }, (_, i) => {
+  const n = 16, s = 12 + bubRnd(i, 11) * 30;
   const l = (((i * 7) % n) + 0.2 + bubRnd(i, 12) * 0.6) / n * 100;
   // the first few start part-way up so the screen fills at once
   const y = i < n * 0.45 ? bubRnd(i, 18) * 46 : -1;
   const du = (2.9 - ((s - 12) / 30) * 0.5 + bubRnd(i, 14) * 0.3) * (y < 0 ? 1 : 0.945 - (y / 100) * 0.89);
-  const sd = 0.9 + bubRnd(i, 16) * 0.6;
+  const sd = 1.8 + bubRnd(i, 16) * 0.8;
   return (
     <i key={i} className="splash__bw" style={{
       left: `calc(${l.toFixed(1)}% - ${(s / 2).toFixed(0)}px)`,
@@ -889,7 +889,7 @@ const SPLASH_BUBBLES = Array.from({ length: 26 }, (_, i) => {
     } as CSSProperties}>
       <i className="splash__bq" style={{
         width: s, height: s,
-        "--sw": `${(6 + bubRnd(i, 15) * 12).toFixed(1)}px`,
+        "--sw": `${(2 + bubRnd(i, 15) * 4).toFixed(1)}px`,
         "--sd": `${sd.toFixed(2)}s`,
         "--sp": `${(-bubRnd(i, 17) * sd).toFixed(2)}s`,
       } as CSSProperties} />
