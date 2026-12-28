@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, setConfig, type FeePromo, type PlatformConfig } from "../data/platform";
+import { DEFAULT_CONFIG, setConfig, type CleanerPerks, type FeePromo, type PlatformConfig } from "../data/platform";
 import { supabase } from "./supabase";
 
 // Admin-editable settings (platform_settings row, edited from the admin
@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 const KEY = "cind-platform-settings";
 export const PLATFORM_CONFIG_EVENT = "cind-platform-config";
 
-type Remote = Pick<PlatformConfig, "monetisationEnabled" | "commissionTiers" | "cleanerCommissionRate" | "proServiceFeeRate" | "propertyPriceEur" | "feePromos">;
+type Remote = Pick<PlatformConfig, "monetisationEnabled" | "commissionTiers" | "cleanerCommissionRate" | "proServiceFeeRate" | "propertyPriceEur" | "feePromos"> & { cleanerPerks?: Partial<CleanerPerks> };
 
 function apply(r: Remote) {
   setConfig({
@@ -17,6 +17,7 @@ function apply(r: Remote) {
     proServiceFeeRate: Number(r.proServiceFeeRate) || 0,
     propertyPriceEur: Number.isFinite(Number(r.propertyPriceEur)) ? Number(r.propertyPriceEur) : DEFAULT_CONFIG.propertyPriceEur,
     feePromos: Array.isArray(r.feePromos) ? r.feePromos : [],
+    cleanerPerks: { ...DEFAULT_CONFIG.cleanerPerks, ...(r.cleanerPerks ?? {}) },
   });
 }
 
@@ -37,7 +38,7 @@ export async function refreshPlatformConfig(): Promise<boolean> {
   const [settings, promos] = await Promise.all([
     supabase
       .from("platform_settings")
-      .select("monetisation_enabled, commission_tiers, cleaner_commission_rate, pro_service_fee_rate, property_price_eur")
+      .select("monetisation_enabled, commission_tiers, cleaner_commission_rate, pro_service_fee_rate, property_price_eur, rewards")
       .eq("id", 1)
       .maybeSingle(),
     supabase.from("fee_promos").select("label, starts_on, ends_on, rate, audience, alert_title, alert_body").gte("ends_on", yesterday).order("starts_on"),
@@ -61,6 +62,7 @@ export async function refreshPlatformConfig(): Promise<boolean> {
     proServiceFeeRate: Number(data.pro_service_fee_rate) || 0,
     propertyPriceEur: Number(data.property_price_eur ?? DEFAULT_CONFIG.propertyPriceEur),
     feePromos,
+    cleanerPerks: (data.rewards as { cleanerPerks?: Partial<CleanerPerks> } | null)?.cleanerPerks ?? undefined,
   };
   const raw = JSON.stringify(r);
   const changed = localStorage.getItem(KEY) !== raw;

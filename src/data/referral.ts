@@ -54,7 +54,7 @@ export function monthlyPerformance(
 }
 
 // Decide the reward for a single month from that month's performance.
-export function rewardForMonth(perf: MonthlyPerf): ReferralReward {
+export function rewardForMonth(perf: MonthlyPerf, share = getConfig().referral.referrerShare): ReferralReward {
   const R = getConfig().referral;
   const reasons: string[] = [];
   if (!R.enabled) reasons.push(t("Referrals disabled"));
@@ -69,7 +69,7 @@ export function rewardForMonth(perf: MonthlyPerf): ReferralReward {
     eligible,
     reasons,
     refereeEarnings: perf.earnings,
-    referrerReward: eligible ? +(perf.earnings * R.referrerShare).toFixed(2) : 0,
+    referrerReward: eligible ? +(perf.earnings * share).toFixed(2) : 0,
     refereeReward: eligible ? +(perf.earnings * R.refereeShare).toFixed(2) : 0,
     hours: perf.hours,
     avgRating: perf.avgRating,

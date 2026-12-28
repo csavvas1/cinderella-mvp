@@ -53,6 +53,12 @@ export interface ReferralConfig {
   refereeShare: number;     // share paid to the referee too
 }
 
+// Level perks with money attached; admin-editable (platform_settings.rewards.cleanerPerks).
+export interface CleanerPerks {
+  expertReferrerShare: number; // referrer share for Expert (4) and Royal (5) cleaners
+  royalCommissionCut: number;  // taken off the cleaner commission for Royal; applied server-side
+}
+
 export interface BookingConfig {
   noticeHours: number;         // min hours' notice for auto-accept
 }
@@ -80,6 +86,7 @@ export interface PlatformConfig {
   feePromos: FeePromo[];
   referral: ReferralConfig;
   booking: BookingConfig;
+  cleanerPerks: CleanerPerks;
 }
 
 // ---- DEFAULT (ships in the bundle; replaced by backend config when live) ----
@@ -114,6 +121,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   booking: {
     noticeHours: 2,
   },
+  cleanerPerks: { expertReferrerShare: 0.035, royalCommissionCut: 0.01 },
 };
 
 // ---- config access (the backend swap seam) --------------------------------

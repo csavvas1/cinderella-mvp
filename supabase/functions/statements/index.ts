@@ -143,11 +143,17 @@ async function referralBonuses(
   const parts: P[] = [];
   const myCode = String(me.referral_code ?? "");
   if (myCode) {
-    const { data } = await admin.from("users").select("id, name, account_no")
-      .eq("referred_by_code", myCode).eq("is_agent", true);
+    const [{ data }, { data: st }, { data: ps }] = await Promise.all([
+      admin.from("users").select("id, name, account_no").eq("referred_by_code", myCode).eq("is_agent", true),
+      admin.from("cleaner_stats").select("level").eq("user_id", uid).maybeSingle(),
+      admin.from("platform_settings").select("rewards").eq("id", 1).maybeSingle(),
+    ]);
+    // Expert (4) and Royal (5) get platform_settings.rewards.cleanerPerks.expertReferrerShare.
+    const expert = Number((ps?.rewards as { cleanerPerks?: { expertReferrerShare?: number } } | null)?.cleanerPerks?.expertReferrerShare);
+    const myShare = Number(st?.level ?? 1) >= 4 && Number.isFinite(expert) ? expert : REFERRAL.referrerShare;
     for (const r of data ?? []) {
       if (r.id === uid) continue;
-      parts.push({ id: r.id, desc: `Referral: ${r.name || "member"} (Acc. ${r.account_no ?? "-"})`, share: REFERRAL.referrerShare });
+      parts.push({ id: r.id, desc: `Referral: ${r.name || "member"} (Acc. ${r.account_no ?? "-"})`, share: myShare });
     }
   }
   const byCode = String(me.referred_by_code ?? "");
