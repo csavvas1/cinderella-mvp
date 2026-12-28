@@ -220,7 +220,7 @@ export default function CleanerList() {
           )}
           {!noneAvail && (
             <div className="clsum__stats">
-              <Stat label={t("Avg rate")} value={mixed
+              <Stat label={t("Avg rate")} value={mixed && fmt(stats.avg) !== fmt(wkendStats.avg)
                 ? <>€{fmt(stats.avg)}–{fmt(wkendStats.avg)}<small>{t("/hr")}</small></>
                 : <>€{fmt(stats.avg)}<small>{t("/hr")}</small></>} />
               <Stat label={t("Avg rating")} value={<><span className="clsum__star">{star}</span>{stats.avgRating.toFixed(1)}</>} />
