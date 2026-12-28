@@ -5513,3 +5513,45 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .srule__ic.hold { background: var(--surface); color: var(--muted); }
 .srule__ic.reset { background: #fee2e2; color: var(--red); }
 :root[data-theme="dark"] .srule__ic.reset { background: #3a1717; }
+
+/* ---------- engagement (cleaners): levels path + customer explainer ---------- */
+.lvpath { display: flex; flex-direction: column; margin-bottom: 6px; }
+.lvrow { position: relative; display: flex; gap: 12px; padding-bottom: 14px; }
+.lvrow__rail { position: relative; display: flex; justify-content: center; width: 34px; flex-shrink: 0; }
+.lvrow:not(:last-child) .lvrow__rail::after {
+  content: ""; position: absolute; top: 38px; bottom: -12px; left: 50%; width: 2px; margin-left: -1px;
+  border-radius: 2px; background: var(--border);
+}
+.lvrow.done .lvrow__rail::after { background: var(--agent); opacity: .4; }
+.lvrow.lock .lmark { filter: grayscale(.8); opacity: .5; }
+.lvrow__body { flex: 1; min-width: 0; padding-top: 6px; }
+.lvrow.cur .lvrow__body, .lvrow.next .lvrow__body {
+  padding: 10px 12px; margin-top: -2px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--card);
+}
+.lvrow.cur .lvrow__body { border-color: var(--agent); box-shadow: 0 0 0 3px var(--agent-soft); }
+.lvrow__t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+.lvrow__t small { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); }
+.lvrow.lock .lvrow__t b { color: var(--muted); }
+.lvchip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 800; }
+.lvchip.done { background: var(--surface); color: var(--muted); }
+.lvchip.here { background: var(--agent); color: #fff; }
+.lvrow__rq { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.lvprog { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.lvprog__l { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+.lvprog__l > span:last-child { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.lvprog__l .ok { color: var(--green); }
+.lvprog__l em { font-style: normal; font-weight: 600; color: var(--muted); }
+.lvprog .lvbar { margin: 0 0 6px; }
+.lvperks { list-style: none; display: flex; flex-direction: column; gap: 5px; margin: 9px 0 0; padding: 0; }
+.lvperks li { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 1.35; }
+.lvperks li svg { flex-shrink: 0; margin-top: 2px; color: var(--green); }
+.lvperks li.no, .lvperks li.no svg { color: var(--muted); }
+.lvsheet .lvlink + .lvlink { margin-top: 8px; }
+
+.lvx { display: flex; align-items: center; gap: 10px; padding: 11px 8px; margin: 0 -8px; border-radius: 10px; font-size: 14px; }
+.lvx + .lvx { border-top: 1px solid var(--border); }
+.lvx.me { background: var(--surface); border-top-color: transparent; }
+.lvx.me + .lvx { border-top-color: transparent; }
+.lvx .minibadge { flex-shrink: 0; min-width: 70px; text-align: center; }
+.lvx__d { flex: 1; min-width: 0; }
+.lvx em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
