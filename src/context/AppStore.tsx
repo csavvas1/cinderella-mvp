@@ -926,7 +926,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   function dbPatchJobsByIds(ids: string[], cols: Record<string, unknown>) {
     if (!isRealUser || !currentKey || ids.length === 0) return;
-    supabase.from("jobs").update(cols).in("id", ids).eq("customer_uid", currentKey).then(logErr("jobs patch"));
+    supabase.from("jobs").update(cols).in("id", ids).eq("customer_uid", currentKey).neq("status", "completed").then(logErr("jobs patch"));
   }
   function dbInsertNotif(n: AppNotification) {
     if (!isRealUser || !currentKey) return;
