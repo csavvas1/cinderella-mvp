@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Row, useApi } from "../api";
 import { Card, Loading } from "../ui";
+import SearchBox from "../SearchBox";
 
 const tone: Record<string, string> = {
   Customer: "teal", Cleaner: "purple", Booking: "green", Job: "amber", Payment: "red", Property: "", "Beds24 booking": "",
@@ -16,13 +17,15 @@ export default function Search() {
   const hits: Row[] = data?.hits ?? [];
 
   useEffect(() => {
-    if (!loading && hits.length === 1) nav(hits[0].link, { replace: true });
-  }, [loading, hits, nav]);
+    if (q && !loading && hits.length === 1) nav(hits[0].link, { replace: true });
+  }, [q, loading, hits, nav]);
 
   return (
     <>
-      <h1>Search: <span className="mono" style={{ fontSize: 18 }}>{q}</span></h1>
-      {!data ? <Loading error={error} loading={loading} /> : (
+      <SearchBox initial={q} className="page" autoFocus={!q} />
+      <h1>Search{q && <>: <span className="mono" style={{ fontSize: 18 }}>{q}</span></>}</h1>
+      {!q ? <div className="muted">Type an account no., email, phone, name, booking/job ID, address or company.</div>
+        : !data ? <Loading error={error} loading={loading} /> : (
         <Card>
           {!hits.length ? (
             <div className="muted">

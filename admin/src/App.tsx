@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, Building2, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Mail, Megaphone, Search as SearchIcon, Users, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Activity, Building2, CalendarCheck, Flag, LayoutDashboard, LifeBuoy, LogOut, Mail, Megaphone, Menu, Search as SearchIcon, Users, Wallet, X } from "lucide-react";
 import { call, setOnAuthFail, supabase } from "./api";
+import SearchBox from "./SearchBox";
 import Login from "./screens/Login";
 import Overview from "./screens/Overview";
 import Bookings from "./screens/Bookings";
@@ -18,17 +20,6 @@ import Announcements from "./screens/Announcements";
 import Finance from "./screens/Finance";
 import Companies from "./screens/Companies";
 import CompanyDetail from "./screens/CompanyDetail";
-
-function SearchBox() {
-  const nav = useNavigate();
-  const [q, setQ] = useState("");
-  return (
-    <form className="sbox" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); if (t) nav(`/search?q=${encodeURIComponent(t)}`); }}>
-      <SearchIcon size={15} />
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Account no, email, phone, ID…" />
-    </form>
-  );
-}
 
 type Counts = { support: number; refunds: number; reports: number; applications: number; companies: number };
 
@@ -71,8 +62,92 @@ function useNavCounts(): Counts | null {
 
 const Badge = ({ n }: { n?: number }) => (n ? <span className="navbadge">{n > 99 ? "99+" : n}</span> : null);
 
-function SideNav({ email }: { email?: string }) {
-  const c = useNavCounts();
+// Thin outline when idle, bolder when active.
+const TabIcon = ({ Icon, on }: { Icon: LucideIcon; on: boolean }) => <Icon size={22} strokeWidth={on ? 2.5 : 1.6} />;
+
+const MORE: { to: string; label: string; Icon: LucideIcon; n?: (c: Counts) => number }[] = [
+  { to: "/users", label: "Users", Icon: Users, n: (c) => c.applications },
+  { to: "/companies", label: "Companies", Icon: Building2, n: (c) => c.companies },
+  { to: "/finance", label: "Company finance", Icon: Wallet },
+  { to: "/reports", label: "Reports", Icon: Flag, n: (c) => c.reports },
+  { to: "/guest-support", label: "Guest support", Icon: Mail },
+  { to: "/announcements", label: "Announcements", Icon: Megaphone },
+  { to: "/system", label: "System", Icon: Activity },
+];
+
+function TabBar({ c, email }: { c: Counts | null; email?: string }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+  const inMore = MORE.some((m) => pathname.startsWith(m.to));
+  const moreN = c ? MORE.reduce((s, m) => s + (m.n?.(c) ?? 0), 0) : 0;
+  return (
+    <>
+      <nav className="tabbar">
+        <NavLink to="/" end>{({ isActive }) => <><TabIcon Icon={LayoutDashboard} on={isActive} />Overview<Badge n={c ? c.support + c.refunds + c.reports : 0} /></>}</NavLink>
+        <NavLink to="/support">{({ isActive }) => <><TabIcon Icon={LifeBuoy} on={isActive} />Support<Badge n={c?.support} /></>}</NavLink>
+        <NavLink to="/bookings">{({ isActive }) => <><TabIcon Icon={CalendarCheck} on={isActive} />Bookings<Badge n={c?.refunds} /></>}</NavLink>
+        <NavLink to="/search">{({ isActive }) => <><TabIcon Icon={SearchIcon} on={isActive} />Search</>}</NavLink>
+        <button type="button" className={inMore || open ? "active" : ""} onClick={() => setOpen(true)}>
+          <TabIcon Icon={Menu} on={inMore || open} />More<Badge n={moreN} />
+        </button>
+      </nav>
+      {open && (
+        <div className="modal-bg" onClick={() => setOpen(false)}>
+          <div className="modal more" onClick={(e) => e.stopPropagation()}>
+            <div className="between mb">
+              <h2 style={{ margin: 0 }}>More</h2>
+              <button type="button" className="iconbtn" aria-label="Close" onClick={() => setOpen(false)}><X size={20} /></button>
+            </div>
+            <nav className="morelist">
+              {MORE.map(({ to, label, Icon, n }) => (
+                <NavLink key={to} to={to}><Icon size={19} /> {label}<Badge n={c && n ? n(c) : 0} /></NavLink>
+              ))}
+            </nav>
+            <div className="between more__foot">
+              <span className="muted small">{email}</span>
+              <button type="button" className="btn" onClick={signOut}><LogOut size={16} /> Sign out</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Phone tables turn into cards; each cell gets its column name so CSS can show it as a label.
+function useCardTables() {
+  useEffect(() => {
+    let raf = 0;
+    const label = () => {
+      raf = 0;
+      document.querySelectorAll<HTMLTableElement>(".main table").forEach((t) => {
+        const heads = t.tHead?.rows[0]?.cells;
+        if (!heads) return;
+        const names = Array.from(heads, (h) => h.textContent?.trim() ?? "");
+        t.classList.add("cards");
+        for (const body of Array.from(t.tBodies)) {
+          for (const row of Array.from(body.rows)) {
+            let i = 0;
+            for (const cell of Array.from(row.cells)) {
+              const full = cell.colSpan > 1;
+              const name = full ? "" : names[i] ?? "";
+              if (name) { if (cell.dataset.label !== name) cell.dataset.label = name; } else delete cell.dataset.label;
+              cell.toggleAttribute("data-full", full);
+              i += cell.colSpan;
+            }
+          }
+        }
+      });
+    };
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(label); });
+    mo.observe(document.body, { childList: true, subtree: true });
+    label();
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
+}
+
+function SideNav({ c, email }: { c: Counts | null; email?: string }) {
   return (
     <nav className="side">
       <div className="brand">Cinderella<small>Admin</small></div>
@@ -145,9 +220,16 @@ export default function App() {
     );
   }
 
+  return <Shell email={session.user.email} />;
+}
+
+function Shell({ email }: { email?: string }) {
+  const c = useNavCounts();
+  useCardTables();
   return (
     <div className="layout">
-      <SideNav email={session.user.email} />
+      <SideNav c={c} email={email} />
+      <TabBar c={c} email={email} />
       <main className="main">
         <Routes>
           <Route path="/" element={<Overview />} />
