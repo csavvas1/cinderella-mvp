@@ -8,6 +8,7 @@ import { notifyUser, sendEmailToSelf, sendEmailToUser, sendWelcomeEmail, type Em
 import { DEFAULT_AUTO_TEMPLATE, renderTemplate } from "../data/messages";
 import type { Cleaner } from "../types";
 import { makeReferralCode } from "../data/referral";
+import { rowToAchievement, rowToStats, type Achievement, type AchievementRow, type BadgeId, type CleanerStats, type CleanerStatsRow } from "../data/levels";
 import { priceJob, customerMonthHours, cleanerNet, setCustomerPro, setCustomerKind } from "../data/platform";
 import { supabase } from "../lib/supabase";
 import { quietBoot } from "../lib/boot";
@@ -506,6 +507,12 @@ interface AppState {
   referralCode: string;       // this account's shareable code
   referredByCode?: string;    // code used at signup
   referees: Referee[];        // cleaners this account referred (mock-seeded)
+  cleanerStats: CleanerStats | null;
+  achievements: Achievement[];
+  markLevelSeen: () => void;
+  markBadgesSeen: (badges?: BadgeId[]) => void;
+  recapPush: boolean;
+  setRecapPush: (on: boolean) => void;
 
   // legal consent
   consents: ConsentRecord[];
@@ -824,6 +831,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const lastLoadGuestRef = useRef(false);
   const [busySlots, setBusySlots] = useState<SlotBooking[]>([]);
   const [realReferees, setRealReferees] = useState<Referee[]>([]);
+  const [cleanerStats, setCleanerStats] = useState<CleanerStats | null>(null);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
+  const [recapPush, setRecapPushState] = useState(true);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   // reviews loaded from the shared public.reviews table, grouped by cleaner id.
   // Reviews are globally readable, so this is app-wide (not per-account).
@@ -1229,6 +1239,20 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [currentKey, accounts]);
 
+  async function loadEngagement(uid: string) {
+    try {
+      const [st, ach] = await Promise.all([
+        supabase.from("cleaner_stats").select("*").eq("user_id", uid).maybeSingle(),
+        supabase.from("achievements").select("badge, earned_at, seen_at").eq("user_id", uid).eq("side", "cleaner"),
+      ]);
+      setCleanerStats(st.data ? rowToStats(st.data as CleanerStatsRow) : null);
+      setAchievements(((ach.data ?? []) as AchievementRow[]).map(rowToAchievement).filter((a): a is Achievement => !!a));
+    } catch {
+      setCleanerStats(null);
+      setAchievements([]);
+    }
+  }
+
   // Pull the Postgres profile + consents for a signed-in user into a local
   // AccountData shell (bookings/jobs stay local this milestone). Preserves any
   // locally-held bookings/jobs already stored under this uid.
@@ -1256,6 +1280,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (profile.lang && profile.lang !== lang) setLang(profile.lang);
         if (!profile.lang) supabase.from("users").update({ lang }).eq("id", uid).then(() => {});
         setEmailVerified(!!(data as { email_verified?: boolean }).email_verified);
+        setRecapPushState((data as { recap_push?: boolean }).recap_push !== false);
         // accounts created before referral codes existed: mint + persist one so invite links resolve
         if (!profile.referralCode) {
           const code = makeReferralCode(uid);
@@ -1269,6 +1294,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.rpc("my_referees");
       setRealReferees(Array.isArray(data) ? (data as RefereeRow[]).map(rowToReferee) : []);
     } catch { setRealReferees([]); }
+    await loadEngagement(uid);
 
     // load consent proof rows
     let consents: ConsentRecord[] = [];
@@ -2068,6 +2094,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "reviews" }, bumpReviews)
+      .on("postgres_changes", { event: "*", schema: "public", table: "cleaner_stats", filter: `user_id=eq.${uid}` }, () => { loadEngagement(uid); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "achievements", filter: `user_id=eq.${uid}` }, () => { loadEngagement(uid); })
       .subscribe();
     return () => { if (timer) clearTimeout(timer); if (revTimer) clearTimeout(revTimer); supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3190,6 +3218,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     businessCustomer: acct.businessCustomer ?? null,
     setBusinessCustomer: (b) => { patchAcct({ businessCustomer: b }); writeProfile({ businessCustomer: b }); },
     referees: currentKey === DEMO_EMAIL ? demoReferees() : realReferees,
+    cleanerStats: isRealUser ? cleanerStats : null,
+    achievements: isRealUser ? achievements : [],
+    markLevelSeen: () => {
+      setCleanerStats((s) => (s ? { ...s, levelSeen: s.level } : s));
+      if (isRealUser) supabase.rpc("mark_level_seen").then(() => {});
+    },
+    markBadgesSeen: (badges?: BadgeId[]) => {
+      const now = Date.now();
+      setAchievements((list) => list.map((a) => (!a.seenAt && (!badges || badges.includes(a.badge)) ? { ...a, seenAt: now } : a)));
+      if (isRealUser) supabase.rpc("mark_badges_seen", { badges: badges ?? null }).then(() => {});
+    },
     agentActivated: !!acct.agentActivated,
     activateAgent: () => { patchAcct({ agentActivated: true, agentStatus }); writeProfile({ agentActivated: true }); },
     agentStatus,
@@ -3409,6 +3448,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setPromoPush: (on: boolean) => {
       patchAcct({ promoPush: on });
       writeProfile({ promoPush: on });
+    },
+    recapPush,
+    setRecapPush: (on: boolean) => {
+      setRecapPushState(on);
+      if (isRealUser && currentKey) supabase.from("users").update({ recap_push: on }).eq("id", currentKey).then(() => {});
     },
     confirmPrefs: (promos: boolean) => {
       patchAcct({ marketingOptIn: promos, promoPush: promos, prefsConfirmed: true });
