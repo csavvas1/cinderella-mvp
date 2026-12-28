@@ -1,5 +1,5 @@
 // Sounds + vibration for key moments (spec Phase 2 · 2D). Best-effort: never throws.
-export type Moment = "booked" | "sparkling" | "star" | "accepted" | "done" | "refreshed";
+export type Moment = "booked" | "sparkling" | "star" | "accepted" | "done" | "refreshed" | "levelup";
 export type FeelPrefs = { sound: boolean; vibrate: boolean };
 
 const KEY = "cind-feel";
@@ -10,6 +10,7 @@ const TABLE: Record<Moment, { buzz: "buzz" | "tick" | null; chime: boolean }> = 
   accepted:  { buzz: "buzz", chime: false },
   done:      { buzz: "buzz", chime: true },
   refreshed: { buzz: "tick", chime: false },
+  levelup:   { buzz: "buzz", chime: true },
 };
 const PATTERN: Record<"buzz" | "tick", number | number[]> = { buzz: [18, 60, 32], tick: 12 };
 // A realtime echo can land right after the screen already celebrated: don't double up.

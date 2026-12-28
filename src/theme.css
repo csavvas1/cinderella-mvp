@@ -5632,3 +5632,74 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .lvcard__badges { display: flex; gap: 8px; margin-top: 8px; }
 .bmed.sm { width: 34px; height: 34px; box-shadow: 0 3px 8px rgba(240, 169, 42, .24); }
 .bmed.sm.off { width: 34px; height: 34px; box-shadow: none; }
+
+/* ---------- engagement (cleaners): level-up overlay + badge toast ---------- */
+.lvup {
+  position: absolute; inset: 0; z-index: 120; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 32px 28px calc(28px + env(safe-area-inset-bottom)); text-align: center;
+  background: radial-gradient(120% 70% at 50% 28%, #15908e 0%, #0e7c7b 38%, #084f4f 100%); color: #fff;
+  animation: lvup-bg .35s var(--ease-out) both;
+}
+.lvup .confetti { z-index: 3; }
+.lvup__stage { position: relative; display: grid; place-items: center; width: 220px; height: 170px; margin-bottom: 6px; }
+.lvup__rays {
+  position: absolute; inset: -60px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .12) 0 9deg, transparent 9deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: lvup-spin 26s linear infinite;
+}
+.lvup .celebrate { z-index: 1; }
+.lvup .celebrate__shadow { background: rgba(0, 0, 0, .22); }
+.lvup__mark {
+  position: absolute; z-index: 2; right: 46px; bottom: 18px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .28));
+  animation: lvup-pop .6s var(--ease-spring) .55s both;
+}
+.lvup__kick { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ffd978; }
+.lvup__title { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; }
+.lvup__sub { margin: 2px 0 0; font-size: 14px; color: rgba(255, 255, 255, .82); }
+.lvup__perks {
+  list-style: none; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 300px;
+  margin: 16px 0 0; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, .1); text-align: left;
+}
+.lvup__perks li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.lvup__perks li svg { flex-shrink: 0; margin-top: 2px; color: #ffd978; }
+.lvup__next { margin: 12px 0 0; font-size: 13px; color: rgba(255, 255, 255, .7); }
+.lvup__btn { width: 100%; max-width: 300px; margin-top: 22px; background: #fff; color: #0b5f5e; }
+.lvup > .lvup__kick, .lvup > .lvup__title, .lvup > .lvup__sub, .lvup > .lvup__perks, .lvup > .lvup__next, .lvup > .lvup__btn {
+  animation: lvup-up .5s var(--ease-out) both;
+}
+.lvup > .lvup__kick { animation-delay: .35s; }
+.lvup > .lvup__title { animation-delay: .45s; }
+.lvup > .lvup__sub { animation-delay: .55s; }
+.lvup > .lvup__perks { animation-delay: .7s; }
+.lvup > .lvup__next { animation-delay: .8s; }
+.lvup > .lvup__btn { animation-delay: .9s; }
+@keyframes lvup-bg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lvup-spin { to { transform: rotate(360deg); } }
+@keyframes lvup-pop { from { opacity: 0; transform: scale(.3) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes lvup-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.btoast {
+  position: absolute; z-index: 90; left: 16px; right: 16px; top: calc(14px + env(safe-area-inset-top));
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16); font: inherit; text-align: left; cursor: pointer;
+  animation: btoast 3s var(--ease-out) both;
+}
+.btoast .bmed { flex-shrink: 0; }
+.btoast__txt { display: flex; flex-direction: column; min-width: 0; }
+.btoast__kick { font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--agent); }
+.btoast__txt b { font-size: 14.5px; }
+.btoast__desc { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes btoast {
+  0% { opacity: 0; transform: translateY(-16px) scale(.97); }
+  9%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lvup, .lvup__rays, .lvup__mark, .lvup > * { animation: none !important; }
+  .btoast { animation: none; }
+}

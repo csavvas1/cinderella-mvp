@@ -99,6 +99,8 @@ import Messages from "./screens/customer/Messages";
 import Jobs from "./screens/agent/Jobs";
 import Calendar from "./screens/agent/Calendar";
 import Referrals from "./screens/agent/Referrals";
+import LevelUpOverlay from "./components/LevelUpOverlay";
+import BadgeToast from "./components/BadgeToast";
 import BusinessJobs from "./screens/business/Jobs";
 import BusinessCalendar from "./screens/business/Calendar";
 import BusinessTeam from "./screens/business/Team";
@@ -528,6 +530,7 @@ function Shell() {
         </PullToRefresh>
       </div>
       <TabBar />
+      {role === "agent" && !agentLivePending && !reconsent && <><LevelUpOverlay /><BadgeToast /></>}
       {agentLivePending && <AgentLiveModal onJobs={() => goLive("/agent/jobs")} onReferrals={() => goLive("/agent/referrals")} />}
       {staffOnboarding && !supportOpen && <StaffOnboarding onSupport={openSupport} />}
       {reconsent && !agentLivePending && !supportOpen && (
