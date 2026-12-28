@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Zap } from "lucide-react";
+import { Check, Flame, Zap } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import type { Job } from "../../types";
 import Mascot, { PageHeader } from "../../components/Mascot";
@@ -9,6 +9,10 @@ import { PushSoftPrompt, STAFF_PAUSE_MSG } from "../../components/PushGate";
 import { useMyCompany } from "../business/shared";
 import { usePushHealth } from "../../lib/usePushHealth";
 import { t, tn, LOCALE } from "../../lib/i18n";
+import { EMPTY_STATS, LEVELS, nextLevelInfo } from "../../data/levels";
+import { LevelMark } from "../../components/LevelMark";
+import { LevelsSheet } from "../../components/LevelsSheet";
+import AchievementsSheet from "../../components/AchievementsSheet";
 
 function addHours(time: string, h: number) {
   const [hh, mm] = time.split(":").map(Number);
@@ -39,10 +43,52 @@ function expiryLabel(ms: number) {
   return t("Expires in {n}m", { n: m });
 }
 
+const IB_TIP_KEY = "ib-tip-seen";
+
+function JobsLevelChips() {
+  const { cleanerStats } = useStore();
+  const [open, setOpen] = useState<"levels" | "badges" | null>(null);
+  const s = cleanerStats ?? EMPTY_STATS;
+  const nx = nextLevelInfo(s);
+  // Starts empty and fills on mount so the bar visibly grows.
+  const [fill, setFill] = useState(0);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setFill(nx.jobsPct));
+    return () => cancelAnimationFrame(id);
+  }, [nx.jobsPct]);
+  return (
+    <>
+      <div className="lvchips">
+        <button type="button" className="lvc" onClick={() => setOpen("levels")}>
+          <LevelMark level={s.level} size={20} />
+          <span>{t(LEVELS[s.level - 1].name)}</span>
+          {nx.next && <span className="lvc__bar"><i style={{ width: fill + "%" }} /></span>}
+        </button>
+        {s.streak > 0 && (
+          <button type="button" className="lvc lvc--streak" onClick={() => setOpen("badges")} aria-label={t("Week streak: {n}", { n: s.streak })}>
+            <Flame size={16} className="lvc__flame" /><span>{s.streak}</span>
+          </button>
+        )}
+      </div>
+      {open === "levels" && <LevelsSheet onClose={() => setOpen(null)} />}
+      {open === "badges" && <AchievementsSheet onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 export default function Jobs() {
   const { jobs, dismissJob, acknowledgeJob, myUid, agentProfile, setAgentProfile, accountKind } = useStore();
   const nav = useNavigate();
   const instantOn = agentProfile.instantBook !== false;
+  const [ibTip, setIbTip] = useState(() => {
+    try { return localStorage.getItem(IB_TIP_KEY) !== "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    if (!ibTip) return;
+    try { localStorage.setItem(IB_TIP_KEY, "1"); } catch { /* private mode */ }
+    const id = setTimeout(() => setIbTip(false), 6000);
+    return () => clearTimeout(id);
+  }, [ibTip]);
   const [now, setNow] = useState(() => Date.now());
   const pushHealth = usePushHealth();
   const [promptOff, setPromptOff] = useState(() => sessionStorage.getItem("push-prompt-agent") === "later");
@@ -93,7 +139,7 @@ export default function Jobs() {
 
   return (
     <div className="pad">
-      <PageHeader title={t("Jobs")} scene="jobs" />
+      <PageHeader title={t("Jobs")} scene="jobs"><JobsLevelChips /></PageHeader>
       {showPrompt && (
         <PushSoftPrompt
           health={pushHealth}
@@ -114,26 +160,21 @@ export default function Jobs() {
           <span className="dot-sep">·</span>
           <span><b style={{ color: "var(--red)" }}>{nCancelled}</b> {t("cancelled")}</span>
         </>}
-      </div>
-
-      <button
-        type="button"
-        className="instantrow"
-        role="switch"
-        aria-checked={instantOn}
-        onClick={() => setAgentProfile({ ...agentProfile, instantBook: !instantOn })}
-      >
-        <Zap size={18} className="instantrow__icon" />
-        <span className="instantrow__txt">
-          <b>{t("Instant booking")}</b>
-          <span className="tiny muted">
-            {instantOn
-              ? t("Requests within your hours confirm automatically")
-              : t("You review each request and have 1 hour to accept")}
-          </span>
+        <span className="ibpill">
+          <button type="button" className="ibpill__lbl" onClick={() => setIbTip((v) => !v)}>
+            <Zap size={14} />{t("Instant booking")}
+          </button>
+          <button type="button" className="ibpill__sw" role="switch" aria-checked={instantOn} aria-label={t("Instant booking")}
+            onClick={() => setAgentProfile({ ...agentProfile, instantBook: !instantOn })}>
+            <span className={"switch sm" + (instantOn ? " on" : "")}><span className="switch__dot" /></span>
+          </button>
         </span>
-        <span className={"switch sm" + (instantOn ? " on" : "")}><span className="switch__dot" /></span>
-      </button>
+      </div>
+      {ibTip && (
+        <div className="ibtip" role="status" onClick={() => setIbTip(false)}>
+          {instantOn ? t("Requests within your working hours are confirmed automatically.") : t("You review each request and have 1 hour to accept")}
+        </div>
+      )}
 
       {days.length === 0 && (
         <div className="emptyjobs">

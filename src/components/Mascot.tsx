@@ -1154,11 +1154,12 @@ export function Scene({ kind }: { kind: SceneKind }) {
 
 // Page title on the left, the page's own sponge scene on the right. Sits in the
 // page flow, so it scrolls away with content and never covers a control.
-export function PageHeader({ title, scene }: { title: ReactNode; scene: SceneKind }) {
+export function PageHeader({ title, scene, children }: { title: ReactNode; scene: SceneKind; children?: ReactNode }) {
   return (
     <div className="phead">
       <div className="phead__text">
         <h1 className="h1">{title}</h1>
+        {children}
       </div>
       <Scene kind={scene} />
     </div>

@@ -2836,17 +2836,9 @@ input[type="range"]::-webkit-slider-thumb {
 /* ---------- agent jobs grouping ---------- */
 .jobs__summary {
   display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted);
-  margin: 4px 2px 2px;
+  margin: 4px 2px 2px; flex-wrap: wrap; row-gap: 6px;
 }
 .jobs__summary .dot-sep { opacity: .5; }
-.instantrow {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  margin: 12px 0 2px; padding: 12px 14px; border-radius: 14px; cursor: pointer;
-  background: var(--card); border: 1px solid var(--border); color: var(--text); font: inherit;
-}
-.instantrow__icon { color: var(--agent); flex-shrink: 0; }
-.instantrow__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.instantrow__txt b { font-size: 14px; }
 .jobrow__expiry { color: var(--amber); font-weight: 700; }
 .jobs__day {
   display: flex; align-items: center; justify-content: space-between;
@@ -4500,6 +4492,37 @@ input[type="range"]::-webkit-slider-thumb {
   60%  { transform: scale(1.5) rotate(15deg); }
   100% { transform: scale(1) rotate(0); }
 }
+/* Signed-out cold open (no mascot): soap bubbles drift up while the name fades in
+   from a soft blur, then the name glides to the login hero and the bubbles sink
+   behind the rising sheet. Keep in step with COLD_OUT_MS. */
+.splash--intro.splash--calm .splash__mark { animation: splashMarkSoft .9s .45s cubic-bezier(.22, 1, .36, 1) both; }
+.splash--intro.splash--calm .wm__spark { animation-delay: 1.05s; }
+@keyframes splashMarkSoft { from { opacity: 0; transform: scale(.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.splash__bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; }
+.splash__bw { position: absolute; opacity: 0; will-change: transform, opacity; animation: splashBubUp var(--du) var(--d) cubic-bezier(.4, .05, .7, .95) both; }
+.splash__bq {
+  display: block; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .62); will-change: transform;
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .9) 0 9%, rgba(255, 255, 255, .12) 22%, rgba(127, 220, 212, .10) 62%, rgba(190, 240, 255, .28) 88%, rgba(255, 220, 250, .25));
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, .25), 0 0 10px rgba(127, 220, 212, .15);
+  animation: splashBubSway var(--sd) var(--sp) ease-in-out infinite alternate;
+}
+@keyframes splashBubUp {
+  0%   { opacity: 0; transform: translateY(0) scale(.35); }
+  12%  { opacity: 1; }
+  20%  { transform: translateY(calc(var(--h) * -.16)) scale(1); }
+  78%  { opacity: .95; }
+  100% { opacity: 0; transform: translateY(calc(var(--h) * -1)) scale(1.08); }
+}
+@keyframes splashBubSway {
+  from { transform: translateX(calc(var(--sw) * -1)) scale(1.03, .97); }
+  to   { transform: translateX(var(--sw)) scale(.97, 1.03); }
+}
+.splash--morph .splash__bubbles { animation: splashBubTuck .7s .06s var(--ease-spring) both, splashFade .45s .5s ease both; }
+@keyframes splashBubTuck { from { clip-path: inset(0 0 var(--b0) 0); } to { clip-path: inset(0 0 var(--b1) 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .splash__bubbles { display: none; }
+  .splash--intro.splash--calm .splash__mark { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .splash--intro .splash__hero, .splash--intro .splash__hero .msc__arm, .splash--intro .splash__hero .msc__eyes,
   .splash--intro .wm__spark, .splash--intro .splash__layer--main::before { animation: none; }
@@ -5222,11 +5245,11 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 /* the buddy peeks over the sheet, still (no bob), its lower body tucked behind the top
    edge; its own arms are hidden and two hands drawn above the sheet grip the edge */
 .sx__buddy { position: absolute; z-index: 0; top: -120px; left: 50%; margin-left: -78px; pointer-events: none; }
-.sx__buddy > .msc { animation: sxRise .5s .3s ease-out both; }
+.sx__buddy > .msc { animation: sxRise .45s .1s ease-out both; }
 /* above the sheet so its shadow never shades the body; clipped at the sheet's top edge (120px down) instead */
 .sx__buddy:not(.sx__buddy--hop) { z-index: 2; clip-path: polygon(-200px -200px, calc(100% + 200px) -200px, calc(100% + 200px) 120px, -200px 120px); }
 .sx__buddy:not(.sx__buddy--hop) .msc__arm, .sx__buddy:not(.sx__buddy--hop) .msc__larm { opacity: 0; }
-.sx__grip { position: absolute; z-index: 2; top: -120px; left: 50%; width: 156px; height: 156px; margin-left: -78px; pointer-events: none; animation: sxRise .5s .3s ease-out both; }
+.sx__grip { position: absolute; z-index: 2; top: -120px; left: 50%; width: 156px; height: 156px; margin-left: -78px; pointer-events: none; animation: sxRise .45s .1s ease-out both; }
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
@@ -5238,7 +5261,9 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx--enter .sx__hero > :not(svg) { animation: sxFade .45s .55s ease both; }
 .sx--enter .sx__wrap { animation: sxEnterUp .7s .06s var(--ease-spring) both; }
 .sx--enter .sx__buddy > .msc { animation: sxShow .1s .78s linear both; }
-.sx--enter .sx__grip { animation: sxRise .35s .74s ease-out both; }
+.sx--enter .sx__grip { animation: sxRise .3s .5s ease-out both; }
+/* no sponge glides in on the calm open: buddy and hands ride up with the sheet */
+.sx--enter.sx--calm .sx__buddy > .msc, .sx--enter.sx--calm .sx__grip { animation: none; }
 @keyframes sxEnterUp { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes sxShow { from { opacity: 0; } to { opacity: 1; } }
 /* both hands grip the sheet edge; now and then the right hand lets go and the plain splash arm swings out
@@ -5555,3 +5580,36 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .lvx .minibadge { flex-shrink: 0; min-width: 70px; text-align: center; }
 .lvx__d { flex: 1; min-width: 0; }
 .lvx em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
+
+/* ---------- engagement (cleaners): Jobs header chips + compact Instant booking ---------- */
+.lvchips { display: flex; gap: 6px; margin-top: 8px; }
+.lvc {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 5px;
+  border: 1px solid var(--border); border-radius: 99px; background: var(--card); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+  transition: transform .15s var(--ease-out);
+}
+.lvc:active { transform: scale(.96); }
+.lvc--streak { gap: 4px; padding: 0 10px 0 8px; }
+.lvc__flame { color: #e8603c; fill: rgba(232, 96, 60, .18); }
+.lvc__bar { width: 30px; height: 4px; border-radius: 99px; background: var(--surface); overflow: hidden; }
+.lvc__bar i { display: block; height: 100%; border-radius: inherit; background: var(--agent); transition: width .9s var(--ease-out); }
+
+.ibpill { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.ibpill__lbl {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.ibpill__lbl svg { color: var(--agent); }
+.ibpill__sw { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; }
+.ibtip {
+  position: relative; max-width: 260px; margin: 8px 2px 0 auto; padding: 9px 12px; border-radius: 12px;
+  background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.4; cursor: pointer;
+  animation: ibtip-in .25s var(--ease-out) both;
+}
+.ibtip::before {
+  content: ""; position: absolute; top: -5px; right: 54px; width: 10px; height: 10px;
+  border-radius: 2px; background: inherit; transform: rotate(45deg);
+}
+@keyframes ibtip-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ibtip { animation: none; } .lvc__bar i { transition: none; } }
