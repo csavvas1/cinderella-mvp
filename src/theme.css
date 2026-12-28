@@ -4499,21 +4499,22 @@ input[type="range"]::-webkit-slider-thumb {
 .splash--intro.splash--calm .wm__spark { animation-delay: 1.05s; }
 @keyframes splashMarkSoft { from { opacity: 0; transform: scale(.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .splash__bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; }
-/* rise is one linear move (no mid-way keyframe, so no ease-out/ease-in stall);
-   the fade runs as its own animation */
+/* Vertical rise is one linear move (a mid-way keyframe would stall it); the sideways
+   meander runs on `translate` so the two combine into a curving path. Bubbles start
+   below the bottom edge and finish above the top, so nothing fades. */
 .splash__bw {
-  position: absolute; opacity: 0; will-change: transform, opacity;
-  animation: splashBubUp var(--du) var(--d) linear both, splashBubFade var(--du) var(--d) linear both;
+  position: absolute; bottom: -60px; will-change: transform, translate;
+  animation: splashBubUp var(--du) var(--d) linear both, splashBubDrift var(--du) var(--d) ease-in-out both;
 }
 .splash__bq {
   display: block; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .55); will-change: transform;
   background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .85) 0 9%, rgba(255, 255, 255, .1) 22%, rgba(127, 220, 212, .08) 62%, rgba(190, 240, 255, .22) 88%, rgba(255, 220, 250, .2));
   animation: splashBubSway var(--sd) var(--sp) ease-in-out infinite alternate;
 }
-@keyframes splashBubUp { from { transform: translateY(0); } to { transform: translateY(calc(var(--h) * -1)); } }
-@keyframes splashBubFade { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes splashBubUp { from { transform: translateY(0); } to { transform: translateY(calc(-100cqh - 120px)); } }
+@keyframes splashBubDrift { 0% { translate: 0 0; } 33% { translate: var(--x1) 0; } 66% { translate: var(--x2) 0; } 100% { translate: var(--x3) 0; } }
 @keyframes splashBubSway { from { transform: translateX(calc(var(--sw) * -1)); } to { transform: translateX(var(--sw)); } }
-.splash--morph .splash__bubbles { animation: splashBubTuck .7s .06s var(--ease-spring) both, splashFade .45s .5s ease both; }
+.splash--morph .splash__bubbles { animation: splashBubTuck .7s .06s var(--ease-spring) both; }
 @keyframes splashBubTuck { from { clip-path: inset(0 0 var(--b0) 0); } to { clip-path: inset(0 0 var(--b1) 0); } }
 @media (prefers-reduced-motion: reduce) {
   .splash__bubbles { display: none; }

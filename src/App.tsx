@@ -875,37 +875,40 @@ function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null, bub: H
 // Signed-out cold open: soap bubbles drift up behind the name instead of the
 // mascot waving, so the wave is saved for after signing in.
 const bubRnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-const SPLASH_BUBBLES = Array.from({ length: 16 }, (_, i) => {
-  const n = 16, s = 12 + bubRnd(i, 11) * 30;
-  const l = (((i * 7) % n) + 0.2 + bubRnd(i, 12) * 0.6) / n * 100;
-  // the first few start part-way up so the screen fills at once
-  const y = i < n * 0.45 ? bubRnd(i, 18) * 46 : -1;
-  const du = (2.9 - ((s - 12) / 30) * 0.5 + bubRnd(i, 14) * 0.3) * (y < 0 ? 1 : 0.945 - (y / 100) * 0.89);
-  const sd = 1.8 + bubRnd(i, 16) * 0.8;
-  return (
-    <i key={i} className="splash__bw" style={{
-      left: `calc(${l.toFixed(1)}% - ${(s / 2).toFixed(0)}px)`,
-      bottom: y < 0 ? "-56px" : `${y.toFixed(1)}%`,
-      "--h": y < 0 ? "calc(100cqh + 112px)" : `calc(${(100 - y).toFixed(1)}cqh + 56px)`,
-      "--d": `${(i / n + bubRnd(i, 13) * 0.08).toFixed(2)}s`,
-      "--du": `${du.toFixed(2)}s`,
-    } as CSSProperties}>
-      <i className="splash__bq" style={{
-        width: s, height: s,
-        "--sw": `${(2 + bubRnd(i, 15) * 4).toFixed(1)}px`,
-        "--sd": `${sd.toFixed(2)}s`,
-        "--sp": `${(-bubRnd(i, 17) * sd).toFixed(2)}s`,
-      } as CSSProperties} />
-    </i>
-  );
+const BUB_N = 16, BUB_PRE = 7;
+const BUB = Array.from({ length: BUB_N }, (_, i) => {
+  const s = 12 + bubRnd(i, 11) * 30;
+  const l = (((i * 7) % BUB_N) + 0.2 + bubRnd(i, 12) * 0.6) / BUB_N * 100;
+  const du = 3.4 - ((s - 12) / 30) * 0.7 + bubRnd(i, 14) * 0.5; // bigger bubbles rise a little faster
+  // the first few are already on their way up when the curtain appears
+  const d = i < BUB_PRE ? -du * (0.15 + bubRnd(i, 18) * 0.55) : ((i - BUB_PRE) / (BUB_N - BUB_PRE)) * 1.3 + bubRnd(i, 13) * 0.1;
+  const span = 14 + s * 0.6;
+  const x = (k: number) => `${((bubRnd(i, k) - 0.5) * 2 * span).toFixed(0)}px`;
+  const sd = 1.1 + bubRnd(i, 16) * 0.8;
+  return { s, l, du, d, x1: x(21), x2: x(22), x3: x(23), sw: 3 + bubRnd(i, 15) * 4, sd, sp: -bubRnd(i, 17) * sd };
 });
+const SPLASH_BUB_END_MS = Math.max(...BUB.map((b) => b.d + b.du)) * 1000;
+const SPLASH_BUBBLES = BUB.map((b, i) => (
+  <i key={i} className="splash__bw" style={{
+    left: `calc(${b.l.toFixed(1)}% - ${(b.s / 2).toFixed(0)}px)`,
+    "--d": `${b.d.toFixed(2)}s`, "--du": `${b.du.toFixed(2)}s`,
+    "--x1": b.x1, "--x2": b.x2, "--x3": b.x3,
+  } as CSSProperties}>
+    <i className="splash__bq" style={{
+      width: b.s, height: b.s,
+      "--sw": `${b.sw.toFixed(1)}px`, "--sd": `${b.sd.toFixed(2)}s`, "--sp": `${b.sp.toFixed(2)}s`,
+    } as CSSProperties} />
+  </i>
+));
 
 function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
   const [morph, setMorph] = useState(false);
   const [intro] = useState(() => !splashIntroPlayed);
-  const [calm] = useState(() => intro && toLogin);
+  const [calm, setCalm] = useState(() => intro && toLogin);
+  const mountAt = useRef(performance.now());
+  const hidOnce = useRef(false);
   const [mood, setMood] = useState<"wave" | "scrub" | "glad">(intro ? "wave" : "scrub");
   const toLoginRef = useRef(toLogin);
   toLoginRef.current = toLogin;
@@ -926,8 +929,11 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
       setRender(true);
       setDown(false);
       setMorph(false);
+      // bubbles are only for the signed-out cold open; later raises get the mascot
+      if (hidOnce.current) setCalm(false);
       return;
     }
+    hidOnce.current = true;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current, bubFly.current)) {
       setMorph(true);
@@ -938,7 +944,9 @@ function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
     // Unmount once the wave pour has finished. Cleanup must clear it, and
     // re-running must re-arm it: a ref latch here used to skip re-arming under
     // StrictMode and left the curtain mounted.
-    const t = setTimeout(() => setRender(false), 1000);
+    // calm open: stay mounted (click-through) until the last bubble has risen off screen
+    const hold = calm && !still ? Math.max(1000, SPLASH_BUB_END_MS - (performance.now() - mountAt.current) + 100) : 1000;
+    const t = setTimeout(() => setRender(false), hold);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
