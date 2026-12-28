@@ -205,6 +205,8 @@ function makeNotif(n: Omit<AppNotification, "id" | "createdAt" | "read">): AppNo
 // so the same job event isn't alerted twice. Everything else — reviews, tips,
 // refunds, booking modifications — has no Jobs-tab home and stays in the bell.
 const AGENT_JOBS_TAB_KINDS = new Set(["booking_new", "booking_cancelled", "booking_modified"]);
+// In-flight booking INSERT/UPDATE requests; dbInsertJobs waits on these.
+let bookingWrites: Promise<unknown> = Promise.resolve();
 function bellHidesForAgent(role: Role, kind: string): boolean {
   return role === "agent" && AGENT_JOBS_TAB_KINDS.has(kind);
 }
@@ -910,13 +912,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line no-console
     if (error) console.error(`${what} failed:`, error.message);
   };
+  // Job INSERTs wait for in-flight booking writes: the server checks each job
+  // against its booking (same customer, cleaner and date).
+  function trackBookingWrite(p: PromiseLike<unknown>) {
+    bookingWrites = Promise.all([bookingWrites, p]).catch(() => undefined);
+  }
   function dbInsertBookings(bs: Booking[]) {
     if (!isRealUser || !currentKey || bs.length === 0) return;
-    supabase.from("bookings").insert(bs.map((b) => ({ ...bookingToRow(b), user_id: currentKey }))).then(logErr("booking insert"));
+    trackBookingWrite(supabase.from("bookings").insert(bs.map((b) => ({ ...bookingToRow(b), user_id: currentKey }))).then(logErr("booking insert")));
   }
   function dbUpsertBooking(b: Booking) {
     if (!isRealUser || !currentKey) return;
-    supabase.from("bookings").update(bookingToRow(b)).eq("id", b.id).eq("user_id", currentKey).then(logErr("booking update"));
+    trackBookingWrite(supabase.from("bookings").update(bookingToRow(b)).eq("id", b.id).eq("user_id", currentKey).then(logErr("booking update")));
   }
   // patch specific booking columns by id (for status flips etc.)
   function dbPatchBooking(id: string, cols: Record<string, unknown>) {
@@ -929,8 +936,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   function dbInsertJobs(js: Job[]): Promise<void> {
     if (!isRealUser || !currentKey || js.length === 0) return Promise.resolve();
-    return Promise.resolve(
-      supabase.from("jobs").insert(js.map((j) => ({ ...jobToRow(j), customer_uid: currentKey }))).then(logErr("job insert")),
+    const uid = currentKey;
+    return bookingWrites.then(() =>
+      supabase.from("jobs").insert(js.map((j) => ({ ...jobToRow(j), customer_uid: uid }))).then(logErr("job insert")),
     );
   }
   function dbPatchJob(id: string, cols: Record<string, unknown>) {

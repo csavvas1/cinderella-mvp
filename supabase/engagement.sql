@@ -554,3 +554,208 @@ begin
   new.cleaner_pay := gross - new.cleaner_commission;
   return new;
 end $function$;
+
+-- ===== Engagement Phase 3 hardening: booking-backed jobs, one review per job, no-show streak, expert_since =====
+-- Apply from this header to the end of the file. Idempotent.
+
+alter table cleaner_stats add column if not exists expert_since timestamptz;
+alter table reviews add column if not exists job_id uuid references jobs(id) on delete set null;
+
+-- Jobs written by end users must be backed by their own booking for the same
+-- cleaner and date. The client inserts the booking first, but booking and job are
+-- separate requests, so the pair is checked from whichever side lands second.
+-- Both sides take the same per-booking advisory lock, so the second statement
+-- waits for the first to commit and then sees its row.
+create or replace function jobs_engagement_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  today date := (now() at time zone 'Europe/Nicosia')::date;
+  b bookings;
+begin
+  if auth.role() = 'authenticated' then
+    if tg_op = 'INSERT' then
+      if new.status = 'completed' or new.cleaner_cancelled_at is not null then
+        raise exception 'jobs: status completed and cleaner cancel are server-only';
+      end if;
+      if new.status is null or new.status not in ('pending', 'approved')
+         or new.date is null or new.date < today or new.booking_id is null then
+        raise exception 'jobs: change not allowed';
+      end if;
+      perform pg_advisory_xact_lock(hashtextextended('booking:' || new.booking_id::text, 0));
+      select * into b from bookings where id = new.booking_id;
+      if found and (b.user_id is distinct from auth.uid()
+                    or (new.cleaner_uid is not null and b.cleaner_id is distinct from new.cleaner_uid::text)
+                    or b.date is distinct from new.date) then
+        raise exception 'jobs: change not allowed';
+      end if;
+    else
+      if (new.status = 'completed' and old.status is distinct from 'completed')
+         or new.cleaner_cancelled_at is distinct from old.cleaner_cancelled_at then
+        raise exception 'jobs: status completed and cleaner cancel are server-only';
+      end if;
+      if new.booking_id is distinct from old.booking_id then
+        raise exception 'jobs: change not allowed';
+      end if;
+      if old.status = 'completed' and (new.status is distinct from old.status
+           or new.cleaner_uid is distinct from old.cleaner_uid
+           or new.date is distinct from old.date) then
+        raise exception 'jobs: change not allowed';
+      end if;
+      if new.cleaner_uid is distinct from old.cleaner_uid and old.status is distinct from 'pending' then
+        raise exception 'jobs: change not allowed';
+      end if;
+      if new.date is distinct from old.date and (new.date is null or new.date < today) then
+        raise exception 'jobs: change not allowed';
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Booking side of the same check: a job already pointing at this booking must
+-- belong to the same customer, cleaner and date.
+create or replace function bookings_job_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.role() = 'authenticated' then
+    perform pg_advisory_xact_lock(hashtextextended('booking:' || new.id::text, 0));
+    if exists (select 1 from jobs j where j.booking_id = new.id
+                 and (j.customer_uid is distinct from new.user_id
+                      or (j.cleaner_uid is not null and j.cleaner_uid::text is distinct from new.cleaner_id)
+                      or j.date is distinct from new.date)) then
+      raise exception 'bookings: change not allowed';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_bookings_job_guard on bookings;
+create trigger trg_bookings_job_guard before insert on bookings
+  for each row execute function bookings_job_guard();
+
+-- Completed jobs that count: backed by a live booking of the same customer and
+-- cleaner (one job per booking), not fully refunded, never self-booked.
+create or replace function counted_jobs(uid uuid) returns setof jobs
+language sql stable security definer set search_path = public as $$
+  select distinct on (j.booking_id) j.* from jobs j
+  join bookings b on b.id = j.booking_id
+  where j.cleaner_uid = uid and j.status = 'completed'
+    and j.customer_uid is distinct from j.cleaner_uid
+    and b.status is distinct from 'cancelled'
+    and b.user_id = j.customer_uid
+    and b.cleaner_id = j.cleaner_uid::text
+    and not (coalesce(b.refund->>'status', '') = 'approved'
+             and coalesce((b.refund->>'amount')::numeric, b.total, 0) >= coalesce(b.total, 0))
+  order by j.booking_id, j.date, j.created_at
+$$;
+
+-- Reviews: never about yourself, and one per author per job. End-user inserts get
+-- job_id assigned here (the latest eligible job not yet reviewed by the author);
+-- older reviews without job_id still count against the author's eligible jobs.
+create or replace function reviews_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare jid uuid;
+begin
+  if new.author_id is not null and new.author_id::text = new.cleaner_id then
+    raise exception 'reviews: change not allowed';
+  end if;
+  if tg_op = 'INSERT' and auth.role() = 'authenticated' then
+    if (select count(*) from jobs j
+         where j.customer_uid = new.author_id and j.cleaner_uid::text = new.cleaner_id
+           and j.status::text in ('completed', 'approved', 'modified') and j.date <= current_date)
+       <= (select count(*) from reviews r where r.author_id = new.author_id and r.cleaner_id = new.cleaner_id) then
+      raise exception 'reviews: change not allowed';
+    end if;
+    select j.id into jid from jobs j
+     where j.customer_uid = new.author_id and j.cleaner_uid::text = new.cleaner_id
+       and j.status::text in ('completed', 'approved', 'modified') and j.date <= current_date
+       and (new.job_id is null or j.id = new.job_id)
+       and not exists (select 1 from reviews r where r.author_id = new.author_id and r.job_id = j.id)
+     order by j.date desc, j.created_at desc limit 1;
+    if jid is null then
+      raise exception 'reviews: change not allowed';
+    end if;
+    new.job_id := jid;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_reviews_guard on reviews;
+create trigger trg_reviews_guard before insert or update on reviews
+  for each row execute function reviews_guard();
+create unique index if not exists reviews_author_job_uniq on reviews (author_id, job_id) where job_id is not null;
+
+-- Streak: an approved "Cleaner didn't show up" refund is a cancel at the end of
+-- the booking's day (resets to 0 and blocks that week).
+create or replace function replay_cleaner_streak(uid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare e record; st int := 0; best int := 0; lw date;
+begin
+  for e in
+    select 'done' k, (date::timestamp at time zone 'Europe/Nicosia') ts, date_trunc('week', date)::date wk
+      from counted_jobs(uid)
+    union all
+    select 'cancel', cleaner_cancelled_at, nicosia_week(cleaner_cancelled_at)
+      from jobs where cleaner_uid = uid and cleaner_cancelled_at is not null
+    union all
+    select 'cancel', ((b.date + 1)::timestamp at time zone 'Europe/Nicosia') - interval '1 second',
+           date_trunc('week', b.date)::date
+      from bookings b
+     where b.cleaner_id = uid::text and b.date is not null
+       and b.refund->>'status' = 'approved' and b.refund->>'reason' = 'Cleaner didn''t show up'
+    order by 2
+  loop
+    if e.k = 'cancel' then st := 0; lw := e.wk;
+    elsif lw is null or e.wk > lw then st := st + 1; best := greatest(best, st); lw := e.wk;
+    end if;
+  end loop;
+  update cleaner_stats set streak = st, best_streak = greatest(best_streak, best), last_week = lw
+   where user_id = uid;
+end $$;
+
+-- expert_since: set once, the first time the level reaches Expert (4) or higher.
+create or replace function recompute_cleaner_stats(uid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare n int; c int; rt numeric; rv int; cr numeric; lvl smallint;
+begin
+  if uid is null then return; end if;
+  select coalesce(customer_rating, 0), coalesce(customer_reviews_count, 0) into rt, rv from users where id = uid;
+  if not found then return; end if;
+  select count(*) into n from counted_jobs(uid);
+  select count(*) into c from jobs where cleaner_uid = uid and cleaner_cancelled_at is not null;
+  cr := case when n + c > 0 then c::numeric / (n + c) else 0 end;
+  lvl := case
+    when n >= 100 and rt >= 4.8 and cr < 0.03 then 5
+    when n >= 40 and rt >= 4.7 then 4
+    when n >= 25 and rt >= 4.6 then 3
+    when n >= 10 and rt >= 4.5 then 2
+    else 1 end;
+  insert into cleaner_stats as s (user_id, jobs, rating, reviews, cancels, cancel_rate, level, level_seen, expert_since)
+  values (uid, n, rt, rv, c, round(cr, 4), lvl, 1, case when lvl >= 4 then now() end)
+  on conflict (user_id) do update set
+    jobs = excluded.jobs, rating = excluded.rating, reviews = excluded.reviews,
+    cancels = excluded.cancels, cancel_rate = excluded.cancel_rate,
+    level = greatest(s.level, excluded.level),
+    expert_since = coalesce(s.expert_since, case when greatest(s.level, excluded.level) >= 4 then now() end),
+    updated_at = now();
+  perform replay_cleaner_streak(uid);
+  perform award_cleaner_badges(uid);
+end $$;
+
+update cleaner_stats set expert_since = now() where level >= 4 and expert_since is null;
+
+-- Nightly: Team builder, then refresh every rollup, including cleaners with jobs
+-- but no stats row yet.
+create or replace function engagement_nightly() returns void
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  perform award_team_builder();
+  for u in select user_id from cleaner_stats
+           union
+           select distinct cleaner_uid from jobs where cleaner_uid is not null loop
+    perform recompute_cleaner_stats(u);
+  end loop;
+end $$;
+
+revoke all on function counted_jobs(uuid), recompute_cleaner_stats(uuid), replay_cleaner_streak(uuid),
+  engagement_nightly(), jobs_engagement_guard(), bookings_job_guard(), reviews_guard()
+  from public, anon, authenticated;
