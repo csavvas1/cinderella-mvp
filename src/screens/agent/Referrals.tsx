@@ -12,6 +12,10 @@ import { downloadStatementPdf, monthNumber } from "../../lib/statements";
 import type { Referee } from "../../context/AppStore";
 import { t, tn, LOCALE, localized } from "../../lib/i18n";
 import { reducedMotion } from "../../lib/feel";
+import { BADGES, EMPTY_STATS, LEVELS, badgeDef, badgeProgress, nextLevelInfo } from "../../data/levels";
+import { LevelMark } from "../../components/LevelMark";
+import { LevelsSheet } from "../../components/LevelsSheet";
+import AchievementsSheet from "../../components/AchievementsSheet";
 
 // Month names in the UI language; monthNumber() maps a LOCALE name back to 1-12.
 const MONTHS = localized(() => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: "long" })));
@@ -58,9 +62,85 @@ function useCountUp(target: number, active: boolean, delay = 0, ms = 800) {
 }
 const fmtCount = (v: number, target: number) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(1));
 
+const RING_R = 26;
+const RING_C = 2 * Math.PI * RING_R;
+
+function LevelCard({ active, onLevels, onBadges }: { active: boolean; onLevels: () => void; onBadges: () => void }) {
+  const { cleanerStats, achievements } = useStore();
+  const s = cleanerStats ?? EMPTY_STATS;
+  const nx = nextLevelInfo(s);
+  const ring = useCountUp(nx.jobsPct, active, 150, 900);
+  const earned = [...achievements].sort((a, b) => b.earnedAt - a.earnedAt);
+  const strip = [
+    ...earned.map((a) => ({ id: a.badge, on: true })),
+    ...badgeProgress(s, new Set(earned.map((a) => a.badge))).map((p) => ({ id: p.def.id, on: false })),
+  ].slice(0, 5);
+  const perks = nx.next ? nx.next.perks : LEVELS[4].perks;
+  return (
+    <div className="card lvcard" role="button" tabIndex={0} onClick={onLevels}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onLevels(); } }}>
+      <div className="lvcard__top">
+        <span className="lvring">
+          <svg viewBox="0 0 58 58" width="58" height="58" aria-hidden="true">
+            <circle className="lvring__track" cx="29" cy="29" r={RING_R} />
+            <circle className="lvring__bar" cx="29" cy="29" r={RING_R}
+              strokeDasharray={RING_C} strokeDashoffset={RING_C * (1 - ring / 100)} />
+          </svg>
+          <LevelMark level={s.level} size={30} />
+        </span>
+        <div className="lvcard__txt">
+          <span className="lvcard__lbl">{t("Your level · {n} of 5", { n: s.level })}</span>
+          <b className="lvcard__name">{t(LEVELS[s.level - 1].name)}</b>
+          {nx.next && nx.jobsLeft > 0 && (
+            <span className="lvcard__line">
+              {tn(nx.jobsLeft, "{n} more job to reach {level}", "{n} more jobs to reach {level}", { level: t(nx.next.name) })}
+            </span>
+          )}
+          {nx.next && (
+            <span className={"lvcard__line" + (nx.ratingOk ? " ok" : "")}>
+              {t("Rating {n}", { n: s.reviews ? s.rating.toFixed(1) : "–" })}
+              {nx.ratingOk && <Check size={13} strokeWidth={3} />}
+              <em>{t("({level} needs {n}+)", { level: t(nx.next.name), n: nx.next.rating.toFixed(1) })}</em>
+            </span>
+          )}
+          {nx.next?.maxCancelRate != null && !nx.cancelOk && (
+            <span className="lvcard__line">
+              {t("Cancellations")} {(s.cancelRate * 100).toFixed(1)}%
+              <em>{t("(needs under {n}%)", { n: Math.round(nx.next.maxCancelRate * 100) })}</em>
+            </span>
+          )}
+        </div>
+        <ChevronRight size={16} className="lvcard__chev" />
+      </div>
+      {perks.length > 0 && (
+        <div className="lvcard__perks">
+          {nx.next
+            ? t("{level} unlocks: {perks}", { level: t(nx.next.name), perks: perks.map((p) => t(p)).join(" · ") })
+            : perks.map((p) => t(p)).join(" · ")}
+        </div>
+      )}
+      <div className="lvcard__ach">
+        <span>{t("Achievements {n}/{total}", { n: earned.length, total: BADGES.length })}</span>
+        <button type="button" className="lvcard__all" onClick={(e) => { e.stopPropagation(); onBadges(); }}>{t("See all")}</button>
+      </div>
+      <div className="lvcard__badges">
+        {strip.map(({ id, on }) => {
+          const d = badgeDef(id)!;
+          const Icon = d.icon;
+          return <span key={id} className={"bmed sm" + (on ? "" : " off")} title={t(d.name)}><Icon size={16} /></span>;
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Referrals() {
-  const { referralCode, referees, jobs, myUid } = useStore();
+  const { referralCode, referees, jobs, myUid, cleanerStats } = useStore();
   const REFERRAL = getConfig().referral;
+  // Expert (4) and Royal (5) earn a bigger invite bonus.
+  const myShare = (cleanerStats?.level ?? 1) >= 4 ? getConfig().cleanerPerks.expertReferrerShare : REFERRAL.referrerShare;
+  const [showLevels, setShowLevels] = useState(false);
+  const [showBadges, setShowBadges] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showGoal, setShowGoal] = useState(false);
   const goalSwipe = useSwipeDownClose(() => setShowGoal(false));
@@ -99,7 +179,7 @@ export default function Referrals() {
   const rows = referees.map((r) => {
     const perf = monthlyPerformance(r.jobs, r.verified, r.avgRating)[month]
       ?? { month, hours: 0, earnings: 0, avgRating: r.avgRating, verified: r.verified, cancellations: 0 };
-    return { referee: r, perf, reward: rewardForMonth(perf) };
+    return { referee: r, perf, reward: rewardForMonth(perf, myShare) };
   });
   const referEarn = rows.reduce((s, x) => s + x.reward.referrerReward, 0);
 
@@ -157,6 +237,8 @@ export default function Referrals() {
         </div>
       </div>
 
+      <LevelCard active={active} onLevels={() => setShowLevels(true)} onBadges={() => setShowBadges(true)} />
+
       {/* statements */}
       <div className="card row between" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => setShowStatements(true)}>
         <b style={{ fontSize: 14 }}>{t("Earnings statements")}</b>
@@ -213,6 +295,9 @@ export default function Referrals() {
           </button>
         );
       })}
+
+      {showLevels && <LevelsSheet onClose={() => setShowLevels(false)} />}
+      {showBadges && <AchievementsSheet onClose={() => setShowBadges(false)} />}
 
       {/* statements modal */}
       {showStatements && (
@@ -284,11 +369,13 @@ export default function Referrals() {
             <div className="subhead" style={{ marginTop: 16 }}>{t("Example")}</div>
             <div className="card examplecard">
               <div className="between"><span className="muted tiny">{t("Cleaner you invited earns")}</span><b>€2,000</b></div>
-              <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Your bonus ({pct}%)", { pct: (REFERRAL.referrerShare * 100).toFixed(1) })}</span><b style={{ color: "var(--green)" }}>€{(2000 * REFERRAL.referrerShare).toFixed(0)}</b></div>
+              <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Your bonus ({pct}%)", { pct: (myShare * 100).toFixed(1) })}</span><b style={{ color: "var(--green)" }}>€{(2000 * myShare).toFixed(0)}</b></div>
               <div className="between" style={{ marginTop: 6 }}><span className="muted tiny">{t("Their bonus ({pct}%)", { pct: (REFERRAL.refereeShare * 100).toFixed(1) })}</span><b style={{ color: "var(--green)" }}>€{(2000 * REFERRAL.refereeShare).toFixed(0)}</b></div>
               <div className="divider" />
               <div className="tiny muted">
-                {t("So on a €2,000 month you each get €{amount}, for as long as they keep hitting the targets.", { amount: (2000 * REFERRAL.referrerShare).toFixed(0) })}
+                {myShare === REFERRAL.refereeShare
+                  ? t("So on a €2,000 month you each get €{amount}, for as long as they keep hitting the targets.", { amount: (2000 * myShare).toFixed(0) })
+                  : t("So on a €2,000 month you get €{you} and they get €{them}, for as long as they keep hitting the targets.", { you: (2000 * myShare).toFixed(0), them: (2000 * REFERRAL.refereeShare).toFixed(0) })}
               </div>
             </div>
 
