@@ -4429,28 +4429,67 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 
-.splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
-/* Cold-open intro, 1.8s, one continuous motion: grows and settles low, waves while drifting,
-   then glides back to rest as the name fades in. Keep in step with COLD_SPLASH_MS. */
-.splash--intro .splash__hero { animation: splashGrow 1.8s both, splashLift 1.8s both; }
-.splash--intro .splash__hero .msc__arm { animation: sxWave .9s .3s both; }
-.splash--intro .splash__mark { animation-delay: 1.25s; }
-@keyframes splashGrow {
-  0%   { scale: 1; animation-timing-function: cubic-bezier(.33, .8, .5, 1); }
-  22%  { scale: 1.55; animation-timing-function: linear; }
-  64%  { scale: 1.5; animation-timing-function: cubic-bezier(.4, 0, .25, 1); }
-  100% { scale: 1; }
+/* Curtain = three stacked layers (gold, teal, brand green on top). On exit they
+   pour upward one after another, each trailing a flowing wave edge. */
+.splash { position: absolute; inset: 0; z-index: 200; }
+.splash__layer { position: absolute; inset: 0; }
+.splash__layer--sun { background: #ffc94d; }
+.splash__layer--teal { background: #0e7c7b; }
+.splash__layer--main { background: #073a3b; }
+.splash__layer:not(.splash__layer--main) { visibility: hidden; }
+.splash--out .splash__layer { visibility: visible; }
+.splash__content { position: absolute; inset: 0; }
+.splash__wave {
+  position: absolute; top: calc(100% - 1px); left: 0; width: 200%; height: 64px; display: block;
+  visibility: hidden;
 }
-@keyframes splashLift {
-  0%   { transform: translateY(0); animation-timing-function: cubic-bezier(.33, .8, .5, 1); }
-  22%  { transform: translateY(16px); animation-timing-function: linear; }
-  64%  { transform: translateY(13px); animation-timing-function: cubic-bezier(.4, 0, .25, 1); }
-  100% { transform: translateY(0); }
+.splash--out .splash__wave { visibility: visible; animation: splashFlow 1.1s linear infinite; }
+.splash--out .splash__layer--main { animation: splashPour 1s cubic-bezier(.7, 0, .2, 1) both; }
+.splash--out .splash__layer--teal { animation: splashPour 1s .08s cubic-bezier(.7, 0, .2, 1) both; }
+.splash--out .splash__layer--sun  { animation: splashPour 1s .16s cubic-bezier(.7, 0, .2, 1) both; }
+.splash--out .splash__content { animation: splashParallax 1s cubic-bezier(.7, 0, .2, 1) both; }
+@keyframes splashFlow { to { transform: translateX(-50%); } }
+@keyframes splashPour { from { transform: translateY(0); } to { transform: translateY(-115%); } }
+@keyframes splashParallax { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-90px); opacity: 0; } }
+
+.splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
+/* Cold-open intro: soft glow blooms, sponge breathes up while waving, blinks,
+   name rises in and the gold sparkle twinkles. Keep in step with COLD_SPLASH_MS. */
+.splash__layer--main::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px 0 0 -280px;
+  border-radius: 50%; background: radial-gradient(circle, rgba(43,179,168,.42), transparent 62%);
+  opacity: 0; pointer-events: none;
+}
+.splash--intro .splash__layer--main::before { animation: splashGlow 1s ease-out both; }
+.splash--intro .splash__hero { animation: splashBreathe 1.6s ease-in-out both; }
+.splash--intro .splash__hero .msc__arm { animation: sxWave 1.15s .25s both; }
+.splash--intro .splash__hero .msc__eyes { transform-origin: 50% 56.7%; animation: splashBlink .22s 1.4s ease-in-out both; }
+.splash--intro .splash__mark { animation-delay: .5s; }
+.splash--intro .wm__spark { transform-box: fill-box; transform-origin: center; animation: splashTwinkle .75s 1s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes splashGlow { from { opacity: 0; transform: scale(.7); } to { opacity: .8; transform: scale(1); } }
+@keyframes splashBreathe {
+  0%   { transform: none; }
+  40%  { transform: translateY(-6px) scale(1.08); }
+  100% { transform: translateY(-3px) scale(1.05); }
+}
+@keyframes splashBlink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
+@keyframes splashTwinkle {
+  0%   { transform: scale(0) rotate(-120deg); }
+  60%  { transform: scale(1.5) rotate(15deg); }
+  100% { transform: scale(1) rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .splash--intro .splash__hero, .splash--intro .splash__hero .msc__arm { animation: none; }
+  .splash--intro .splash__hero, .splash--intro .splash__hero .msc__arm, .splash--intro .splash__hero .msc__eyes,
+  .splash--intro .wm__spark, .splash--intro .splash__layer--main::before { animation: none; }
+  .splash--intro .splash__layer--main::before { opacity: .8; }
   .splash--intro .splash__mark { animation-delay: 0s; }
+  /* no pour: plain quick fade out */
+  .splash--out .splash__layer, .splash--out .splash__content { animation: none; }
+  .splash--out .splash__layer:not(.splash__layer--main) { visibility: hidden; }
+  .splash--out .splash__wave { visibility: hidden; animation: none; }
+  .splash--out { animation: splashFade .3s ease both; }
 }
+@keyframes splashFade { to { opacity: 0; } }
 
 /* ---- 2-step review flow ---- */
 .revsteps { display: flex; gap: 6px; margin: 2px 0 14px; }

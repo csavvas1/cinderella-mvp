@@ -801,11 +801,16 @@ function FailMascot() {
 // later raises (sign-in, sign-out) show the settled layout straight away.
 let splashIntroPlayed = quietBoot;
 
+const SplashWave = ({ color }: { color: string }) => (
+  <svg className="splash__wave" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path fill={color} d="M0 0H1200V60Q1050 120 900 60T600 60T300 60T0 60Z" />
+  </svg>
+);
+
 // Unified full-cover branded curtain. Always mounted on top of the app. It
 // appears INSTANTLY (no slide-in — that read as a weird transition) and only
-// animates on EXIT, sliding down to reveal the app. Covers cold-open, sign-in
-// and post-login. Wordmark sits at the same 42% centre the Login screen uses so
-// there is zero jump across the handoff.
+// animates on EXIT: the green curtain pours upward with teal and gold waves
+// trailing it, revealing the app. Covers cold-open, sign-in and post-login.
 function SplashCurtain({ show }: { show: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
@@ -815,7 +820,7 @@ function SplashCurtain({ show }: { show: boolean }) {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
     if (!intro) return;
-    const t = setTimeout(() => setMood("scrub"), 2500);
+    const t = setTimeout(() => setMood("scrub"), 2000);
     return () => clearTimeout(t);
   }, [intro]);
   useEffect(() => {
@@ -826,31 +831,25 @@ function SplashCurtain({ show }: { show: boolean }) {
       return;
     }
     setDown(true);
-    // fallback unmount if transitionend never fires (reduced motion, hidden tab).
-    // Cleanup must clear it, and re-running must re-arm it: a ref latch here
-    // used to skip re-arming under StrictMode and left the curtain mounted.
-    const t = setTimeout(() => setRender(false), 700);
+    // Unmount once the wave pour has finished. Cleanup must clear it, and
+    // re-running must re-arm it: a ref latch here used to skip re-arming under
+    // StrictMode and left the curtain mounted.
+    const t = setTimeout(() => setRender(false), 1150);
     return () => clearTimeout(t);
   }, [show]);
   if (!render) return null;
   return (
     <div
       aria-hidden={down}
-      className={intro ? "splash--intro" : undefined}
-      onTransitionEnd={(e) => { if (e.target === e.currentTarget && down) setRender(false); }}
-      style={{
-        pointerEvents: down ? "none" : "auto",
-        position: "absolute", inset: 0, zIndex: 200,
-        display: "flex", flexDirection: "column", justifyContent: "space-between",
-        padding: "56px 26px 36px",
-        // flat colour + centred icon mirror Android's native PWA launch screen,
-        // so the OS splash → curtain handoff is invisible
-        background: "#073a3b",
-        transform: down ? "translateY(100%)" : "translateY(0)",
-        // only animate the exit slide; entry is instant (no transition)
-        transition: down ? "transform .5s cubic-bezier(.5,0,.2,1)" : "none",
-      }}
+      className={"splash" + (intro ? " splash--intro" : "") + (down ? " splash--out" : "")}
+      style={{ pointerEvents: down ? "none" : "auto" }}
     >
+      <div className="splash__layer splash__layer--sun"><SplashWave color="#ffc94d" /></div>
+      <div className="splash__layer splash__layer--teal"><SplashWave color="#0e7c7b" /></div>
+      {/* flat colour + centred icon mirror Android's native PWA launch screen,
+          so the OS splash → curtain handoff is invisible */}
+      <div className="splash__layer splash__layer--main"><SplashWave color="#073a3b" />
+      <div className="splash__content">
       <div aria-hidden="true" style={{
         position: "absolute", left: 0, right: 0, top: "50%",
         // sponge sized/offset to sit exactly where it is inside the 112px launch icon
@@ -866,6 +865,8 @@ function SplashCurtain({ show }: { show: boolean }) {
         alignItems: "center",
       }}>
         <span className="splash__mark"><WordmarkGreek height={40} /></span>
+      </div>
+      </div>
       </div>
     </div>
   );

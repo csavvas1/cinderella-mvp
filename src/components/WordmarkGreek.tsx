@@ -7,7 +7,7 @@ export default function WordmarkGreek({ height = 84, color = "#ffffff" }: { heig
   return (
     <svg role="img" aria-label="Σιντερέλλα" viewBox="19 -843 4569 1081" height={h} width={Math.round(h * 4.2266)} style={{ display: "inline-block", overflow: "visible" }}>
       <path d={LETTERS} fill={color} />
-      <path d={SPARKLE} fill="#ffc94d" />
+      <path className="wm__spark" d={SPARKLE} fill="#ffc94d" />
     </svg>
   );
 }
