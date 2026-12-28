@@ -14,13 +14,13 @@ const admin = createClient(
   { auth: { persistSession: false } },
 );
 
-// Must match LEVELS in src/data/levels.ts and the Greek in src/data/i18n-el.ts.
+// Must match LEVELS in src/data/levels.ts, recompute_cleaner_stats() and the Greek in src/data/i18n-el.ts.
 const LEVELS = [
-  { en: "Starter", el: "Ξεκίνημα", jobs: 0 },
-  { en: "Rising", el: "Άνοδος", jobs: 10 },
-  { en: "Pro", el: "Pro", jobs: 25 },
-  { en: "Expert", el: "Expert", jobs: 40 },
-  { en: "Royal", el: "Royal", jobs: 100 },
+  { en: "Starter", el: "Ξεκίνημα", jobs: 0, rating: 0 },
+  { en: "Rising", el: "Άνοδος", jobs: 10, rating: 4.5 },
+  { en: "Pro", el: "Pro", jobs: 25, rating: 4.6 },
+  { en: "Expert", el: "Expert", jobs: 40, rating: 4.7 },
+  { en: "Royal", el: "Royal", jobs: 100, rating: 4.8 },
 ];
 
 const RECAP_HOUR = 19;
@@ -48,7 +48,8 @@ interface Recap {
   earned: number;
   rating: number | null;
   streak: number;
-  toNext: { n: number; level: number } | null;
+  // Jobs still needed for the next level, or, with enough jobs, the rating it needs.
+  toNext: { n: number; level: number } | { rating: number; level: number } | null;
   nextWeek: number;
 }
 
@@ -58,13 +59,15 @@ function recapCopy(r: Recap, lang: string): { title: string; body: string } {
   if (lang === "el") {
     if (r.rating !== null) parts.push(`Μέση βαθμολογία ${r.rating.toFixed(1)}.`);
     if (r.streak > 0) parts.push(`Σερί ${pl(r.streak, "{n} εβδομάδα", "{n} εβδομάδες")}.`);
-    if (r.toNext) parts.push(`Μόνο ${pl(r.toNext.n, "{n} εργασία", "{n} εργασίες")} ακόμα για το επίπεδο ${LEVELS[r.toNext.level - 1].el}.`);
+    if (r.toNext && "n" in r.toNext) parts.push(`Μόνο ${pl(r.toNext.n, "{n} εργασία", "{n} εργασίες")} ακόμα για το επίπεδο ${LEVELS[r.toNext.level - 1].el}.`);
+    else if (r.toNext) parts.push(`Με βαθμολογία ${r.toNext.rating.toFixed(1)}+ περνάς στο επίπεδο ${LEVELS[r.toNext.level - 1].el}.`);
     if (r.nextWeek > 0) parts.push(`Επόμενη εβδομάδα: ${pl(r.nextWeek, "{n} κλεισμένη εργασία", "{n} κλεισμένες εργασίες")}.`);
     return { title: `Η εβδομάδα σου: ${pl(r.jobs, "{n} εργασία", "{n} εργασίες")}, €${money(r.earned)} κέρδη`, body: parts.join(" ") };
   }
   if (r.rating !== null) parts.push(`${r.rating.toFixed(1)} average rating.`);
   if (r.streak > 0) parts.push(`Streak now ${pl(r.streak, "{n} week", "{n} weeks")}.`);
-  if (r.toNext) parts.push(`Only ${pl(r.toNext.n, "{n} job", "{n} jobs")} to ${LEVELS[r.toNext.level - 1].en}.`);
+  if (r.toNext && "n" in r.toNext) parts.push(`Only ${pl(r.toNext.n, "{n} job", "{n} jobs")} to ${LEVELS[r.toNext.level - 1].en}.`);
+  else if (r.toNext) parts.push(`A ${r.toNext.rating.toFixed(1)}+ rating gets you to ${LEVELS[r.toNext.level - 1].en}.`);
   if (r.nextWeek > 0) parts.push(`Next week: ${pl(r.nextWeek, "{n} job", "{n} jobs")} booked.`);
   return { title: `Your week: ${pl(r.jobs, "{n} job", "{n} jobs")}, €${money(r.earned)} earned`, body: parts.join(" ") };
 }
@@ -116,13 +119,13 @@ serve("cleaner-recap", async (req) => {
   const weekStartUtc = new Date(nicosiaLocalToUtc(y, m, d, 0, 0)).toISOString();
   const [{ data: users, error: uErr }, { data: stats, error: sErr }, { data: reviews, error: rErr }] = await Promise.all([
     admin.from("users").select("id, lang, recap_push").in("id", uids),
-    admin.from("cleaner_stats").select("user_id, jobs, level, streak").in("user_id", uids),
+    admin.from("cleaner_stats").select("user_id, jobs, rating, level, streak").in("user_id", uids),
     admin.from("reviews").select("cleaner_id, rating").in("cleaner_id", uids).gte("created_at", weekStartUtc).range(0, 9999),
   ]);
   const qErr = uErr ?? sErr ?? rErr;
   if (qErr) return json({ error: qErr.message }, 500);
   const userOf = new Map(((users ?? []) as { id: string; lang: string | null; recap_push: boolean | null }[]).map((u) => [u.id, u]));
-  const statOf = new Map(((stats ?? []) as { user_id: string; jobs: number; level: number; streak: number }[]).map((s) => [s.user_id, s]));
+  const statOf = new Map(((stats ?? []) as { user_id: string; jobs: number; rating: number | string; level: number; streak: number }[]).map((s) => [s.user_id, s]));
   const ratings = new Map<string, number[]>();
   for (const r of (reviews ?? []) as { cleaner_id: string; rating: number | null }[]) {
     if (r.rating == null) continue;
@@ -140,14 +143,16 @@ serve("cleaner-recap", async (req) => {
     if (claimErr) continue;
     const s = statOf.get(uid);
     const level = Math.min(5, Math.max(1, Number(s?.level) || 1));
-    const left = level < 5 ? LEVELS[level].jobs - (Number(s?.jobs) || 0) : 0;
+    const next = level < 5 ? LEVELS[level] : null;
+    const left = next ? next.jobs - (Number(s?.jobs) || 0) : 0;
+    const ratingGap = !!next && left <= 0 && (Number(s?.rating) || 0) < next.rating;
     const rs = ratings.get(uid) ?? [];
     const copy = recapCopy({
       jobs: done.get(uid)!.jobs,
       earned: done.get(uid)!.earned,
       rating: rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null,
       streak: Number(s?.streak) || 0,
-      toNext: left > 0 ? { n: left, level: level + 1 } : null,
+      toNext: left > 0 ? { n: left, level: level + 1 } : ratingGap ? { rating: next!.rating, level: level + 1 } : null,
       nextWeek: booked.get(uid) ?? 0,
     }, userOf.get(uid)?.lang ?? "en");
     sent += await pushToUser(admin, uid, copy.title, copy.body, "/agent/referrals") > 0 ? 1 : 0;

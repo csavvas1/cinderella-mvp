@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { Check } from "lucide-react";
@@ -27,7 +27,24 @@ const LEVEL_UP_PATHS = ["/agent/jobs", "/agent/referrals"];
 export default function LevelUpOverlay() {
   const { cleanerStats: s, markLevelSeen, userName } = useStore();
   const { pathname } = useLocation();
-  const show = !!s && s.level > s.levelSeen && LEVEL_UP_PATHS.includes(pathname);
+  const [open, setOpen] = useState(false);
+  const [tick, setTick] = useState(0);
+  const due = !!s && s.level > s.levelSeen && LEVEL_UP_PATHS.includes(pathname);
+
+  // Sheets and chats are DOM-only state here, so re-check once a second while the level-up waits.
+  useEffect(() => {
+    if (!due || open) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [due, open]);
+
+  useEffect(() => {
+    if (!due) { setOpen(false); return; }
+    if (open || document.querySelector(".chatview, .modal__backdrop")) return;
+    setOpen(true);
+  }, [due, open, tick]);
+
+  const show = due && open;
   const level = s?.level ?? 1;
   useEffect(() => { if (show) feel("levelup"); }, [show, level]);
   if (!show || !s) return null;
@@ -63,7 +80,11 @@ export default function LevelUpOverlay() {
         </ul>
       )}
       {next && (
-        <p className="lvup__next">{t("Next: {level} at {jobs} jobs and {rating}+", { level: t(next.name), jobs: next.jobs, rating: next.rating.toFixed(1) })}</p>
+        <p className="lvup__next">
+          {next.maxCancelRate != null
+            ? t("Next: {level} at {jobs} jobs, {rating}+ and under {n}% cancellations", { level: t(next.name), jobs: next.jobs, rating: next.rating.toFixed(1), n: Math.round(next.maxCancelRate * 100) })
+            : t("Next: {level} at {jobs} jobs and {rating}+", { level: t(next.name), jobs: next.jobs, rating: next.rating.toFixed(1) })}
+        </p>
       )}
       <button type="button" className="btn lvup__btn" onClick={markLevelSeen}>{t("Keep going")}</button>
     </div>,

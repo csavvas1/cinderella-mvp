@@ -118,7 +118,8 @@ test("Customer list shows the cleaner's level tag", async ({ page }) => {
   }
   await go(page, "/book");
   await page.getByRole("button", { name: "Next week" }).click();
-  await page.locator(".bk-day:not([disabled]):not(.wknd):not(.today)").first().click();
+  // Second weekday: booking.spec books the first weekday at 10:00, which would hide the cleaner here.
+  await page.locator(".bk-day:not([disabled]):not(.wknd):not(.today)").nth(1).click();
   await page.locator(".bk-tgroup", { hasText: "Morning" }).click();
   await page.locator(".bk-chip", { hasText: /^10:00$/ }).click();
   await page.locator(".bk-chip--dur", { hasText: /^2h$/ }).click();
