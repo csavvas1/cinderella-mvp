@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
+import { Award, Bell, Building2, CalendarCheck, Camera, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, CreditCard, FileText, Globe, Home, Landmark, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, Receipt, Scale, ScanFace, Settings, Share2, ShieldCheck, Smartphone, Sparkles, Star, Tag, Trash2, Wallet, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { BrandIcon, cardLabel, cardExpiry, cardAsPayout, payoutCardOf, cardAsCompanyPayout, companyPayoutCard } from "../../components/PaymentPicker";
 import AddCardSheet from "../../components/AddCardSheet";
 import SettingsSheet from "../../components/SettingsSheet";
+import { LevelsSheet } from "../../components/LevelsSheet";
 import { ibanValid } from "../../lib/company";
 import DetailsModal from "../../components/DetailsModal";
 import RegisterCompany from "../business/RegisterCompany";
@@ -176,7 +177,7 @@ export default function Account() {
     connectedListings, disconnectPropertyFromBeds24,
     consents,
     agentProfile, setAgentProfile,
-    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush,
+    pushEnabled, requestPushPermission, disablePushNotifications, emailNotifications, setEmailNotifications, marketingOptIn, setMarketingOptIn, activityPush, setActivityPush, promoPush, setPromoPush, recapPush, setRecapPush,
     verification, submitVerification, taxDetails, saveTaxDetails, taxHold,
     reviewsFor, myUid, role, isAdmin, agentStatus,
     supportUnread, todoPhone, openSupport, company, companyUnlocked, accountKind, saveCompany,
@@ -265,6 +266,7 @@ export default function Account() {
 
   // cleaner activation + legal
   const [showOff, setShowOff] = useState(false);
+  const [showLevels, setShowLevels] = useState(false);
   const [viewDoc, setViewDoc] = useState<string | null>(null);
   const [showLegal, setShowLegal] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -1334,6 +1336,18 @@ export default function Account() {
                   <div role="switch" aria-checked={marketingOptIn} aria-label={t("Email")} className={"switch" + (marketingOptIn ? " on" : "")} onClick={() => setMarketingOptIn(!marketingOptIn)}><div className="switch__dot" /></div>
                 </div>
               </div>
+              {agentActivated && (
+                <div className="setrow">
+                  <div className="setrow__main">
+                    <span className="setrow__ic"><CalendarClock size={17} /></span>
+                    <span className="setrow__label">{t("Sunday recap")}</span>
+                  </div>
+                  <div className="setrow__cols">
+                    <div role="switch" aria-checked={recapPush} aria-label={t("Push")} aria-disabled={!pushEnabled} className={"switch" + (recapPush && pushEnabled ? " on" : "") + (pushEnabled ? "" : " is-disabled")} onClick={() => pushEnabled && setRecapPush(!recapPush)}><div className="switch__dot" /></div>
+                    <span />
+                  </div>
+                </div>
+              )}
             </div>
             {pushErr && <div className="loginerr" style={{ marginTop: 8 }}>{pushErr}</div>}
             {typeof Notification !== "undefined" && Notification.permission === "denied" && (
@@ -1378,6 +1392,15 @@ export default function Account() {
                     <button key={o.v} className={launchSide === o.v ? "active" : ""} onClick={() => setLaunchSide(o.v)}>{o.t}</button>
                   ))}
                 </div>
+              </div>
+            )}
+            {agentActivated && (
+              <div className="setrow setrow--tap" onClick={() => setShowLevels(true)}>
+                <div className="setrow__main">
+                  <span className="setrow__ic"><Award size={17} /></span>
+                  <span className="setrow__label">{t("How levels work")}</span>
+                </div>
+                <span className="dayrow__chev"><ChevronRight size={16} /></span>
               </div>
             )}
             {agentActivated && (
@@ -1448,6 +1471,7 @@ export default function Account() {
       {/* ===================== MODALS ===================== */}
 
 
+      {showLevels && <LevelsSheet onClose={() => setShowLevels(false)} />}
       {showOff && (
         <div className="modal__backdrop" onClick={() => setShowOff(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
