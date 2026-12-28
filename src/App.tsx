@@ -777,7 +777,7 @@ export default function App() {
     <PhoneFrame>
       {content}
       <UnsubToast />
-      <SplashCurtain show={splashUp} />
+      <SplashCurtain show={splashUp} toLogin={!loggedIn && !guest && !invite} />
       {/* iOS only re-reads the status-bar colour when a fixed element is added or removed. */}
       {!barBranded && <div key={dark ? "d" : "l"} className="acctsheet__tint" />}
     </PhoneFrame>
@@ -822,11 +822,52 @@ const SplashWave = ({ color }: { color: string }) => (
 // appears INSTANTLY (no slide-in — that read as a weird transition) and only
 // animates on EXIT: the green curtain pours upward with teal and gold waves
 // trailing it, revealing the app. Covers cold-open, sign-in and post-login.
-function SplashCurtain({ show }: { show: boolean }) {
+// Lifting onto the sign-in screen uses a different exit (no pour): the green
+// dissolves into the identical login backdrop while the sponge and the name
+// glide into the spots they hold there, so a signed-out open doesn't show the
+// same pour that follows signing in.
+function measureMorph(hero: HTMLElement | null, mark: HTMLElement | null) {
+  const root = document.querySelector<HTMLElement>(".sx");
+  const buddy = root?.querySelector<HTMLElement>(".sx__buddy > .msc");
+  const word = root?.querySelector<SVGElement>(".sx__hero > svg");
+  const sheet = root?.querySelector<HTMLElement>(".sx__wrap");
+  const srcM = hero?.querySelector<HTMLElement>(".msc");
+  const srcW = mark?.querySelector<SVGElement>("svg");
+  if (!root || !buddy || !word || !sheet || !hero || !mark || !srcM || !srcW) return false;
+  // measure the login layout at rest, not mid-entrance
+  root.classList.add("sx--still");
+  const tM = buddy.getBoundingClientRect(), tW = word.getBoundingClientRect(), sheetTop = sheet.getBoundingClientRect().top;
+  root.classList.remove("sx--still");
+  root.classList.add("sx--enter");
+  const place = (fly: HTMLElement, src: DOMRect, dst: DOMRect) => {
+    const box = fly.getBoundingClientRect();
+    const ox = box.left + box.width / 2, oy = box.top + box.height / 2;
+    const s = dst.width / src.width;
+    const fx = dst.left + dst.width / 2 - ox - s * (src.left + src.width / 2 - ox);
+    const fy = dst.top + dst.height / 2 - oy - s * (src.top + src.height / 2 - oy);
+    fly.style.setProperty("--fx", fx + "px");
+    fly.style.setProperty("--fy", fy + "px");
+    fly.style.setProperty("--fs", String(s));
+    return { box, oy, fy, s };
+  };
+  const h = place(hero, srcM.getBoundingClientRect(), tM);
+  place(mark, srcW.getBoundingClientRect(), tW);
+  // tuck the sponge's lower body behind the sheet edge as it lands, like the buddy
+  const cut = h.oy + (sheetTop - h.oy - h.fy) / h.s;
+  hero.style.setProperty("--fc", Math.max(0, h.box.bottom - cut) + "px");
+  return true;
+}
+
+function SplashCurtain({ show, toLogin }: { show: boolean; toLogin: boolean }) {
   const [render, setRender] = useState(show);
   const [down, setDown] = useState(!show); // true only during the exit slide
+  const [morph, setMorph] = useState(false);
   const [intro] = useState(() => !splashIntroPlayed);
-  const [mood, setMood] = useState<"wave" | "scrub">(intro ? "wave" : "scrub");
+  const [mood, setMood] = useState<"wave" | "scrub" | "glad">(intro ? "wave" : "scrub");
+  const toLoginRef = useRef(toLogin);
+  toLoginRef.current = toLogin;
+  const heroFly = useRef<HTMLSpanElement>(null);
+  const markFly = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     splashIntroPlayed = true;
     document.getElementById("boot-splash")?.remove();
@@ -840,7 +881,14 @@ function SplashCurtain({ show }: { show: boolean }) {
       // appear instantly, fully covering — no slide-in transition
       setRender(true);
       setDown(false);
+      setMorph(false);
       return;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (toLoginRef.current && !still && measureMorph(heroFly.current, markFly.current)) {
+      setMorph(true);
+      setMood("glad");
+      window.dispatchEvent(new Event("splash-morph"));
     }
     setDown(true);
     // Unmount once the wave pour has finished. Cleanup must clear it, and
@@ -853,7 +901,7 @@ function SplashCurtain({ show }: { show: boolean }) {
   return (
     <div
       aria-hidden={down}
-      className={"splash" + (intro ? " splash--intro" : "") + (down ? " splash--out" : "")}
+      className={"splash" + (intro ? " splash--intro" : "") + (down ? (morph ? " splash--morph" : " splash--out") : "")}
       style={{ pointerEvents: down ? "none" : "auto" }}
     >
       <div className="splash__layer splash__layer--sun"><SplashWave color="#ffc94d" /></div>
@@ -866,9 +914,9 @@ function SplashCurtain({ show }: { show: boolean }) {
         position: "absolute", left: 0, right: 0, top: "50%",
         // sponge sized/offset to sit exactly where it is inside the 112px launch icon
         transform: "translateY(calc(-50% - 4px))",
-        display: "flex", justifyContent: "center", pointerEvents: "none",
+        display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 1,
       }}>
-        <span className="splash__hero"><Mascot mood={mood} size={97} shadow={false} /></span>
+        <span ref={heroFly} className="splash__fly splash__fly--hero"><span className="splash__hero"><Mascot mood={mood} size={97} shadow={false} /></span></span>
       </div>
       <div role="status" aria-label={t("Loading")} style={{
         position: "absolute", left: 0, right: 0, top: "50%",
@@ -876,7 +924,7 @@ function SplashCurtain({ show }: { show: boolean }) {
         textAlign: "center", display: "flex", flexDirection: "column",
         alignItems: "center",
       }}>
-        <span className="splash__mark"><WordmarkGreek height={40} /></span>
+        <span ref={markFly} className="splash__fly splash__fly--mark"><span className="splash__mark"><WordmarkGreek height={40} /></span></span>
       </div>
       </div>
       </div>

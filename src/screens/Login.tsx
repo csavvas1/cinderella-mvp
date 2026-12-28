@@ -235,6 +235,13 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   const [resetSent, setResetSent] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const buddyRef = useRef<HTMLSpanElement>(null);
+  // the splash adds sx--enter itself when it morphs into this screen; keep it across re-renders
+  const [enter, setEnter] = useState(false);
+  useEffect(() => {
+    const on = () => setEnter(true);
+    window.addEventListener("splash-morph", on);
+    return () => window.removeEventListener("splash-morph", on);
+  }, []);
   useEffect(() => {
     if (!leaving) return;
     const id = setTimeout(continueAsGuest, 1800);
@@ -567,7 +574,7 @@ export default function Login({ demoSignup = false, initialMode, onBack, pick = 
   }
 
   return (
-    <div className={"screen sx sx--" + view + (authing ? " sx--out" : "") + (leaving ? " sx--leaving" : "")}>
+    <div className={"screen sx sx--" + view + (enter ? " sx--enter" : "") + (authing ? " sx--out" : "") + (leaving ? " sx--leaving" : "")}>
       {onBack && (
         <button type="button" className="sx__back sx__back--overlay" onClick={onBack}>
           <ArrowLeft size={16} strokeWidth={2.4} />{t("Back")}

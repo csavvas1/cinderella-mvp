@@ -4455,6 +4455,25 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes splashPour { from { transform: translateY(0); } to { transform: translateY(-115%); } }
 @keyframes splashParallax { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-90px); opacity: 0; } }
 
+/* Signed-out open: no pour. The green clears into the matching login backdrop while
+   the sponge and the name glide (vars set in measureMorph) to their login spots,
+   then hand over to the real ones. Keep in step with the .sx--enter delays. */
+.splash__fly { display: inline-block; line-height: 0; }
+.splash--morph .splash__layer--main { animation: splashClear .45s ease both; }
+.splash--intro.splash--morph .splash__layer--main::before { animation: splashGlowOut .45s ease both; }
+.splash--morph .splash__fly--hero { animation: splashFlyHero .8s cubic-bezier(.65, 0, .25, 1) both, splashFade .14s .8s linear both; }
+.splash--morph .splash__fly--mark { animation: splashFly .75s .04s cubic-bezier(.6, 0, .25, 1) both, splashFade .12s .8s linear both; }
+.splash--morph .splash__hero .msc__arm, .splash--morph .splash__hero .msc__larm { opacity: 0; transition: opacity .3s .3s ease; }
+@keyframes splashClear { to { background-color: transparent; } }
+@keyframes splashGlowOut { from { opacity: .8; } to { opacity: 0; } }
+@keyframes splashFly { to { translate: var(--fx) var(--fy); scale: var(--fs); } }
+@keyframes splashFlyHero {
+  0%   { translate: 0 0; scale: 1; rotate: 0deg; clip-path: inset(-80px); }
+  45%  { rotate: -7deg; }
+  65%  { clip-path: inset(-80px); }
+  100% { translate: var(--fx) var(--fy); scale: var(--fs); rotate: 0deg; clip-path: inset(-80px -80px var(--fc) -80px); }
+}
+
 .splash__hero { display: inline-block; line-height: 0; transform-origin: 50% 90%; }
 /* Cold-open intro: soft glow blooms, sponge breathes up while waving, blinks,
    name rises in and the gold sparkle twinkles. Keep in step with COLD_SPLASH_MS. */
@@ -5211,6 +5230,17 @@ button.teamrow { width: 100%; background: none; border: 0; text-align: left; col
 .sx__grip svg { display: block; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease; }
 .sx__grip g { transform-box: view-box; }
 .sx__grip--off svg { opacity: 0; }
+/* entrance replayed when the splash morphs in: the sheet rises under the gliding
+   sponge, which hands over to the buddy as it lands (~.8s) */
+.sx--still .sx__hero, .sx--still .sx__wrap, .sx--still .sx__buddy > .msc, .sx--still .sx__grip { animation: none !important; }
+.sx--enter .sx__hero { animation: none; }
+.sx--enter .sx__hero > svg { animation: sxShow .1s .78s linear both; }
+.sx--enter .sx__hero > :not(svg) { animation: sxFade .45s .55s ease both; }
+.sx--enter .sx__wrap { animation: sxEnterUp .7s .06s var(--ease-spring) both; }
+.sx--enter .sx__buddy > .msc { animation: sxShow .1s .78s linear both; }
+.sx--enter .sx__grip { animation: sxRise .35s .74s ease-out both; }
+@keyframes sxEnterUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sxShow { from { opacity: 0; } to { opacity: 1; } }
 /* both hands grip the sheet edge; now and then the right hand lets go and the plain splash arm swings out
    from behind the body, waves like the loading screen and tucks back as the hand grabs on again */
 /* one continuous move: the hand lifts off on the arm and shrinks into its rounded tip, the bare arm waves,
