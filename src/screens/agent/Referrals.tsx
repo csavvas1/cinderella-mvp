@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Check, ChevronRight, Circle, Gift, Star, X } from "lucide-react";
 import { useStore } from "../../context/AppStore";
 import { getConfig, priceJob, currentMonthKey } from "../../data/platform";
-import { monthlyPerformance, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
+import { monthlyPerformance, referrerShareFor, rewardForMonth, type MonthlyPerf, type ReferralReward } from "../../data/referral";
 import { APP_NAME } from "../../data/brand";
 import Dropdown from "../../components/Dropdown";
 import Mascot, { PageHeader } from "../../components/Mascot";
@@ -137,8 +137,6 @@ function LevelCard({ active, onLevels, onBadges }: { active: boolean; onLevels: 
 export default function Referrals() {
   const { referralCode, referees, jobs, myUid, cleanerStats } = useStore();
   const REFERRAL = getConfig().referral;
-  // Expert (4) and Royal (5) earn a bigger invite bonus.
-  const myShare = (cleanerStats?.level ?? 1) >= 4 ? getConfig().cleanerPerks.expertReferrerShare : REFERRAL.referrerShare;
   const [showLevels, setShowLevels] = useState(false);
   const [showBadges, setShowBadges] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -162,6 +160,8 @@ export default function Referrals() {
 
   const month = currentMonthKey();
   const monthName = monthShort(month);
+  // Expert (4) and Royal (5) earn a bigger invite bonus from the month they reached Expert.
+  const myShare = referrerShareFor(month, cleanerStats);
 
   const inviteLink = `https://cinderella.cy/?ref=${referralCode}`;
   const inviteText = t("Join me cleaning on {app}. Sign up with my link and we both earn a bonus: {link}", { app: APP_NAME, link: inviteLink });

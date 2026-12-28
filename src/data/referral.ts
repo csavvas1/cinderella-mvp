@@ -1,4 +1,5 @@
 import type { Job } from "../types";
+import type { CleanerStats } from "./levels";
 import { getConfig, monthKey, priceJob } from "./platform";
 import { t } from "../lib/i18n";
 
@@ -75,6 +76,17 @@ export function rewardForMonth(perf: MonthlyPerf, share = getConfig().referral.r
     avgRating: perf.avgRating,
     cancellations: perf.cancellations,
   };
+}
+
+// Referrer share for a month ("2026-05"). Expert (4) and Royal (5) get the bigger
+// share for months starting on/after the Cyprus month they first reached Expert;
+// same rule as supabase/functions/statements.
+export function referrerShareFor(month: string, stats: CleanerStats | null): number {
+  const C = getConfig();
+  if (!stats || stats.level < 4 || !stats.expertSince) return C.referral.referrerShare;
+  const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia", year: "numeric", month: "2-digit" })
+    .format(new Date(stats.expertSince)).slice(0, 7);
+  return month >= from ? C.cleanerPerks.expertReferrerShare : C.referral.referrerShare;
 }
 
 // Generate a stable, human-typable referral code from an email/name.

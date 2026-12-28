@@ -52,6 +52,10 @@ const ISSUER = CO.name || BRAND;
 const VAT_RATE = 0.19;
 // Mirrors DEFAULT_CONFIG.referral in src/data/platform.ts.
 const REFERRAL = { minHours: 80, minRating: 4.0, maxCancellations: 3, referrerShare: 0.025, refereeShare: 0.025 };
+// Mirrors DEFAULT_CONFIG.cleanerPerks.expertReferrerShare (used when platform_settings has none).
+const EXPERT_REFERRER_SHARE = 0.035;
+const nicosiaMonth = (ts: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Nicosia", year: "numeric", month: "2-digit" }).format(new Date(ts)).slice(0, 7);
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,18 +143,21 @@ async function referralBonuses(
   }
   if (!months.length) return [];
 
-  type P = { id: string; desc: string; share: number };
+  type P = { id: string; desc: string; share: (month: string) => number };
   const parts: P[] = [];
   const myCode = String(me.referral_code ?? "");
   if (myCode) {
     const [{ data }, { data: st }, { data: ps }] = await Promise.all([
       admin.from("users").select("id, name, account_no").eq("referred_by_code", myCode).eq("is_agent", true),
-      admin.from("cleaner_stats").select("level").eq("user_id", uid).maybeSingle(),
+      admin.from("cleaner_stats").select("level, expert_since").eq("user_id", uid).maybeSingle(),
       admin.from("platform_settings").select("rewards").eq("id", 1).maybeSingle(),
     ]);
-    // Expert (4) and Royal (5) get platform_settings.rewards.cleanerPerks.expertReferrerShare.
-    const expert = Number((ps?.rewards as { cleanerPerks?: { expertReferrerShare?: number } } | null)?.cleanerPerks?.expertReferrerShare);
-    const myShare = Number(st?.level ?? 1) >= 4 && Number.isFinite(expert) ? expert : REFERRAL.referrerShare;
+    // Expert (4) and Royal (5) get platform_settings.rewards.cleanerPerks.expertReferrerShare,
+    // for months starting on/after the Cyprus month they first reached Expert (expert_since).
+    const raw = (ps?.rewards as { cleanerPerks?: { expertReferrerShare?: number } } | null)?.cleanerPerks?.expertReferrerShare;
+    const expert = typeof raw === "number" && Number.isFinite(raw) ? raw : EXPERT_REFERRER_SHARE;
+    const expertFrom = Number(st?.level ?? 1) >= 4 && st?.expert_since ? nicosiaMonth(String(st.expert_since)) : null;
+    const myShare = (mo: string) => (expertFrom && mo >= expertFrom ? expert : REFERRAL.referrerShare);
     for (const r of data ?? []) {
       if (r.id === uid) continue;
       parts.push({ id: r.id, desc: `Referral: ${r.name || "member"} (Acc. ${r.account_no ?? "-"})`, share: myShare });
@@ -159,22 +166,27 @@ async function referralBonuses(
   const byCode = String(me.referred_by_code ?? "");
   if (byCode) {
     const { data } = await admin.from("users").select("id, account_no").eq("referral_code", byCode).maybeSingle();
-    if (data && data.id !== uid) parts.push({ id: uid, desc: `Referred member bonus (referred by Acc. ${data.account_no ?? "-"})`, share: REFERRAL.refereeShare });
+    if (data && data.id !== uid) parts.push({ id: uid, desc: `Referred member bonus (referred by Acc. ${data.account_no ?? "-"})`, share: () => REFERRAL.refereeShare });
   }
   if (!parts.length) return [];
 
   const ids = [...new Set(parts.map((p) => p.id))];
   const from = `${months[0]}-01`;
-  const [jobsQ, cancQ, verQ, revQ] = await Promise.all([
-    admin.from("jobs").select("cleaner_uid, date, duration_hours, rate_per_hour, cleaner_pay")
-      .in("cleaner_uid", ids).eq("status", "completed").gte("date", from).lt("date", win.to),
+  // Completed jobs come from counted_jobs(): backed by a live booking of the same
+  // customer and cleaner, one per booking, not fully refunded, never self-booked.
+  const jobQs = await Promise.all(ids.map((id) =>
+    admin.rpc("counted_jobs", { uid: id }).select("cleaner_uid, date, duration_hours, rate_per_hour, cleaner_pay")
+      .gte("date", from).lt("date", win.to)));
+  for (const q of jobQs) if (q.error) throw q.error;
+  const jobRows = jobQs.flatMap((q) => (q.data ?? []) as { cleaner_uid: string; date: string; duration_hours: number | null; rate_per_hour: number | null; cleaner_pay: number | null }[]);
+  const [cancQ, verQ, revQ] = await Promise.all([
     admin.from("jobs").select("cleaner_uid, cleaner_cancelled_at")
       .in("cleaner_uid", ids).not("cleaner_cancelled_at", "is", null)
       .gte("cleaner_cancelled_at", from).lt("cleaner_cancelled_at", win.to),
     admin.from("identity_verifications").select("user_id").in("user_id", ids).eq("status", "verified"),
     admin.from("reviews").select("cleaner_id, rating").in("cleaner_id", ids),
   ]);
-  for (const q of [jobsQ, cancQ, verQ, revQ]) if (q.error) throw q.error;
+  for (const q of [cancQ, verQ, revQ]) if (q.error) throw q.error;
 
   const verified = new Set((verQ.data ?? []).map((v) => v.user_id));
   const rating = new Map<string, { s: number; n: number }>();
@@ -184,7 +196,7 @@ async function referralBonuses(
   }
   const agg = new Map<string, { h: number; e: number; c: number }>();
   const key = (id: string, mo: string) => `${id}|${mo}`;
-  for (const j of jobsQ.data ?? []) {
+  for (const j of jobRows) {
     const k = key(j.cleaner_uid, String(j.date).slice(0, 7)); const cur = agg.get(k) ?? { h: 0, e: 0, c: 0 };
     const gross = num(j.rate_per_hour) * num(j.duration_hours);
     cur.h += num(j.duration_hours); cur.e += j.cleaner_pay == null ? gross : num(j.cleaner_pay); agg.set(k, cur);
@@ -203,8 +215,9 @@ async function referralBonuses(
       if (!verified.has(p.id)) continue;
       const r = rating.get(p.id);
       if (r && r.s / r.n < REFERRAL.minRating) continue;
-      const amount = round2(a.e * p.share);
-      if (amount > 0) out.push({ month: `${MONTHS[m - 1]} ${y}`, desc: p.desc, basis: a.e, share: p.share, amount });
+      const share = p.share(mo);
+      const amount = round2(a.e * share);
+      if (amount > 0) out.push({ month: `${MONTHS[m - 1]} ${y}`, desc: p.desc, basis: a.e, share, amount });
     }
   }
   return out;
